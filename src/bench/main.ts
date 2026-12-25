@@ -13,6 +13,15 @@ import { bouts } from "./bouts.ts";
 import { weigh } from "./load.ts";
 import { plant } from "./plant.ts";
 
+declare global {
+  interface Window {
+    benchReady?: boolean | string;
+    benchInfo?: unknown;
+    benchViews?: number;
+    benchView?: (i: number) => void;
+  }
+}
+
 const q = new URLSearchParams(location.search);
 const mode = q.get("mode") ?? "sheet";
 const run = async (): Promise<void> => {
@@ -30,9 +39,9 @@ const run = async (): Promise<void> => {
   if (mode === "board") await board(q);
   if (mode === "load") await weigh(q);
   if (mode === "plant") await plant(q);
-  (window as unknown as { benchReady: boolean }).benchReady = true;
+  window.benchReady = true;
 };
 run().catch((e: unknown) => {
   console.error(e);
-  (window as unknown as { benchReady: string }).benchReady = String(e);
+  window.benchReady = String(e);
 });

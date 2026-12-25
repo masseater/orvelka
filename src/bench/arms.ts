@@ -82,5 +82,5 @@ export async function arms(q: URLSearchParams): Promise<void> {
       return false;
     });
   }
-  (window as unknown as { benchInfo: unknown }).benchInfo = notes;
+  window.benchInfo = notes;
 }

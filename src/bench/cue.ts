@@ -74,5 +74,5 @@ export async function cue(q: URLSearchParams): Promise<void> {
     await album.shoot(n % cols, Math.floor(n / cols), () => view.frame(alpha, () => cw / ch, 1), `${t} ${s.phase}`, { over });
     n++;
   }
-  (window as unknown as { benchInfo: unknown }).benchInfo = { made, cues };
+  window.benchInfo = { made, cues };
 }

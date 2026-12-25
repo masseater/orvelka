@@ -71,9 +71,9 @@ export function stir(f: Fluid, cell: number, power: number, rnd: () => number): 
       b += d[1] * s;
       c += d[2] * s;
     }
-    u[o] += amp * h * a;
-    v[o] += amp * h * b;
-    w[o] += amp * h * c;
+    u[o]! += amp * h * a;
+    v[o]! += amp * h * b;
+    w[o]! += amp * h * c;
   }
 }
 
@@ -181,7 +181,7 @@ export const PLUMES: Record<string, Plume> = {
       if (t >= 18) return;
       const rush = 0.8 * s * (1 - t / 18);
       burn(f, rnd, 6, (o, h, g) => {
-        f.w[o] += rush * Math.min(1, h * 1.3) * Math.max(0.1, 1 + 0.6 * g);
+        f.w[o]! += rush * Math.min(1, h * 1.3) * Math.max(0.1, 1 + 0.6 * g);
         f.push[o] = 0.1 * (1 - t / 18) * Math.min(1, h * 1.4) * Math.max(0, 1 + 1.2 * g);
         f.dust[o] = Math.min(1, f.dust[o]! + 0.1 * Math.min(1, h));
       });

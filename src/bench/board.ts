@@ -110,5 +110,5 @@ export async function board(q: URLSearchParams): Promise<void> {
     }
     ctx.drawImage(layer, x, y, cw * tile, ch * tile);
   }
-  (window as unknown as { benchInfo: unknown }).benchInfo = { ms: Number((spent.reduce((a, b) => a + b, 0) / spent.length).toFixed(2)), machines: MACHINES.length };
+  window.benchInfo = { ms: Number((spent.reduce((a, b) => a + b, 0) / spent.length).toFixed(2)), machines: MACHINES.length };
 }

@@ -159,12 +159,12 @@ export class Sound {
   private ctx: AudioContext | null = null;
   readonly music = new Music();
   private desk = new Bank(["cues"]);
-  private bank = new Bank(["sfx", "more"], this.desk.opened.catch(() => undefined).then(() => this.music.prime("menu")));
+  bank = new Bank(["sfx", "more"], this.desk.opened.catch(() => undefined).then(() => this.music.prime("menu")));
   private out!: GainNode;
   private key!: GainNode;
   private own!: GainNode;
   private hum!: GainNode;
-  private field!: GainNode;
+  field!: GainNode;
   private veil!: BiquadFilterNode;
   private sfx!: GainNode;
   private ui!: GainNode;
@@ -284,7 +284,7 @@ export class Sound {
     this.air = this.bank.play(this.ctx, AIR[k % AIR.length]!, this.sfx, { gain: 0.5, loop: true });
   }
 
-  private bus(p: Place, to: AudioNode, wet = 1): Lane {
+  bus(p: Place, to: AudioNode, wet = 1): Lane {
     const c = this.ctx!;
     const pan = c.createStereoPanner();
     pan.pan.value = clamp(p.pan, -1, 1);

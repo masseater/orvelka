@@ -1,13 +1,13 @@
-import { launch } from "./browser.mjs";
-import { open } from "./driver.mjs";
+import { launch } from "./browser.ts";
+import { open } from "./driver.ts";
 
 const [out = "public/card.jpg", line = "2対2の3D対戦アクション"] = process.argv.slice(2);
 const browser = await launch();
 const { page } = await open(browser, { size: [1200, 630], query: "?manual&seed=11" });
 await page.waitForFunction(() => window.orvelka.shell.room, null, { timeout: 240000 });
 await page.evaluate(async (text) => {
-  await window.orvelka.shell.room.ready;
-  document.querySelector(".sheet p").textContent = text;
+  await window.orvelka.shell.room!.ready;
+  document.querySelector(".sheet p")!.textContent = text;
   await document.fonts.ready;
   window.orvelka.drive(90, false);
   for (const a of document.getAnimations()) a.finish();

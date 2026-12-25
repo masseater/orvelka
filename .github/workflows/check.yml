@@ -65,10 +65,10 @@ jobs:
           read -r tool SHARD <<< "$RUN"
           export SHARD
           case $tool in
-            e2e) node tools/e2e.mjs "$RUNNER_TEMP/e2e" ;;
-            menus) node tools/menus.mjs ;;
-            online) node tools/online.mjs cut,room,host,edition,watch,away,couch,idle,barred ;;
-            soak) node tools/soak.mjs 60 ;;
+            e2e) node tools/e2e.ts "$RUNNER_TEMP/e2e" ;;
+            menus) node tools/menus.ts ;;
+            online) node tools/online.ts cut,room,host,edition,watch,away,couch,idle,barred ;;
+            soak) node tools/soak.ts 60 ;;
           esac
         env:
           RUN: ${{ matrix.run }}

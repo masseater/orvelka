@@ -8,7 +8,7 @@ on:
         description: 機体の ID。空白で区切って並べてよい（fid kedge など）
         required: true
       options:
-        description: tools/film.mjs に渡す指定（--only combo、--game、--fps 30 など）
+        description: tools/film.ts に渡す指定（--only combo、--game、--fps 30 など）
       commit:
         description: 撮る版のコミット。空なら選んだブランチの最新
 
@@ -53,7 +53,7 @@ jobs:
           echo "NODE_PATH=$RUNNER_TEMP/driver/node_modules" >> "$GITHUB_ENV"
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
-      - run: node tools/film.mjs $MACHINES $OPTIONS --out film
+      - run: node tools/film.ts $MACHINES $OPTIONS --out film
         env:
           CHANNEL: chrome
           MACHINES: ${{ join(matrix.group, ' ') }}

@@ -500,6 +500,6 @@ const KIND: Record<string, Act> = {
 };
 
 export function actOf(id: string, weapon: string): Act {
-  for (let n = id; n.includes("."); n = n.slice(0, n.lastIndexOf("."))) if (ACTS[n]) return ACTS[n];
+  for (let n = id; n.includes("."); n = n.slice(0, n.lastIndexOf("."))) if (ACTS[n]) return ACTS[n]!;
   return KIND[weapon === "melee" ? "melee" : "shot"]!;
 }

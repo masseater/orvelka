@@ -2,7 +2,7 @@ const RETRY_AFTER_MS = 5000;
 const NOBODY_THERE_AFTER_MS = 1800000;
 
 export class ScreenWakeLock {
-  private lock: WakeLockSentinel | null = null;
+  lock: WakeLockSentinel | null = null;
   private requestedAt = Number.NEGATIVE_INFINITY;
   private touchedAt = 0;
 

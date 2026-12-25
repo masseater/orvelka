@@ -1,11 +1,12 @@
 import { mkdirSync } from "node:fs";
-import { launch } from "./browser.mjs";
-import { serve } from "./serve.mjs";
+import { launch } from "./browser.ts";
+import { serve } from "./serve.ts";
 const [out, w, h, dpr, ...qs] = process.argv.slice(2);
+if (!out || !w || !h || !dpr) throw new Error("node tools/shoot.ts <出力先> <幅> <高さ> <画素の比> <名前@bench.html の指定>...");
 mkdirSync(out, { recursive: true });
 const [browser, server] = await Promise.all([launch(), serve()]);
-const one = async (item) => {
-  const [name, q] = item.split("@");
+const one = async (item: string): Promise<void> => {
+  const [name, q] = item.split("@") as [string, string];
   const page = await browser.newPage({ viewport: { width: +w, height: +h }, deviceScaleFactor: +dpr });
   page.on("console", (m) => ["error", "warning"].includes(m.type()) && console.log(name, m.type(), m.text().slice(0, 400)));
   page.on("pageerror", (e) => console.log(name, "pageerror", String(e).slice(0, 400)));
@@ -15,7 +16,7 @@ const one = async (item) => {
   const views = await page.evaluate(() => window.benchViews ?? 0);
   if (!views) await (/mode=(strip|reel|bouts|cue|arms|sight|plant)/.test(q) ? page.locator("canvas").first() : page).screenshot({ path: `${out}/${name}.png`, timeout: 110000 });
   for (let i = 0; i < views; i++) {
-    await page.evaluate((k) => window.benchView(k), i);
+    await page.evaluate((k) => window.benchView!(k), i);
     await page.waitForTimeout(60);
     await page.screenshot({ path: `${out}/${name}${i}.png`, timeout: 110000 });
   }
@@ -25,7 +26,7 @@ const one = async (item) => {
 };
 const queue = qs.slice();
 await Promise.all(Array.from({ length: +(process.env.PAGES ?? 2) }, async () => {
-  while (queue.length) await one(queue.shift());
+  for (let item = queue.shift(); item; item = queue.shift()) await one(item);
 }));
 await browser.close();
 await server.close();

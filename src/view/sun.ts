@@ -19,7 +19,7 @@ const turned = vec2(cos(spin), sin(spin)).toVar();
 class Caster extends Object3D {
   readonly target = new Object3D();
   readonly blur = uniform(0).setGroup(renderGroup);
-  castShadow = true;
+  override castShadow = true;
 
   constructor(readonly shadow: DirectionalLightShadow, layer: number, readonly lift: number, readonly swell: number, private readonly soft: number) {
     super();

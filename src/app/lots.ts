@@ -23,7 +23,7 @@ const SLOWEST = 50;
 export const stride = (n: number): number => [5, 7, 11].find((k) => n % k)!;
 
 export class Lots {
-  private hands: Partial<Record<Seat, Draw>> = {};
+  hands: Partial<Record<Seat, Draw>> = {};
   private clock = 0;
   private last = 0;
   beat = 0;

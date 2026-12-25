@@ -289,7 +289,7 @@ export async function sight(q: URLSearchParams): Promise<void> {
   const foes = samples.filter((s) => s.slot > 1);
   const seen = foes.filter((s) => s.share > 0.25 && !Number.isNaN(s.edge));
   const near = (v: number): number => Math.round(v * 1000) / 1000;
-  (window as unknown as { benchInfo: unknown }).benchInfo = {
+  window.benchInfo = {
     foes: foes.length, edge: near(at(seen.map((s) => s.edge), 0.5)), edgeLow: near(at(seen.map((s) => s.edge), 0.2)), weak: near(seen.reduce((a, s) => a + s.weak, 0) / seen.length),
     pop: near(at(seen.map((s) => s.pop), 0.5)), popLow: near(at(seen.map((s) => s.pop), 0.2)), noise: near(at(seen.map((s) => s.noise), 0.5)), tall: near(at(seen.map((s) => s.tall), 0.5)),
     ownHides: near(foes.reduce((a, s) => a + s.by["own"]!, 0) / foes.length), mateHides: near(foes.reduce((a, s) => a + s.by["mate"]!, 0) / foes.length), propHides: near(foes.reduce((a, s) => a + s.by["prop"]!, 0) / foes.length), hidden,

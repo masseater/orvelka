@@ -93,7 +93,7 @@ export class Mesh implements Connection {
   readonly siteTime = siteTime;
   private readonly attempts: Attempts;
   private readonly relayWatch: RelayWatch;
-  private readonly room: TrysteroRoom;
+  readonly room: TrysteroRoom;
   private readonly reliable: MessageAction<string>;
   private readonly releaseIdentity: Release;
   private readonly peers = new Map<string, Peer>();

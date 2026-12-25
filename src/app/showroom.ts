@@ -66,8 +66,8 @@ export class Showroom {
   private model: Model | null = null;
   private rehearsed: Model | null = null;
   private want: Want;
-  private work: Promise<void> | null = null;
-  private lit = false;
+  work: Promise<void> | null = null;
+  lit = false;
   private closed = false;
   private clock = 0;
   private bank = 0;

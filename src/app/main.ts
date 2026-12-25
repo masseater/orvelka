@@ -5,6 +5,7 @@ import { fatal } from "../ui/fatal.ts";
 import { loadTypeface } from "../ui/typeface.ts";
 import "../ui/style.css";
 import { createRenderer } from "../view/arena.ts";
+import type { BenchReport } from "./bench.ts";
 import { hideVersionInAddress } from "./edition.ts";
 import { Opening } from "./opening.ts";
 import { Shell } from "./shell.ts";
@@ -55,6 +56,7 @@ const handle = (shell: Shell, drive: (n: number, show?: boolean) => void) => ({
 declare global {
   interface Window {
     orvelka: ReturnType<typeof handle>;
+    orvelkaBench?: BenchReport;
   }
 }
 

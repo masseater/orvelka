@@ -1,7 +1,8 @@
 import { mkdirSync, writeFileSync } from "node:fs";
-import { launch } from "./browser.mjs";
-import { steady, taped } from "./tape.mjs";
+import { launch } from "./browser.ts";
+import { steady, taped } from "./tape.ts";
 const [out, w, h, query, from, to, every = "2"] = process.argv.slice(2);
+if (!out || !w || !h || !query || !from || !to) throw new Error("node tools/reel.ts <出力先> <幅> <高さ> <ページの指定> <始めのコマ、または sound> <終わりのコマ> [何コマおき]");
 mkdirSync(out, { recursive: true });
 const sounding = from === "sound";
 const [sfx = 0.8, music = 0.55] = (process.env.MIX ?? "").split(",").filter(Boolean).map(Number);
@@ -14,11 +15,11 @@ if (sounding) await page.addInitScript(taped, +to);
 await page.goto(`${process.env.URL ?? "http://localhost:5199/"}?manual&${query}`);
 await page.waitForFunction(() => window.orvelka?.match, null, { timeout: 100000 });
 if (sounding) {
-  const bytes = await page.evaluate(async ([frames, sfx, music]) => {
+  const bytes = await page.evaluate(async ({ frames, sfx, music }) => {
     const o = window.orvelka;
     o.sound.volume = { sfx, music };
     o.sound.start();
-    const mood = `battle${o.match.world.setup.stage}`;
+    const mood = `battle${o.match!.world.setup.stage as 0 | 1 | 2}` as const;
     await o.sound.opened;
     await o.sound.music.prepare(mood);
     o.sound.music.play(mood);
@@ -32,14 +33,14 @@ if (sounding) {
     const [l, r] = [b.getChannelData(0), b.getChannelData(1)];
     const pcm = new Int16Array(l.length * 2);
     for (let i = 0; i < l.length; i++) {
-      pcm[i * 2] = Math.max(-1, Math.min(1, l[i])) * 32767;
-      pcm[i * 2 + 1] = Math.max(-1, Math.min(1, r[i])) * 32767;
+      pcm[i * 2] = Math.max(-1, Math.min(1, l[i]!)) * 32767;
+      pcm[i * 2 + 1] = Math.max(-1, Math.min(1, r[i]!)) * 32767;
     }
     const u = new Uint8Array(pcm.buffer);
     let s = "";
     for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768));
     return btoa(s);
-  }, [+to, sfx, music]);
+  }, { frames: +to, sfx, music });
   writeFileSync(`${out}/sound.pcm`, Buffer.from(bytes, "base64"));
 } else {
   const warm = Math.min(+from, 60);

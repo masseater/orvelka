@@ -49,5 +49,5 @@ export async function weigh(q: URLSearchParams): Promise<void> {
     }
     seen.push(renderer.info.render.triangles);
   }
-  (window as unknown as { benchInfo: unknown }).benchInfo = { tick: middle(tick!), frame: middle(frame!), draw: middle(draw!), triangles: middle(seen) };
+  window.benchInfo = { tick: middle(tick!), frame: middle(frame!), draw: middle(draw!), triangles: middle(seen) };
 }

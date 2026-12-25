@@ -1,39 +1,40 @@
-import { ST, rig } from "../tests/drive.ts";
-import { MACHINES, SYSTEM } from "../src/tuning.ts";
-import { climbOf } from "../src/sim/legs.ts";
+import { type Climb, climbOf } from "../src/sim/legs.ts";
+import type { Fighter } from "../src/sim/state.ts";
+import { type BurstId, MACHINES, SYSTEM } from "../src/tuning.ts";
+import { type Rig, ST, rig } from "../tests/drive.ts";
 import { DASH, HIGH, slip } from "./tuner/measure.ts";
 
 const COSTS = [3000, 2500, 2000, 1500];
-const durability = (cost) => {
+const durability = (cost: number): string => {
   const hp = MACHINES.filter((m) => m.cost === cost).map((m) => m.hp);
   return `${Math.min(...hp)}〜${Math.max(...hp)}`;
 };
-const solo = (m, foe = 0, dist = 100, o = {}) => rig([m, null, foe, null], { dist, ...o });
-const count = (r, script, extra, test) => {
+const solo = (m: number, foe = 0, dist = 100, o: { burst?: BurstId } = {}): Rig => rig([m, null, foe, null], { dist, ...o });
+const count = (r: Rig, script: string, extra: number, test: (f: Fighter) => boolean): number => {
   let n = 0;
-  r.play([].concat(script), extra, (w) => { if (test(w.fighters[0], w)) n++; });
+  r.play([script], extra, (w) => { if (test(w.fighters[0]!)) n++; });
   return n;
 };
-const landing = (script, m = 0) => count(solo(m), script, 500, (f) => f.st === ST.land);
-const dashes = (m, one) => {
+const landing = (script: string, m = 0): number => count(solo(m), script, 500, (f) => f.st === ST.land);
+const dashes = (m: number, one: string): number => {
   const r = solo(m, 0, 900);
-  r.play([Array(12).fill(one).join(" ")]);
+  r.play([Array<string>(12).fill(one).join(" ")]);
   const land = r.log.find((e) => e.a === 0 && e.t === "land")?.f ?? 1e9;
   return r.log.filter((e) => e.t === "dash" && e.a === 0 && e.f < land).length;
 };
-const chain = () => {
+const chain = (): { hits: number[]; forced: boolean; start: number } => {
   const r = solo(0, 0, 90);
   r.play(["A 5*17 8C 8 8C 5*3 A 5*17 8C 8 8C 5*3 A 5*17"], 60);
-  return { hits: r.log.filter((e) => e.t === "hit").map((e) => e.v), forced: r.log.some((e) => e.t === "forced"), start: r.log.find((e) => e.t === "shoot").f };
+  return { hits: r.log.filter((e) => e.t === "hit").map((e) => e.v), forced: r.log.some((e) => e.t === "forced"), start: r.log.find((e) => e.t === "shoot")!.f };
 };
-const meleeStart = (m) => {
+const meleeStart = (m: number): number | undefined => {
   const r = solo(m, 0, 12);
   r.play(["6B 6*2"], 50);
   return r.log.find((e) => e.t === "hit")?.f;
 };
-const wake = (after) => {
+const wake = (after: string): number => {
   const r = solo(0, 0, 90);
-  const v = r.w.fighters[1];
+  const v = r.w.fighters[1]!;
   v.st = ST.down; v.sf = 0; v.yellow = 1;
   let free = 0;
   let end = 0;
@@ -43,9 +44,9 @@ const wake = (after) => {
   });
   return end - free;
 };
-const recovery = (st, script, o = {}) => {
+const recovery = (st: number, script: string, o: { y?: number; boost?: number } = {}): { at: number; frames: number; boost: number; moved: number } => {
   const r = solo(0, 0, 90);
-  const f = r.w.fighters[0];
+  const f = r.w.fighters[0]!;
   Object.assign(f, { y: o.y ?? 0, vy: o.y ? 0.8 : 0, grounded: o.y ? 0 : 1, st, sf: 0, boost: o.boost ?? SYSTEM.boostMax });
   const up = st === ST.down ? ST.getUp : ST.ukemi;
   const got = { at: 0, frames: 0, boost: 0, moved: 0 };
@@ -60,43 +61,43 @@ const recovery = (st, script, o = {}) => {
   });
   return got;
 };
-const burst = (ex, b) => {
+const burst = (ex: number, b: BurstId): number => {
   const r = solo(0, 0, 100, { burst: b });
-  r.w.fighters[0].ex = ex;
+  r.w.fighters[0]!.ex = ex;
   return count(r, "ABC", 1200, (f) => f.burstLeft > 0) / 60;
 };
-const respawn = (gauge) => {
+const respawn = (gauge: number): number => {
   const r = rig([0, 2, 0, 0]);
   r.w.gauge[0] = gauge;
-  r.w.fighters[0].hp = 0;
+  r.w.fighters[0]!.hp = 0;
   r.play([], 400);
-  return r.w.fighters[0].hp;
+  return r.w.fighters[0]!.hp;
 };
-const speed = () => {
+const speed = (): string => {
   const r = solo(0, 0, 1200);
-  const v = [];
-  r.play(["6C 6 6C*60"], 0, (w) => v.push(Math.hypot(w.fighters[0].vx, w.fighters[0].vz)));
-  return `${Math.max(...v).toFixed(1)} / ${v.at(-1).toFixed(1)}`;
+  const v: number[] = [];
+  r.play(["6C 6 6C*60"], 0, (w) => v.push(Math.hypot(w.fighters[0]!.vx, w.fighters[0]!.vz)));
+  return `${Math.max(...v).toFixed(1)} / ${v.at(-1)!.toFixed(1)}`;
 };
-const cut = () => {
+const cut = (): number => {
   const r = solo(0, 0, 130);
   r.play(["A", undefined, "5*22 6 5 6 6*60"], 40);
   return r.log.filter((e) => e.t === "hit").length;
 };
-const lockRange = (d) => {
+const lockRange = (d: number): number => {
   const r = solo(0, 0, d);
   r.play(["A", undefined, "6*90"], 90);
   return r.log.filter((e) => e.t === "hit").length;
 };
-const stagger = () => {
+const stagger = (): number => {
   const r = solo(0, 0, 90);
   let n = 0;
-  r.play(["A"], 140, () => { if (r.w.fighters[1].st === ST.stagger) n++; });
+  r.play(["A"], 140, () => { if (r.w.fighters[1]!.st === ST.stagger) n++; });
   return n;
 };
-const hop = (after) => {
+const hop = (after: string): { reach: number; top: number; turn: number } => {
   const r = solo(0, 0, 1200);
-  const f = r.w.fighters[0];
+  const f = r.w.fighters[0]!;
   let from = 0;
   let to = 0;
   let top = 0;
@@ -112,12 +113,12 @@ const hop = (after) => {
   return { reach: Math.round(to - from), top: Math.round(top), turn: Math.round(turn) };
 };
 const AIR = "5C*40 5 ";
-const drift = (before, act) => {
+const drift = (before: string, act: string): { far: number; half: number; full: number } => {
   const r = solo(0, 0, 1200);
-  const f = r.w.fighters[0];
+  const f = r.w.fighters[0]!;
   r.play([before]);
   const [x, v] = [f.x, Math.hypot(f.vx, f.vz)];
-  const kept = [];
+  const kept: number[] = [];
   let far = 0;
   let down = false;
   r.play([act], 200, () => {
@@ -125,26 +126,26 @@ const drift = (before, act) => {
     down ||= f.st === ST.land;
     if (!down || f.st === ST.land) far = f.x - x;
   });
-  return { far: Math.round(far), half: kept[29], full: kept[59] };
+  return { far: Math.round(far), half: kept[29]!, full: kept[59]! };
 };
-const repeat = () => {
+const repeat = (): number => {
   const r = solo(0, 0, 900);
   r.play(["6 5 ".repeat(40)]);
   const [first, second] = r.log.filter((e) => e.t === "step").map((e) => e.f);
-  return second - first;
+  return second! - first!;
 };
-const climb = (key) => {
+const climb = (key: keyof Climb): string => {
   const all = MACHINES.map((m) => Math.round(climbOf(m, 0)[key] * 60)).sort((a, b) => a - b);
-  return [all[0], Math.round(climbOf(MACHINES[0], 0)[key] * 60), all.at(-1)].join(" / ");
+  return [all[0], Math.round(climbOf(MACHINES[0]!, 0)[key] * 60), all.at(-1)].join(" / ");
 };
-const tap = () => {
+const tap = (): number => {
   const r = solo(0);
   let top = 0;
-  r.play(["5C 5*60"], 0, (w) => { top = Math.max(top, w.fighters[0].y); });
+  r.play(["5C 5*60"], 0, (w) => { top = Math.max(top, w.fighters[0]!.y); });
   return Math.round(top);
 };
 const c = chain();
-const rows = [
+const rows: readonly [trait: string, known: string, got: string][] = [
   ["ブーストダッシュの回数 3000/2500/2000/1500", "8 / 7 / 6 / 6", [0, 1, 2, 3].map((m) => dashes(m, "C 5 C 5*11")).join(" / ")],
   ["後ろへのダッシュの回数", "7 / 6 / 6 / 6", [0, 1, 2, 3].map((m) => dashes(m, "2C 2 2C 5*11")).join(" / ")],
   ["ダッシュを押し続けた長さ(秒)", "約4.3", (count(solo(0, 0, 1200), "6C 6 6C*400", 0, (f) => f.st === ST.dash) / 60).toFixed(1)],
@@ -157,7 +158,7 @@ const rows = [
   ["着地硬直 使い切り(F)", "40 / 41 / 42", String(landing("C*200 5"))],
   ["ダッシュの初速と巡航(m/F)", "数値の出典なし", speed()],
   ["慣性ジャンプの距離 離す / 進む向き / 逆(m)", "数値の出典なし", ["5C*20 5*200", "5C*4 6C*16 6*200", "5C*4 4C*16 4*200"].map((s) => hop(s).reach).join(" / ")],
-  ["慣性ジャンプの0.5秒後 / 1秒後に残る速さ(%)", "数値の出典なし", ["half", "full"].map((k) => drift(DASH, "5C*20")[k]).join(" / ")],
+  ["慣性ジャンプの0.5秒後 / 1秒後に残る速さ(%)", "数値の出典なし", (["half", "full"] as const).map((k) => drift(DASH, "5C*20")[k]).join(" / ")],
   ["ダッシュを離してから止まるまで 地面の近く / 空中(m)", "数値の出典なし", [DASH, AIR + DASH].map((s) => drift(s, "5").far).join(" / ")],
   ["空中ダッシュから足の止まる射撃を出して滑る距離(m)", "数値の出典なし", String(drift(AIR + DASH, "5S").far)],
   ["慣性ジャンプの高さ 離す / 入れたまま(m)", "数値の出典なし", ["5C*20 5*200", "6C*20 6*200"].map((s) => hop(s).top).join(" / ")],
@@ -165,7 +166,7 @@ const rows = [
   ["主射の発生(F)", "16", String(c.start)],
   ["主射3発の威力", "75、53、30", c.hits.join("、")],
   ["主射3発で強制ダウン", "する", c.forced ? "する" : "しない"],
-  ["ステップの速さ 止まった所から / 走りながら / 入れたまま(m/F)", "数値の出典なし", [SYSTEM.step.kick, slip(0, false, { before: `${DASH} 5` }).speeds[0], SYSTEM.step.holdSpeed].map((v) => v.toFixed(2)).join(" / ")],
+  ["ステップの速さ 止まった所から / 走りながら / 入れたまま(m/F)", "数値の出典なし", [SYSTEM.step.kick, slip(0, false, { before: `${DASH} 5` }).speeds[0]!, SYSTEM.step.holdSpeed].map((v) => v.toFixed(2)).join(" / ")],
   ["ステップの距離 レバーを離す / 入れたまま(m)", "数値の出典なし", [false, true].map((held) => Math.round(slip(0, held).step)).join(" / ")],
   ["ステップの距離に、止まるまで流れる分を足す 地上 / 空中(m)", "数値の出典なし", ["", HIGH].map((before) => Math.round(slip(0, false, { before }).total)).join(" / ")],
   ["同じ方向のステップをもう一度出せるまで(F)", "数値の出典なし", String(repeat())],
@@ -175,18 +176,18 @@ const rows = [
   ["よろけ(F)", "数値の出典なし", String(stagger())],
   ["吹き飛んでから受け身が出せるまで 斬られて / 撃たれて(F)", "数値の出典なし", `${recovery(ST.knock, "6C", { y: 10 }).at} / ${SYSTEM.react.launched.pin}`],
   ["ブーストが空のときの受け身で戻る量", "半分まで", `${recovery(ST.knock, "6C", { y: 10, boost: 0 }).boost * 100}%`],
-  ["受け身の移動 跳ぶ / 滑る / レバーなし(m)", "数値の出典なし", [["6C 6*60", 40], ["6C 6*60", 0], ["C", 40]].map(([s, y]) => recovery(ST.knock, s, { y }).moved).join(" / ")],
+  ["受け身の移動 跳ぶ / 滑る / レバーなし(m)", "数値の出典なし", ([["6C 6*60", 40], ["6C 6*60", 0], ["C", 40]] as const).map(([s, y]) => recovery(ST.knock, s, { y }).moved).join(" / ")],
   ["起き上がり 放っておく / 跳ね起き(F)", "41 / 31", ["5", "5*50 C"].map((s) => recovery(ST.down, s).frames).join(" / ")],
   ["跳ね起きの移動 レバーあり / なし(m)", "数値の出典なし", ["5*50 6*40", "5*50 C"].map((s) => recovery(ST.down, s).moved).join(" / ")],
   ["起き上がりの無敵 何もしない / 攻撃(F)", "47 / 14", `${wake("5")} / ${wake("A")}`],
-  ["半覚 襲 / 走(秒)", "7.0 / 6.5", [0, 2].map((b) => burst(50, b).toFixed(1)).join(" / ")],
-  ["全覚 襲 / 走(秒)", "17.5 / 16.5", [0, 2].map((b) => burst(100, b).toFixed(1)).join(" / ")],
-  ["戦力1000で3000が再出撃した耐久", "3分の1", `${respawn(4000)} / ${MACHINES[0].hp}`],
+  ["半覚 襲 / 走(秒)", "7.0 / 6.5", ([0, 2] as const).map((b) => burst(50, b).toFixed(1)).join(" / ")],
+  ["全覚 襲 / 走(秒)", "17.5 / 16.5", ([0, 2] as const).map((b) => burst(100, b).toFixed(1)).join(" / ")],
+  ["戦力1000で3000が再出撃した耐久", "3分の1", `${respawn(4000)} / ${MACHINES[0]!.hp}`],
   ["耐久 3000/2500/2000/1500", "650 / 620 / 600 / 450", COSTS.map(durability).join(" / ")],
   ["試合時間の上限(秒)", "210", String(SYSTEM.matchFrames / 60)],
 ];
-const same = (a, b) => a === b || a.split(" / ").includes(b) || a.replace("約", "") === b;
-const why = {
+const same = (a: string, b: string): boolean => a === b || a.split(" / ").includes(b) || a.replace("約", "") === b;
+const why: Record<string, string> = {
   "ダッシュの初速と巡航(m/F)": "推定。横ダッシュが主射に当たらず、着地で当たる値",
   "上昇の速さ いちばん遅い機体 / HALYARD / いちばん速い機体(m/秒)": "推定。機体の差を大きく取る",
   "落下の速さの上限 いちばん遅い機体 / HALYARD / いちばん速い機体(m/秒)": "推定。遅いほど長く浮いていられる",
@@ -212,4 +213,4 @@ const why = {
   "戦力1000で3000が再出撃した耐久": "一致。端数は切り上げ",
   "耐久 3000/2500/2000/1500": "総当たりの勝率で調整",
 };
-console.table(rows.map(([trait, want, got]) => ({ 性質: trait, "EXVS2 の値": want, 実装を動かした値: got, 差: same(want, got) ? "一致" : (why[trait] ?? "差がある") })));
+console.table(rows.map(([trait, known, got]) => ({ 性質: trait, "EXVS2 の値": known, 実装を動かした値: got, 差: same(known, got) ? "一致" : (why[trait] ?? "差がある") })));

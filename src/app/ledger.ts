@@ -103,7 +103,7 @@ export function lessonOf(l: Ledger, w: World, slot: number, shown = 3): Lesson {
   const advice: string[] = [];
   if (rows[0]) advice.push(CAUSE[rows[0].cause].advice);
   if (blind > 0.45 && w.fighters.length > 2) advice.push("サーチで2機を交互に見る");
-  if (f.deaths > 1 && MACHINES[f.machine]!.cost === 3000 && w.gauge[f.team] <= 0 && w.fighters.some((q) => q.team === f.team && q !== f)) advice.push("1回目は相方より先に、2回目は後に落ちる");
+  if (f.deaths > 1 && MACHINES[f.machine]!.cost === 3000 && w.gauge[f.team]! <= 0 && w.fighters.some((q) => q.team === f.team && q !== f)) advice.push("1回目は相方より先に、2回目は後に落ちる");
   const scenes = [...mine].sort((a, b) => b.damage + (b.dead ? 60 : 0) - a.damage - (a.dead ? 60 : 0)).slice(0, shown).sort((a, b) => a.frame - b.frame);
   return { rows, total, blind, advice, scenes };
 }

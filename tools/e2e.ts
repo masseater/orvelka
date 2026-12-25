@@ -1,31 +1,33 @@
 import { mkdirSync, writeFileSync } from "node:fs";
-import { launch } from "./browser.mjs";
-import { open, runAll } from "./driver.mjs";
+import { launch } from "./browser.ts";
+import { type Opened, type Scenes, type Tab, must, open, runAll } from "./driver.ts";
 
 const out = process.argv[2] ?? "e2e-out";
 const only = process.argv[3]?.split(",");
 mkdirSync(out, { recursive: true });
 const browser = await launch();
 
-async function fight({ page, title, drive }, bot, limit = 22000) {
+async function fight({ page, title, drive }: Tab, bot: boolean, limit = 22000): Promise<{ winner: number; frames: number }> {
   let ran = 0;
   while (ran < limit && !(await title())) {
     ran += await page.evaluate((play) => {
       const o = window.orvelka;
-      const key = (down, code) => dispatchEvent(new KeyboardEvent(down ? "keydown" : "keyup", { code }));
+      const key = (down: boolean, code: string): boolean => dispatchEvent(new KeyboardEvent(down ? "keydown" : "keyup", { code }));
       const names = ["KeyJ", "KeyK", "Space", "KeyL", "KeyU", "KeyI", "KeyO", "KeyP", "KeyH"];
       const mind = o.pilot(0, 4, 3);
-      let held = new Set();
+      let held = new Set<string>();
       let n = 0;
       const t0 = performance.now();
       while (n < 1200 && !o.sheet && performance.now() - t0 < 6000) {
-        const next = new Set();
+        const next = new Set<string>();
         if (play) {
-          const w = mind.think(o.match.world);
+          const w = mind.think(o.match!.world);
           const [x, y] = [(w & 3) - 1, ((w >> 2) & 3) - 1];
           if (x) next.add(x > 0 ? "KeyD" : "KeyA");
           if (y) next.add(y > 0 ? "KeyW" : "KeyS");
-          names.forEach((c, i) => (w >> (4 + i)) & 1 && next.add(c));
+          names.forEach((c, i) => {
+            if ((w >> (4 + i)) & 1) next.add(c);
+          });
         }
         for (const c of held) if (!next.has(c)) key(false, c);
         for (const c of next) if (!held.has(c)) key(true, c);
@@ -38,25 +40,28 @@ async function fight({ page, title, drive }, bot, limit = 22000) {
     }, bot);
   }
   await drive(40);
-  const r = await page.evaluate(() => ({ winner: window.orvelka.match?.ended?.winner, frames: window.orvelka.match?.ended?.frames }));
-  if (r.winner === undefined) throw new Error("決着しない");
-  return r;
+  const end = await page.evaluate(() => {
+    const ended = window.orvelka.match?.ended;
+    return ended ? { winner: ended.winner, frames: ended.frames } : null;
+  });
+  must(end, "決着しない");
+  return end;
 }
 
-async function boot(opened) {
-  const t = await open(browser, { cold: true });
-  opened.push(t);
-  const shot = async (name) => {
-    await t.page.evaluate(() => window.orvelka.drive(1));
-    await t.page.screenshot({ timeout: 90000, path: `${out}/${name}.png` });
+async function boot(opened: Opened[]) {
+  const tab = await open(browser, { cold: true });
+  const shot = async (name: string): Promise<void> => {
+    await tab.page.evaluate(() => window.orvelka.drive(1));
+    await tab.page.screenshot({ timeout: 90000, path: `${out}/${name}.png` });
   };
-  Object.assign(t, { shot, fail: (name) => shot(`fail-${name}`), fight: (bot, limit) => fight(t, bot, limit) });
+  const t = Object.assign(tab, { shot, fail: (name: string) => shot(`fail-${name}`), fight: (bot: boolean, limit?: number) => fight(tab, bot, limit) });
+  opened.push(t);
   await t.press("Enter");
   await t.expect("メニュー", "起動");
   return t;
 }
 
-const scenes = {
+const scenes: Scenes<Awaited<ReturnType<typeof boot>>> = {
   async solo(opened) {
     const t = await boot(opened);
     await t.choose("1×1");
@@ -99,9 +104,9 @@ const scenes = {
     await t.inMatch("battle");
     await t.press("KeyH", "KeyL");
     const a = await t.fight(true);
-    const v = await t.title();
+    const v = (await t.title())!;
     await t.shot("tag-result");
-    const scene = await t.page.evaluate(() => window.orvelka.sheet.spec.rows.find((r) => r.label.includes("被弾"))?.label ?? null);
+    const scene = await t.page.evaluate(() => window.orvelka.sheet!.spec!.rows.find((r) => r.label.includes("被弾"))?.label ?? null);
     if (scene) {
       await t.choose(scene);
       await t.inMatch("replay");
@@ -116,7 +121,7 @@ const scenes = {
   },
   async pair(opened) {
     const t = await boot(opened);
-    const done = [];
+    const done: string[] = [];
     for (const kind of ["協力", "対戦"]) {
       await t.choose("フタリ");
       if (kind === "対戦") {
@@ -131,7 +136,7 @@ const scenes = {
       await t.drive(30);
       await t.page.keyboard.up("KeyD");
       await t.page.keyboard.up("ArrowLeft");
-      const words = await t.page.evaluate(() => window.orvelka.match.tracks.map((x) => x.at(-3)));
+      const words = await t.page.evaluate(() => window.orvelka.match!.tracks.map((x) => x.at(-3)));
       await t.drive(150);
       await t.shot(`pair-${kind === "対戦" ? "versus" : "coop"}`);
       const a = await t.fight(true);
@@ -149,14 +154,14 @@ const scenes = {
     await t.shot("course");
     await t.choose("アサセ");
     await t.choose("シュツゲキ");
-    const log = [];
+    const log: string[] = [];
     for (let k = 0; k < 7; k++) {
       await t.inMatch("course");
       if (k === 0) await t.shot("course-leg");
       const a = await t.fight(true);
       const v = await t.title();
       log.push(`${v}(${a.frames}F)`);
-      const next = await t.page.evaluate(() => window.orvelka.sheet.spec.rows[0].label);
+      const next = await t.page.evaluate(() => window.orvelka.sheet!.spec!.rows[0]!.label);
       if (next === "コースを終える") {
         await t.choose(next);
         await t.arrive("コース");
@@ -187,12 +192,12 @@ const scenes = {
     await t.shot("drill-done");
     await t.choose("次へ");
     await t.inMatch("training");
-    const id = await t.page.evaluate(() => window.orvelka.match.drill.spec.id);
+    const id = await t.page.evaluate(() => window.orvelka.match!.drill!.spec.id);
     await t.shot("drill");
     await t.press("Escape");
     await t.choose("ケイコの一覧へ");
     await t.arrive("ケイコ");
-    const mark = await t.page.evaluate(() => window.orvelka.sheet.spec.rows[0].value());
+    const mark = await t.page.evaluate(() => window.orvelka.sheet!.spec!.rows[0]!.value!());
     if (id !== "land" || mark !== "できた") throw new Error(`${id} ${mark}`);
     return "1つ目を達成、次へ進む、印が残る";
   },
@@ -204,7 +209,7 @@ const scenes = {
     for (const l of ["入力と技", "硬直", "ブースト残量", "誘導", "当たり判定"]) {
       await t.press("Escape");
       await t.expect("トレーニング", "メニュー");
-      const on = await t.page.evaluate((x) => window.orvelka.sheet.spec.rows.find((r) => r.label === x).value(), l);
+      const on = await t.page.evaluate((x) => window.orvelka.sheet!.spec!.rows.find((r) => r.label === x)!.value!(), l);
       if (on !== "出す") {
         await t.pick(l);
         await t.press("ArrowRight");
@@ -223,7 +228,7 @@ const scenes = {
     await t.press("KeyJ");
     await t.drive(18);
     await t.shot("training");
-    const word = await t.page.evaluate(() => window.orvelka.match.tracks[2].slice(-40).filter((x) => x !== 5).length);
+    const word = await t.page.evaluate(() => window.orvelka.match!.tracks[2]!.slice(-40).filter((x) => x !== 5).length);
     if (!word) throw new Error("記録が再生されない");
     await t.press("KeyT", "Escape");
     await t.choose("やめてメニューへ");
@@ -236,9 +241,9 @@ const scenes = {
     await t.shot("menu");
     await t.choose("アソビカタ");
     const pages = new Set();
-    const count = await t.page.evaluate(() => window.orvelka.sheet.spec.rows.length);
+    const count = await t.page.evaluate(() => window.orvelka.sheet!.spec!.rows.length);
     for (let k = 0; k < count; k++) {
-      pages.add(await t.page.evaluate(() => document.querySelector(".page").textContent));
+      pages.add(await t.page.evaluate(() => document.querySelector(".page")!.textContent));
       if (k === 0) await t.shot("guide");
       await t.press("ArrowDown");
     }
@@ -280,7 +285,7 @@ const scenes = {
     await t.drive(30);
     await t.choose("メニューへ");
     await t.arrive("メニュー");
-    return `結果まで表示(${r.adapter})`;
+    return `結果まで表示(${r!.adapter})`;
   },
 };
 

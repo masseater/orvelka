@@ -53,5 +53,5 @@ export async function stage(q: URLSearchParams): Promise<void> {
   const p = createPipeline(renderer, arena.scene, cam, (q.get("quality") ?? "mid") as Quality);
   p.render();
   p.render();
-  (window as unknown as { benchInfo: unknown }).benchInfo = { build: Math.round(t1 - t0), tris: renderer.info.render.triangles, calls: renderer.info.render.drawCalls };
+  window.benchInfo = { build: Math.round(t1 - t0), tris: renderer.info.render.triangles, calls: renderer.info.render.drawCalls };
 }

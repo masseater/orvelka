@@ -41,14 +41,14 @@ const SCORES: ReadonlySet<string> = new Set(PAIRS.flat());
 
 export class Music {
   private ctx: BaseAudioContext | null = null;
-  private master!: GainNode;
+  master!: GainNode;
   private duck!: GainNode;
   private veil!: BiquadFilterNode;
   private tapes = new Map<string, Promise<AudioBuffer>>();
   private score: Promise<Record<string, Track>>;
-  private deck: Deck | null = null;
+  deck: Deck | null = null;
   private mood: Mood = "off";
-  private name = "";
+  name = "";
   private side = new Map<Mood, number>();
   private turn = 0;
   private wanted = 0.55;

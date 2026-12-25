@@ -77,7 +77,7 @@ export class Jointed extends Mesh {
     if (!this.frozen) super.updateMatrixWorld(force);
   }
 
-  dispose(): void {
+  override dispose(): void {
     this.joints.dispose();
   }
 }

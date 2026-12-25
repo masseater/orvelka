@@ -39,5 +39,5 @@ export async function duel(q: URLSearchParams): Promise<void> {
   view.frame(1, () => innerWidth / innerHeight);
   view.frame(1, () => innerWidth / innerHeight);
   hud.draw(w, view);
-  (window as unknown as { benchInfo: unknown }).benchInfo = { tris: renderer.info.render.triangles, calls: renderer.info.render.drawCalls, st: w.fighters.map((f) => [f.st, f.hp, Math.round(f.boost)]) };
+  window.benchInfo = { tris: renderer.info.render.triangles, calls: renderer.info.render.drawCalls, st: w.fighters.map((f) => [f.st, f.hp, Math.round(f.boost)]) };
 }

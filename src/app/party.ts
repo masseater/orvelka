@@ -68,7 +68,7 @@ export class Party {
   playback: Playback | null = null;
   resultOverturned = false;
   private readonly options: PartyOptions;
-  private connection: Connection | null = null;
+  connection: Connection | null = null;
   private connectedAt = 0;
   private failed = false;
   private closed = false;

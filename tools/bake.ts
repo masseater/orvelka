@@ -43,11 +43,11 @@ async function bake(kind: string, entry: string, make: (url: string) => Promise<
   const draft = `${CACHE}/${process.pid}-${name}`;
   mkdirSync(draft, { recursive: true });
   try {
-    writeFileSync(`${draft}.mjs`, code);
-    for (const [file, what] of Object.entries(await make(pathToFileURL(`${draft}.mjs`).href))) writeFileSync(`${draft}/${file}`, what);
+    writeFileSync(`${draft}.js`, code);
+    for (const [file, what] of Object.entries(await make(pathToFileURL(`${draft}.js`).href))) writeFileSync(`${draft}/${file}`, what);
     if (!existsSync(shelf)) renameSync(draft, shelf);
   } finally {
-    for (const left of [draft, `${draft}.mjs`]) rmSync(left, { recursive: true, force: true });
+    for (const left of [draft, `${draft}.js`]) rmSync(left, { recursive: true, force: true });
   }
   for (const old of readdirSync(CACHE).filter((n) => n.startsWith(`${kind}-`))) if (statSync(`${CACHE}/${old}`).mtimeMs < Date.now() - KEEP) rmSync(`${CACHE}/${old}`, { recursive: true, force: true });
   return shelf;

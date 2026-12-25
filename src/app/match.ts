@@ -86,7 +86,7 @@ export class Match {
   private rumbles: Rumble[];
   private minds: Cpu[];
   private readonly born = Date.now();
-  private tracks: number[][] = [[], [], [], []];
+  tracks: number[][] = [[], [], [], []];
   private marks: number[] = [];
   private turns: Turn[] = [];
   private told: string | undefined;
@@ -353,7 +353,7 @@ export class Match {
     return this.huds.map((h, i) => ({ slot: h.slot, heading: this.view.viewers[i]!.follow.heading, bias: apart ? (i ? 0.55 : -0.55) : 0 }));
   }
 
-  private hear(w: World): void {
+  hear(w: World): void {
     this.sound.battle(w, this.ears(), this.huds.map((h) => (this.save.settings.alerts && !this.watched && !this.view.staging.holds && !this.view.cutin.on ? h.threats : [])), this.view.bodies());
     this.rumbles.forEach((r, i) => {
       const k = r.feel(w, performance.now());

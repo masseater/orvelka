@@ -64,9 +64,9 @@ export function picture(n: number, dust: Field, heat: Field, res: number, g: Gaz
       clear -= take;
       for (let c = 0; c < 6; c++) {
         const f = lit[order[c]!]!;
-        got[c] += take * (f[p]! * w[0] + f[q]! * w[1] + f[r]! * w[2] + f[s]! * w[3]);
+        got[c]! += take * (f[p]! * w[0] + f[q]! * w[1] + f[r]! * w[2] + f[s]! * w[3]);
       }
-      got[6] += take * (heat[p]! * w[0] + heat[q]! * w[1] + heat[r]! * w[2] + heat[s]! * w[3]);
+      got[6]! += take * (heat[p]! * w[0] + heat[q]! * w[1] + heat[r]! * w[2] + heat[s]! * w[3]);
     }
     const cover = 1 - clear;
     const o = px + res * py;

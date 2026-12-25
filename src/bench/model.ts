@@ -91,14 +91,12 @@ export async function model(q: URLSearchParams): Promise<void> {
   };
   look(at[0]!, at[1]!, at[2]!, dist, el);
   const views = (q.get("views") ?? "").split(";").filter(Boolean).map((v) => v.split(",").map(Number));
-  Object.assign(window, {
-    benchViews: views.length,
-    benchView: (i: number) => {
-      const [a = 0, far = 60, y = 9, tilt = 6, x = 0, z = 0] = views[i]!;
-      const turned = new Vector3(x, 0, z).applyAxisAngle(new Vector3(0, 1, 0), (-a * Math.PI) / 180);
-      for (const g of stands) g.rotation.y = (-a * Math.PI) / 180;
-      look(turned.x, y, turned.z, far, (tilt * Math.PI) / 180);
-    },
-  });
-  (window as unknown as { benchInfo: unknown }).benchInfo = { tris: m.levels.map((g) => g.index!.count / 3).join("/"), verts: m.levels.map((g) => g.getAttribute("position").count).join("/") };
+  window.benchViews = views.length;
+  window.benchView = (i) => {
+    const [a = 0, far = 60, y = 9, tilt = 6, x = 0, z = 0] = views[i]!;
+    const turned = new Vector3(x, 0, z).applyAxisAngle(new Vector3(0, 1, 0), (-a * Math.PI) / 180);
+    for (const g of stands) g.rotation.y = (-a * Math.PI) / 180;
+    look(turned.x, y, turned.z, far, (tilt * Math.PI) / 180);
+  };
+  window.benchInfo = { tris: m.levels.map((g) => g.index!.count / 3).join("/"), verts: m.levels.map((g) => g.getAttribute("position").count).join("/") };
 }

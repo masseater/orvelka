@@ -78,15 +78,15 @@ export class Shell implements App {
   readonly emulated: boolean;
   party: Party | null = null;
   private autopilot: Autopilot | null = null;
-  private signals: Signals;
+  signals: Signals;
   private readonly booth: Booth;
-  private room: Showroom | null = null;
+  room: Showroom | null = null;
   private probe: Bench | null = null;
-  private loading = false;
+  loading = false;
   private lobby: Frame[] = [];
   private report: Frame[] | null = null;
-  private readonly foundry: Foundry;
-  private wakeLock = new ScreenWakeLock();
+  readonly foundry: Foundry;
+  wakeLock = new ScreenWakeLock();
   private veil = document.createElement("div");
   private note = document.createElement("p");
   private now = 0;
@@ -95,7 +95,7 @@ export class Shell implements App {
   private jotted = 0;
   private marked = 0;
   private due = 0;
-  private stay = false;
+  stay = false;
   private hasty = false;
   private begun = false;
   private quick = false;
@@ -103,7 +103,7 @@ export class Shell implements App {
   private scene: number;
   private moving = 0;
   private calling = 0;
-  private wanted = ANY;
+  wanted = ANY;
   private canvas: CanvasTarget;
   private readonly q: URLSearchParams;
 
@@ -694,7 +694,7 @@ export class Shell implements App {
     if (this.note.textContent !== text) this.note.innerHTML = `<span>${text}</span>`;
     if (!done) return;
     const r = b.report();
-    (window as unknown as { orvelkaBench: unknown }).orvelkaBench = r;
+    window.orvelkaBench = r;
     this.probe = null;
     this.note.hidden = true;
     this.menu.put([measured(this, r)]);

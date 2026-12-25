@@ -2,7 +2,7 @@ import { readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "no
 import { build } from "vite";
 
 const out = process.argv[2];
-if (!out) throw new Error("node tools/tuner.mjs <書き出し先>");
+if (!out) throw new Error("node tools/tuner.ts <書き出し先>");
 const output = { entryFileNames: "[name].js", chunkFileNames: "[name].js", assetFileNames: "[name][extname]" };
 await build({ base: "./", publicDir: false, build: { target: "esnext", outDir: out, emptyOutDir: true, assetsInlineLimit: 0, chunkSizeWarningLimit: 3000, rollupOptions: { input: "tuner.html", output } }, worker: { format: "es", rollupOptions: { output } } });
 for (const f of readdirSync(out)) {

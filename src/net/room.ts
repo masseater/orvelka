@@ -95,7 +95,7 @@ export class Room {
   private readonly pulses: Pulses;
   private readonly ownLine: OwnLine;
 
-  private succession: Succession | null = null;
+  succession: Succession | null = null;
   private lacksTable = false;
   private tableChangedAt = 0;
   private hostBeat = 0;
@@ -191,7 +191,7 @@ export class Room {
     return this.table?.members.find((m) => m.id === id);
   }
 
-  private get others(): Member[] {
+  get others(): Member[] {
     return this.table!.members.filter((m) => m.id !== this.transport.me);
   }
 
@@ -238,7 +238,7 @@ export class Room {
     return this.pulses.hasHeardHost(id, currentReign(this.succession!).id, sinceBeat);
   }
 
-  private get heardOthers(): Member[] {
+  get heardOthers(): Member[] {
     return this.others.filter((m) => this.isHeard(m.no) && !this.hasLeft(m.no));
   }
 
@@ -315,7 +315,7 @@ export class Room {
     this.send(to, { k: "hello", id: this.transport.me, hops: 0, rev, name, hands });
   }
 
-  private admitOrRefuse(note: HelloNote): void {
+  admitOrRefuse(note: HelloNote): void {
     const peer = this.peers.get(note.id);
     if (note.rev !== this.options.rev) return this.refuse(note.id, { rev: this.options.rev });
     if (this.memberWithId(note.id)) return peer && this.sendTable(peer);

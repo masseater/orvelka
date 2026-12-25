@@ -2,13 +2,47 @@ import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { chmodSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
+import type { Browser, LaunchOptions } from "playwright-core";
+import type { LogEntry } from "../src/app/logbook.ts";
+import type { Result } from "../src/app/match.ts";
+import type { Party } from "../src/app/party.ts";
+import type { Mesh } from "../src/net/mesh.ts";
+import type { Request } from "../src/net/table.ts";
 import { CPU_PLAYS } from "../src/net/timeline.ts";
 import { NEUTRAL } from "../src/sim/input.ts";
-import { launch } from "./browser.mjs";
-import { must, open, runAll } from "./driver.mjs";
-import { LocalRelays } from "./localrelays.mjs";
-import { differs } from "./rerun.mjs";
-import { serve, site } from "./serve.mjs";
+import type { World } from "../src/sim/state.ts";
+import { launch } from "./browser.ts";
+import { type Opened, type Opening, type Scenes, must, open, runAll, waitOn } from "./driver.ts";
+import { LocalRelays } from "./localrelays.ts";
+import { differs } from "./rerun.ts";
+import { serve, site } from "./serve.ts";
+
+type Pilot = false | "fully" | "moves only";
+
+interface ConnectionLog {
+  made: number;
+  answered: number;
+  states: string[];
+  ownCandidates: string[];
+  theirCandidates: string[];
+}
+
+type Stat = RTCStats & Partial<RTCTransportStats & RTCIceCandidatePairStats & { candidateType: string; protocol: string }>;
+
+declare global {
+  interface Window {
+    news: string[];
+    connections: ConnectionLog[];
+    connectionsSince: number;
+    pilot: Pilot;
+    driving?: ReturnType<typeof setInterval>;
+    resume: () => void;
+    freeze: () => void;
+    advances: { redone: number; undecided: number; at: number }[];
+    rewound: number;
+    refusedSince: number;
+  }
+}
 
 const only = process.argv[2]?.split(",");
 const badLine = process.argv[3]?.split(",");
@@ -23,16 +57,16 @@ const SECOND_ENTERS_AFTER_S = [0, 3, 10, 25];
 const CONNECTS_WITHIN_MS = 40000;
 const OPENING_FRAMES = 600;
 const STURDY_MACHINE = { save: { last: { me: 10 } } };
-const CLOCK_ERROR_MS = { ミナミ: -1200000, カワセミ: 1200000 };
+const CLOCK_ERROR_MS: Record<string, number> = { ミナミ: -1200000, カワセミ: 1200000 };
 const server = await serve(badLine && "0.0.0.0");
-const browsers = new Map();
+const browsers = new Map<number, Promise<Browser>>();
 const line = badLine && spawn("python3", [`${import.meta.dirname}/badline.py`, "4", ...badLine], { stdio: ["pipe", "pipe", "inherit"] });
 await (line && new Promise((done) => line.stdout.once("data", done)));
 
-function browserOnPc(n) {
+function browserOnPc(n: number): Promise<Browser> {
   const pc = line ? n : 0;
   if (!browsers.has(pc)) {
-    const options = {};
+    const options: LaunchOptions = {};
     const flags = MEETING ? [] : ["--disable-features=WebRtcHideLocalIpsWithMdns"];
     if (line) {
       options.executablePath = `${mkdtempSync(`${tmpdir()}/pc`)}/run`;
@@ -42,16 +76,25 @@ function browserOnPc(n) {
     }
     browsers.set(pc, launch(flags, options));
   }
-  return browsers.get(pc);
+  return browsers.get(pc)!;
 }
 
-function cutPc(n, seconds, from = [0, 1, 2, 3, 4]) {
-  for (const other of from) if (other !== n) line.stdin.write(`cut ${n} ${other} ${seconds * 1000}\n`);
+function cutPc(n: number, seconds: number, from: readonly number[] = [0, 1, 2, 3, 4]): void {
+  for (const other of from) if (other !== n) line!.stdin.write(`cut ${n} ${other} ${seconds * 1000}\n`);
 }
 
-const dropConnectionsOfPc = (n) => line.stdin.write(`drop ${n}\n`);
+const dropConnectionsOfPc = (n: number): boolean => line!.stdin.write(`drop ${n}\n`);
 
-async function newRoom(opened, speed = 2) {
+interface Meeting {
+  opened: Opened[];
+  relays: LocalRelays | null;
+  speed: number;
+  route?: Opening["route"];
+  url?: string;
+  pcs?: number;
+}
+
+async function newRoom(opened: Opened[], speed = 2): Promise<Meeting> {
   const relays = new LocalRelays();
   if (!line) return { opened, relays, speed };
   line.stdin.write("restore\n");
@@ -59,24 +102,25 @@ async function newRoom(opened, speed = 2) {
   return { opened, relays, speed: 1, route: ["**/src/net/relays.ts*", (r) => r.fulfill({ contentType: "text/javascript", body: `export const RELAYS = ${JSON.stringify(urls)};` })] };
 }
 
-const speedUpClock = (speed) => `(() => {
+const speedUpClock = (speed: number): string => `(() => {
   const real = performance.now.bind(performance);
   const from = real();
   performance.now = () => from + (real() - from) * ${speed};
 })()`;
 
-const misSetClock = (ms) => `Date.now = ((real) => () => real() + ${ms})(Date.now)`;
+const misSetClock = (ms: number): string => `Date.now = ((real) => () => real() + ${ms})(Date.now)`;
 
-const recordConnections = (stopsGatheringEarly) => {
+const recordConnections = (stopsGatheringEarly: boolean): void => {
   const Real = window.RTCPeerConnection;
-  const brief = (candidate) => (([base, , , , , port, , type]) => `${type}:${port} ${base.slice(-4)}`)(candidate.split(" "));
-  const sinceStart = () => Math.round(performance.now() - window.connectionsSince);
+  const brief = (candidate: string): string => (([base, , , , , port, , type]) => `${type}:${port} ${base!.slice(-4)}`)(candidate.split(" "));
+  const sinceStart = (): number => Math.round(performance.now() - window.connectionsSince);
   window.connections = [];
   window.connectionsSince = 0;
   window.RTCPeerConnection = class extends Real {
-    constructor(...args) {
-      super(...args);
-      this.log = { made: sinceStart(), answered: Number.NaN, states: [], ownCandidates: [], theirCandidates: [] };
+    readonly log: ConnectionLog = { made: sinceStart(), answered: Number.NaN, states: [], ownCandidates: [], theirCandidates: [] };
+
+    constructor(configuration?: RTCConfiguration) {
+      super(configuration);
       window.connections.push(this.log);
       this.addEventListener("iceconnectionstatechange", () => this.log.states.push(`${this.iceConnectionState} ${sinceStart()}`));
       this.addEventListener("icecandidate", ({ candidate: c }) => {
@@ -86,42 +130,52 @@ const recordConnections = (stopsGatheringEarly) => {
       });
     }
 
-    setRemoteDescription(d) {
+    override setRemoteDescription(d: RTCSessionDescriptionInit): Promise<void> {
       this.log.answered = sinceStart();
-      this.log.theirCandidates = d.sdp.split("\r\n").filter((l) => l.startsWith("a=candidate:")).map(brief);
+      this.log.theirCandidates = d.sdp!.split("\r\n").filter((l) => l.startsWith("a=candidate:")).map(brief);
       return super.setRemoteDescription(d);
     }
   };
 };
 
-const PLAY_WITHOUT_RENDERING = async ([code, name, founder, players]) => {
-  const [{ Mesh }, { Party }, { ROOM_REV }, { Cpu }] = await Promise.all(["net/mesh", "app/party", "app/rev", "ai/cpu"].map((m) => import(`/src/${m}.ts`)));
-  const now = () => performance.now();
-  const party = new Party({ code, founder, name, openAfterMs: founder ? 0 : Number.POSITIVE_INFINITY, inputDelay: 0, rev: ROOM_REV, hands: [{ machine: 2, burst: 0 }], connect: Mesh.enter, moveToVersion: async () => false, now, wallClock: Date.now, random: Math.random });
-  const app = { shell: { party }, match: null, sheet: null };
-  window.orvelka = app;
+interface Attendance {
+  code: string;
+  name: string;
+  founder: boolean;
+  players: number;
+}
+
+const PLAY_WITHOUT_RENDERING = async ({ code, name, founder, players }: Attendance): Promise<void> => {
+  const load = <T>(file: string): Promise<T> => import(`/src/${file}.ts`);
+  const [{ Mesh }, { Party: PartyOfPage }, { ROOM_REV }, { Cpu }] = await Promise.all([
+    load<typeof import("../src/net/mesh.ts")>("net/mesh"), load<typeof import("../src/app/party.ts")>("app/party"), load<typeof import("../src/app/rev.ts")>("app/rev"), load<typeof import("../src/ai/cpu.ts")>("ai/cpu"),
+  ]);
+  const now = (): number => performance.now();
+  const party = new PartyOfPage({ code, founder, name, openAfterMs: founder ? 0 : Number.POSITIVE_INFINITY, inputDelay: 0, rev: ROOM_REV, hands: [{ machine: 2, burst: 0 }], connect: Mesh.enter, moveToVersion: async () => false, now, wallClock: Date.now, random: Math.random });
+  const app: { shell: { party: Party }; match: { world: World; ended: (Pick<Result, "winner" | "hash" | "frames"> & { replay: { hash: number } }) | null } | null; sheet: true | null } = { shell: { party }, match: null, sheet: null };
+  window.orvelka = app as unknown as Window["orvelka"];
   window.news = [];
   setInterval(() => {
     for (const { what, name: who } of party.tick()) window.news.push(`${who} ${what}`);
     const { boutToEnter, room, playback } = party;
     if (boutToEnter) {
       const cpus = boutToEnter.seats.map((_, slot) => new Cpu(slot, 3, 5));
-      const { world } = party.enterBout(boutToEnter, (slot) => cpus[slot].think(world));
-      room.reportLoaded(boutToEnter.id);
+      const { world } = party.enterBout(boutToEnter, (slot) => cpus[slot]!.think(world));
+      room!.reportLoaded(boutToEnter.id);
       app.match = { world, ended: null };
-    } else if (playback?.frameAt(now()) >= 0) playback.advance(playback.due(now(), 1000 / 60).steps, () => undefined);
+    } else if (playback && playback.frameAt(now()) >= 0) playback.advance(playback.due(now(), 1000 / 60).steps, () => undefined);
     else if (room?.table?.members.length === players && !party.isReady && !room.hasOpenRequests) party.request({ do: "ready", ready: true });
-    if (!playback?.over || room.table.lastResult?.bout !== playback.plan.id) return;
-    const { hash, winner, frame: frames } = playback.bout.timeline.end;
-    app.match.ended = { hash, winner, frames, replay: { hash } };
+    if (!playback?.over || room!.table!.lastResult?.bout !== playback.plan.id) return;
+    const { hash, winner, frame: frames } = playback.bout!.timeline.end!;
+    app.match!.ended = { hash, winner, frames, replay: { hash } };
     app.sheet = true;
   }, 1000 / 60);
 };
 
-const KEEP_DRIVING = (speed) => {
+const KEEP_DRIVING = (speed: number): void => {
   const app = window.orvelka;
   const { devices, signals } = app.shell;
-  const pilots = new Map();
+  const pilots = new Map<string, ReturnType<typeof app.pilot>>();
   const readHand = devices.read.bind(devices);
   const MOVES_ONLY = 15 | ((4 | 8) << 4);
   window.pilot = false;
@@ -129,9 +183,9 @@ const KEEP_DRIVING = (speed) => {
     const m = app.match;
     const seat = m?.cfg.humans.find((h) => h.devices.join() === own.join());
     if (!window.pilot || !seat || devices.away) return readHand(own);
-    const key = `${m.cfg.setup.seed} ${seat.slot}`;
+    const key = `${m!.cfg.setup.seed} ${seat.slot}`;
     if (!pilots.has(key)) pilots.set(key, app.pilot(seat.slot, 3, 5));
-    const word = pilots.get(key).think(m.world);
+    const word = pilots.get(key)!.think(m!.world);
     return window.pilot === "moves only" ? word & MOVES_ONLY : word;
   };
   const tell = signals.tell.bind(signals);
@@ -145,151 +199,175 @@ const KEEP_DRIVING = (speed) => {
   window.resume();
 };
 
-function addOnlineMethods(opened, name, t) {
-  opened.push(t);
-  t.name = name;
-  t.until = (f, arg) => t.page.waitForFunction(f, arg, { timeout: WAIT_MS, polling: 50 });
-  t.untilScreen = (screen) => t.until((s) => window.orvelka.shell.menu.page === s && window.orvelka.sheet, screen);
-  t.untilStage = (stage) => t.until((s) => window.orvelka.shell.party?.stage === s, stage);
-  t.untilMembers = (n) => t.until((k) => window.orvelka.shell.party.room.table.members.length === k, n);
-  t.untilFrame = (n) => t.until((k) => (window.orvelka.match?.world.frame ?? 0) >= k || window.orvelka.match?.ended, n);
-  t.untilFighting = () => t.until(() => window.orvelka.match && !window.orvelka.match.ended && window.orvelka.shell.party?.room.bout && !window.orvelka.sheet);
-  t.untilWarned = (text) => t.until((s) => document.querySelector(".warn")?.textContent.includes(s), text);
-  t.untilNews = (text, times = 1) => t.until(([s, n]) => window.news.filter((x) => x === s).length >= n, [text, times]);
-  t.untilReturned = (who) => t.until((n) => {
-    const times = (what) => window.news.filter((x) => x === `${n} ${what}`).length;
-    return times("の接続が切れた") === times("が戻った");
-  }, who);
-  t.news = () => t.page.evaluate(() => window.news);
-  t.connections = () => t.page.evaluate(() => window.connections);
-  t.letPilotPlay = (how = "fully") => t.page.evaluate((v) => (window.pilot = v), how);
-  t.request = (request) => t.page.evaluate((r) => window.orvelka.shell.party.request(r), request);
-  t.state = () => t.page.evaluate(() => {
+type Reaching = Opened & { readonly until: ReturnType<typeof waitOn> };
+type Online = ReturnType<typeof addOnlineMethods<Reaching>>;
+type Player = Awaited<ReturnType<typeof openPage>>;
+
+function addOnlineMethods<T extends Reaching>(opened: Opened[], name: string, tab: T) {
+  const { page, until } = tab;
+  const connections = () => page.evaluate(() => window.connections);
+  const state = () => page.evaluate(() => {
     const { shell, match: m } = window.orvelka;
-    const { room, playback, connection } = shell.party ?? {};
-    const { table, bout } = room ?? {};
-    const textOf = (selector) => document.querySelector(selector)?.innerText.replace(/\s+/g, " ");
+    const { party } = shell;
+    const { room, playback, connection } = party ?? { room: null, playback: null, connection: null };
+    const { table, bout } = room ?? { table: null, bout: null };
+    const textOf = (selector: string) => document.querySelector<HTMLElement>(selector)?.innerText.replace(/\s+/g, " ");
     return {
-      fatal: document.querySelector(".fatal")?.innerText, screen: shell.menu?.page, stage: shell.party?.stage, trouble: shell.party?.trouble, relays: connection?.relays, unconnected: connection?.unconnected,
-      rows: shell.menu?.spec?.rows.map((r) => `${r.id}|${r.label}|${r.value?.() ?? ""}|${r.off ?? ""}`), seats: textOf(".crew"), hiddenMachines: document.querySelectorAll(".crew .veiled").length, lead: document.querySelector(".lead")?.textContent, warn: document.querySelector(".warn")?.textContent, signals: textOf(".signals"), news: window.news,
-      match: m && { frame: m.world.frame, over: m.world.over, hint: m.huds?.[0].hint, ended: m.ended && { winner: m.ended.winner, hash: m.ended.hash, frames: m.ended.frames } },
+      fatal: textOf(".fatal"), screen: shell.menu.page, stage: party?.stage, trouble: party?.trouble, relays: connection?.relays, unconnected: connection?.unconnected,
+      rows: shell.menu.spec?.rows.map((r) => `${r.id}|${r.label}|${r.value?.() ?? ""}|${r.off ?? ""}`), seats: textOf(".crew"), hiddenMachines: document.querySelectorAll(".crew .veiled").length, lead: document.querySelector(".lead")?.textContent, warn: document.querySelector(".warn")?.textContent, signals: textOf(".signals"), news: window.news,
+      match: m && { frame: m.world.frame, over: m.world.over, hint: m.huds?.[0]?.hint, ended: m.ended && { winner: m.ended.winner, hash: m.ended.hash, frames: m.ended.frames } },
       bout: bout && { id: bout.plan.id, me: bout.me, present: Math.round(bout.frameAt(performance.now())), decidedUntil: bout.decidedUntil, head: bout.timeline.headFrame, inputDelay: bout.inputDelay },
-      room: table && { no: room.no, host: room.host, isHost: room.isHost, reigns: room.reignCount, revision: table.revision, bout: table.bout?.id, started: table.startsAt !== null, lastResult: table.lastResult?.bout, results: table.results.length, playing: playback?.plan.id, members: table.members.map((x) => `${x.no}${x.name} ${room.link(x.no) ? "直" : ""}${room.isHeard(x.no) ? "" : "切"}`) },
+      room: room && table && { no: room.no, host: room.host, isHost: room.isHost, reigns: room.reignCount, revision: table.revision, bout: table.bout?.id, started: table.startsAt !== null, lastResult: table.lastResult?.bout, results: table.results.length, playing: playback?.plan.id, members: table.members.map((x) => `${x.no}${x.name} ${room.link(x.no) ? "直" : ""}${room.isHeard(x.no) ? "" : "切"}`) },
     };
   });
-  t.fail = async () => {
-    for (const x of opened) console.log(x.name, JSON.stringify(await x.state()), "回線", JSON.stringify(await x.connections()));
-  };
-  t.measureRepredictions = () => t.page.evaluate((from) => {
-    const { room } = window.orvelka.shell.party;
-    const advanceBout = room.advanceBout.bind(room);
-    window.advances = [];
-    room.advanceBout = (to, read) => {
-      const { headFrame } = room.bout.timeline;
-      const advance = advanceBout(to, read);
-      if (to > from) window.advances.push({ redone: advance.redoneFrom < 0 ? 0 : headFrame - advance.redoneFrom, undecided: room.bout.frameAt(performance.now()) - room.bout.decidedUntil, at: performance.now() });
-      return advance;
-    };
-  }, OPENING_FRAMES);
-  t.repredictions = () => t.page.evaluate(() => {
-    const { advances } = window;
-    const { room } = window.orvelka.shell.party;
-    const quantiles = (list, ...shares) => shares.map((k) => +([...list].sort((a, b) => a - b)[Math.floor((list.length - 1) * k)] ?? 0).toFixed(1));
-    const redone = advances.map((a) => a.redone).filter((n) => n);
-    const seconds = (advances.at(-1).at - advances[0].at) / 1000;
-    const links = room.table.members.filter((m) => m.no !== room.no).map((m) => room.link(m.no)).filter(Boolean);
-    return { inputDelay: room.bout.inputDelay, roundTrips: links.map((l) => `${Math.round(l.oneWay * 2)}±${Math.round(l.jitter)}`), redonePerSecond: +(redone.length / seconds).toFixed(2), redoneFrames: quantiles(redone, 0.5, 0.95, 1), undecidedFrames: quantiles(advances.map((a) => a.undecided), 0.5, 0.99, 1) };
+  const t = Object.assign(tab, {
+    name,
+    connections,
+    state,
+    untilScreen: (screen: string) => until((s) => window.orvelka.shell.menu.page === s && window.orvelka.sheet, screen),
+    untilStage: (stage: string) => until((s) => window.orvelka.shell.party?.stage === s, stage),
+    untilMembers: (n: number) => until((k) => window.orvelka.shell.party!.room!.table!.members.length === k, n),
+    untilFrame: (n: number) => until((k) => (window.orvelka.match?.world.frame ?? 0) >= k || window.orvelka.match?.ended, n),
+    untilFighting: () => until(() => window.orvelka.match && !window.orvelka.match.ended && window.orvelka.shell.party?.room!.bout && !window.orvelka.sheet),
+    untilWarned: (text: string) => until((s) => document.querySelector(".warn")?.textContent.includes(s), text),
+    untilNews: (text: string, times = 1) => until(([s, n]) => window.news.filter((x) => x === s).length >= n, [text, times] as const),
+    untilReturned: (who: string) => until((n) => {
+      const times = (what: string) => window.news.filter((x) => x === `${n} ${what}`).length;
+      return times("の接続が切れた") === times("が戻った");
+    }, who),
+    news: () => page.evaluate(() => window.news),
+    letPilotPlay: (how: Pilot = "fully") => page.evaluate((v) => (window.pilot = v), how),
+    request: (request: Request) => page.evaluate((r) => window.orvelka.shell.party!.request(r), request),
+    fail: async () => {
+      for (const x of opened as Online[]) console.log(x.name, JSON.stringify(await x.state()), "回線", JSON.stringify(await x.connections()));
+    },
+    measureRepredictions: () => page.evaluate((from) => {
+      const { room } = window.orvelka.shell.party!;
+      const advanceBout = room!.advanceBout.bind(room);
+      window.advances = [];
+      room!.advanceBout = (to, read) => {
+        const { headFrame } = room!.bout!.timeline;
+        const advance = advanceBout(to, read);
+        if (to > from) window.advances.push({ redone: advance.redoneFrom < 0 ? 0 : headFrame - advance.redoneFrom, undecided: room!.bout!.frameAt(performance.now()) - room!.bout!.decidedUntil, at: performance.now() });
+        return advance;
+      };
+    }, OPENING_FRAMES),
+    repredictions: () => page.evaluate(() => {
+      const { advances } = window;
+      const { room } = window.orvelka.shell.party!;
+      const quantiles = (list: readonly number[], ...shares: number[]) => shares.map((k) => +([...list].sort((a, b) => a - b)[Math.floor((list.length - 1) * k)] ?? 0).toFixed(1));
+      const redone = advances.map((a) => a.redone).filter((n) => n);
+      const seconds = (advances.at(-1)!.at - advances[0]!.at) / 1000;
+      const links = room!.table!.members.filter((m) => m.no !== room!.no).flatMap((m) => room!.link(m.no) ?? []);
+      return { inputDelay: room!.bout!.inputDelay, roundTrips: links.map((l) => `${Math.round(l.oneWay * 2)}±${Math.round(l.jitter)}`), redonePerSecond: +(redone.length / seconds).toFixed(2), redoneFrames: quantiles(redone, 0.5, 0.95, 1), undecidedFrames: quantiles(advances.map((a) => a.undecided), 0.5, 0.99, 1) };
+    }),
+    measureRewind: () => page.evaluate(() => {
+      const { room } = window.orvelka.shell.party!;
+      const tick = room!.tick.bind(room);
+      let decidedAtMost = 0;
+      window.rewound = 0;
+      room!.tick = () => {
+        tick();
+        const { decidedUntil } = room!.bout!;
+        window.rewound = Math.max(window.rewound, decidedAtMost - decidedUntil);
+        decidedAtMost = Math.max(decidedAtMost, decidedUntil);
+      };
+    }),
+    routes: () => page.evaluate(async () => {
+      const mesh = window.orvelka.shell.party!.connection as Mesh;
+      return Promise.all(Object.values(mesh.room.getPeers()).map(async ({ connection }) => {
+        const byId = new Map<string, Stat>(await connection!.getStats());
+        const all = [...byId.values()];
+        const selected = all.find((s) => s.type === "transport")?.selectedCandidatePairId;
+        const pair = byId.get(selected ?? "") ?? all.find((s) => s.type === "candidate-pair" && s.state === "succeeded" && s.nominated);
+        const end = (id: string) => {
+          const { candidateType, protocol } = byId.get(id)!;
+          return `${candidateType}/${protocol}`;
+        };
+        return `${end(pair!.localCandidateId!)} - ${end(pair!.remoteCandidateId!)} ${Math.round(pair!.currentRoundTripTime! * 1000)}ms`;
+      }));
+    }),
+    result: async () => {
+      await until(() => window.orvelka.match?.ended && window.orvelka.sheet);
+      return page.evaluate(() => {
+        const { winner, hash, frames, replay } = window.orvelka.match!.ended!;
+        const { lastResult, members } = window.orvelka.shell.party!.room!.table!;
+        return { winner, hash, frames, disputed: lastResult?.disputed, saved: replay.hash, scores: members.map((m) => `${m.name} ${m.wins}-${m.losses}`).sort() };
+      });
+    },
   });
-  t.measureRewind = () => t.page.evaluate(() => {
-    const { room } = window.orvelka.shell.party;
-    const tick = room.tick.bind(room);
-    let decidedAtMost = 0;
-    window.rewound = 0;
-    room.tick = () => {
-      tick();
-      const { decidedUntil } = room.bout;
-      window.rewound = Math.max(window.rewound, decidedAtMost - decidedUntil);
-      decidedAtMost = Math.max(decidedAtMost, decidedUntil);
-    };
-  });
-  t.routes = () => t.page.evaluate(async () => {
-    const { connection: mesh } = window.orvelka.shell.party;
-    return Promise.all(Object.values(mesh.room.getPeers()).map(async ({ connection }) => {
-      const byId = new Map(await connection.getStats());
-      const all = [...byId.values()];
-      const selected = all.find((s) => s.type === "transport")?.selectedCandidatePairId;
-      const pair = byId.get(selected) ?? all.find((s) => s.type === "candidate-pair" && s.state === "succeeded" && s.nominated);
-      const end = ({ candidateType, protocol }) => `${candidateType}/${protocol}`;
-      return `${end(byId.get(pair.localCandidateId))} - ${end(byId.get(pair.remoteCandidateId))} ${Math.round(pair.currentRoundTripTime * 1000)}ms`;
-    }));
-  });
-  t.result = async () => {
-    await t.until(() => window.orvelka.match?.ended && window.orvelka.sheet);
-    return t.page.evaluate(() => {
-      const { winner, hash, frames, replay } = window.orvelka.match.ended;
-      const { lastResult, members } = window.orvelka.shell.party.room.table;
-      return { winner, hash, frames, disputed: lastResult?.disputed, saved: replay.hash, scores: members.map((m) => `${m.name} ${m.wins}-${m.losses}`).sort() };
-    });
-  };
+  opened.push(t);
   return t;
 }
 
-async function openWithoutRendering(opened, name) {
+async function openWithoutRendering(opened: Opened[], name: string) {
   const ctx = await (await browserOnPc(1)).newContext();
-  const t = addOnlineMethods(opened, name, { ctx, page: await ctx.newPage(), errors: [] });
-  t.page.on("pageerror", (e) => t.errors.push(String(e.stack || e).slice(0, 400)));
-  await t.page.addInitScript(`(${recordConnections})(false)`);
-  await t.page.route("**/blank", (r) => r.fulfill({ contentType: "text/html", body: `<script type="module" src="/@vite/env"></script>` }));
-  await t.page.goto(`${server.url}blank`);
-  await t.page.evaluate(PLAY_WITHOUT_RENDERING, [codeFrom(MEETING), name, MEETING_PLAYERS.indexOf(name) === 0, MEETING_PLAYERS.length]);
+  const page = await ctx.newPage();
+  const errors: string[] = [];
+  const t = addOnlineMethods(opened, name, { ctx, page, errors, until: waitOn(page, WAIT_MS) });
+  page.on("pageerror", (e) => errors.push(String(e.stack || e).slice(0, 400)));
+  await page.addInitScript(`(${recordConnections})(false)`);
+  await page.route("**/blank", (r) => r.fulfill({ contentType: "text/html", body: `<script type="module" src="/@vite/env"></script>` }));
+  await page.goto(`${server.url}blank`);
+  await page.evaluate(PLAY_WITHOUT_RENDERING, { code: codeFrom(MEETING!), name, founder: MEETING_PLAYERS.indexOf(name) === 0, players: MEETING_PLAYERS.length });
   return t;
 }
 
-async function openPage(room, name, { hash = "", save = {}, page: options = {} } = {}) {
+interface Settings {
+  hash?: string;
+  save?: Record<string, unknown>;
+  page?: Opening;
+}
+
+async function openPage(room: Meeting, name: string, { hash = "", save = {}, page: options = {} }: Settings = {}) {
   const { opened, relays, route, speed } = room;
   room.pcs = (room.pcs ?? 0) + 1;
   const init = [speedUpClock(speed), misSetClock(CLOCK_ERROR_MS[name] ?? 0), `localStorage.getItem("${SAVE_KEY}") ?? localStorage.setItem("${SAVE_KEY}", ${JSON.stringify(JSON.stringify({ online: { name }, ...save }))})`, `(${recordConnections})(${!MEETING})`];
-  const t = addOnlineMethods(opened, name, await open(await browserOnPc(room.pcs), { url: room.url ?? server.url, query: `?manual&short&seed=11${hash}`, init, relays, route, ...options }));
+  const t = addOnlineMethods(opened, name, await open(await browserOnPc(room.pcs), { url: room.url ?? server.url, query: `?manual&short&seed=11${hash}`, init, relays, route, patience: WAIT_MS, ...options }));
   if (MEETING) t.page.on("pageerror", (e) => console.log(name, new Date().toISOString(), String(e)));
   await t.page.evaluate(KEEP_DRIVING, speed);
-  t.freeze = () => t.page.evaluate(() => window.freeze());
-  t.resume = () => t.page.evaluate(() => window.resume());
-  t.untilPageReloaded = async () => {
+  const freeze = () => t.page.evaluate(() => window.freeze());
+  const resume = () => t.page.evaluate(() => window.resume());
+  const untilPageReloaded = async () => {
     await t.until(() => window.orvelka && !window.driving);
     await t.page.evaluate(KEEP_DRIVING, speed);
   };
-  t.reload = async () => {
-    await t.page.reload({ waitUntil: "commit" });
-    await t.untilPageReloaded();
-  };
-  const setHidden = (hidden) => t.page.evaluate((v) => {
+  const setHidden = (hidden: boolean) => t.page.evaluate((v) => {
     Object.defineProperty(document, "hidden", { configurable: true, get: () => v });
     document.dispatchEvent(new Event("visibilitychange"));
   }, hidden);
-  t.hide = async () => {
-    await setHidden(true);
-    await t.freeze();
-  };
-  t.show = async () => {
-    await t.resume();
-    await setHidden(false);
-  };
-  return t;
+  return Object.assign(t, {
+    freeze,
+    resume,
+    untilPageReloaded,
+    reload: async () => {
+      await t.page.reload({ waitUntil: "commit" });
+      await untilPageReloaded();
+    },
+    hide: async () => {
+      await setHidden(true);
+      await freeze();
+    },
+    show: async () => {
+      await resume();
+      await setHidden(false);
+    },
+  });
 }
 
 const DRIVE_BY_HAND_ONCE_MOVED = `location.pathname.startsWith("/assets/") && history.replaceState(history.state, "", location.href.replace("?", "?manual&"))`;
 
-async function reloadWithMachinesHeldBackUntilMoved(t) {
+async function reloadWithMachinesHeldBackUntilMoved(t: Player): Promise<void> {
   let hasMoved = false;
   t.page.on("framenavigated", (f) => (hasMoved ||= f.url().includes("/assets/")));
-  await t.page.route("**/*.bin", (r) => hasMoved && r.continue());
+  await t.page.route("**/*.bin", (r) => (hasMoved ? r.continue() : undefined));
   await t.page.addInitScript(DRIVE_BY_HAND_ONCE_MOVED);
   const runningByItself = t.page.url().replace("manual&", "");
   await t.page.goto(runningByItself, { waitUntil: "commit" });
   await t.untilPageReloaded();
 }
 
-async function pressCreateRoom(t) {
+async function pressCreateRoom(t: Player): Promise<void> {
   await t.press("Enter");
   await t.untilScreen("home");
   await t.choose("ツウシンタイセン");
@@ -297,75 +375,77 @@ async function pressCreateRoom(t) {
   await t.choose("部屋をつくる");
 }
 
-async function createRoom(room, name, options) {
+async function createRoom(room: Meeting, name: string, options?: Settings) {
   const t = await openPage(room, name, options);
   await pressCreateRoom(t);
   await t.untilStage("in");
-  t.hash = await t.page.evaluate(() => location.hash);
-  return t;
+  return Object.assign(t, { hash: await t.page.evaluate(() => location.hash) });
 }
 
-async function pressEnterRoom(t) {
+async function pressEnterRoom(t: Player): Promise<void> {
   await t.press("Enter");
   await t.untilScreen("online");
   await t.press("Enter");
 }
 
-async function enterRoom(t) {
+async function enterRoom(t: Player): Promise<Player> {
   await pressEnterRoom(t);
   await t.untilStage("in");
   return t;
 }
 
-const join = async (room, name, hash, options) => enterRoom(await openPage(room, name, { hash, ...options }));
+const join = async (room: Meeting, name: string, hash: string, options?: Settings): Promise<Player> => enterRoom(await openPage(room, name, { hash, ...options }));
 
-async function gather(opened, guests, options, speed) {
+type Each<Guests extends readonly string[]> = { -readonly [K in keyof Guests]: Player };
+
+async function gather<const Guests extends readonly string[]>(opened: Opened[], guests: Guests, options?: Settings, speed?: number) {
   const room = await newRoom(opened, speed);
   const a = await createRoom(room, "ミナミ", options);
   const others = await Promise.all(guests.map((name) => join(room, name, a.hash, options)));
   await a.untilMembers(guests.length + 1);
-  return { room, players: [a, ...others] };
+  const players: [typeof a, ...Each<Guests>] = [a, ...(others as unknown as Each<Guests>)];
+  return { room, players };
 }
 
-function eachMeetingPlayer(opened, enter) {
-  const room = { opened, relays: null, speed: 1 };
+function eachMeetingPlayer<T>(opened: Opened[], enter: (room: Meeting, name: string) => Promise<T>): Promise<T[]> {
+  const room: Meeting = { opened, relays: null, speed: 1 };
   return Promise.all((PLAYER ? [PLAYER] : MEETING_PLAYERS).map((name) => enter(room, name)));
 }
 
-const codeFrom = (text) => {
+const codeFrom = (text: string): string => {
   const digest = createHash("sha256").update(text).digest();
-  return Array.from({ length: 6 }, (_, i) => "ABCDEFGHJKMNPQRSTUVWXYZ23456789"[digest[i] % 31]).join("");
+  return Array.from({ length: 6 }, (_, i) => "ABCDEFGHJKMNPQRSTUVWXYZ23456789"[digest[i]! % 31]).join("");
 };
 
-const enterByCode = (t, code, founder) => t.page.evaluate(([c, first]) => window.orvelka.shell.enterRoom(c, first), [code, founder]);
+const enterByCode = (t: Player, code: string, founder: boolean): Promise<void> => t.page.evaluate(([c, first]) => window.orvelka.shell.enterRoom(c, first), [code, founder] as const);
 
-const useWeakestCpu = (t, duel = false) => t.request({ do: "rule", rule: { duel, cpuLevel: 0 } });
+const useWeakestCpu = (t: Online, duel = false): Promise<void> => t.request({ do: "rule", rule: { duel, cpuLevel: 0 } });
 
-async function startBout(players) {
+async function startBout(players: readonly Player[]): Promise<void> {
   for (const t of players) {
     await t.drive(RESULT_IGNORES_KEYS_FOR_FRAMES);
-    await t.pick((await t.page.evaluate(() => window.orvelka.sheet.spec.rows.find((r) => r.id === "go" || r.id === "again").label)));
+    await t.pick((await t.page.evaluate(() => window.orvelka.sheet!.spec!.rows.find((r) => r.id === "go" || r.id === "again")!.label)));
     await t.press("Enter");
   }
   await Promise.all(players.map((t) => t.untilFighting()));
 }
 
-async function startLongBout(players) {
+async function startLongBout(players: readonly [Player, ...Player[]]): Promise<void> {
   await useWeakestCpu(players[0]);
   await startBout(players);
   for (const t of players) await t.letPilotPlay("moves only");
   await players[0].untilFrame(300);
 }
 
-async function mustSeeSameResult(players) {
+async function mustSeeSameResult(players: readonly Online[]): Promise<string> {
   const all = await Promise.all(players.map((t) => t.result()));
-  const [first] = all;
-  for (const [i, r] of all.entries()) must(JSON.stringify(r) === JSON.stringify(first), `結果が違う ${players[0].name} ${JSON.stringify(first)} / ${players[i].name} ${JSON.stringify(r)}`);
+  const first = all[0]!;
+  for (const [i, r] of all.entries()) must(JSON.stringify(r) === JSON.stringify(first), `結果が違う ${players[0]!.name} ${JSON.stringify(first)} / ${players[i]!.name} ${JSON.stringify(r)}`);
   must(first.disputed === false, `結果の申告が食い違った ${JSON.stringify(first)}`);
   return `${first.winner + 1}組 ${first.frames}F ${first.scores.join(" ")}`;
 }
 
-async function measureBout(players) {
+async function measureBout(players: readonly Online[]): Promise<string> {
   for (const t of players) {
     await t.measureRepredictions();
     await t.letPilotPlay();
@@ -373,20 +453,20 @@ async function measureBout(players) {
   return mustSeeSameResult(players);
 }
 
-async function mustBeInSameState(players) {
-  const presents = await Promise.all(players.map((t) => t.page.evaluate(() => window.orvelka.shell.party.room.bout.frameAt(performance.now()))));
+async function mustBeInSameState(players: readonly Online[]): Promise<string> {
+  const presents = await Promise.all(players.map((t) => t.page.evaluate(() => window.orvelka.shell.party!.room!.bout!.frameAt(performance.now()))));
   const frame = Math.ceil(Math.max(...presents) / 60 + 10) * 60;
-  await Promise.all(players.map((t) => t.until((f) => window.orvelka.match.ended || window.orvelka.shell.party.room.bout.timeline.hashes.has(f), frame)));
-  if (await players[0].page.evaluate(() => !!window.orvelka.match.ended)) return mustSeeSameResult(players);
+  await Promise.all(players.map((t) => t.until((f) => window.orvelka.match!.ended || window.orvelka.shell.party!.room!.bout!.timeline.hashes.has(f), frame)));
+  if (await players[0]!.page.evaluate(() => !!window.orvelka.match!.ended)) return mustSeeSameResult(players);
   const all = await Promise.all(players.map((t) => t.page.evaluate((f) => {
-    const { timeline, repairs } = window.orvelka.shell.party.room.bout;
+    const { timeline, repairs } = window.orvelka.shell.party!.room!.bout!;
     return { repairs, hash: timeline.hashes.get(f) };
   }, frame)));
-  must(all.every(({ repairs, hash }) => !repairs && hash === all[0].hash), `${frame}Fの状態が違う ${JSON.stringify(all)}`);
+  must(all.every(({ repairs, hash }) => !repairs && hash === all[0]!.hash), `${frame}Fの状態が違う ${JSON.stringify(all)}`);
   return `${frame}Fの状態が${players.length}人で一致`;
 }
 
-const scenes = {
+const scenes: Scenes<Opened> = {
   async room(opened) {
     const room = await newRoom(opened);
     const options = { page: { context: { permissions: ["clipboard-read", "clipboard-write", "screen-wake-lock"] } } };
@@ -396,11 +476,11 @@ const scenes = {
     must(link.endsWith(a.hash), `リンクが違う ${link}`);
     const b = await join(room, "カワセミ", a.hash, options);
     await a.untilMembers(2);
-    const screenStaysOn = (t) => t.page.evaluate(() => window.orvelka.shell.wakeLock.lock?.released === false);
+    const screenStaysOn = (t: Online) => t.page.evaluate(() => window.orvelka.shell.wakeLock.lock?.released === false);
     for (const t of [a, b]) {
       must(await screenStaysOn(t), "部屋にいるのに、画面が消える");
       const { seats } = await t.state();
-      must(seats.includes("ミナミ") && seats.includes("カワセミ"), `名前が無い ${seats}`);
+      must(seats!.includes("ミナミ") && seats!.includes("カワセミ"), `名前が無い ${seats}`);
       const connections = await t.connections();
       must(connections.every((c) => c.theirCandidates.length), `相手の経路が届いていない ${JSON.stringify(connections)}`);
       must(await t.page.title() === "2人 ORVELKA", `タブの名前が違う ${await t.page.title()}`);
@@ -409,7 +489,7 @@ const scenes = {
     await b.press("ArrowRight");
     must((await a.state()).hiddenMachines === 1, "相手の機体が見える");
     await b.choose("試合の決まり");
-    must((await b.row()).off.includes("ミナミ"), "決まりを誰でも変えられる");
+    must((await b.row())!.off.includes("ミナミ"), "決まりを誰でも変えられる");
     await b.press("Escape");
     await b.untilScreen("room");
     await startBout([a, b]);
@@ -432,9 +512,9 @@ const scenes = {
     await a.untilNews("カワセミ が部屋を出た");
     const alone = await mustSeeSameResult([a]);
     for (const t of [a, b]) {
-      const logs = await t.page.evaluate(() => window.orvelka.shell.logbook.pages());
+      const logs = await t.page.evaluate(() => window.orvelka.shell.logbook.pages() as Promise<LogEntry[]>);
       must(logs.length === 3 && logs.every((e) => e.mode === "online" && e.own.length === 1 && !JSON.stringify(e).includes("カワセミ")), `対戦ログが足りないか、名前が入っている ${JSON.stringify(logs.map((e) => ({ ...e, words: "" })))}`);
-      const names = await t.page.evaluate(() => window.orvelka.save.replays.map((r) => Object.values(r.names).sort().join()));
+      const names = await t.page.evaluate(() => window.orvelka.save.replays.map((r) => Object.values(r.names ?? {}).sort().join()));
       must(names.length === (t === a ? 2 : 1) && names.every((n) => n === "CPU,CPU,カワセミ,ミナミ"), `リプレイの名前が違う ${names}`);
       must(!logs.some(differs), `対戦ログを再計算すると違う結果になる ${logs.map(differs)}`);
     }
@@ -445,12 +525,12 @@ const scenes = {
     await b.hide();
     await a.drive(RESULT_IGNORES_KEYS_FOR_FRAMES);
     await a.choose("ジュンビ");
-    await a.until(() => document.querySelector(".sheet h1").textContent.includes("あと"));
+    await a.until(() => document.querySelector(".sheet h1")!.textContent.includes("あと"));
     await a.untilFighting();
     await a.letPilotPlay();
     const result = await mustSeeSameResult([a, b]);
-    await b.until(() => document.querySelector(".lead").textContent.includes("席を空けた"));
-    await a.until(() => window.orvelka.shell.party.room.table.seats.filter((seat) => seat.no !== null).length === 1);
+    await b.until(() => document.querySelector(".lead")!.textContent.includes("席を空けた"));
+    await a.until(() => window.orvelka.shell.party!.room!.table!.seats.filter((seat) => seat.no !== null).length === 1);
     const from = Date.now();
     await startBout([a]);
     return `${result}、次の試合は${Math.round((Date.now() - from) / 1000)}秒で始まる`;
@@ -462,7 +542,7 @@ const scenes = {
     await a.untilNews("カワセミ の接続が切れた");
     await b.resume();
     await a.untilNews("カワセミ が戻った");
-    const { room: { no } } = await closed.state();
+    const { no } = (await closed.state()).room!;
     await closed.page.close();
     opened.splice(opened.indexOf(closed), 1);
     await a.untilNews("ツバメ の接続が切れた");
@@ -473,10 +553,10 @@ const scenes = {
     await c.untilScreen("online");
     await c.choose(`${a.hash.slice(-6)} ニ モドル`);
     await c.untilFighting();
-    must((await c.state()).room.no === no, "タブを閉じて戻ると、別の席に着く");
+    must((await c.state()).room!.no === no, "タブを閉じて戻ると、別の席に着く");
     await c.letPilotPlay("moves only");
     await a.untilNews("ツバメ が戻った");
-    await c.until(() => window.orvelka.match.huds[0].hint === "");
+    await c.until(() => window.orvelka.match!.huds[0]!.hint === "");
     for (const t of [a, b, c]) await t.letPilotPlay();
     return mustBeInSameState([a, b, c]);
   },
@@ -522,10 +602,10 @@ const scenes = {
     const a = await createRoom(room, "ミナミ", { save: { online: { name: "ミナミ", hands: 2 }, last: { me: -1, mate: -1, devA: 1, devB: 2 } } });
     const b = await join(room, "カワセミ", a.hash);
     await a.untilMembers(2);
-    const machinesOfPair = (t) => t.page.evaluate(() => window.orvelka.match.cfg.setup.slots.slice(0, 2).map((s) => s.machine));
+    const machinesOfPair = (t: Online) => t.page.evaluate(() => window.orvelka.match!.cfg.setup.slots.slice(0, 2).map((s) => s!.machine));
     await a.drive(80);
     await startBout([a, b]);
-    must((await a.page.evaluate(() => window.orvelka.match.huds.length)) === 2, "画面が分かれない");
+    must((await a.page.evaluate(() => window.orvelka.match!.huds.length)) === 2, "画面が分かれない");
     const first = await machinesOfPair(a);
     for (const t of [a, b]) await t.letPilotPlay();
     const result = await mustSeeSameResult([a, b]);
@@ -540,8 +620,8 @@ const scenes = {
     await b.hide();
     await a.untilFrame(1200);
     await b.until(() => {
-      const { bout } = window.orvelka.shell.party.room;
-      return bout.frameAt(performance.now()) - bout.timeline.headFrame < 30;
+      const { bout } = window.orvelka.shell.party!.room!;
+      return bout!.frameAt(performance.now()) - bout!.timeline.headFrame < 30;
     });
     await a.untilReturned("カワセミ");
     await b.show();
@@ -552,11 +632,11 @@ const scenes = {
     await a.press("Escape");
     await a.untilScreen("pause");
     await a.page.keyboard.down("KeyW");
-    const from = (await a.state()).bout.present + 10;
+    const from = (await a.state()).bout!.present + 10;
     await a.untilFrame(from + 80);
     const words = await a.page.evaluate((frame) => {
-      const { bout } = window.orvelka.shell.party.room;
-      return Array.from({ length: 60 }, (_, i) => bout.pressed[bout.ownSlots[0]].at(frame + i));
+      const { bout } = window.orvelka.shell.party!.room!;
+      return Array.from({ length: 60 }, (_, i) => bout!.pressed[bout!.ownSlots[0]!]!.at(frame + i));
     }, from);
     const byHand = words.filter((w) => w >= 0 && w < CPU_PLAYS);
     must(words.some((w) => w >= 0) && byHand.every((w) => w === NEUTRAL), `メニューの操作が試合に入った ${words}`);
@@ -564,7 +644,7 @@ const scenes = {
     for (const t of [a, b]) await t.letPilotPlay();
     const result = await mustSeeSameResult([a, b]);
     const { rows } = await a.state();
-    must(rows[0].startsWith("again|") && rows.at(-1).startsWith("quit|"), `結果の行 ${rows}`);
+    must(rows![0]!.startsWith("again|") && rows!.at(-1)!.startsWith("quit|"), `結果の行 ${rows}`);
     return `${result}（片方はメニューを開いたまま）`;
   },
   async storm(opened) {
@@ -587,12 +667,12 @@ const scenes = {
       await t.letPilotPlay();
     }
     await a.untilFrame(600);
-    for (const [pc, name, seconds] of [[2, "カワセミ", 3], [1, "ミナミ", 3], [3, "ツバメ", 12]]) {
+    for (const { pc, name, seconds } of [{ pc: 2, name: "カワセミ", seconds: 3 }, { pc: 1, name: "ミナミ", seconds: 3 }, { pc: 3, name: "ツバメ", seconds: 12 }]) {
       const from = await c.page.evaluate(() => window.news.length);
       cutPc(pc, seconds);
       const stayed = [a, b, c].filter((t) => t.name !== name);
-      await stayed[0].untilNews(`${name} の接続が切れた`);
-      await stayed[0].untilNews(`${name} が戻った`);
+      await stayed[0]!.untilNews(`${name} の接続が切れた`);
+      await stayed[0]!.untilNews(`${name} が戻った`);
       await a.page.waitForTimeout(2000);
       const rewound = await Promise.all(stayed.map((t) => t.page.evaluate(() => window.rewound)));
       console.log(name, seconds, rewound, JSON.stringify((await c.news()).slice(from)));
@@ -610,14 +690,14 @@ const scenes = {
     await startBout([a, b]);
     for (const t of [a, b]) await t.letPilotPlay("moves only");
     await a.untilFrame(300);
-    const returned = [];
+    const returned: string[] = [];
     for (const [k, { seconds, dropsConnection }] of [{ seconds: 15, dropsConnection: false }, { seconds: 25, dropsConnection: true }].entries()) {
       cutPc(2, seconds);
       if (dropsConnection) dropConnectionsOfPc(2);
       const until = Date.now() + seconds * 1000;
       await a.untilNews("カワセミ の接続が切れた", k + 1);
       await a.until((n) => window.news.filter((x) => ["カワセミ が戻った", "カワセミ が部屋に入った"].includes(x)).length > n, k + 1);
-      const isOver = (await a.state()).match.over > 0;
+      const isOver = (await a.state()).match!.over > 0;
       returned.push(`${seconds}秒切れたあと${((Date.now() - until) / 1000).toFixed(1)}秒${isOver ? "（相手の試合は終わっていた）" : ""}`);
       console.log(returned.at(-1), JSON.stringify((await b.connections()).map(({ made, answered, states }) => ({ made, answered, states }))), (await b.news()).join(" "));
       if (isOver) break;
@@ -635,7 +715,7 @@ const scenes = {
     cutPc(1, 3600, [2]);
     await pressEnterRoom(b);
     for (const t of [a, b]) {
-      await t.until(() => window.orvelka.shell.party.trouble === "own");
+      await t.until(() => window.orvelka.shell.party!.trouble === "own");
       await t.untilWarned("3人目を招く");
     }
     const c = await join(room, "ツバメ", a.hash);
@@ -648,47 +728,60 @@ const scenes = {
     return result;
   },
   async crossing(opened) {
-    const players = await eachMeetingPlayer(opened, async (room, name) => {
-      const t = await (WITHOUT_RENDERING ? openWithoutRendering(opened, name) : openPage(room, name));
-      if (!WITHOUT_RENDERING) {
-        await t.press("Enter");
-        await t.untilScreen("home");
-      }
-      const from = Date.now();
-      if (!WITHOUT_RENDERING) await enterByCode(t, codeFrom(MEETING), name === MEETING_PLAYERS[0]);
+    const untilConnected = async (t: Online, from: number) => {
       await t.until(([n, givesUpAfter]) => {
-        const { room: entered, trouble } = window.orvelka.shell.party;
-        window.refusedSince = ["own", "far", "direct"].includes(trouble) ? window.refusedSince || performance.now() : Number.NaN;
-        return (entered?.me && entered.table.members.length === n) || performance.now() - window.refusedSince > givesUpAfter;
-      }, [MEETING_PLAYERS.length, CONNECTS_WITHIN_MS]);
+        const { room: entered, trouble } = window.orvelka.shell.party!;
+        window.refusedSince = ["own", "far", "direct"].includes(trouble ?? "") ? window.refusedSince || performance.now() : Number.NaN;
+        return (entered?.me && entered.table!.members.length === n) || performance.now() - window.refusedSince > givesUpAfter;
+      }, [MEETING_PLAYERS.length, CONNECTS_WITHIN_MS] as const);
       const { trouble } = await t.state();
-      must(!trouble, `回線が直接の通信を通さない組だった（原因は${{ own: "自分の側", far: "相手の側" }[trouble] ?? "わからない"}）`);
-      console.log(name, `${Math.round((Date.now() - from) / 1000)}秒で相手とつながった`, JSON.stringify((await t.state()).relays), ...(await t.routes()));
+      must(!trouble, `回線が直接の通信を通さない組だった（原因は${trouble === "own" ? "自分の側" : trouble === "far" ? "相手の側" : "わからない"}）`);
+      console.log(t.name, `${Math.round((Date.now() - from) / 1000)}秒で相手とつながった`, JSON.stringify((await t.state()).relays), ...(await t.routes()));
       await t.page.waitForTimeout(3000);
+    };
+    const measureMeeting = async (players: readonly Online[]) => {
+      const result = await measureBout(players);
+      for (const t of players) {
+        console.log(t.name, JSON.stringify(await t.repredictions()), (await t.news()).join(" "));
+        const { open: connected, all } = (await t.state()).relays!;
+        const relayErrors = t.errors.filter((e) => e.includes("wss://"));
+        console.log(t.name, `中継 ${connected}/${all}`, ...relayErrors);
+        must(connected * 2 > all, "中継の半分以上につながらない");
+        t.errors.splice(0, t.errors.length, ...t.errors.filter((e) => !relayErrors.includes(e)));
+      }
+      return result;
+    };
+    if (WITHOUT_RENDERING) {
+      const players = await eachMeetingPlayer(opened, async (_, name) => {
+        const t = await openWithoutRendering(opened, name);
+        await untilConnected(t, Date.now());
+        return t;
+      });
+      await players[0]!.untilFighting();
+      return measureMeeting(players);
+    }
+    const players = await eachMeetingPlayer(opened, async (room, name) => {
+      const t = await openPage(room, name);
+      await t.press("Enter");
+      await t.untilScreen("home");
+      const from = Date.now();
+      await enterByCode(t, codeFrom(MEETING!), name === MEETING_PLAYERS[0]);
+      await untilConnected(t, from);
       return t;
     });
-    await (WITHOUT_RENDERING ? players[0].untilFighting() : startBout(players));
-    const result = await measureBout(players);
-    for (const t of players) {
-      console.log(t.name, JSON.stringify(await t.repredictions()), (await t.news()).join(" "));
-      const { relays: { open: connected, all } } = await t.state();
-      const relayErrors = t.errors.filter((e) => e.includes("wss://"));
-      console.log(t.name, `中継 ${connected}/${all}`, ...relayErrors);
-      must(connected * 2 > all, "中継の半分以上につながらない");
-      t.errors.splice(0, t.errors.length, ...t.errors.filter((e) => !relayErrors.includes(e)));
-    }
-    return result;
+    await startBout(players);
+    return measureMeeting(players);
   },
   async meet(opened) {
     const players = await eachMeetingPlayer(opened, async (room, name) => {
       const t = await openPage(room, name);
-      t.relayTraffic = new Map();
+      const relayTraffic = new Map<string, { sent: number; received: number; refusals: Set<string> }>();
       t.page.on("websocket", (ws) => {
-        const traffic = { sent: 0, received: 0, refusals: new Set() };
-        t.relayTraffic.set(new URL(ws.url()).host, traffic);
+        const traffic = { sent: 0, received: 0, refusals: new Set<string>() };
+        relayTraffic.set(new URL(ws.url()).host, traffic);
         ws.on("framesent", ({ payload }) => (traffic.sent += String(payload).startsWith('["EVENT"') ? 1 : 0));
         ws.on("framereceived", ({ payload }) => {
-          const [kind, a, b, reason] = JSON.parse(String(payload));
+          const [kind, a, b, reason] = JSON.parse(String(payload)) as [string, string, string, string];
           if (kind === "EVENT") traffic.received++;
           else if (kind === "OK" && !b) traffic.refusals.add(reason);
           else if (kind === "NOTICE") traffic.refusals.add(a);
@@ -697,16 +790,16 @@ const scenes = {
       });
       await t.press("Enter");
       await t.untilScreen("home");
-      return t;
+      return Object.assign(t, { relayTraffic });
     });
     const from = Number(START_AT) * 1000 || Date.now() + 5000;
-    const sleepUntil = (at) => new Promise((done) => setTimeout(done, Math.max(0, at - Date.now())));
+    const sleepUntil = (at: number) => new Promise<void>((done) => setTimeout(done, Math.max(0, at - Date.now())));
     const outcomes = { つながった: 0, 回線が通さない: 0, わからない: 0 };
     for (let k = 0; k < Number(ROUNDS); k++) {
       const firstEntersAt = from + k * ROUND_MS;
       if (firstEntersAt < Date.now()) continue;
       const lateBy = SECOND_ENTERS_AFTER_S[k % SECOND_ENTERS_AFTER_S.length];
-      const bothAreInAt = firstEntersAt + lateBy * 1000;
+      const bothAreInAt = firstEntersAt + lateBy! * 1000;
       await Promise.all(players.map(async (t) => {
         const isFirst = t.name === MEETING_PLAYERS[0];
         await sleepUntil(isFirst ? firstEntersAt : bothAreInAt);
@@ -718,13 +811,14 @@ const scenes = {
         await enterByCode(t, codeFrom(`${MEETING} ${k}`), isFirst);
         const secondsSinceBoth = () => ((Date.now() - bothAreInAt) / 1000).toFixed(1);
         const withinLimit = { timeout: bothAreInAt + CONNECTS_WITHIN_MS - Date.now(), polling: 50 };
-        const explained = t.page.waitForFunction(() => ["own", "far"].includes(window.orvelka.shell.party?.trouble), null, withinLimit).then(secondsSinceBoth, () => null);
+        const explained = t.page.waitForFunction(() => ["own", "far"].includes(window.orvelka.shell.party?.trouble ?? ""), null, withinLimit).then(secondsSinceBoth, () => null);
         const met = await t.page.waitForFunction((n) => window.orvelka.shell.party?.room?.table?.members.length === n && window.orvelka.shell.party.room.me, MEETING_PLAYERS.length, withinLimit).then(() => true, () => false);
         const took = secondsSinceBoth();
         const { fatal, stage, trouble, relays, unconnected, lead, warn } = await t.state();
+        const isRefused = trouble === "own" || trouble === "far";
         console.log(t.name, `${lateBy}秒ずらす`, met ? `${took}秒でつながった ${await t.routes()}` : `つながらない。原因が出たのは${await explained}秒 ${JSON.stringify({ fatal, stage, trouble, unconnected, lead, warn })}`, `中継 ${relays?.open}/${relays?.all}`, [...t.relayTraffic].map(([host, r]) => `${host} 送${r.sent} 受${r.received}${r.refusals.size ? ` ${[...r.refusals]}` : ""}`).join("、"));
         console.log(t.name, "回線", JSON.stringify(await t.connections()));
-        outcomes[met ? "つながった" : ["own", "far"].includes(trouble) ? "回線が通さない" : "わからない"]++;
+        outcomes[met ? "つながった" : isRefused ? "回線が通さない" : "わからない"]++;
       }));
       await sleepUntil(bothAreInAt + CONNECTS_WITHIN_MS + 1000);
       for (const t of players) await t.page.evaluate(() => window.orvelka.shell.leaveRoom());
@@ -752,7 +846,7 @@ const scenes = {
     await withWrongCode.untilStage("in");
     await withWrongCode.reload();
     await withWrongCode.untilStage("in");
-    must((await withWrongCode.page.evaluate(() => window.orvelka.shell.party.room.options.openAfterMs)) === 0, "1人でいた部屋を開き直すのに、人を探して待つ");
+    must((await withWrongCode.page.evaluate(() => window.orvelka.shell.party!.room!.options.openAfterMs)) === 0, "1人でいた部屋を開き直すのに、人を探して待つ");
     const closedRelays = new LocalRelays();
     closedRelays.close();
     const withoutRelays = await openPage({ ...room, relays: closedRelays }, "モズ", { hash: "#room=ABCDEF" });
@@ -781,7 +875,7 @@ const scenes = {
     await pressCreateRoom(openedBefore);
     await openedBefore.untilPageReloaded();
     await openedBefore.untilStage("in");
-    const versions = await Promise.all([a, b, openedBefore].map((t) => t.page.evaluate(() => [window.orvelka.shell.party.room.options.rev, location.pathname].join(" "))));
+    const versions = await Promise.all([a, b, openedBefore].map((t) => t.page.evaluate(() => [window.orvelka.shell.party!.room!.options.rev, location.pathname].join(" "))));
     must(versions.join() === "1 /,1 /,2 /", `バージョンか番地が違う ${versions}`);
     await close();
     return `公開の前の部屋に、公開の後に開いた人が入り、途中で読み直しても戻って ${agreed}。前から開いていた人が作る部屋は新しいバージョン`;

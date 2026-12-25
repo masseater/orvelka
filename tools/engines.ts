@@ -1,18 +1,22 @@
 import { createHash } from "node:crypto";
-import { launch } from "./browser.mjs";
-import { serve } from "./serve.mjs";
+import type { BurstId } from "../src/tuning.ts";
+import { launch } from "./browser.ts";
+import { serve } from "./serve.ts";
 
 const names = (process.argv[2] ?? "chromium,firefox,webkit").split(",");
 const matches = Number(process.argv[3] ?? 120);
 const server = await serve();
 
-const playMatches = async (count) => {
-  const [{ createWorld }, { hashWorld, stepWorld }, { Cpu }, { MACHINES }] = await Promise.all(["sim/state", "sim/world", "ai/cpu", "tuning"].map((m) => import(`/src/${m}.ts`)));
+const playMatches = async (count: number): Promise<number[][]> => {
+  const load = <T>(file: string): Promise<T> => import(`/src/${file}.ts`);
+  const [{ createWorld }, { hashWorld, stepWorld }, { Cpu }, { MACHINES }] = await Promise.all([
+    load<typeof import("../src/sim/state.ts")>("sim/state"), load<typeof import("../src/sim/world.ts")>("sim/world"), load<typeof import("../src/ai/cpu.ts")>("ai/cpu"), load<typeof import("../src/tuning.ts")>("tuning"),
+  ]);
   const seats = [0, 1, 2, 3];
   return Array.from({ length: count }, (_, seed) => {
-    const world = createWorld({ stage: seed % 3, seed, slots: seats.map((n) => ({ machine: (seed * 5 + n * 7) % MACHINES.length, burst: (seed + n) % 4 })) });
+    const world = createWorld({ stage: seed % 3, seed, slots: seats.map((n) => ({ machine: (seed * 5 + n * 7) % MACHINES.length, burst: ((seed + n) % 4) as BurstId })) });
     const cpus = seats.map((n) => new Cpu(n, (seed + n) % 5, seed));
-    const hashes = [];
+    const hashes: number[] = [];
     while (!world.over) {
       stepWorld(world, cpus.map((cpu) => cpu.think(world)));
       if (world.frame % 60 === 0) hashes.push(hashWorld(world));
@@ -21,7 +25,7 @@ const playMatches = async (count) => {
   });
 };
 
-const hashesByBrowser = [];
+const hashesByBrowser: number[][][] = [];
 for (const name of names) {
   const browser = await launch([], { name });
   const page = await browser.newPage();
@@ -35,10 +39,10 @@ for (const name of names) {
   await browser.close();
 }
 await server.close();
-const [first] = hashesByBrowser;
+const first = hashesByBrowser[0]!;
 const differing = hashesByBrowser.flatMap((ofBrowser, i) => ofBrowser.flatMap((hashes, seed) => {
-  const at = hashes.findIndex((h, k) => h !== first[seed][k]);
-  return at < 0 && hashes.length === first[seed].length ? [] : [`${names[i]} 試合${seed} ${at}秒`];
+  const at = hashes.findIndex((h, k) => h !== first[seed]![k]);
+  return at < 0 && hashes.length === first[seed]!.length ? [] : [`${names[i]} 試合${seed} ${at}秒`];
 }));
 console.log(differing.length ? `NG ${names[0]} と食い違う: ${differing.join("、")}` : "OK 全部の試合が、1秒ごとの状態まで一致");
 process.exit(differing.length ? 1 : 0);

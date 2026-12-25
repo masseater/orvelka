@@ -7,7 +7,7 @@ import sys
 import numpy as np
 
 SR = 48000
-BOUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "bout.mjs")
+BOUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "bout.ts")
 BOUTS = [("0,1,2,3", 0, 7), ("4,5,6,7", 1, 11), ("8,9,10,11", 2, 13), ("1,6,0,9", 1, 17), ("3,8,5,2", 2, 19), ("10,0,7,4", 0, 23), ("12,13,14,6", 1, 29), ("14,2,13,12", 2, 31)]
 SCENES = [
     {"自分が受けた": ("hurt", "maul"), "自分の射撃が当たった": ("hit", "crush", "scorch", "melt", "chip"), "自分の格闘が当たった": ("cut", "bash")},

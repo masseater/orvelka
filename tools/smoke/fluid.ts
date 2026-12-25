@@ -174,12 +174,12 @@ export class Fluid {
       const x = l * (gy * cz[o]! - gz * cy[o]!);
       const y = l * (gz * cx[o]! - gx * cz[o]!);
       const z = l * (gx * cy[o]! - gy * cx[o]!);
-      u[o] += x;
-      u[o + 1] += x;
-      v[o] += y;
-      v[o + n] += y;
-      w[o] += z;
-      w[o + nn] += z;
+      u[o]! += x;
+      u[o + 1]! += x;
+      v[o]! += y;
+      v[o + n]! += y;
+      w[o]! += z;
+      w[o + nn]! += z;
     }
   }
 
@@ -193,7 +193,7 @@ export class Fluid {
         for (let j = 0; j < m; j++) {
           const s = src[base + j]!;
           if (s === 0) continue;
-          for (let k = 0; k < m; k++) dst[base + k] += s * (back ? q[j * m + k]! : q[k * m + j]!);
+          for (let k = 0; k < m; k++) dst[base + k]! += s * (back ? q[j * m + k]! : q[k * m + j]!);
         }
       }
       return;
@@ -206,7 +206,7 @@ export class Fluid {
       for (let j = 0; j < m; j++) {
         const c = back ? q[j * m + k]! : q[k * m + j]!;
         const at = s * outer + j * step;
-        for (let i = 0; i < m; i++) dst[to + i] += c * src[at + i]!;
+        for (let i = 0; i < m; i++) dst[to + i]! += c * src[at + i]!;
       }
     }
   }
@@ -236,9 +236,9 @@ export class Fluid {
     for (let k = 1; k < n; k++) for (let j = 1; j < n; j++) for (let i = 1; i < n; i++) {
       const o = i + n * j + nn * k;
       const c = p[o]!;
-      u[o] -= c - p[o - 1]!;
-      v[o] -= c - p[o - n]!;
-      w[o] -= c - p[o - nn]!;
+      u[o]! -= c - p[o - 1]!;
+      v[o]! -= c - p[o - n]!;
+      w[o]! -= c - p[o - nn]!;
     }
   }
 
@@ -279,8 +279,8 @@ export class Fluid {
     const { u, v, w, dust, heat } = this;
     const keep = 1 - set.drag;
     for (let o = size - 1; o >= 0; o--) {
-      u[o] *= keep;
-      w[o] *= keep;
+      u[o]! *= keep;
+      w[o]! *= keep;
       v[o] = v[o]! * keep + (o >= n ? 0.5 * (set.lift * (heat[o]! + heat[o - n]!) - set.weigh * (dust[o]! + dust[o - n]!)) : 0);
     }
     for (let o = 0; o < size; o++) {

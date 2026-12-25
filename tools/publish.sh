@@ -35,5 +35,5 @@ for _ in $(seq 60); do
   sleep 10
 done
 curl -sf "$home" | grep -q "$want"
-URL=$home node tools/soak.mjs 40
+URL=$home node tools/soak.ts 40
 echo "公開した: $home $want"
