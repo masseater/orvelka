@@ -177,7 +177,7 @@ export default rules({
         [-4.7, 43.6, -3],
       ],
     },
-    last: { dmg: 120, radius: 5, speed: 6.6, hit: "spin", from: [0, 66, -3] },
+    last: { dmg: 120, freeze: 12, radius: 5, speed: 6.6, hit: "spin", from: [0, 66, -3] },
     armor: { from: 1, to: 40 },
     noDash: true,
   }),

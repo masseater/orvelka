@@ -134,7 +134,7 @@ export default rules({
     noDash: true,
     fire: [
       { shot: "bolt", dmg: 24, at: 92, corr: 0.02, twin: true, speed: 9, from: [23, 11, 4] },
-      { shot: "lance", dmg: 160, at: 94, from: [0, 11, 3] },
+      { shot: "lance", dmg: 160, freeze: 14, at: 94, from: [0, 11, 3] },
     ],
   }),
   morph: {

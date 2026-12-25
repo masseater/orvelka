@@ -172,7 +172,7 @@ export default rules({
     radius: 2.4,
     look: "drone",
     shots: 7,
-    child: { shot: "beam", dmg: 26, home: 0.5 },
+    child: { shot: "beam", dmg: 26, home: 0.5, freeze: 12 },
     each: {
       from: [
         [-27, 14, -3],

@@ -161,7 +161,8 @@ export function applyHit(w: World, h: Hit): "miss" | "hit" | "guard" | "deflect"
   const room = SYSTEM.damage.bigThreshold - v.comboDamage;
   if (dmg > room) dmg = Math.max(0, room) + (dmg - Math.max(0, room)) * SYSTEM.damage.bigRate;
   dmg = Math.min(astray ? v.hp - 1 : v.hp, Math.ceil(dmg - 1e-6));
-  if (h.melee) v.hitstop = (h.stop ?? 0) + (h.freeze ?? 0);
+  const { stop = 0, freeze = 0 } = h;
+  v.hitstop = h.melee ? stop + freeze : Math.max(v.hitstop, freeze);
   if (soaks(w, v, dmg)) return "hit";
 
   v.correction = Math.min(1 - SYSTEM.damage.floor, v.correction + h.corr);

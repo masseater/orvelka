@@ -194,7 +194,16 @@ export default rules({
         pitch: 34,
         step: { yaw: -6 },
       },
-      { shot: "bolt", dmg: 120, at: 98, twin: true, speed: 6.6, radius: 1.8, from: [5, 16, 5] },
+      {
+        shot: "bolt",
+        dmg: 120,
+        freeze: 12,
+        at: 98,
+        twin: true,
+        speed: 6.6,
+        radius: 1.8,
+        from: [5, 16, 5],
+      },
     ],
   }),
   routes: [

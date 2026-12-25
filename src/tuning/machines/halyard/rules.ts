@@ -195,6 +195,7 @@ export default rules({
     start: 38,
     total: 120,
     dmg: 29,
+    freeze: 12,
     speed: 20,
     radius: 8,
     life: 58,

@@ -143,6 +143,7 @@ export default rules({
     swap: true,
     from: [4, 11, 4],
     each: { yaw: [-10, 6, 3, -6, 0, 10, -3] },
+    last: { freeze: 12 },
     armor: { from: 1, to: 60 },
     noDash: true,
   }),
