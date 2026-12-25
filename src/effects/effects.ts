@@ -23,6 +23,7 @@ import { under } from "./fighters.ts";
 import { thrown } from "./flung.ts";
 import { Footwork } from "./footwork.ts";
 import { Gunfire } from "./gunfire.ts";
+import { halo } from "./halo.ts";
 import { clash, fizzle, hurt, parry, strikeWall } from "./hits.ts";
 import { recall, seek } from "./homing.ts";
 import { jets, tintOf } from "./jets.ts";
@@ -298,5 +299,6 @@ export class Effects {
     ails(kit, w, f, a);
     waterline(kit, w, f, a);
     if (a.motion.winch) coil(kit, w, f, a, a.motion.winch.load);
+    if (a.rig.bones["lens"]) halo(kit, w, f, a);
   }
 }

@@ -9,8 +9,9 @@ export interface Point {
   y: number;
   z: number;
   run: number;
+  heft: number;
 }
-type Place = Omit<Point, "run">;
+type Place = Omit<Point, "run" | "heft"> & Partial<Point>;
 
 interface Spot {
   at: V;
@@ -81,12 +82,13 @@ const line = (
   bright: number,
   alpha: (fresh: number) => number,
 ): void => {
+  const at = (t: number): Place => pts[Math.round(t * (pts.length - 1))]!;
   if (pts.length > 1)
     trails.add(
       pts,
-      wide,
+      (t) => wide(t) * (at(t).heft ?? 1),
       gain(tint, bright),
-      (t) => alpha(t) * glow * near(pts[Math.round(t * (pts.length - 1))]!),
+      (t) => alpha(t) * glow * near(at(t)),
     );
 };
 
@@ -273,6 +275,7 @@ export const STREAMERS: Partial<Record<JetForm, Streamer>> = {
   ),
 };
 
+export const TOWED: Partial<Record<JetForm, number>> = { thread: 4 };
 export const LENGTHS: Partial<Record<JetForm, number>> = {
   thread: 30,
   rings: 16,

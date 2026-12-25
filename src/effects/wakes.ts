@@ -8,7 +8,7 @@ import { ignite } from "./boat.ts";
 import { charging, pace, plunging, soaring } from "./fighters.ts";
 import { mains } from "./jets.ts";
 import type { Kit } from "./kit.ts";
-import { LENGTHS, SHEDS, STREAMERS, type Point } from "./streamers.ts";
+import { LENGTHS, SHEDS, STREAMERS, TOWED, type Point } from "./streamers.ts";
 
 const WAKE = 13;
 
@@ -52,15 +52,16 @@ export class Wakes {
     if (boat && !wake.boat) ignite(this.kit, f, a, tint);
     wake.boat = boat;
     wake.glow = fast ? 1 : wake.glow * EBB;
+    const { form } = spec(f).jet;
+    const heft = (f.state === ST.act && f.action?.glide && TOWED[form]) || 1;
     const row = (pts: Point[], at: Vector3 | null, most: number): void => {
       if (!at) return void pts.shift();
       const last = pts.at(-1);
       const gone = last ? at.distanceTo(last) : 0;
       if (gone > 14) pts.length = 0;
-      pts.push({ x: at.x, y: at.y, z: at.z, run: (last?.run ?? 0) + gone });
+      pts.push({ x: at.x, y: at.y, z: at.z, run: (last?.run ?? 0) + gone, heft });
       if (pts.length > most) pts.shift();
     };
-    const { form } = spec(f).jet;
     const most = LENGTHS[form] ?? WAKE;
     const from = fast
       ? mains(a.rig.model.nozzles, boat).map((n) =>
