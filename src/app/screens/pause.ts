@@ -1,14 +1,18 @@
 import { MACHINES } from "../../tuning.ts";
 import { icon } from "../../ui/icons.ts";
 import { type KeyOf, armsPanel, esc } from "../../ui/panels.ts";
+import { scorePanel } from "../../ui/scores.ts";
 import { DUMMY, type TrainingOptions } from "../dummy.ts";
+import { SQUADS } from "../form.ts";
 import type { MatchConfig } from "../match.ts";
 import type { More, Page, Row } from "../menu.ts";
 import type { Training } from "../training.ts";
-import { type App, keyOf } from "./app.ts";
+import { type App, UNRECORDED, keyOf } from "./app.ts";
 import { dossier } from "./dossier.ts";
 import { guide } from "./guide.ts";
+import { log } from "./replays.ts";
 import { settings } from "./settings.ts";
+import { KIND_NAME } from "./setup.ts";
 
 export interface Bout {
   readonly cfg: MatchConfig;
@@ -63,21 +67,23 @@ export function pause(app: App, m: Bout, why = ""): Page {
     ];
   };
   const watching = !humans.length && !live;
+  const { endless } = app;
   const replayed = cfg.mode === "replay";
   const speed: Row = { id: "speed", label: "速さ", value: () => `×${m.speed}`, change: (d) => {
     m.speed = SPEEDS[(SPEEDS.indexOf(m.speed) + d + SPEEDS.length) % SPEEDS.length]!;
   } };
   const sure: Partial<Row> = !watching && (cfg.mode === "battle" || cfg.mode === "course") ? { sure: "今の試合を捨てる" } : {};
   const list = cfg.drill ? "drills" : replayed ? "replays" : "home";
+  const warn = (sign: Parameters<typeof icon>[0], text: string): string => `<p class="warn">${icon(sign)}${text}</p>`;
   return {
     id: "pause", make: () => ({
-      title: t ? "トレーニング" : live ? "メニュー" : "ポーズ", fine: true, body: why ? `<p class="warn">${icon("cut")}${esc(why)}</p>` : live ? `<p class="warn">${icon("clock")}試合は進んでいる</p>` : "", back: () => app.resume(), backLabel: "続ける", start: () => app.resume(), live: () => `${app.devices.last()} ${live?.state()}`,
-      ...(humans.length === 1 ? arms(humans[0]!) : {}),
+      title: endless ? KIND_NAME.endless : t ? "トレーニング" : live ? "メニュー" : "ポーズ", fine: true, body: why ? warn("cut", esc(why)) : live ? warn("clock", "試合は進んでいる") : endless && app.logbook.blocked ? warn("warn", UNRECORDED) : "", back: () => app.resume(), backLabel: "続ける", start: () => app.resume(), live: () => `${app.devices.last()} ${live?.state()} ${endless && [app.logbook.endless, app.logbook.blocked]}`,
+      ...(humans.length === 1 ? arms(humans[0]!) : {}), ...(endless ? { panel: () => scorePanel(endless.score, SQUADS) } : {}),
       rows: [
-        { id: "resume", label: "続ける", act: () => app.resume() }, ...(t ? drill(t) : []), ...(watching ? [speed] : []),
+        { id: "resume", label: "続ける", act: () => app.resume() }, ...(t ? drill(t) : []), ...(watching ? [speed] : []), ...(endless ? [log(app)] : []),
         ...(humans.length > 1 ? humans.map((s, i): Row => ({ id: `arms${i}`, label: `${i + 1}P の武装`, value: () => MACHINES[cfg.setup.slots[s]!.machine]!.kana, ...arms(s) })) : []),
         { id: "guide", label: "アソビカタ", ...(t ? { head: "ほか" } : {}), act: () => app.menu.open(guide(app)) }, { id: "settings", label: "セッテイ", act: () => app.menu.open(settings(app)) },
-        ...(t || live ? [] : [{ id: "again", label: watching ? "最初から見る" : "最初からやり直す", ...sure, act: () => app.again() }]),
+        ...(t || live || endless ? [] : [{ id: "again", label: watching ? "最初から見る" : "最初からやり直す", ...sure, act: () => app.again() }]),
         ...(replayed || cfg.drill || live ? [] : [{ id: "setup", label: "編成を変える", ...sure, act: () => app.leave("setup") }]),
         ...(live?.exits() ?? []),
         live ? live.leave() : { id: "quit", label: { drills: "ケイコの一覧へ", replays: "リプレイの一覧へ", home: "やめてメニューへ" }[list], ...sure, act: () => app.leave(list, cfg.drill) },

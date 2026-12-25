@@ -8,6 +8,7 @@ import { packWords } from "../src/app/words.ts";
 import type { BurstId } from "../src/tuning.ts";
 import { launch } from "./browser.ts";
 import { type Opened, type Opening, type Scenes, URL, must, open, runAll } from "./driver.ts";
+import { endless } from "./endless.ts";
 import { differs } from "./rerun.ts";
 
 declare global {
@@ -585,6 +586,8 @@ const scenes: Scenes<Opened> = {
     must((await page.evaluate(() => window.orvelka.save.replays.length)) === 0, "見ただけの試合がリプレイに残る");
     return `視点 ${views}、速さ、停止、コマ送り、メニューをタップで。${crew} の次に ${next.crew}`;
   },
+
+  endless: async (opened) => endless(await begin(opened, { init: COUNT, query: "?manual&short&seed=11&warp=30" }), { audit, sizes: SIZES, broad: BROAD, textOf }),
 
   async log(opened) {
     const past = { name: "前の版", at: 7, setup: { stage: 0, seed: 1, slots: [{ machine: 0, burst: 0 }, null, { machine: 1, burst: 0 }, null] }, words: packWords([[5, 21], [5, 5], [5, 5], [5, 5]]), frames: 2, hash: 1, winner: 0, seat: 0, rev: 1, kept: true };
@@ -1232,7 +1235,7 @@ for (const size of SIZES) scenes[`layout${size.join("x")}`] = async (opened) => 
   };
   await t.press("KeyZ");
   await walk("メニュー");
-  for (const name of ["2×2 タッグ", "フタリ", "コース", "ツウシンタイセン", "ケイコ", "リプレイ", "カンセン", "アソビカタ", "セッテイ"]) {
+  for (const name of ["2×2 タッグ", "フタリ", "コース", "ツウシンタイセン", "ケイコ", "リプレイ", "カンセン", "ムゲンCPUセン", "アソビカタ", "セッテイ"]) {
     await t.choose(name);
     await walk(name);
     if (name === "2×2 タッグ") {

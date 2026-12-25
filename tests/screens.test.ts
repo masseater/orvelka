@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { Cpu } from "../src/ai/cpu.ts";
 import { COURSES } from "../src/app/course.ts";
 import { type Cue, Devices, type Intent, type KeyPress, type PadLike } from "../src/app/devices.ts";
+import { Endless } from "../src/app/endless.ts";
 import { ANY, type Form, type Kind, PLAYERS, WATCHED, formOf } from "../src/app/form.ts";
 import { guidePages } from "../src/app/guide.ts";
 import { Ledger, lessonOf } from "../src/app/ledger.ts";
@@ -31,6 +32,7 @@ import { armsPanel } from "../src/ui/panels.ts";
 import { spread } from "../src/ui/why.ts";
 import { Network, connection } from "./net/network.ts";
 import { Player } from "./net/player.ts";
+import { referee } from "./referee.ts";
 
 function fight(cfg: MatchConfig, frames = 700): Outcome {
   const w = createWorld({ ...cfg.setup, frames });
@@ -55,7 +57,8 @@ const PAD: PadLike = { id: "Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 0
 
 class Stage implements App {
   readonly save: SaveData = saveOf(null);
-  readonly logbook = { count: 2, blocked: false, pages: () => Promise.resolve([...this.save.replays]) };
+  readonly logbook = { count: 2, endless: 0, blocked: false, pages: () => Promise.resolve([...this.save.replays]) };
+  endless: Endless | null = null;
   readonly form: Form = formOf({});
   readonly lots: Lots;
   readonly menu = new Menu(() => undefined);
@@ -137,6 +140,15 @@ class Stage implements App {
     if (cfg.mode !== "replay") this.save.replays = trim([{ ...o.ended.replay, at: this.n++ }, ...this.save.replays]);
     this.menu.put([result(this, { ...o, cfg })]);
   }
+  playEndlessly(): void {
+    this.played.push("endless");
+    const { hire, judge } = referee(({ setup }) => [60, setup.seed % 3]);
+    this.endless = new Endless({ ...this.form }, this.seed(), { add: () => Promise.resolve(true) }, { written: () => undefined, broke: () => undefined }, hire);
+    judge(this.n % 40);
+    this.bout = this.endless.now;
+    this.lobby = this.menu.take();
+    this.menu.put([pause(this, { cfg: this.bout, training: null, speed: 1, resetTraining: () => undefined })]);
+  }
   again(): void {
     this.play(this.bout!);
   }
@@ -148,6 +160,8 @@ class Stage implements App {
     const frames = k >= 0 ? this.lobby.slice(0, k + 1) : [{ page: home(this), at: page }];
     if (at) frames.at(-1)!.at = at;
     this.party?.leaveBout();
+    void this.endless?.close();
+    this.endless = null;
     this.bout = null;
     this.report = null;
     this.menu.put(frames);
@@ -261,7 +275,7 @@ describe("全ての画面", () => {
       expect(saveOf(JSON.parse(JSON.stringify(s.save)))).toEqual(JSON.parse(JSON.stringify(s.save)));
     }
     expect([...pages].sort()).toEqual(["bench", "binds", "courses", "dossier", "drilled", "drills", "guide", "home", "online", "pause", "replay", "replays", "result", "room", "rules", "settings", "setup", "title"]);
-    expect(new Set(s.played)).toEqual(new Set([...s.played, "tag", "solo", "pair", "training", "watch", "replay", "clip", "live"]));
+    expect(new Set(s.played)).toEqual(new Set([...s.played, "tag", "solo", "pair", "training", "watch", "endless", "replay", "clip", "live"]));
     expect(s.visited.has("wipe")).toBe(true);
     expect(rows.size).toBeGreaterThan(120);
   }, 60000);
@@ -567,6 +581,24 @@ describe("ランダムの枠のある編成", () => {
     const rows = pause(s, { cfg: s.bouts[0]!, training: null, speed: 1, resetTraining: () => undefined }).make().rows;
     expect(rows.map((r) => r.id)).toEqual(["resume", "speed", "guide", "settings", "again", "setup", "quit"]);
     expect(rows.some((r) => r.sure)).toBe(false);
+  });
+
+  it("無限CPU戦は、引いた機体を見せずに始まり、ポーズに試合数と勝率と記録の数を出し、やめると編成へ戻って止まる", () => {
+    const s = rig("endless", { oneB: 3 });
+    const panel = s.menu.spec!.rows.at(-1)!.panel!()!.html;
+    expect([panel.match(/ランダム/g)!.length, panel.includes(MACHINES[3]!.kana)]).toEqual([4, true]);
+    press(s, "start");
+    const { rows, title: name, panel: score } = s.menu.spec!;
+    expect(s.played).toEqual(["endless"]);
+    expect([name, rows.map((r) => r.id)]).toEqual(["ムゲンCPUセン", ["resume", "speed", "log", "guide", "settings", "setup", "quit"]]);
+    expect(rows.some((r) => r.sure)).toBe(false);
+    expect(score!()!.html).toContain(`${s.endless!.score.bouts}試合`);
+    s.logbook.blocked = true;
+    s.tick([]);
+    expect(s.menu.spec!.body).toContain("記録できない");
+    s.leave("setup");
+    expect([s.menu.page, s.endless]).toEqual(["setup", null]);
+    expect(s.menu.spec!.rows.at(-1)!.off).toContain("記録できない");
   });
 });
 

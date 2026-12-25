@@ -3,14 +3,14 @@ import { codeFromHash } from "../../net/code.ts";
 import { icon } from "../../ui/icons.ts";
 import { COURSES } from "../course.ts";
 import type { Page } from "../menu.ts";
-import type { App } from "./app.ts";
+import { type App, many } from "./app.ts";
 import { courses } from "./courses.ts";
 import { drills, nextDrill } from "./drills.ts";
 import { guide } from "./guide.ts";
 import { online } from "./online.ts";
 import { newest, replays } from "./replays.ts";
 import { settings } from "./settings.ts";
-import { setup } from "./setup.ts";
+import { KIND_NAME, setup } from "./setup.ts";
 
 export const title = (app: App): Page => ({
   id: "title", make: () => ({ title: "ORVELKA", kind: "title", rows: [], back: null, enter: () => app.pose("title") }),
@@ -25,7 +25,7 @@ export function home(app: App): Page {
       const won = COURSES.reduce((n, c) => n + Math.min(c.legs.length, save.course[c.id] ?? 0), 0);
       const legs = COURSES.reduce((n, c) => n + c.legs.length, 0);
       return {
-        title: "メニュー", back: () => app.menu.put([title(app)]), enter: () => app.pose("home"), live: () => `${app.silent}${app.blocked}`,
+        title: "メニュー", back: () => app.menu.put([title(app)]), enter: () => app.pose("home"), live: () => `${app.silent}${app.blocked}${app.logbook.endless}`,
         body: `${app.emulated ? `<p class="warn">${icon("warn")}GPU を使えていない。ブラウザの設定で、アクセラレーションを有効にする</p>` : ""}${app.silent ? `<p class="warn">${icon("mute")}クリックで音を出す</p>` : ""}${app.blocked ? `<p class="warn">${icon("warn")}タブを閉じると、設定とリプレイが消える</p>` : ""}`,
         rows: [
           { id: "tag", label: "2×2 タッグ", sub: "CPU戦", act: () => app.menu.open(setup(app, "tag")) },
@@ -37,6 +37,7 @@ export function home(app: App): Page {
           { id: "training", label: "トレーニング", act: () => app.menu.open(setup(app, "training")) },
           { id: "replays", label: "リプレイ", sub: `${save.replays.length}件`, act: () => app.menu.open(replays(app), newest(app)) },
           { id: "watch", label: "カンセン", sub: "CPU同士", act: () => app.menu.open(setup(app, "watch"), "go") },
+          { id: "endless", label: KIND_NAME.endless, sub: `${many(app.logbook.endless)}試合`, act: () => app.menu.open(setup(app, "endless"), "go") },
           { id: "guide", label: "アソビカタ", apart: true, act: open(guide) },
           { id: "settings", label: "セッテイ", act: open(settings) },
           { id: "bench", label: "ケイソク", sub: "1440p　約40秒", act: () => app.measure() },

@@ -1,4 +1,5 @@
 import type { Action, Devices } from "../devices.ts";
+import type { Endless } from "../endless.ts";
 import type { Form } from "../form.ts";
 import type { Logbook } from "../logbook.ts";
 import type { Lots } from "../lots.ts";
@@ -23,7 +24,8 @@ export type Pose = "title" | "home" | "setup" | "room" | "dossier";
 
 export interface App {
   readonly save: SaveData;
-  readonly logbook: Pick<Logbook, "count" | "blocked" | "pages">;
+  readonly logbook: Pick<Logbook, "count" | "endless" | "blocked" | "pages">;
+  readonly endless: Pick<Endless, "score"> | null;
   readonly form: Form;
   readonly lots: Lots;
   readonly devices: Devices;
@@ -44,6 +46,7 @@ export interface App {
   show(machine: number): void;
   stand(stage: number): void;
   play(cfg: MatchConfig): void;
+  playEndlessly(): void;
   again(): void;
   resume(): void;
   leave(page: string, at?: string): void;
@@ -56,5 +59,7 @@ export interface App {
   seed(): number;
 }
 
+export const UNRECORDED = "このブラウザでは試合を記録できない";
 export const keyOf = (app: App) => (a: Action): string => app.devices.label(app.devices.last() ?? "keysA", a);
+export const many = (n: number): string => n.toLocaleString("ja-JP");
 export const minutes = (frames: number): string => `${Math.floor(frames / 3600)}分${String(Math.floor(frames / 60) % 60).padStart(2, "0")}秒`;

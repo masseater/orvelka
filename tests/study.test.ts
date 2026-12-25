@@ -2,12 +2,14 @@ import { readFileSync } from "node:fs";
 import { parseSync } from "vite";
 import { describe, expect, test } from "vitest";
 import { NEUTRAL } from "../src/sim/input.ts";
+import type { Bout } from "../src/app/series.ts";
 import { ST, type MatchSetup } from "../src/sim/state.ts";
 import { MACHINES, SYSTEM } from "../src/tuning.ts";
 import type { Edit } from "../tools/study/bend.ts";
 import { report } from "../tools/study/report.ts";
 import { type Seat, study } from "../tools/study/sheet.ts";
 import { dated } from "../tools/study/shelf.ts";
+import { standings } from "../tools/study/standings.ts";
 import { parse, rig, setupOf } from "./drive.ts";
 import { played } from "./logs.ts";
 import { Masher } from "./masher.ts";
@@ -68,6 +70,16 @@ describe("対戦ログの解析", () => {
     const steps = legs.filter((l) => l.way === "step");
     expect(steps.map((l) => l.same)).toEqual([true, false]);
     for (const { kick, v } of steps) expect(v + kick).toBeGreaterThan(SYSTEM.step.holdSpeed * 0.9);
+  });
+  test("無限CPU戦の記録からは、機体ごとに、ステージ、覚醒、相方で分けた勝率と、偶然でもぶれる幅が分かる", () => {
+    const bouts = Array.from({ length: 100 }, (_, i): Bout => [i % 2, i, [0, i < 60 ? 1 : 2, 3, 4], [i % 4, 0, 0, 0], 3600, i % 4 ? 0 : 1]);
+    const said = standings([{ at: 1, from: 0, mode: "endless", rev: 9, levels: [4, 4, 5, 5], bouts }], new Map([[9, "abc1234"]]));
+    const cells = said.split("\n").find((l) => l.startsWith(`| ${MACHINES[0]!.kana}`))!.split(" | ");
+    expect(said).toContain("abc1234 大時化 対 海神");
+    expect(said).toContain("100試合。1試合の平均は60秒。1組の勝ち 75%");
+    expect(cells.slice(1, 7)).toEqual([`${MACHINES[0]!.cost}`, "100", "75.0% ±9.8", "50.0% ±13.9", "100.0% ±13.9", "—"]);
+    expect(cells.at(-1)).toContain(MACHINES[1]!.kana);
+    expect(cells.at(-2)).toContain("75.0%");
   });
   test("過去の版の計算の上でも動くよう、最初の記録の版からある部品だけを読む", () => {
     const code = readFileSync(new URL("../tools/study/sheet.ts", import.meta.url), "utf8");

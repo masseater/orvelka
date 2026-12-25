@@ -14,8 +14,8 @@ export class ScreenWakeLock {
     return now - this.touchedAt > NOBODY_THERE_AFTER_MS;
   }
 
-  hold(wanted: boolean, now: number): void {
-    if (!wanted || this.nobodyIsThere(now)) {
+  hold(wanted: boolean, now: number, evenIfNobodyIsThere = false): void {
+    if (!wanted || (this.nobodyIsThere(now) && !evenIfNobodyIsThere)) {
       void this.lock?.release();
       this.lock = null;
     } else if (this.lock?.released !== false && now - this.requestedAt > RETRY_AFTER_MS) {

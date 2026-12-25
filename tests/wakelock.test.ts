@@ -15,9 +15,9 @@ function browser(grants = true) {
   } } });
   const wakeLock = new ScreenWakeLock();
   let now = 0;
-  const heldAfter = async (ms: number, inRoom = true): Promise<number> => {
+  const heldAfter = async (ms: number, inRoom = true, evenIfNobodyIsThere = false): Promise<number> => {
     for (const end = now + ms; now < end; now += 1000) {
-      wakeLock.hold(inRoom, now);
+      wakeLock.hold(inRoom, now, evenIfNobodyIsThere);
       await Promise.resolve();
     }
     return locks.filter((lock) => !lock.released).length;
@@ -47,6 +47,12 @@ describe("PC の画面を消さない", () => {
     expect(await heldAfter(2000)).toBe(0);
     touch();
     expect(await heldAfter(1000)).toBe(1);
+  });
+
+  it("無限CPU戦のあいだは、だれも触らなくても持ち続ける", async () => {
+    const { heldAfter, requests } = browser();
+    expect(await heldAfter(7200000, true, true)).toBe(1);
+    expect(requests()).toBe(1);
   });
 
   it("断られたら5秒おきに頼み直し、頼めないブラウザでは何もしない", async () => {

@@ -8,7 +8,7 @@ import { DEVICES, type DeviceId } from "./devices.ts";
 import type { Cast } from "./lots.ts";
 import type { MatchConfig } from "./match.ts";
 
-export type Kind = "tag" | "solo" | "pair" | "training" | "course" | "watch";
+export type Kind = "tag" | "solo" | "pair" | "training" | "course" | "watch" | "endless";
 export { ANY };
 export const ROSTER: readonly number[] = MACHINES.map((m, i) => ({ m, i })).filter(({ m }) => hasMech(m.id)).sort((p, q) => q.m.cost - p.m.cost || p.i - q.i).map(({ i }) => i);
 export const COSTS: readonly number[] = [...new Set(ROSTER.map((i) => MACHINES[i]!.cost))];
@@ -73,7 +73,7 @@ export interface Order {
 
 const anywhere = (seed: number): number => ((Math.imul(seed ^ (seed >>> 15), 0x2c1b3c6d) ^ 0x297a2d39) >>> 8) % STAGES.length;
 
-export function sortie(kind: Kind, f: Cast, o: Order): MatchConfig {
+export function sortie(kind: Exclude<Kind, "endless">, f: Cast, o: Order): MatchConfig {
   const lots = f.lots ? { lots: true } : {};
   const alone = kind === "solo" || kind === "training";
   const place = kind === "watch" ? f.site : f.stage;

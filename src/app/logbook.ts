@@ -2,6 +2,7 @@ import type { TrainingOptions } from "./dummy.ts";
 import type { Kind } from "./form.ts";
 import type { MatchConfig, Mode } from "./match.ts";
 import type { SavedReplay } from "./save.ts";
+import { type Series, bound } from "./series.ts";
 
 export interface Turn {
   at: number;
@@ -24,67 +25,113 @@ export interface LogEntry extends SavedReplay {
   online: { people: boolean[]; delay: number; auto: number[] } | null;
 }
 
-const NAME = "orvelka.log";
 const SHELF = "matches";
 
 const nameless = ({ names: _names, ...rest }: SavedReplay): Omit<SavedReplay, "names"> => rest;
 
-const open = (past: readonly SavedReplay[]): Promise<IDBDatabase> => new Promise((ok, no) => {
-  const asked = indexedDB.open(NAME, 1);
-  asked.onupgradeneeded = () => {
-    const shelf = asked.result.createObjectStore(SHELF, { keyPath: "at" });
-    for (const r of past) shelf.put(nameless(r));
-  };
-  asked.onsuccess = () => {
-    asked.result.onversionchange = () => asked.result.close();
-    ok(asked.result);
-  };
-  asked.onerror = () => no(asked.error);
-});
-
-export class Logbook {
-  count = 0;
-  blocked = false;
+class Shelf {
   private book: Promise<IDBDatabase> | null = null;
 
-  constructor(private readonly past: readonly SavedReplay[]) {
-    void this.change(() => undefined);
+  constructor(private readonly name: string, private readonly build: (book: IDBDatabase) => void) {}
+
+  private open(): Promise<IDBDatabase> {
+    return new Promise((ok, no) => {
+      const asked = indexedDB.open(this.name, 1);
+      asked.onupgradeneeded = () => this.build(asked.result);
+      asked.onsuccess = () => {
+        asked.result.onversionchange = () => asked.result.close();
+        ok(asked.result);
+      };
+      asked.onerror = () => no(asked.error);
+    });
   }
 
-  private async ask<T>(mode: IDBTransactionMode, act: (shelf: IDBObjectStore) => IDBRequest<T>): Promise<T> {
-    const book = await (this.book ??= open(this.past));
+  async ask<T>(mode: IDBTransactionMode, act: (shelf: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+    const book = await (this.book ??= this.open());
     return new Promise((ok, no) => {
       const t = book.transaction(SHELF, mode);
       const got = act(t.objectStore(SHELF));
-      t.commit();
+      if (mode === "readwrite") t.commit();
       t.oncomplete = () => ok(got.result);
       t.onabort = () => no(t.error);
     });
   }
 
-  private async change(act: (shelf: IDBObjectStore) => void): Promise<void> {
+  forget(): void {
+    this.book = null;
+  }
+}
+
+export class Logbook {
+  blocked = false;
+  endless = 0;
+  private own = 0;
+  private readonly matches: Shelf;
+  private readonly runs = new Shelf("orvelka.endless", (book) => book.createObjectStore(SHELF, { keyPath: ["at", "from"] }));
+
+  constructor(past: readonly SavedReplay[]) {
+    this.matches = new Shelf("orvelka.log", (book) => {
+      const shelf = book.createObjectStore(SHELF, { keyPath: "at" });
+      for (const r of past) shelf.put(nameless(r));
+    });
+    void this.change(() => undefined);
+    void this.attempt(() => this.runs.ask("readonly", (shelf) => {
+      const asked = shelf.openCursor(null, "prev");
+      asked.onsuccess = () => {
+        const last = asked.result;
+        if (!last) return;
+        const { at, from, bouts } = last.value as Series;
+        this.endless += from + bouts.length;
+        last.continue([at]);
+      };
+      return asked;
+    }));
+  }
+
+  get count(): number {
+    return this.own + this.endless;
+  }
+
+  private async attempt(act: () => Promise<unknown>): Promise<boolean> {
     try {
-      this.count = await this.ask("readwrite", (shelf) => {
-        act(shelf);
-        return shelf.count();
-      });
+      await act();
       this.blocked = false;
     } catch (e) {
       console.warn(e);
-      this.book = null;
+      for (const s of [this.matches, this.runs]) s.forget();
       this.blocked = true;
     }
+    return !this.blocked;
   }
 
-  write(e: LogEntry): Promise<void> {
+  private change(act: (shelf: IDBObjectStore) => void): Promise<boolean> {
+    return this.attempt(async () => {
+      this.own = await this.matches.ask("readwrite", (shelf) => {
+        act(shelf);
+        return shelf.count();
+      });
+    });
+  }
+
+  write(e: LogEntry): Promise<boolean> {
     return this.change((shelf) => shelf.put(nameless(e)));
   }
 
-  burn(): Promise<void> {
-    return this.change((shelf) => shelf.clear());
+  async add(run: Series): Promise<boolean> {
+    const written = await this.attempt(() => this.runs.ask("readwrite", (shelf) => shelf.put(run)));
+    if (written) this.endless += run.bouts.length;
+    return written;
   }
 
-  pages(): Promise<SavedReplay[]> {
-    return this.ask("readonly", (shelf) => shelf.getAll());
+  async burn(): Promise<void> {
+    await this.change((shelf) => shelf.clear());
+    await this.attempt(() => this.runs.ask("readwrite", (shelf) => shelf.clear()));
+    this.endless = 0;
+  }
+
+  async pages(): Promise<(SavedReplay | Series)[]> {
+    const read = <T>(shelf: Shelf): Promise<T[]> => shelf.ask("readonly", (s) => s.getAll() as IDBRequest<T[]>);
+    const [own, runs] = await Promise.all([read<SavedReplay>(this.matches), read<Series>(this.runs)]);
+    return [...own, ...bound(runs)];
   }
 }

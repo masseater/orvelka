@@ -4,7 +4,7 @@ import { icon } from "../../ui/icons.ts";
 import { type Chair, lineupPanel } from "../../ui/panels.ts";
 import type { Page, Panel, Row } from "../menu.ts";
 import { KEPT, type SavedReplay, playable, replayOf, trim } from "../save.ts";
-import { type App, minutes } from "./app.ts";
+import { type App, UNRECORDED, many, minutes } from "./app.ts";
 
 export const replayId = (r: SavedReplay): string => `${r.at}.${r.hash}`;
 const when = (r: SavedReplay): string => new Date(r.at).toLocaleString("ja-JP", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
@@ -38,9 +38,9 @@ export function retain(app: App, r: SavedReplay): string {
 
 export const newest = ({ save }: App): string => (save.replays[0] ? replayId(save.replays[0]) : "file");
 
-const log = ({ logbook, desk, menu }: App): Row => ({
-  id: "log", label: "対戦ログを書き出す", value: () => `${logbook.count}件`,
-  ...(logbook.count ? {} : { off: logbook.blocked ? "このブラウザでは試合を記録できない" : "まだ記録が無い" }),
+export const log = ({ logbook, desk, menu }: App): Row => ({
+  id: "log", label: "対戦ログを書き出す", value: () => `${many(logbook.count)}件`,
+  ...(logbook.count ? {} : { off: logbook.blocked ? UNRECORDED : "まだ記録が無い" }),
   act: () => void logbook.pages().then((list) => {
     desk.download(fileName(Date.now(), "log-"), JSON.stringify(list));
     menu.say(SAVED, true);

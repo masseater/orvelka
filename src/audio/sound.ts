@@ -268,6 +268,10 @@ export class Sound {
     this.apply();
   }
 
+  rest(on: boolean): void {
+    void (on ? this.ctx?.suspend() : this.ctx?.resume());
+  }
+
   apply(): void {
     if (!this.ctx) return;
     this.sfx.gain.value = this.volume.sfx * 1.2;

@@ -24,15 +24,15 @@ interface Group {
   minutes: number;
 }
 
-const sum = <T>(list: readonly T[], of: (v: T) => number): number => list.reduce((n, v) => n + of(v), 0);
+export const sum = <T>(list: readonly T[], of: (v: T) => number): number => list.reduce((n, v) => n + of(v), 0);
 const cut = (list: readonly number[], q: number): number => {
   const v = list.filter((n) => !Number.isNaN(n)).sort((a, b) => a - b);
   return v.length ? v[Math.min(v.length - 1, Math.floor(v.length * q))]! : Number.NaN;
 };
 const mid = (list: readonly number[]): number => cut(list, 0.5);
-const num = (v: number, digits = 0): string => (Number.isFinite(v) ? v.toFixed(digits) : "—");
-const pct = (a: number, b: number): string => (b ? `${num((100 * a) / b)}%` : "—");
-const table = (head: readonly string[], rows: readonly (readonly string[])[]): string => [head, head.map(() => "---"), ...rows].map((r) => `| ${r.join(" | ")} |`).join("\n");
+export const num = (v: number, digits = 0): string => (Number.isFinite(v) ? v.toFixed(digits) : "—");
+export const pct = (a: number, b: number): string => (b ? `${num((100 * a) / b)}%` : "—");
+export const table = (head: readonly string[], rows: readonly (readonly string[])[]): string => [head, head.map(() => "---"), ...rows].map((r) => `| ${r.join(" | ")} |`).join("\n");
 const by = <T>(list: readonly T[], key: (v: T) => string): Map<string, T[]> => {
   const out = new Map<string, T[]>();
   for (const v of list) out.set(key(v), [...(out.get(key(v)) ?? []), v]);

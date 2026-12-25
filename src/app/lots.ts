@@ -14,7 +14,7 @@ interface Draw {
   from: number | null;
 }
 
-const PLAYING: Record<Kind, readonly Seat[]> = { tag: PLAYERS, pair: PLAYERS, solo: ["me", "foeA"], training: ["me", "foeA"], course: ["me", "mate"], watch: WATCHED };
+const PLAYING: Record<Kind, readonly Seat[]> = { tag: PLAYERS, pair: PLAYERS, solo: ["me", "foeA"], training: ["me", "foeA"], course: ["me", "mate"], watch: WATCHED, endless: [] };
 const KEEP: Record<keyof Past, number> = { own: 3, rest: 5 };
 const HOPS: readonly number[] = [50, 100, 155, 215, 285, 365, 460, 575];
 const STAGGER = 130;
