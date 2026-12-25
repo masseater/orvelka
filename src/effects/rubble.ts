@@ -2,7 +2,6 @@ import { lin, type V } from "#/render/index.ts";
 import { groundAt, type SimEvent, type World } from "#/sim/index.ts";
 import type { Breakable, Thud, Upright } from "#/stage/index.ts";
 import type { Stage } from "#/tuning/index.ts";
-import { GLOW } from "./glows.ts";
 import type { Kit } from "./kit.ts";
 import { BOARD, LUMP, SPLINTER } from "./shards.ts";
 
@@ -294,14 +293,13 @@ export function thud(kit: Kit, w: World, { x, y, z }: { x: number; y: number; z:
       life: 66,
     });
   kit.debris([x, y + 0.6, z], 16, 0.8, y, { paint: kit.dust, size: 0.45 });
-  kit.marks.add(GLOW.disc, {
-    at: [x, y + 0.35, z],
+  kit.marks.ring({
+    at: [x, y, z],
     size: 8,
     grow: 2,
     color: [1.5, 1.35, 1.1],
     alpha: 0.45,
     life: 18,
-    spin: 0,
   });
   kit.quake(x, y, z, 2.6);
 }

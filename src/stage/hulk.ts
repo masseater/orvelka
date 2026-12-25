@@ -9,6 +9,56 @@ const noise = (n: number): number => {
   return v - Math.floor(v);
 };
 
+const H = 46;
+
+const beam = (z: number): number => {
+  const t = (z + 150) / 300;
+  return (
+    25 *
+    (t < 0.14
+      ? 0.74 + (t / 0.14) * 0.26
+      : t > 0.66
+        ? Math.max(0.03, 1 - ((t - 0.66) / 0.34) ** 1.9)
+        : 1)
+  );
+};
+const sheer = (z: number): number =>
+  H + 14 * Math.max(0, (z - 40) / 110) ** 1.7 + 5 * Math.max(0, (-z - 90) / 60) ** 2;
+
+const flank = (z: number): V2[] => {
+  const w = beam(z);
+  const h = sheer(z);
+  const rise = Math.max(0, (z - 96) / 54) ** 2 * 15 + Math.max(0, (-z - 108) / 42) ** 2 * 17;
+  const flare = Math.max(0, (z - 50) / 100);
+  return [
+    [w * 0.42, rise],
+    [w * (0.86 - flare * 0.35), rise + 5],
+    [w * (1 - flare * 0.32), rise + 13],
+    [w * (1 - flare * 0.12), h * 0.62],
+    [w, h],
+  ];
+};
+
+export const halves = { stern: [-150, -18], fore: [26, 150] } as const;
+
+export function wideAt(z: number, y: number): number {
+  const side = flank(z);
+  if (y <= side[0]![1]) return 0;
+  const i = side.findIndex(([, high]) => high > y);
+  const [[a, low], [b, high]] = [side[i - 1]!, side[i]!];
+  return a + ((b - a) * (y - low)) / (high - low);
+}
+
+export const section = (z: number): V3[] => {
+  const right = flank(z);
+  const rake = Math.max(0, z - 110) * 0.5;
+  const h = sheer(z);
+  return [
+    ...right.map(([x, y]): V3 => [x, y, z + rake * (y / h)]),
+    ...right.toReversed().map(([x, y]): V3 => [-x, y, z + rake * (y / h)]),
+  ];
+};
+
 export function hulk(
   b: StageBuilder,
   at: V3,
@@ -18,43 +68,8 @@ export function hulk(
   plate: number = main,
   pass = false,
 ): void {
-  const H = 46;
   const put = (p: Poly, bevel: number): void =>
     b.place(p.turn(roll * 0.28, 0, roll), at, yaw, { bevel });
-  const beam = (z: number): number => {
-    const t = (z + 150) / 300;
-    return (
-      25 *
-      (t < 0.14
-        ? 0.74 + (t / 0.14) * 0.26
-        : t > 0.66
-          ? Math.max(0.03, 1 - ((t - 0.66) / 0.34) ** 1.9)
-          : 1)
-    );
-  };
-  const sheer = (z: number): number =>
-    H + 14 * Math.max(0, (z - 40) / 110) ** 1.7 + 5 * Math.max(0, (-z - 90) / 60) ** 2;
-  const section = (z: number): V3[] => {
-    const w = beam(z);
-    const h = sheer(z);
-    const rise = Math.max(0, (z - 96) / 54) ** 2 * 15 + Math.max(0, (-z - 108) / 42) ** 2 * 17;
-    const flare = Math.max(0, (z - 50) / 100);
-    const rake = Math.max(0, z - 110) * 0.5;
-    const right: V2[] = [
-      [w * 0.42, rise],
-      [w * (0.86 - flare * 0.35), rise + 5],
-      [w * (1 - flare * 0.32), rise + 13],
-      [w * (1 - flare * 0.12), h * 0.62],
-      [w, h],
-    ];
-    return [
-      ...right.map(([x, y]): V3 => [x, y, z + rake * (y / h)]),
-      ...right
-        .slice()
-        .reverse()
-        .map(([x, y]): V3 => [-x, y, z + rake * (y / h)]),
-    ];
-  };
   const skin = (from: number, to: number, n: number, torn: number): void => {
     const rings = Array.from({ length: n + 1 }, (_, i) => {
       const z = from + ((to - from) * i) / n;
@@ -80,8 +95,8 @@ export function hulk(
     p.seam([0, 6.5, 0], [0, 1, 0], 13, second, (m) => Math.abs(m[1]) < 0.8);
     put(p, 0.3);
   };
-  skin(-150, -18, 9, 1);
-  skin(26, 150, 9, -1);
+  skin(...halves.stern, 9, 1);
+  skin(...halves.fore, 9, -1);
 
   const bones: Poly[] = [];
   for (let z = -22; z <= 32; z += 5.4) {
