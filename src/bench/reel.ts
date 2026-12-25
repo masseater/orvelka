@@ -43,6 +43,8 @@ export async function reel(q: URLSearchParams): Promise<void> {
   const side = q.get("side")?.split(",").map(Number);
   const near = q.get("near")?.split(",").map(Number);
   const { follow } = view.viewers[0]!;
+  view.shine(num("light", 1));
+  follow.adopt({ shake: num("shake", 1), reach: 1, superCam: true });
   const seen: Pick<Fighter, "x" | "y" | "z"> = q.has("guest") ? { x: me.x, y: me.y, z: me.z } : me;
   const pace = near
     ? beside(follow, [seen, seen], near[1]!, near[2]!, near[0])

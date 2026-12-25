@@ -82,6 +82,7 @@ interface Puff extends Required<Omit<PuffOptions, "at" | "vel" | "tint" | "tow">
 }
 
 const PARTED = 0.8;
+const COOLS = 0.8;
 
 type Layered = { depth(n: unknown): F4 };
 const page = (sheet: unknown, at: F2, layer: F1): F4 =>
@@ -228,8 +229,9 @@ export class Clouds {
     });
   }
 
-  write(alpha: number, eye: Vector3): void {
+  write(alpha: number, eye: Vector3, soft: number): void {
     const back = 1 - alpha;
+    const burns = 1 - soft * COOLS;
     const live = this.list.filter((s) => s.delay <= 0);
     for (const s of live) s.d = (s.x - eye.x) ** 2 + (s.y - eye.y) ** 2 + (s.z - eye.z) ** 2;
     live.sort((a, b) => b.d - a.d);
@@ -247,7 +249,7 @@ export class Clouds {
       this.batch.put(
         [s.x - s.mx * back, s.y - s.my * back, s.z - s.mz * back, Math.max(0.01, s.size)],
         [s.tint[0], s.tint[1], s.tint[2], s.alpha * fade * near],
-        [frame, s.roll, s.fire, s.book],
+        [frame, s.roll, s.fire * burns, s.book],
         [s.lit, s.flip, s.wide ? s.wide * (0.45 + 0.55 * face) : 1, s.wide ? 1 : 0],
       );
     }

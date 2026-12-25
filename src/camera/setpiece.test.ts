@@ -8,6 +8,7 @@ import { Follow } from "./camera.ts";
 import { AFTER, FIRED, HANDOVER, Setpiece, closerOf } from "./setpiece.ts";
 
 const SETTLE = 21;
+const LONG = 260;
 const TALL = 17;
 const CHEST = 11;
 
@@ -65,7 +66,7 @@ function play(id: string, o: Shoot): Shown[] {
   const { total } = card.def as { total: number };
   const words = [
     ...parse(`5*${SETTLE} ${enter(me, card)} 5*${total}`),
-    ...parse(`${next} 5*190`).slice(0, 190 - total),
+    ...parse(`${next} 5*${LONG}`).slice(0, LONG - total),
   ];
   for (const word of words) {
     if (dodges) mark.invincibleLeft = 2;

@@ -188,10 +188,10 @@ export class Insert {
     );
     const field = f3(mix(streaked, mix(cloth, mix(salt, u.hue, u.foe.mul(0.9)), u.flash), inside));
 
-    const at = (x: number, y: number): F1 =>
-      isMachine(
-        f1((ids.load(ivec2(screenCoordinate.xy.add(vec2(x, y).mul(size.y)))) as unknown as F4).w),
-      );
+    const at = (x: number, y: number): F1 => {
+      const spot = clamp(screenCoordinate.xy.add(vec2(x, y).mul(size.y)), vec2(0, 0), size.sub(1));
+      return isMachine(f1((ids.load(ivec2(spot)) as unknown as F4).w));
+    };
     const body = at(0, 0);
     let ring = body;
     for (const [x, y, k] of AROUND) ring = f1(max(ring, at(x * k * RIM, y * k * RIM)));

@@ -134,7 +134,8 @@ export default rules({
   super: buoy({
     start: 30,
     total: 123,
-    dmg: 48,
+    dmg: 24,
+    corr: 0.03,
     n: 12,
     gap: 4,
     speed: 4.8,
@@ -143,7 +144,7 @@ export default rules({
     swap: true,
     from: [4, 11, 4],
     each: { yaw: [-10, 6, 3, -6, 0, 10, -3] },
-    last: { freeze: 12 },
+    last: { dmg: 150, hit: "spin", freeze: 12 },
     armor: { from: 1, to: 60 },
     noDash: true,
   }),

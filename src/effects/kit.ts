@@ -68,6 +68,7 @@ export class Kit {
   readonly dust: V;
   shakes: Shake[] = [];
   dim = 0;
+  force = 1;
   private readonly wetness: Arena["wet"];
   private queue: { wait: number; run: () => void }[] = [];
   private blasts: { at: V; age: number }[] = [];
@@ -162,8 +163,9 @@ export class Kit {
   }
 
   eye(alpha: number, eye: Vector3): void {
-    this.clouds.write(alpha, eye);
-    this.glows.write(alpha, eye, this.dim);
+    const soft = 1 - this.force;
+    this.clouds.write(alpha, eye, soft);
+    this.glows.write(alpha, eye, Math.max(this.dim, soft));
     this.marks.write(alpha);
     this.shards.write(alpha);
     this.lamps.write(alpha);

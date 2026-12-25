@@ -102,10 +102,11 @@ function meleeStroke(d: MeleeDef, from: number, count: number): Stroke {
   return { blows, doneAt: t + rest, cannotCancel: d.noDash === true };
 }
 
-function shotHits({ at, shot }: Spawn): Blow[] {
+function shotHits({ at, shot }: Spawn, nth: number, volley: readonly Spawn[]): Blow[] {
   const { kind, life, child, shots = 1, delay = 0, every = LASER_TICK } = shot;
   const n = kind === "laser" ? Math.floor(life / every) : child ? shots : 1;
-  return Array.from({ length: n }, (_, i) => {
+  const together = child?.last && nth < volley.length - 1 ? 1 : 0;
+  return Array.from({ length: n - together }, (_, i) => {
     const { dmg, corr, down, fells } = (i === n - 1 && child?.last) || child || shot;
     return { at: at + 2 + (child ? delay : 0) + i * every, dmg, corr, down, fells };
   }).filter((b) => b.dmg > 0);

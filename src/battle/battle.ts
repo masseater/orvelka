@@ -127,6 +127,10 @@ export class BattleView {
   private graded = 0;
   private spots: { slot: number; mesh: Mesh; k: { value: number } }[];
 
+  shine(k: number): void {
+    this.flash = this.arena.lamps.force = this.effects.kit.force = k;
+  }
+
   constructor(
     renderer: WebGPURenderer,
     world: World,

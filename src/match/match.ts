@@ -180,7 +180,7 @@ export class Match {
 
   suit(settings: Settings): void {
     for (const { follow } of this.view.viewers) follow.adopt(settings);
-    this.view.flash = this.view.arena.lamps.force = settings.flash;
+    this.view.shine(settings.flash);
     this.view.recolor();
   }
 

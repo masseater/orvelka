@@ -170,7 +170,12 @@ export default rules({
       life: [147, 146, 145, 144, 143, 142, 141, 140],
     },
     shots: 4,
-    child: { shot: "beam", dmg: 28, freeze: 12 },
+    child: {
+      shot: "beam",
+      dmg: 5,
+      corr: 0.01,
+      last: { dmg: 150, hit: "spin", freeze: 12 },
+    },
     use: { for: "setup", at: [30, 210], weight: 2 },
     armor: { from: 1, to: 23 },
     noDash: true,

@@ -162,8 +162,8 @@ describe("当たりの重さ", () => {
     expect(landed("halyard.spmelee", 22, 0.15).heft).toBe("light");
   });
   it("連続技の合計が350を超えて、威力が4分の1になった弾を、小さく数えない", () => {
-    expect(landed("capstan.super", 16, 0.66, 373)).toMatchObject({ might: 140, heft: "heavy" });
-    expect(landed("capstan.super", 19, 0.56, 357)).toMatchObject({ might: 70, heft: "plain" });
+    expect(landed("capstan.super", 36, 0.31, 386)).toMatchObject({ might: 180, heft: "heavy" });
+    expect(landed("capstan.super", 9, 0.12, 359)).toMatchObject({ might: 36, heft: "plain" });
   });
   it.each(barrages)("%s は、途中の弾を軽く、締めの一撃をいちばん重く数える", (_, c, last) => {
     const felt = barraged(c);

@@ -454,6 +454,27 @@ describe("置いたあと、どこに居ても働く武装", () => {
   });
 });
 
+describe("覚醒技の締め", () => {
+  const supers = [...CARDS.values()].filter(
+    (c) => c.weapon === "super" && !MACHINES[c.machine]!.draft,
+  );
+  test.each(supers.map((c) => [c.id, c] as const))(
+    "%s は、全部当てると、最後の一撃がいちばん重い",
+    (_, c) => {
+      const r = solo(MACHINES[c.machine]!.id, 80);
+      put(r, 2, { hp: 5000, hpMax: 5000 });
+      r.play([`${start(r, c.id)} 5*330`]);
+      const beats = new Map<number, number>();
+      for (const e of r.log)
+        if (e.t === "hit" && e.a === 2) beats.set(e.f, (beats.get(e.f) ?? 0) + e.v);
+      const [last = 0, ...others] = [...beats.values()].toReversed();
+      const total = others.reduce((sum, v) => sum + v, last);
+      expect(last / total).toBeGreaterThan(0.17);
+      expect(last / Math.max(1, ...others)).toBeGreaterThan(0.95);
+    },
+  );
+});
+
 describe("最後だけそろえて撃つ船団", () => {
   const ships = act("kedge.super").spawns!;
   const { shots, child } = ships[0]!.shot;
