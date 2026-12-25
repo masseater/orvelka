@@ -16,6 +16,7 @@ import {
 import type { Arena, StageLook, Thud } from "#/stage/index.ts";
 import { afflict, ails } from "./ails.ts";
 import { barriers } from "./barriers.ts";
+import { engulf } from "./bite.ts";
 import { Blades } from "./blades.ts";
 import { refit } from "./boat.ts";
 import { Echoes } from "./echoes.ts";
@@ -186,6 +187,7 @@ export class Effects {
       case "hit":
         this.pillars.hear(w, e);
         if (f && armored(f)) this.mantles.get(f.slot)?.strike();
+        engulf(kit, w, e);
         return hurt(kit, w, e, actors);
       case "guard":
       case "deflect":

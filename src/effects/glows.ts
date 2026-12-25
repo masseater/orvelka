@@ -7,6 +7,7 @@ import {
   cross,
   float,
   floor,
+  fract,
   length,
   max,
   mix,
@@ -38,7 +39,20 @@ import {
   type V,
 } from "#/render/index.ts";
 
-export const GLOW = { orb: 0, streak: 1, star: 2, ring: 3, disc: 4, scar: 5 } as const;
+export const GLOW = {
+  orb: 0,
+  streak: 1,
+  star: 2,
+  ring: 3,
+  disc: 4,
+  scar: 5,
+  dent: 6,
+  hoop: 7,
+} as const;
+
+const TEETH = 9;
+const FLAT = new Set<number>([GLOW.disc, GLOW.scar]);
+const TURNED = new Set<number>([GLOW.ring, GLOW.dent, GLOW.hoop]);
 
 export interface GlowOptions {
   at: V;
@@ -158,7 +172,8 @@ export class Glows {
         power(clamp(float(1).sub(r.mul(2.2)), 0, 1), 1.8).mul(1.5),
       ),
     );
-    const thick = f1(mix(float(0.26), float(0.05), power(life, 0.6)));
+    const broad = either(kind.equal(GLOW.hoop), 0.1, 0.26);
+    const thick = f1(mix(broad, float(0.05), power(life, 0.6)));
     const wall = f1(r.sub(float(0.9).sub(rag.mul(0.1))));
     const ring = f1(
       smoothstep(thick, 0, abs(wall)).mul(mix(float(0.35), float(1), smoothstep(0.35, 0.65, rag))),
@@ -166,10 +181,33 @@ export class Glows {
     const blot = f1(
       smoothstep(0.98, 0.35, r.add(rag.sub(0.5).mul(0.7)).add(grain.w.sub(0.5).mul(0.55))),
     );
+    const tooth = f1(
+      abs(
+        fract(
+          angle
+            .div(Math.PI * 2)
+            .mul(TEETH)
+            .add(seed),
+        ).sub(0.5),
+      ).mul(2),
+    );
+    const jag = f1(mix(float(0.56), float(0.76).add(rag.mul(0.24)), power(tooth, 1.3)));
+    const hollow = f1(mix(float(0.34), float(0.94), life));
+    const dent = f1(
+      smoothstep(0, 0.05, jag.sub(r)).mul(smoothstep(hollow.sub(0.06), hollow.add(0.04), r)),
+    );
     const shape = either(
       kind.equal(0),
       orb,
-      either(kind.equal(1), spark, either(kind.equal(2), star, either(kind.equal(5), blot, ring))),
+      either(
+        kind.equal(1),
+        spark,
+        either(
+          kind.equal(2),
+          star,
+          either(kind.equal(GLOW.scar), blot, either(kind.equal(GLOW.dent), dent, ring)),
+        ),
+      ),
     );
     const tone = f3(varying(sides.read(f3(B.xyz)), "vTone"));
     const mist = f1(varying(air.fade(at), "vHaze"));
@@ -213,8 +251,7 @@ export class Glows {
       life: o.life,
       grow: o.grow ?? 0,
       alpha: o.alpha ?? 1,
-      hold:
-        (type === GLOW.ring && !o.normal ? 2 : 0) + (o.hold ?? (type === GLOW.scar ? 0.9 : 0.3)),
+      hold: (TURNED.has(type) && !o.normal ? 2 : 0) + (o.hold ?? (type === GLOW.scar ? 0.9 : 0.3)),
       drag: o.drag ?? 0.94,
       fall: o.fall ?? 0,
       stretch: o.stretch ?? 0,
@@ -258,7 +295,7 @@ export class Glows {
       const line = s.type === GLOW.streak;
       const [x, y, z] = [s.x - s.vx * back, s.y - s.vy * back, s.z - s.vz * back];
       const far = Math.hypot(x - eye.x, y - eye.y, z - eye.z);
-      const flat = s.type >= GLOW.disc;
+      const flat = FLAT.has(s.type);
       const near = flat ? 1 : Math.min(1, Math.max(0, (far - 14 - s.size * 0.9) / 26));
       if (near <= 0) continue;
       const fade =
