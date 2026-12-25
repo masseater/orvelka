@@ -1,10 +1,8 @@
-import { createReadStream, mkdirSync, statSync, writeFileSync } from "node:fs";
-import { createServer } from "node:http";
-import { createRequire } from "node:module";
-import { extname, join, normalize } from "node:path";
-import type { BrowserType, Page } from "playwright-core";
+import { writeFileSync } from "node:fs";
+import type { Page } from "playwright-core";
 import { tellBins } from "./bins.ts";
 import { tellFrames } from "./frames.ts";
+import { enter } from "./house.ts";
 import { tellLate } from "./late.ts";
 import { tellCosts } from "./costs.ts";
 import { tellStalls } from "./stalls.ts";
@@ -16,59 +14,8 @@ const [root, out, mode = "plain", loads = "2", each = "150"] = process.argv.slic
   string?,
   string?,
 ];
-const { CHANNEL, SIZE = "1920x1080", QUERY = "auto=endless&seed=11", SAVE, ARGS } = process.env;
-const { chromium } = createRequire("/")("playwright") as { chromium: BrowserType };
-mkdirSync(out, { recursive: true });
-const KIND: Record<string, string> = {
-  ".html": "text/html",
-  ".js": "text/javascript",
-  ".css": "text/css",
-  ".json": "application/json",
-  ".mp3": "audio/mpeg",
-  ".webp": "image/webp",
-  ".jpg": "image/jpeg",
-  ".wasm": "application/wasm",
-};
-const server = createServer((q, r) => {
-  const path = join(
-    root,
-    normalize(decodeURIComponent(new URL(q.url!, "http://x").pathname)).replace(
-      /\/$/,
-      "/index.html",
-    ),
-  );
-  try {
-    const { size } = statSync(path);
-    r.writeHead(200, {
-      "content-type": KIND[extname(path)] ?? "application/octet-stream",
-      "content-length": size,
-      "cache-control": "max-age=600",
-    });
-    createReadStream(path).pipe(r);
-  } catch {
-    r.writeHead(404).end();
-  }
-});
-await new Promise<void>((go) => server.listen(0, "127.0.0.1", go));
-const { port } = server.address() as { port: number };
-const [width, height] = SIZE.split("x").map(Number) as [number, number];
-const browser = await chromium.launch({
-  ...(CHANNEL ? { channel: CHANNEL } : {}),
-  headless: !CHANNEL,
-  args: [
-    "--enable-unsafe-webgpu",
-    "--ignore-gpu-blocklist",
-    "--autoplay-policy=no-user-gesture-required",
-    `--window-size=${width},${height}`,
-    "--window-position=0,0",
-    ...(ARGS?.split(" ") ?? []),
-  ],
-});
-const page = await (
-  await browser.newContext({ viewport: CHANNEL ? null : { width, height } })
-).newPage();
-page.on("pageerror", (e) => console.log("例外", String(e.stack ?? e).slice(0, 600)));
-page.setDefaultTimeout(600_000);
+const { QUERY = "auto=endless&seed=11", SAVE } = process.env;
+const { browser, page, home, leave } = await enter(root, out);
 await page.addInitScript(
   (save: string) => {
     if (!localStorage.getItem("orvelka.save.v1")) localStorage.setItem("orvelka.save.v1", save);
@@ -187,7 +134,7 @@ const CATEGORIES: Record<string, string[]> = {
 
 async function begin(p: Page, k: number): Promise<void> {
   const from = Date.now();
-  await p.goto(`http://127.0.0.1:${port}/?${QUERY}`);
+  await p.goto(`${home}?${QUERY}`);
   await p.waitForFunction(() => window.orvelka?.match && !document.querySelector(".load"));
   console.log(new Date().toISOString(), `${k + 1}回目 幕まで ${Date.now() - from}ms`);
 }
@@ -255,6 +202,4 @@ if (!(mode in CATEGORIES)) {
   await tellBins(pages);
   await tellFrames(pages);
 }
-await browser.close();
-server.close();
-process.exit(0);
+await leave();

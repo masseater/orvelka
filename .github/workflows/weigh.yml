@@ -22,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        run: [late 1 110, stall 1 30, plain 1 60]
+        ref: [here, main]
     steps:
       - run: |
           git init -q .
@@ -35,8 +35,16 @@ jobs:
           echo "NODE_PATH=$RUNNER_TEMP/driver/node_modules" >> "$GITHUB_ENV"
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
+      - if: matrix.ref == 'main'
+        run: |
+          git fetch -q --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" refs/heads/main
+          git checkout -q FETCH_HEAD -- src public index.html
       - run: node_modules/.bin/vp build --minify false
-      - run: perl -e 'alarm shift; exec @ARGV' 560 node bin/weigh/hitch.ts dist out $RUN
+      - if: matrix.ref != 'hitch'
+        run: perl -e 'alarm shift; exec @ARGV' 560 node bin/weigh/glass.ts dist out
         env:
           CHANNEL: chrome
-          RUN: ${{ matrix.run }}
+      - if: matrix.ref == 'hitch'
+        run: perl -e 'alarm shift; exec @ARGV' 560 node bin/weigh/hitch.ts dist out plain 1 60
+        env:
+          CHANNEL: chrome
