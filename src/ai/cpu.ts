@@ -23,7 +23,7 @@ import { move } from "./move.ts";
 import { Eyes } from "./notice.ts";
 import { holdCharge, reloadMain } from "./perform.ts";
 import { isInTrouble, readScene, type Moment } from "./scene.ts";
-import { chooseTactic, chooseTarget } from "./tactic.ts";
+import { chooseTactic, chooseTarget, tideTurned } from "./tactic.ts";
 import { noteMyHits } from "./wound.ts";
 
 export class Cpu {
@@ -92,6 +92,7 @@ function fight(kit: Kit, now: Moment): number {
   if (switchTarget !== undefined) return switchTarget;
   const mateInTrouble = seen.mate !== undefined && isInTrouble(seen, seen.mate);
   if (
+    tideTurned(kit, now, foe) ||
     mind.tacticLeft === 0 ||
     (mateInTrouble &&
       mind.tactic !== "helpMate" &&

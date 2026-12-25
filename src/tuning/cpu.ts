@@ -49,6 +49,23 @@ const weights = {
     drifting: 0.6,
     landingEarly: 0.8,
   },
+  evenStand: { distance: 1, closeIn: 1, waitForOpening: 1, fallBack: 1, melee: 1, pausing: 1 },
+  myStand: {
+    distance: 0.85,
+    closeIn: 2,
+    waitForOpening: 0.7,
+    fallBack: 0,
+    melee: 1.5,
+    pausing: 0.4,
+  },
+  foeStand: {
+    distance: 1.35,
+    closeIn: 0.1,
+    waitForOpening: 2.5,
+    fallBack: 3,
+    melee: 0.2,
+    pausing: 1,
+  },
   panic: {
     risesPerHurtFrame: 0.012,
     calmsPerFrame: 0.0025,
@@ -306,6 +323,7 @@ interface Level {
   guards: number;
   playsForTeam: number;
   avoidsWaste: number;
+  readsLastStand: number;
   dodgesFramesBeforeHit?: number;
   habits?: Habits;
 }
@@ -355,6 +373,7 @@ const levels: readonly Level[] = [
     guards: 0.05,
     playsForTeam: 0.2,
     avoidsWaste: 0.35,
+    readsLastStand: 0.15,
   },
   {
     name: "微風",
@@ -372,6 +391,7 @@ const levels: readonly Level[] = [
     guards: 0.12,
     playsForTeam: 0.4,
     avoidsWaste: 0.55,
+    readsLastStand: 0.35,
   },
   {
     name: "強風",
@@ -389,6 +409,7 @@ const levels: readonly Level[] = [
     guards: 0.2,
     playsForTeam: 0.6,
     avoidsWaste: 0.75,
+    readsLastStand: 0.55,
   },
   {
     name: "時化",
@@ -406,6 +427,7 @@ const levels: readonly Level[] = [
     guards: 0.3,
     playsForTeam: 0.8,
     avoidsWaste: 0.9,
+    readsLastStand: 0.75,
   },
   {
     name: "大時化",
@@ -423,6 +445,7 @@ const levels: readonly Level[] = [
     guards: 0.38,
     playsForTeam: 0.95,
     avoidsWaste: 1,
+    readsLastStand: 0.95,
   },
   {
     name: "海神",
@@ -440,6 +463,7 @@ const levels: readonly Level[] = [
     guards: 0.38,
     playsForTeam: 1,
     avoidsWaste: 1,
+    readsLastStand: 1,
     dodgesFramesBeforeHit: 10,
     habits: FORESIGHT,
   },

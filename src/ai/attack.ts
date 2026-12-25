@@ -109,9 +109,10 @@ export function attack(kit: Kit, scene: Scene): number | undefined {
   mind.thinksIn = W.thinksEvery + Math.floor(kit.random() * W.thinksEverySpread);
   scene.foeBehindCover = isBehindCover(scene);
   const { shooting, melee } = kit.tacticWeights;
+  const tide = kit.tideWeights;
   const bag: Weighted<Play | MeleeStart> = meleeChoices(kit, scene, open).map(([c, v]) => [
     c,
-    open ? v : v * melee,
+    open ? v : v * melee * tide.melee,
   ]);
   for (const play of flying ? FLYING_BOOK[me.machine]! : BOOK[me.machine]![me.mode]!) {
     const v = valueOf(kit, scene, play, open) * (open ? 1 : shooting);
@@ -126,7 +127,7 @@ export function attack(kit: Kit, scene: Scene): number | undefined {
       ? W.nextAttackAfterOpening
       : flying
         ? kit.weights.flying.nextAttackAfter
-        : W.nextAttackAfter - W.nextAttackSoonerByAggression * skill.aggression) +
+        : (W.nextAttackAfter - W.nextAttackSoonerByAggression * skill.aggression) * tide.pausing) +
       kit.random() * W.nextAttackAfterSpread +
       skill.wavers * 60,
   );

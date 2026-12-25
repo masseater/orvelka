@@ -76,7 +76,8 @@ export function readScene(kit: Kit, now: Moment, foe: Foe, mateInTrouble: boolea
       : shareOfHits < 0.5
         ? 1 + W.backsOffWhenSparingHp * kit.skill.playsForTeam
         : 1 - W.stepsUpWhenTakingHits * kit.skill.playsForTeam) *
-    kit.tacticWeights.distance;
+    kit.tacticWeights.distance *
+    kit.tideWeights.distance;
   const dx = foe.x - me.x;
   const dz = foe.z - me.z;
   return {

@@ -3,12 +3,21 @@ import { BTN, ORDER, spec, ST } from "#/sim/index.ts";
 import { MACHINES, SYSTEM } from "#/tuning/index.ts";
 import { leverPad, repeat } from "./buttons.ts";
 import { bestShareOfHits, hpUntilGaugeIsGone, openingOf, type Foe, type Life } from "./eye.ts";
-import type { Kit, Tactic } from "./kit.ts";
+import type { Kit, Tactic, Tide } from "./kit.ts";
 import { isInPlay, type Moment } from "./scene.ts";
+
+const tideOf = ({ seen: { own } }: Moment, foe: Foe): Tide =>
+  own.stands === foe.stands ? "evenStand" : foe.stands ? "foeStand" : "myStand";
+
+export function tideTurned(kit: Kit, now: Moment, foe: Foe): boolean {
+  const was = kit.mind.tide;
+  kit.mind.tide = tideOf(now, foe);
+  return kit.mind.tide !== was;
+}
 
 export function chooseTactic(kit: Kit, now: Moment, foe: Foe, mateInTrouble: boolean): void {
   const { me, seen } = now;
-  const { skill, mind } = kit;
+  const { skill, mind, tideWeights } = kit;
   const W = kit.weights.tactic;
   const order = seen.mate?.order ?? 0;
   const boostLead = (me.boost / SYSTEM.boostMax - foe.boostLeft) * skill.avoidsWaste;
@@ -24,7 +33,11 @@ export function chooseTactic(kit: Kit, now: Moment, foe: Foe, mateInTrouble: boo
       ["tradeShots", W.tradeShots],
       [
         "waitForOpening",
-        foe.untouchable ? 0 : W.waitForOpening * (1 + Math.max(0, boostLead) * W.perBoostLead),
+        foe.untouchable
+          ? 0
+          : W.waitForOpening *
+            tideWeights.waitForOpening *
+            (1 + Math.max(0, boostLead) * W.perBoostLead),
       ],
       [
         "closeIn",
@@ -32,12 +45,14 @@ export function chooseTactic(kit: Kit, now: Moment, foe: Foe, mateInTrouble: boo
           ? 0
           : (W.closeIn + spec(me).character.style.melee * W.closeInWithMeleeStyle) *
             boldness *
+            tideWeights.closeIn *
             (1 + Math.max(0, boostLead) * W.perBoostLead) *
             (me.burstLeft > 0 ? W.closeInDuringBurst : 1),
       ],
       [
         "fallBack",
         W.fallBack *
+          tideWeights.fallBack *
           whenWeak *
           whenCrowded *
           (1 + Math.max(0, -boostLead) * W.fallBackPerBoostDeficit) *

@@ -5,6 +5,7 @@ import { misjudgment, type Skill } from "./notice.ts";
 
 export type Weighted<T> = [T, number][];
 export type Tactic = "tradeShots" | "waitForOpening" | "closeIn" | "fallBack" | "helpMate";
+export type Tide = "evenStand" | "myStand" | "foeStand";
 
 interface Mind {
   seed: number;
@@ -37,6 +38,7 @@ interface Mind {
   pauseAfterFiring: number;
   tactic: Tactic;
   tacticLeft: number;
+  tide: Tide;
   panic: number;
   hitsSeen: number;
   foeHpsSeen: readonly number[];
@@ -76,6 +78,7 @@ const fresh = (seed: number, slot: number): Mind => ({
   pauseAfterFiring: 0,
   tactic: "tradeShots",
   tacticLeft: 0,
+  tide: "evenStand",
   panic: 0,
   hitsSeen: 0,
   foeHpsSeen: [],
@@ -116,6 +119,10 @@ export class Kit {
 
   get tacticWeights() {
     return this.weights[this.mind.tactic];
+  }
+
+  get tideWeights() {
+    return this.weights[this.mind.tide];
   }
 
   passFrame(): void {
