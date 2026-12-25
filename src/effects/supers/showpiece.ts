@@ -3,6 +3,7 @@ import type { Kit } from "#/effects/kit.ts";
 import type { Flight, Volleys } from "#/effects/volleys.ts";
 import type { MechModel } from "#/mech/index.ts";
 import type { Actor } from "#/motion/index.ts";
+import type { Mirror } from "#/render/index.ts";
 import type { Fighter, Shot, SimEvent, World } from "#/sim/index.ts";
 
 export interface Scene {
@@ -25,6 +26,7 @@ export interface Backstage {
   readonly group: Group;
   readonly kit: Kit;
   readonly volleys: Volleys;
+  readonly mirror: Mirror;
   readonly model: MechModel;
 }
 
