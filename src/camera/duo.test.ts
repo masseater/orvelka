@@ -6,7 +6,7 @@ import { STAGES, type Stage } from "#/tuning/index.ts";
 import { xyz } from "#/vec.ts";
 import { corners, seatFor, veiled, type Moment, type Pairing } from "./duo.ts";
 import { aim } from "./frame.ts";
-import type { Mass } from "./sight.ts";
+import { openness, type Mass } from "./sight.ts";
 
 const ASPECT = 1.78;
 const PANE = { left: 0.05, right: 0.95, top: 0.08, bottom: 0.92 };
@@ -17,7 +17,7 @@ const mass = (stage: Stage, x: number, z: number): Mass => ({
   half: 7,
 });
 const pairing = (stage: Stage, moments: readonly Moment[]): Pairing => ({
-  scenery: { stage, solid: () => false },
+  scenery: { stage, solid: () => false, still: () => false },
   moments,
   pane: PANE,
   lens: { least: 14, most: 50 },
@@ -49,7 +49,7 @@ describe.each(STAGES.map((s) => [s.kana, s] as const))("%s の決着のカメラ
       const solid: Obstacle = (px, py, pz) => py < 40 && Math.hypot(px - x, pz - z) < 5;
       const seat = seatFor({
         ...pairing(stage, [{ front, back, others: [] }]),
-        scenery: { stage, solid },
+        scenery: { stage, solid, still: solid },
       })!;
       for (const at of [front.at, middle, back.at]) {
         const way = at.clone().setY(9).sub(seat.eye);
@@ -57,6 +57,16 @@ describe.each(STAGES.map((s) => [s.kana, s] as const))("%s の決着のカメラ
         expect(reach(solid, xyz(seat.eye), xyz(way), far), `${between}`).toBe(far);
       }
     }
+  });
+
+  it("覚醒技の巨大な腕が2機のあいだに渡っていても、2機とも見える席を選ぶ", () => {
+    const [front, back] = [mass(stage, 130, 200), mass(stage, 130, 170)];
+    const high = (front.at.y + back.at.y) / 2 + 9;
+    const solid: Obstacle = (x, y, z) => Math.hypot(x - 130, y - high) < 5 && z > 175 && z < 195;
+    const scenery = { stage, solid, still: () => false };
+    const seat = seatFor({ ...pairing(stage, [{ front, back, others: [] }]), scenery })!;
+    for (const shown of [front, back])
+      expect(openness(scenery, seat.eye, shown)).toBeGreaterThan(0.8);
   });
 
   it("決めた機体がどちらへ飛んでも、近付かれず、大きく首を振らずに2機を収める席を選ぶ", () => {
