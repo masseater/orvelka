@@ -115,11 +115,19 @@
 }
 @media (max-aspect-ratio: 3/2) {
   .pause .list {
-    width: 7.4rem;
+    width: 6.8rem;
   }
   .pause .commands,
   .pause .scores {
-    left: 7rem;
+    left: 5.8rem;
+  }
+}
+@media (min-aspect-ratio: 1/1) and (max-aspect-ratio: 3/2) {
+  .pause .commands ul > li > b {
+    margin-right: 0;
+  }
+  .pause .commands ul i.fig {
+    min-width: 0;
   }
 }
 @media (max-aspect-ratio: 1/1) {
