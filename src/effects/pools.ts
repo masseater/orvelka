@@ -164,7 +164,8 @@ export class Pools {
     const cover = f1(float(0.64).add(fresnel.mul(0.4)).add(foam.mul(0.35)).clamp(0, 0.95));
     const lines = f1(web.mul(0.42).add(swirl));
     const shine = f3(
-      f3(air.haze as unknown as F3)
+      air
+        .veil(f3(positionWorld))
         .mul(fresnel)
         .add(tone.mul(0.55).add(white.mul(0.35)).mul(lines))
         .add(white.mul(ripple.mul(0.8).add(foam.mul(0.7)))),

@@ -15,7 +15,7 @@ import {
   vec3,
 } from "three/tsl";
 import { f1, f2, f3 } from "#/render/index.ts";
-import { beat, bell, stripe, tint, type Field, type Lay, type Silt } from "./lay.ts";
+import { SPARKLE, beat, bell, stripe, tint, type Field, type Lay, type Silt } from "./lay.ts";
 import { FALL } from "./tideway.ts";
 
 export function mudflat(o: Silt, g: Field): Lay {
@@ -81,9 +81,8 @@ export function mudflat(o: Silt, g: Field): Lay {
   col = f3(mix(col, tint(o.mould), bell(deep.add(0.12), 0.16).mul(level).mul(0.3)));
 
   const slope = lie.xy.mul(2).sub(1);
-  const ripples = normalize(cameraPosition.xz.sub(at))
-    .mul(0.05)
-    .add(fine.xy.mul(2).sub(1).mul(0.12));
+  const ripple = g.ripples(pool, f1(float(0.2)));
+  const ripples = normalize(cameraPosition.xz.sub(at)).mul(0.05).add(ripple.mul(SPARKLE));
   const steps = laminae.mul(bare).mul(-1.6);
   return {
     color: col,
@@ -100,6 +99,7 @@ export function mudflat(o: Silt, g: Field): Lay {
     ),
     mirror: f1(pool.mul(0.5)),
     sway: f1(fine.x.sub(0.5).mul(0.4).add(1)),
+    ripple,
     lean: f2(
       slope
         .mul(bell(shore.sub(0.2), 1.2))

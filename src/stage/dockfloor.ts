@@ -24,6 +24,7 @@ import { TAU } from "#/math.ts";
 import { f1, f2, f3, type F1, type F2, type F3 } from "#/render/index.ts";
 import { BERTH } from "./berth.ts";
 import {
+  SPARKLE,
   base,
   beat,
   bell,
@@ -196,13 +197,15 @@ export function docks(o: Slab, g: Field): Lay {
   col = f3(mix(col, sand.color, sand.cover.mul(pool.oneMinus())));
 
   const facing = normalize(cameraPosition.xz.sub(at));
-  const ripples = facing.mul(0.05).add(fine.xy.mul(2).sub(1).mul(0.1));
+  const ripple = g.ripples(pool, f1(float(0)));
+  const ripples = facing.mul(0.05).add(ripple.mul(SPARKLE));
   return {
     color: col,
     rough: f1(mix(mix(float(0.94), float(0.6), wet), float(0.06), pool)),
     plates: f1(pool.oneMinus().mul(bareness)),
     mirror: f1(pool.mul(0.46)),
     sway: f1(fine.x.sub(0.5).mul(0.4).add(1)),
+    ripple,
     lean: f2(sand.lean.add(ripples.mul(pool))),
   };
 }

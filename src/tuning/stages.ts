@@ -111,12 +111,18 @@ const field = (id: string, name: string, kana: string, solids: Solid[]): Stage =
   ],
 });
 
+const SHIP = { deck: 45.3, saloon: 52.9, cabins: 61.6, bridge: 80 };
 const ship = (x: number, z: number): Solid[] => [
-  box("ship.stern", x, z - 84, 24, 66, 46),
-  box("ship.house", x, z - 106, 20, 23, 80, 0, 46),
-  box("ship.bow", x, z + 48, 24, 22, 47),
-  box("ship.bow", x, z + 87, 20, 17, 48),
-  box("ship.bow", x, z + 116, 13, 12, 51),
+  box("ship.stern", x, z - 84, 24, 66, SHIP.deck),
+  box("ship.house", x, z - 136.75, 11, 9.75, 58.2, 0, SHIP.deck),
+  box("ship.funnel", x, z - 138.2, 4.8, 6.8, 92.2, 0, SHIP.cabins),
+  box("ship.house", x, z - 106, 22, 24.2, SHIP.saloon, 0, SHIP.deck),
+  box("ship.house", x, z - 106, 20, 20.2, SHIP.cabins, 0, SHIP.saloon),
+  box("ship.house", x, z - 106, 16.2, 12.9, SHIP.bridge, 0, SHIP.cabins),
+  box("ship.house", x, z - 77.8, 12, 4, 49, 0, SHIP.deck),
+  box("ship.bow", x, z + 52, 24, 26, 46),
+  box("ship.bow", x, z + 90, 20, 12, 48.8),
+  box("ship.bow", x, z + 115, 13, 13, 51.9),
   box("ship.bow", x, z + 137, 6, 9, 55),
 ];
 

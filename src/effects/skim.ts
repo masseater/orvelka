@@ -8,6 +8,8 @@ const FOAM: V = [1.9, 1.95, 1.9];
 export function skim(kit: Kit, w: World, [x, y, z]: V, k: number): void {
   const { stage } = w;
   const g = groundAt(stage, x, z, y + 3);
+  if (kit.wet([x, g, z]))
+    return kit.skirt([x, g, z], 9 * k, { stage, tall: 2.2 * k, alpha: 0.75, life: 34 + 8 * k });
   kit.marks.ring({
     at: [x, g, z],
     size: 1.6 * k,

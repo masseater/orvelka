@@ -1,11 +1,14 @@
 import {
   cameraPosition,
+  dot,
   exp,
   max,
   min,
   mix,
+  normalize,
   output,
   positionWorld,
+  pow,
   smoothstep,
   uniform,
   vec3,
@@ -20,6 +23,7 @@ export interface SkyLook {
   zenith: number;
   mid: number;
   haze: number;
+  lee?: number;
   ground: number;
   sun: number;
   sunPower: number;
@@ -40,18 +44,23 @@ const vec = (v: V): Vector3 => new Vector3(...v);
 const HALF = Math.sqrt(Math.LN2);
 const VEIL = { least: 0.62, more: 0.3, from: 600, over: 900 };
 
+export const sunward = (facing: F1): F1 => f1(pow(facing.mul(0.5).add(0.5).max(0), 1.6));
+
 export class Air {
   readonly dir: V;
   readonly sun;
   readonly light;
   readonly sky;
   readonly bounce;
-  readonly haze;
+  private readonly haze;
+  private readonly lee;
   readonly thick: number;
 
   constructor(look: SkyLook) {
     const d = new Vector3(...look.sunDir).normalize();
     const [mid, haze, ground] = [lin(look.mid), lin(look.haze), lin(look.ground)];
+    const thinned = (c: V): Vector3 =>
+      vec([0, 1, 2].map((i) => c[i]! + (mid[i]! - c[i]!) * 0.35) as V);
     this.dir = [d.x, d.y, d.z];
     this.sun = uniform(d);
     this.light = uniform(vec(gain(lin(look.sun), look.sunPower / Math.PI)));
@@ -63,7 +72,8 @@ export class Air {
       ),
     );
     this.bounce = uniform(vec(gain(ground, 0.22)));
-    this.haze = uniform(vec([0, 1, 2].map((i) => haze[i]! + (mid[i]! - haze[i]!) * 0.35) as V));
+    this.haze = uniform(thinned(haze));
+    this.lee = uniform(thinned(lin(look.lee ?? look.haze)));
     this.thick = HALF / look.half;
   }
 
@@ -72,6 +82,11 @@ export class Air {
     const d = f1(far.mul(this.thick));
     const beyond = exp(max(far.sub(VEIL.from), 0).div(-VEIL.over)).oneMinus();
     return f1(min(d.mul(d).negate().exp().oneMinus(), beyond.mul(VEIL.more).add(VEIL.least)));
+  }
+
+  veil(at: F3): F3 {
+    const way = normalize(at.sub(cameraPosition));
+    return f3(mix(f3(this.lee), f3(this.haze), sunward(f1(dot(way, this.sun)))));
   }
 
   tones(c: V): { dim: V; sun: V } {
@@ -92,7 +107,7 @@ export class Air {
 
   fog(): Node<"vec4"> {
     return vec4(
-      mix(output.xyz, f3(this.haze), this.fade(f3(positionWorld))),
+      mix(output.xyz, this.veil(f3(positionWorld)), this.fade(f3(positionWorld))),
       output.w,
     ) as unknown as Node<"vec4">;
   }
