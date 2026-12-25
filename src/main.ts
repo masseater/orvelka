@@ -80,7 +80,10 @@ declare global {
   }
 }
 
-if (filming) void import("#/film/index.ts").then(({ film }) => film());
+if (filming)
+  void (q.get("film") === "pv"
+    ? import("#/trailer/index.ts").then(({ trailer }) => trailer())
+    : import("#/film/index.ts").then(({ film }) => film()));
 const shell = filming ? null : await boot();
 if (!filming) document.querySelector("#boot")?.remove();
 if (shell) {
