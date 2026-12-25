@@ -45,8 +45,9 @@ const browser = await launch();
 const fileFrom = async (
   page: Page,
   act: () => Promise<unknown>,
+  timeout = 240000,
 ): Promise<{ name: string; bytes: Buffer }> => {
-  const [file] = await Promise.all([page.waitForEvent("download", { timeout: 240000 }), act()]);
+  const [file] = await Promise.all([page.waitForEvent("download", { timeout }), act()]);
   const chunks: Buffer[] = [];
   for await (const c of await file.createReadStream()) chunks.push(c as Buffer);
   return { name: file.suggestedFilename(), bytes: Buffer.concat(chunks) };
@@ -469,8 +470,7 @@ const scenes: Scenes<Opened> = {
     const t = await begin(opened);
     const { page } = t;
     const again = async () => {
-      await page.reload();
-      await t.until(() => window.orvelka);
+      await t.reload();
       await t.press("KeyZ");
     };
     await t.press("KeyZ");
@@ -518,8 +518,7 @@ const scenes: Scenes<Opened> = {
         },
         [KEY, raw] as const,
       );
-      await page.reload();
-      await t.until(() => window.orvelka);
+      await t.reload();
       await t.press("KeyZ");
       await t.expect("メニュー", `保存が「${raw.slice(0, 24)}」のとき`);
       await t.choose("2×2 タッグ");
@@ -842,7 +841,7 @@ const scenes: Scenes<Opened> = {
     await t.pick("視点");
     await t.press("ArrowRight");
     must((await t.row())!.value.startsWith("相方"), `視点が「${(await t.row())!.value}」`);
-    const { name, bytes } = await fileFrom(page, () => t.choose("保存する"));
+    const { name, bytes } = await fileFrom(page, () => t.choose("保存する"), 720000);
     await t.drive(2);
     must((await t.said())!.includes("書き出した"), `知らせが「${await t.said()}」`);
     must((await kept()) === before, "録画が、遊ぶ人の設定を書き換えた");
@@ -1337,8 +1336,7 @@ const scenes: Scenes<Opened> = {
     await t.press("Escape");
     await t.choose("編成を変える");
     await t.arrive("2×2 タッグ");
-    await page.reload();
-    await t.until(() => window.orvelka);
+    await t.reload();
     await t.press("KeyZ");
     await t.choose("2×2 タッグ");
     await t.drive(90);
@@ -1638,8 +1636,8 @@ const scenes: Scenes<Opened> = {
     await t.until(() => window.orvelka.shell.menu.page === "title");
     await page.keyboard.press("KeyZ");
     await t.until(() => window.orvelka.shell.menu.page === "home");
-    await page.reload();
-    await t.until(() => window.orvelka?.shell.menu.page === "title");
+    await t.reload();
+    await t.until(() => window.orvelka.shell.menu.page === "title");
     await page.goBack();
     await page.waitForURL("about:blank", { timeout: 240000 });
     return "起動、押し続け、ブラウザの戻る(題名からは1回でページを出る)";

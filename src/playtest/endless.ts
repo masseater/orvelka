@@ -106,8 +106,7 @@ export async function endless(
   await t.choose("やめて");
   await t.arrive("メニュー");
   await page.waitForFunction(() => !window.orvelka.shell.endless);
-  await page.reload();
-  await t.until(() => window.orvelka);
+  await t.reload();
   await t.press("KeyZ");
   await t.choose("リプレイ");
   const pages = JSON.parse(await textOf(page, () => t.choose("対戦ログを書き出す"))) as (
