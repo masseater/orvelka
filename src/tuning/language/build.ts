@@ -111,6 +111,10 @@ const FIRED: ReadonlySet<string> = new Set([...AIM_KEYS, ...VOLLEY_KEYS, ...SHOT
 const MUTE = { without: ["every"], delay: 9999 };
 
 const roundOf = (m: Told, { shot, ...o }: Bag): ShotSpec => bulletOf(m, shot, o, true);
+const childOf = (m: Told, { last, ...o }: Bag): ShotSpec => ({
+  ...roundOf(m, o),
+  ...(last ? { last: roundOf(m, { ...o, ...last }) } : {}),
+});
 const phased = (list: readonly Bag[], home: number, speed: number): Phase[] => {
   let from = 1;
   return list.map((p) => {
@@ -141,7 +145,7 @@ function bulletOf(m: Told, word: string, o: Bag, minor: boolean): ShotSpec {
     ...(tilt === undefined ? {} : { tilt: tilt * DEG }),
     ...(dial === undefined ? {} : { dial: dial * DEG }),
     ...(relay ? { relay: relay.map((k: string) => idOf(m.id, k)) } : {}),
-    ...(child ? { child: roundOf(m, child) } : {}),
+    ...(child ? { child: childOf(m, child) } : {}),
     ...(leave ? { leave: roundOf(m, leave) } : {}),
     ...(phases ? { phases: phased(phases, home, speed) } : {}),
   } as ShotSpec;
@@ -247,9 +251,11 @@ const FIELD: readonly string[] = ["mine", "fog", "pool"];
 const closed = (list: readonly Spawn[]): Spawn[] =>
   list.map(({ shot, ...q }) => {
     const share = { ...SUPER_HIT, fells: FIELD.includes(shot.kind) ? "never" : "must" } as const;
+    const { child } = shot;
+    const last = child?.last && { last: { ...child.last, ...share } };
     return {
       ...q,
-      shot: shot.child ? { ...shot, child: { ...shot.child, ...share } } : { ...shot, ...share },
+      shot: child ? { ...shot, child: { ...child, ...share, ...last } } : { ...shot, ...share },
     };
   });
 const assistOf = (

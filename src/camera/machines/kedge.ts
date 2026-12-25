@@ -1,17 +1,18 @@
+import { stance, under } from "#/camera/board-kit.ts";
 import {
   KIT,
   burst,
+  chase,
   finish,
   loft,
+  pass,
   pose,
-  reveal,
   snipe,
   wide,
   worm,
-  chase,
-  pass,
 } from "#/camera/cue-kit.ts";
 import type { MachineCues } from "#/camera/machine-cues.ts";
+import { clamp } from "#/math.ts";
 
 export const kedge: MachineCues = {
   shots: {
@@ -23,7 +24,29 @@ export const kedge: MachineCues = {
     "spshot.back": wide({ dolly: 1.25 }),
     spmelee: pose({ ...KIT, orbit: 16 }),
     cs: wide(),
-    super: reveal({ dolly: 1.22 }),
+  },
+  boards: {
+    super: ({ start, total }) => ({
+      cuts: [
+        stance({
+          turn: [160, 172],
+          far: [24, 28],
+          high: [2.4, 2.2],
+          look: [10, 14],
+          fov: [48, 54],
+        }),
+        under(start - 1, {
+          turn: [160, 150],
+          far: [30, 36],
+          high: [2.4, 4],
+          look: [12, 13],
+          fov: [64, 60],
+          aside: 5,
+        }),
+      ],
+      back: total - 12,
+      close: (gap) => ({ rise: -clamp(gap / 16, 2, 9) }),
+    }),
   },
   bouts: {
     n: { last: worm({ orbit: 48, dolly: 0.8, rise: -24 }) },

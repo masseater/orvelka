@@ -5,7 +5,7 @@ import { enter, parse, rig } from "#/trials/index.ts";
 import { CARDS, STAGES, type ActionDef } from "#/tuning/index.ts";
 import { BOARDED, boardOf } from "./boards.ts";
 import { Follow } from "./camera.ts";
-import { AFTER, FIRED, HANDOVER, Setpiece } from "./setpiece.ts";
+import { AFTER, FIRED, HANDOVER, Setpiece, closerOf } from "./setpiece.ts";
 
 const SETTLE = 21;
 const TALL = 17;
@@ -68,7 +68,7 @@ function play(id: string, o: Shoot): Shown[] {
     ...parse(`${next} 5*190`).slice(0, 190 - total),
   ];
   for (const word of words) {
-    if (dodges && me.moveFrame > AFTER) mark.x += 4;
+    if (dodges) mark.invincibleLeft = 2;
     stepWorld(w, [word, NEUTRAL, NEUTRAL, NEUTRAL]);
     if (superCam) piece.tick(w, me, bySlot(w, me.moveTarget));
     cam.tick(w.stage, me, bySlot(w, me.target), [], piece.cue);
@@ -163,16 +163,15 @@ describe.each(BOARDED.map((id) => [id]))("%s を、物の多い所で撃つと�
   });
 });
 
-const closerOf = (id: string) =>
-  (CARDS.get(id)!.def as ActionDef).spawns!.find((q) => q.shot.freeze)!;
+const deedOf = (id: string) => CARDS.get(id)!.def as ActionDef;
 const [ENDED, LATE] = [false, true].map((late) =>
   BOARDED.filter(
-    (id) => closerOf(id) && late === (boardOf(CARDS.get(id)!.def as ActionDef)!.back !== undefined),
+    (id) => closerOf(deedOf(id)) && late === (boardOf(deedOf(id))!.back !== undefined),
   ),
 ) as [string[], string[]];
 
 describe.each(ENDED.map((id) => [id]))("%s の締めの一撃", (id) => {
-  const fired = closerOf(id).at;
+  const fired = closerOf(deedOf(id))!.at;
 
   it.each([30, 80, 125, 170])(
     "撃ったあとに受ける側へ切り替え、当たる所を見せる（距離%f）",
