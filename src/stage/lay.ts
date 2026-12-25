@@ -25,8 +25,14 @@ export interface Slab extends Bed {
   walk: number;
   rust: number;
 }
-export interface Silt extends Bed {
+export interface Silt extends Omit<Bed, "patch"> {
   kind: "silt";
+  clay: number;
+  beds: readonly (readonly [level: number, half: number, hue: number])[];
+  drift: number;
+  foul: number;
+  mould: number;
+  creek: number;
   pool: number;
 }
 export type SoilLook = Crust | Slab | Silt;

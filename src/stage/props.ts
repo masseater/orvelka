@@ -1,6 +1,6 @@
-import { DOCK, MAT, hull, loft, merge, rod, slab, tube, type Poly } from "#/mech/index.ts";
+import { DOCK, MAT, hull, merge, rod, slab, tube, type Poly } from "#/mech/index.ts";
 import type { Solid } from "#/tuning/index.ts";
-import type { V2, V3 } from "#/vec.ts";
+import type { V3 } from "#/vec.ts";
 import { dice } from "./dice.ts";
 import type { StageBuilder } from "./stage-builder.ts";
 
@@ -178,83 +178,4 @@ export function gantry(
     ),
   );
   b.place(hook, [at[0] - Math.sin(yaw) * 8, h, at[2] - Math.cos(yaw) * 8], yaw, { bevel: 0.03 });
-}
-
-export function skull(b: StageBuilder, s: Extract<Solid, { t: "box" }>): void {
-  const { hx, hz } = s;
-  const h = s.y1;
-  const at: V3 = [s.x, 0, s.z];
-  const soft = (p: Poly): Poly => {
-    for (const f of p.faces) f.soft = true;
-    return p;
-  };
-  const round = (n: number, f: (u: number) => V3): V3[] =>
-    Array.from({ length: n }, (_, i) => f((i / n) * Math.PI * 2));
-  const dome = loft(
-    Array.from({ length: 19 }, (_, k): V3[] => {
-      const t = k / 18;
-      const z = -hz * 1.15 + t * hz * 2.2;
-      const w =
-        hx * (0.16 + 0.86 * Math.sin(Math.min(1, t * 1.3) * Math.PI * 0.6)) * (t > 0.9 ? 0.86 : 1);
-      const top =
-        h * (0.24 + 0.76 * Math.sin(Math.min(1, t * 1.2) * Math.PI * 0.6)) * (t > 0.9 ? 0.9 : 1);
-      return round(28, (u) => {
-        const c = Math.cos(u);
-        const q = Math.sin(u);
-        const socket = Math.exp(
-          -(((Math.abs(c) - 0.92) / 0.2) ** 2) -
-            ((t - 0.42) / 0.13) ** 2 -
-            ((q - 0.05) / 0.42) ** 2,
-        );
-        const brow =
-          Math.exp(-(((Math.abs(c) - 0.75) / 0.25) ** 2) - ((t - 0.56) / 0.12) ** 2) *
-          Math.max(0, q);
-        const ridge = 0.1 * Math.exp(-((c / 0.12) ** 2)) * Math.max(0, q) * Math.sin(t * Math.PI);
-        const k0 = 1 - socket * 0.6 + brow * 0.12 + ridge + 0.012 * Math.sin(u * 6 + k);
-        return [c * w * k0, top * 0.46 + q * top * 0.54 * k0, z];
-      });
-    }),
-    main,
-  );
-  b.place(soft(dome), at, s.yaw, { bevel: 0.14 });
-  const beam = (path: V3[], r: (t: number) => V2, mat: number): Poly =>
-    soft(
-      loft(
-        path.map((v, k): V3[] => {
-          const [rx, ry] = r(k / (path.length - 1));
-          return round(14, (u) => [
-            v[0] + Math.cos(u) * rx,
-            v[1] + Math.sin(u) * ry,
-            v[2] + Math.sin(u) * ry * 0.2,
-          ]);
-        }),
-        mat,
-      ),
-    );
-  const list: Poly[] = [];
-  for (const e of [-1, 1]) {
-    list.push(
-      beam(
-        Array.from({ length: 12 }, (_, k): V3 => [
-          e * (hx * 0.42 - k * 0.42),
-          h * 0.52 - k * k * 0.075,
-          -hz * 0.9 - k * 3.1,
-        ]).reverse(),
-        (t) => [0.5 + 2.4 * t, 0.5 + 2.2 * t],
-        main,
-      ),
-    );
-    list.push(
-      beam(
-        Array.from({ length: 14 }, (_, k): V3 => [
-          e * (hx * 1.02 + Math.sin((k / 13) * Math.PI) * 5.5 - k * 0.72),
-          1.4 + (k < 2 ? (2 - k) * 1.6 : 0),
-          hz * 0.3 - k * 3.6,
-        ]).reverse(),
-        (t) => [0.6 + 1.0 * t, 0.8 + 1.5 * t],
-        second,
-      ),
-    );
-  }
-  for (const p of list) b.place(p, at, s.yaw, { bevel: 0.08 });
 }

@@ -40,6 +40,8 @@ export const REEF = {
   stalk: 55,
   bud: 56,
   silt: 57,
+  plume: 58,
+  shell: 59,
 } as const;
 
 const CORALS: Palette = Object.fromEntries(
@@ -50,9 +52,11 @@ const CORALS: Palette = Object.fromEntries(
       ["lip", 0xd8ccb2],
       ["brain", 0x83988e],
       ["gloom", 0x5a5347],
-      ["stalk", 0xb39c7c],
-      ["bud", 0xe2d8c4],
+      ["stalk", 0xa5483c],
+      ["bud", 0xe6c4b0],
       ["silt", 0xa0a899],
+      ["plume", 0xb03a34],
+      ["shell", 0xe4d8c6],
     ] as const
   ).map(([name, color]) => [REEF[name], { color, rough: 0.86, metal: 0 }]),
 );

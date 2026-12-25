@@ -107,6 +107,7 @@ const bump = (d: F1, wide: number): F1 => f1(exp(d.div(wide).mul(d.div(wide)).ne
 const BIG: Lattice = { n: 112, salt: 7 };
 const SMALL: Lattice = { n: 300, salt: 31 };
 const CRACK: Lattice = { n: 15, salt: 271 };
+const DRIED: Lattice = { n: 18, salt: 313 };
 
 const recipes: Record<Soil, Recipe> = {
   crust: {
@@ -157,23 +158,23 @@ const recipes: Record<Soil, Recipe> = {
     },
   },
   silt: {
-    calm: [drift(4, 4, 411), drift(11, 3, 481), drift(3, 4, 477, 0.42)],
+    calm: [drift(4, 4, 411), drift(11, 3, 481)],
     near: [drift(18, 4, 441), drift(190, 3, 461)],
-    plates: [],
-    paint(at, calm, [mid, fine]) {
+    plates: [DRIED],
+    paint(at, calm, [mid, fine], platesAt) {
       const phase = at.x
         .mul(150)
         .add(at.y.mul(64))
         .mul(TAU)
-        .add(mid!.mul(26))
-        .add(calm.x.mul(40))
+        .add(mid!.mul(11))
+        .add(calm.x.mul(22))
         .toVar();
       const comb = sin(phase)
         .add(sin(phase.mul(2).add(1.1)).mul(0.22))
         .mul(0.5)
         .add(0.5)
         .toVar();
-      const still = smoothstep(-0.35, 0.25, calm.y).toVar();
+      const still = smoothstep(-0.12, 0.34, calm.y).toVar();
       const level = calm.x.mul(3.4).add(mid!.mul(0.5)).fract().toVar();
       const strand = smoothstep(0, 0.16, level)
         .mul(smoothstep(0.5, 0.16, level))
@@ -192,8 +193,8 @@ const recipes: Record<Soil, Recipe> = {
         .add(0.46)
         .add(strand.mul(0.24))
         .add(comb.sub(0.5).mul(still).mul(0.05));
-      const pool = calm.z.mul(0.5).add(0.5).add(mid!.mul(0.03));
-      return f4(vec4(height, tone, pool, strand));
+      const parted = platesAt(f2(at.add(mid!.mul(0.006))), DRIED);
+      return f4(vec4(height, tone, bump(f1(parted.mul(512 / DRIED.n)), 1.5), strand));
     },
   },
 };
@@ -276,8 +277,8 @@ export function loam(renderer: WebGPURenderer, soil: Soil): Texture {
     still,
     Fn(() => {
       const at = f2(screenCoordinate.xy.div(CALM)).toVar();
-      const [x, y, z, w = float(0)] = calm.map((d) => swell(at, d, table.at));
-      return vec4(x!, y!, z!, w);
+      const [x, y, z = float(0), w = float(0)] = calm.map((d) => swell(at, d, table.at));
+      return vec4(x!, y!, z, w);
     })() as unknown as Node<"vec4">,
   );
   const rough = new RenderTarget(SIZE, SIZE, {
