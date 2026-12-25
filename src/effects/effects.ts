@@ -2,12 +2,15 @@ import { Group, Quaternion, Vector3 } from "three/webgpu";
 import { clamp } from "#/math.ts";
 import { share } from "#/mech/index.ts";
 import {
+  BURST_TINT,
   FUSE,
   REVERSE,
   actOf,
-  ease,
+  burning,
+  charged,
   fired,
   mix,
+  throb,
   type Actor,
   type BladeRow,
   type Floats,
@@ -47,7 +50,7 @@ import {
 import { SHAFT } from "./beams.ts";
 import { bite } from "./bite.ts";
 import { chain, slack, whip } from "./chains.ts";
-import { scorched } from "./fire.ts";
+import { scorched, singe } from "./fire.ts";
 import { GLOW } from "./glows.ts";
 import { ASH, BEHIND, Kit, SOOT, SPARK, type Shake } from "./kit.ts";
 import { Afterimage, Mantle } from "./mirage.ts";
@@ -59,6 +62,7 @@ import { Rubble } from "./rubble.ts";
 import { Sand, type Keel } from "./sand.ts";
 import { HUES, Seams, mark } from "./seams.ts";
 import { CASE } from "./shards.ts";
+import { crackle, shock } from "./shock.ts";
 import { ARC, spaced, type Edge } from "./trails.ts";
 import { JET, Volleys } from "./volleys.ts";
 
@@ -82,12 +86,6 @@ export const PAINT: Record<string, V> = {
   davit: [0.5, 0.05, 0.18],
 };
 const SEA: V = lin(0x63c7a6);
-export const BURST_TINT: readonly V[] = [
-  lin(0xff5a26),
-  lin(0x5fd0a8),
-  lin(0xffb01e),
-  lin(0xf2e6ff),
-];
 
 const MUZZLES: Record<string, string[]> = {
   "halyard.main": ["gun"],
@@ -233,6 +231,24 @@ const BORE: Partial<Record<Look, number>> = {
 };
 const pierced = (f: Fighter): boolean => ["through", "over"].includes(stageOf(f)?.path?.way ?? "");
 const LIMBS = ["@head", "@chest", "@elbowL", "@elbowR", "@kneeL", "@kneeR", "@toeL", "@toeR"];
+const IMPACT: Partial<Record<Fighter["reaction"], number>> = {
+  slam: 1.6,
+  bounce: 1.35,
+  dust: 1.2,
+  spin: 1,
+  forced: 1,
+};
+const POLES = [
+  "@head",
+  "@chest",
+  "@elbowL",
+  "@elbowR",
+  "@wristL",
+  "@wristR",
+  "@waist",
+  "@kneeL",
+  "@kneeR",
+];
 const WAKE = 13;
 const EBB = 0.8;
 const ASTRAY = 9;
@@ -880,6 +896,35 @@ export class Effects {
     kit.quake(p[0], p[1], p[2], 0.7 * k);
   }
 
+  private fell(w: World, f: Fighter, slot: number): void {
+    const { kit } = this;
+    const { stage } = w;
+    const at: V = [f.x, f.y, f.z];
+    const kind = f.state === ST.knock ? "bounce" : f.reaction;
+    const k = IMPACT[kind];
+    if (k) this.crash(w, at, k, slot);
+    else {
+      kit.skirt(at, 16, { stage, from: 4.5, tall: 4, alpha: 0.75, life: 54 });
+      kit.debris([f.x, f.y + 1, f.z], 7, 0.6, f.y, { paint: gain(kit.dust, 0.75), size: 0.4 });
+      kit.quake(f.x, f.y, f.z, 0.9, slot);
+    }
+    if (kind === "slam" || kind === "bounce") {
+      kit.debris([f.x, f.y + 1, f.z], 16, 1.25, f.y, { paint: gain(kit.dust, 0.62), size: 0.95 });
+      kit.skirt(at, 34, { stage, from: 9, tall: 2.4, alpha: 0.5, life: 34, drag: 0.92 });
+    }
+    if (kind === "dust")
+      kit.puffs(at, 9, {
+        stage,
+        size: 3.6,
+        speed: 0.3,
+        up: 0.46,
+        alpha: 0.6,
+        life: 88,
+        ring: 2.6,
+        drag: 0.95,
+      });
+  }
+
   private crash(w: World, [x, y, z]: V, k: number, slot: number): void {
     const { kit } = this;
     const { stage } = w;
@@ -1302,12 +1347,7 @@ export class Effects {
         }
         break;
       case "down":
-        if (f && !e.v) this.crash(w, [f.x, f.y, f.z], 1.15, e.a);
-        else if (f) {
-          kit.skirt([f.x, f.y, f.z], 16, { stage, from: 4.5, tall: 4, alpha: 0.75, life: 54 });
-          kit.debris([f.x, f.y + 1, f.z], 7, 0.6, f.y, { paint: gain(kit.dust, 0.75), size: 0.4 });
-          kit.quake(f.x, f.y, f.z, 0.9, e.a);
-        }
+        if (f) this.fell(w, f, e.a);
         break;
       case "kill":
         if (f && actor && f.state === ST.dead) actor.perish(w, f, w.frame + e.a);
@@ -1332,7 +1372,6 @@ export class Effects {
           if (f.y - g < 8)
             kit.skirt([f.x, g, f.z], 25, { stage, from: 5, tall: 4.4, alpha: 0.75, life: 46 });
         }
-        if (actor) actor.rig.uniforms.tint.value.setRGB(...c);
         if (f)
           for (const v of w.fighters)
             if (v.team !== f.team && v.lastHitBy === f.slot && limp(v)) this.heave(w, v, c);
@@ -1995,22 +2034,6 @@ export class Effects {
         up: 0.03,
         ring: 1,
       });
-    if (a.motion.scrape > 0.35 && f.grounded && w.frame % 2 === 0 && Math.hypot(f.vx, f.vz) < 1.3)
-      for (const n of ["@toeL", "@toeR"]) {
-        const p = a.point(n);
-        if (p.y - f.y < 1.6)
-          kit.clouds.add({
-            at: [p.x, f.y + 1, p.z],
-            vel: [-f.vx * 0.12 + kit.r(0.1), 0.05, -f.vz * 0.12 + kit.r(0.1)],
-            size: kit.r(2.6, 1.8),
-            grow: 0.07,
-            life: 30,
-            tint: kit.dust,
-            alpha: 0.42,
-            from: 5,
-            lit: kit.lit(stage, p.x, f.y, p.z),
-          });
-      }
     if (!charging(f)) this.bolted.delete(a.slot);
     else if (!this.bolted.has(a.slot)) {
       this.bolted.add(a.slot);
@@ -2071,6 +2094,7 @@ export class Effects {
       });
     }
     if (f.state === ST.knock) this.thrown(w, f, a, g);
+    if (f.state === ST.stun) this.afflict(w, f, a, g);
     if (alive(f) && f.hp / f.hpMax < 0.3) {
       if (w.frame % 5 === 0)
         kit.clouds.add({
@@ -2333,6 +2357,18 @@ export class Effects {
         lead: 2.5,
         deep: [clamp(v / 1.5, 0, 1), clamp(v / 1.5, 0, 1)],
       };
+    if (a.motion.scrape > 0.35 && f.grounded && v > 0.12 && v < 1.3) {
+      const k = clamp(v / 0.7, 0, 1);
+      return {
+        ...at,
+        dx: f.vx / v,
+        dz: f.vz / v,
+        wide: 1.2,
+        tall: 1 + 1.4 * k,
+        lead: 2.2,
+        deep: [k, k],
+      };
+    }
     const circling = charging(f) && meleeOf(f)!.around[0] ? f.meleeSide : 0;
     if (
       v < 1.2 ||
@@ -2622,16 +2658,43 @@ export class Effects {
       this.ward(w, f, a, !!guard.around);
     if (f.state === ST.guard || f.state === ST.guardHit)
       this.shield(a, f.state === ST.guardHit ? 2.4 : 1);
-    if (f.state === ST.stun && f.reaction === "burn")
+    const volt = charged(f);
+    if (burning(f) > 0)
       scorched(
         this.kit,
         LIMBS.map((name) => a.point(name)),
+        a.point("@chest", [0, 3, -2]),
         w.frame,
         a.slot * 3,
-        ease(f.stateFrame / 5) * (1 - 0.7 * (f.stateFrame / f.stateLength)),
+        burning(f),
       );
-    else if (f.state === ST.stun && f.reaction !== "kneel" && f.reaction !== "hold") this.zap(w, a);
+    else if (volt && throb(f) > 0)
+      shock(
+        this.kit,
+        w.stage,
+        POLES.map((name) => a.point(name)),
+        a.point("@chest"),
+        a.slot,
+        { tone: volt, hard: f.reaction === "hardStun", k: throb(f), t: w.frame },
+      );
     if (a.motion.winch && !boat) this.coil(w, f, a, a.motion.winch.load);
+  }
+
+  private afflict(w: World, f: Fighter, a: Actor, floor: number): void {
+    const volt = charged(f);
+    const fire = burning(f);
+    if (!volt && !fire) return;
+    a.place(w, f, 1);
+    const heart = xyz(a.point("@chest"));
+    if (fire) singe(this.kit, w.stage, heart, floor, f.stateFrame, fire);
+    else if (volt && throb(f) > 0)
+      crackle(
+        this.kit,
+        POLES.map((name) => a.point(name)),
+        heart,
+        floor,
+        { tone: volt, hard: f.reaction === "hardStun", k: throb(f), t: f.stateFrame },
+      );
   }
 
   private wound(w: World, f: Fighter, a: Actor, mode: number): void {
@@ -2757,33 +2820,5 @@ export class Effects {
       return { a: [x, a.at.y + 1.6, q], b: [x, a.at.y + 17.5, q] };
     });
     this.kit.arcs.add(rows, gain(SEA, 2.6 * hot), ARC.wall, 0.6, () => 0.9);
-  }
-
-  private zap(w: World, a: Actor): void {
-    const step = Math.floor(w.frame / 2);
-    const dice = (k: number): number => {
-      const v = Math.sin(step * 12.9898 + k * 78.233 + a.slot * 3.7) * 43758.5453;
-      return v - Math.floor(v);
-    };
-    for (let i = 0; i < 4; i++) {
-      const p = a.point(LIMBS[Math.floor(dice(i) * LIMBS.length)]!);
-      const q = a.point(LIMBS[Math.floor(dice(i + 9) * LIMBS.length)]!);
-      if (p.distanceTo(q) < 2) continue;
-      const pts = Array.from({ length: 7 }, (_, k) => {
-        const u = k / 6;
-        const jut = Math.sin(u * Math.PI) * 2.2;
-        return {
-          x: p.x + (q.x - p.x) * u + (dice(i * 31 + k) - 0.5) * jut,
-          y: p.y + (q.y - p.y) * u + (dice(i * 37 + k) - 0.5) * jut,
-          z: p.z + (q.z - p.z) * u + (dice(i * 41 + k) - 0.5) * jut,
-        };
-      });
-      this.kit.trails.add(
-        pts,
-        () => 0.16,
-        [3.4, 7.5, 6.4],
-        () => 0.95,
-      );
-    }
   }
 }

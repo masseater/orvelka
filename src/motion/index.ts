@@ -1,6 +1,7 @@
 export { actOf } from "./action-poses.ts";
 export { Actor, type BladeRow } from "./actor.ts";
 export { Helpers, barges } from "./assists.ts";
+export { BURST_TINT, burning, charged } from "./aura.ts";
 export { Clearance } from "./clearance.ts";
 export type { Floats } from "./floats.ts";
 export { hullOf } from "./helm.ts";
@@ -14,5 +15,6 @@ export type { Lash } from "./perform.ts";
 export { RANKS, Sight, createRig, isClose, isSeen, type MechRig } from "./rig.ts";
 export type { ShowName } from "./show-kit.ts";
 export { clickOf, type Playing } from "./shows.ts";
+export { throb } from "./stagger.ts";
 export { REVERSE } from "./winch.ts";
 export { FUSE } from "./wreck.ts";

@@ -1,5 +1,5 @@
 import { TAU } from "#/math.ts";
-import { UKEMI } from "#/sim/index.ts";
+import { UKEMI, type Fighter } from "#/sim/index.ts";
 import { SYSTEM } from "#/tuning/index.ts";
 import { ease, mix, play, type Key } from "./keyframes.ts";
 import type { Side } from "./leg.ts";
@@ -225,15 +225,27 @@ export const settled = (p: Pose, c: Ctx): Plan => {
   };
 };
 
+const HOPS: Partial<Record<Fighter["reaction"], number>> = {
+  hardStun: 0,
+  spin: 0.16,
+  forced: 0.16,
+  dust: 0.26,
+  slam: 0.42,
+};
+const arch = (u: number, high: number): number => (u > 0 && u < 1 ? 4 * high * u * (1 - u) : 0);
+function hopped(n: number, high: number): number {
+  const long = 22 * Math.sqrt(high);
+  return long && arch(n / long, high) + arch((n / long - 1) / 0.45, high * 0.2);
+}
+
 export const flat = (p: Pose, c: Ctx): Plan => {
   const { stateFrame } = c;
   const face = c.from.tumble < 0 ? -1 : 1;
-  const hop = Math.abs(Math.sin(Math.min(1, stateFrame / 9) * Math.PI)) * Math.exp(-stateFrame / 7);
-  const thud = Math.exp(-stateFrame / 6);
+  const hop = hopped(stateFrame, HOPS[c.f.reaction] ?? 0.07);
   put(p, face > 0 ? LYING : FACE);
-  p.tumble = face * (1.54 - 0.12 * hop);
+  p.tumble = face * (1.54 - 0.8 * hop);
   p.spin = c.from.spin;
-  p.sink = 1 - 0.13 * hop;
+  p.sink = 1 - hop;
   if (face > 0) p.yaw = c.s.cant ?? 0;
   if (c.s.dome && face > 0) {
     const calm = 0.35 + 0.65 * Math.exp(-stateFrame / 50);
@@ -264,7 +276,7 @@ export const flat = (p: Pose, c: Ctx): Plan => {
       rz: -0.12,
       lz: -0.14,
     },
-    thud * hop * 1.6 * face,
+    Math.min(1.1, 5 * hop) * face,
   );
   if (face < 0) add(p, { rz: 0.6, lz: 0.6 }, Math.sin(Math.min(1, stateFrame / 20) * Math.PI));
   if (face < 0 && c.s.twin) add(p, { rz: 0.3, lz: 0.45, lx: -0.7, le: 0.2 });
@@ -277,6 +289,56 @@ export const flat = (p: Pose, c: Ctx): Plan => {
     look: 0,
     limp: 0.7 * Math.exp(-stateFrame / 14),
   };
+};
+
+export const crumple = (p: Pose, { size }: Ctx, u: number): void => {
+  const dangling: Part = {
+    ...armR([-0.05, 0.42, -0.35]),
+    ...armL([0.05, 0.4, -0.45]),
+    sail: 0,
+    sailUp: -0.5,
+    sailBack: 0.2,
+  };
+  play(
+    p,
+    [
+      [0, {}],
+      [0.18, { py: -1.2 * size, pitch: 0.05, waistX: 0.2, chestX: 0.32, headX: 0.6, ...dangling }],
+      [
+        0.46,
+        {
+          tumble: -0.06,
+          sink: 0,
+          py: -4.4 * size,
+          pitch: 0,
+          waistX: 0.16,
+          chestX: 0.3,
+          headX: 0.66,
+          chestY: 0,
+          ...dangling,
+          ...feet(1.3, -2.1, 1.2, -2.6, 0.4, 0.45, 1.1, 1.1),
+          ...legs([0.1, 1.75, 0.9, 0.2], [0, 1.7, 0.9, 0.2]),
+        },
+      ],
+      [
+        0.74,
+        {
+          tumble: -0.72,
+          sink: 0.46,
+          py: -2 * size,
+          waistX: 0.1,
+          chestX: 0.16,
+          headX: 0.35,
+          headY: 0.3,
+          ...legs([0.22, 1.5, 1.0, 0.2], [0.3, 1.35, 1.0, 0.24]),
+          ...armR([-0.9, 0.7, -0.6]),
+          ...armL([-0.3, 0.8, -0.5]),
+        },
+      ],
+      [1, { ...FACE, tumble: -1.5, sink: 1, py: 0 }],
+    ],
+    u,
+  );
 };
 
 const spring = (p: Pose, c: Ctx): Plan => {

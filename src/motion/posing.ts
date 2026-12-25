@@ -22,7 +22,7 @@ export interface Blow {
   up: number;
   k: number;
 }
-export type Fate = "blown" | "wheel" | "disc" | "drill" | "spike";
+export type Fate = "blown" | "afloat" | "over" | "wheel" | "disc" | "drill" | "spike";
 export interface Entry {
   state: number;
   fall: number;
