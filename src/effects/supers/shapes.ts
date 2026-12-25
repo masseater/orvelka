@@ -117,6 +117,24 @@ export function box([a, b, c]: V, [d, e, f]: V): V[][] {
   ];
 }
 
+export const turned = (
+  profile: readonly (readonly [r: number, y: number])[],
+  sides: number,
+): V[][] =>
+  profile.slice(1).flatMap(([r, y], i) => {
+    const [s, z] = profile[i]!;
+    const at = (n: number, far: number, high: number): V => {
+      const a = (n / sides) * Math.PI * 2;
+      return [Math.cos(a) * far, high, -Math.sin(a) * far];
+    };
+    return Array.from({ length: sides }, (_, n) => [
+      at(n, s, z),
+      at(n + 1, s, z),
+      at(n + 1, r, y),
+      at(n, r, y),
+    ]);
+  });
+
 export function joined(all: readonly BufferGeometry[]): BufferGeometry {
   const list = all.map(loose);
   const g = new BufferGeometry();

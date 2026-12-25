@@ -28,9 +28,13 @@ export class Props<Name extends string> {
   private readonly m = new Matrix4();
   private readonly s = new Vector3();
 
-  constructor(group: Group, shapes: Readonly<Record<Name, readonly [BufferGeometry, number]>>) {
+  constructor(
+    group: Group,
+    shapes: Readonly<Record<Name, readonly [BufferGeometry, number]>>,
+    haze = HAZY,
+  ) {
     const { material, uniforms } = mechMaterial(null, 1, true);
-    pierce(material, HAZY);
+    pierce(material, haze);
     uniforms.dust.value = 0;
     uniforms.heat.value = 1;
     for (const [name, [shape, most]] of Object.entries<readonly [BufferGeometry, number]>(shapes)) {

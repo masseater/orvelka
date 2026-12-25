@@ -5,6 +5,7 @@ import { bySlot, type SimEvent, type World } from "#/sim/index.ts";
 import { Capstan } from "./capstan.ts";
 import { Davit } from "./davit.ts";
 import { Fender } from "./fender.ts";
+import { Semaphore } from "./semaphore.ts";
 import { Sextant } from "./sextant.ts";
 import { Skipjack } from "./skipjack.ts";
 import type { Backstage, Round, Scene, Showpiece } from "./showpiece.ts";
@@ -13,6 +14,7 @@ const CASTS: Readonly<Record<string, new (b: Backstage, tag: string) => Showpiec
   capstan: Capstan,
   davit: Davit,
   fender: Fender,
+  semaphore: Semaphore,
   sextant: Sextant,
   skipjack: Skipjack,
 };
