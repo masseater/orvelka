@@ -3,6 +3,7 @@ import { TAU, clamp } from "#/math.ts";
 import { meleeOf, spec, type Fighter } from "#/sim/index.ts";
 import {
   HEAVY,
+  SLIDES,
   SYSTEM,
   actionsOf,
   charges,
@@ -32,7 +33,7 @@ import {
   type Pose,
   type Style,
 } from "./pose.ts";
-import { add, blend, carve, drift, over, put } from "./posing.ts";
+import { add, blend, carve, coast, drift, over, put } from "./posing.ts";
 import { GATHER } from "./state-poses.ts";
 import { reelAt, type Reel } from "./winch.ts";
 
@@ -712,17 +713,40 @@ const muzzleTime = (a: ActionDef): number =>
 const DRAWN = 1.7;
 const SPENT = 1.05;
 
+const RIDDEN = 20;
+const SWEPT = 1;
+const within = (
+  t: number,
+  { from, to }: Pick<NonNullable<ActionDef["glide"]>, "from" | "to">,
+): number => ease((t - from + 2.5) / 4) * (1 - ease((t - to + 2) / 9));
+
+function slide(p: Pose, t: number, a: ActionDef, o: Setting, g: boolean, left: number): void {
+  const v = Math.hypot(o.ahead, o.across);
+  const k = ease(t / 6) * left * (1 - (a.glide ? within(t, a.glide) : 0)) * ease((v - 0.25) / 0.8);
+  if (k < 0.01) return;
+  coast(
+    p,
+    { x: o.across / v, z: o.ahead / v },
+    SLIDES[a.slip ?? SYSTEM.move.stopSlip].coast > RIDDEN,
+    k * SWEPT,
+    o.scale,
+    g,
+  );
+  p.heat = Math.max(p.heat, 0.5 + 0.5 * k);
+}
+
 function travel(
   p: Pose,
   A: Act,
   t: number,
-  { from, to }: NonNullable<ActionDef["glide"]>,
+  glide: NonNullable<ActionDef["glide"]>,
   o: Setting,
   g: boolean,
 ): void {
+  const { from, to } = glide;
   const v = Math.hypot(o.ahead, o.across);
   const [along, across] = v > 0.05 ? [o.ahead / v, o.across / v] : [0, 0];
-  const k = ease((t - from + 2.5) / 4) * (1 - ease((t - to + 2) / 9)) * clamp(v / 1.8, 0, 1);
+  const k = within(t, glide) * clamp(v / 1.8, 0, 1);
   drift(p, across, along, k * (A.slip ?? 0.8), g);
   const u = ease((t - from) / (to - from + 1));
   if (A.flip) p.tumble -= TAU * A.flip * u;
@@ -807,6 +831,7 @@ function arm(p: Pose, hands: Hands, A: Act, t: number, a: ActionDef, o: Setting,
     );
   }
   if (a.glide && !free) travel(p, A, t, a.glide, o, g);
+  if (!free) slide(p, t, a, o, g, 1 - ease((t - release) / (end - release)));
   if (A.aim) {
     const swing = aim === "L" ? -1 : 1;
     const lead =

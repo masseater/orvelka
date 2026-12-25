@@ -170,7 +170,13 @@ function girdle(kit: Kit, stage: Stage, at: V, { sp, k }: Omen, team: number, ey
   }
 }
 
-function aimOf({ sp }: Omen, [x, y, z]: V, yaw: number, side: number, goal: V | null): V {
+export function aimOf(
+  { sp }: Pick<Omen, "sp">,
+  [x, y, z]: V,
+  yaw: number,
+  side: number,
+  goal: V | null,
+): V {
   if (!goal) return [Math.sin(yaw), 0, Math.cos(yaw)];
   const from = muzzle({ x, y, z, yaw }, [sp.from[0] * side, sp.from[1], sp.from[2]]);
   const [dx, dy, dz] = [goal[0] - from[0], goal[1] + HEART - from[1], goal[2] - from[2]];

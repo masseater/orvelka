@@ -15,10 +15,11 @@ export function beside(
   [a, b]: readonly [Fighter, Fighter],
   lift: number,
   wide: number,
+  from = 90,
 ): () => void {
   const frame = follow.frame.bind(follow);
   const fov = 34;
-  let turn = Math.PI / 2;
+  let turn = (from * Math.PI) / 180;
   let span = wide;
   follow.frame = (alpha, at, stage, aspect) => {
     const far = span / 2 / Math.tan((fov * Math.PI) / 360) / aspect;
@@ -30,6 +31,7 @@ export function beside(
     frame(alpha, at, stage, aspect, { eye, look, fov, roll: 0 });
   };
   return () => {
+    if (a === b) return;
     const [x, z] = [b.x - a.x, b.z - a.z];
     span +=
       (Math.max(wide, Math.hypot(x, z) + ROOM, (Math.abs(b.y - a.y) + ROOM) * 1.6) - span) * 0.3;
@@ -72,14 +74,11 @@ export async function reel(q: URLSearchParams): Promise<void> {
   const warm = num("warm", 14);
   const me = w.fighters[0]!;
   const side = q.get("side")?.split(",").map(Number);
-  const pace =
-    side &&
-    beside(
-      view.viewers[0]!.follow,
-      [me, w.fighters.find((o) => o.slot === 2)!],
-      side[0]!,
-      side[1] ?? 70,
-    );
+  const near = q.get("near")?.split(",").map(Number);
+  const { follow } = view.viewers[0]!;
+  const pace = near
+    ? beside(follow, [me, me], near[1]!, near[2]!, near[0])
+    : side && beside(follow, [me, w.fighters.find((o) => o.slot === 2)!], side[0]!, side[1] ?? 70);
   let words = parse(`5*${warm}`);
   const foe = parse(q.get("foe") ?? "5*1");
   let n = 0;

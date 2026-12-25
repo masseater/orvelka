@@ -163,6 +163,49 @@ export function drift(p: Pose, across: number, along: number, k: number, ground 
   put(p, ahead, Math.abs(along) * k * (1 - wide * 0.5));
 }
 
+const BELOW: readonly Channel[] = [
+  "px",
+  "py",
+  "pitch",
+  "roll",
+  "waistZ",
+  "chestZ",
+  "Lx",
+  "Lz",
+  "Lp",
+  "Lk",
+  "Rx",
+  "Rz",
+  "Rp",
+  "Rk",
+  "Lh",
+  "Lb",
+  "La",
+  "Ls",
+  "Lt",
+  "Rh",
+  "Rb",
+  "Ra",
+  "Rs",
+  "Rt",
+];
+export function coast(
+  p: Pose,
+  way: Way,
+  ridden: boolean,
+  k: number,
+  size: number,
+  ground: boolean,
+): void {
+  const q = { ...p };
+  if (ridden) drift(q, way.x, way.z, k, ground);
+  else if (ground) put(q, skid(way, 0.35, size), k);
+  else drift(q, -way.x, -way.z, k * 0.85);
+  const tilt = q.pitch - p.pitch;
+  for (const c of BELOW) p[c] = q[c];
+  add(p, { chestX: -tilt * 0.5, headX: -tilt * 0.4 });
+}
+
 export function skid({ x, z }: Way, deep: number, size: number): Part {
   const way = Math.sign(x) || 1;
   const across: Part = {

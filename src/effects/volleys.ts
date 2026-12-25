@@ -865,7 +865,7 @@ export class Volleys {
       );
     }
     if (look === "pulse") return this.swell(w, t, floor, alpha);
-    if (look === "ray") return thread(this.kit, t, p, floor, this.fresh);
+    if (look === "ray") return thread(this.kit, t, p, eye, this.fresh);
     if (look === "wave")
       return peal(
         this.kit,

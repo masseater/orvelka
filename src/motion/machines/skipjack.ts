@@ -3,6 +3,7 @@ import { ease, type Key } from "#/motion/keyframes.ts";
 import type { MachineMotion } from "#/motion/machine-motion.ts";
 import { BASE, DRIVE, SAILS, THRUST, flash, linger, lunge, on, twist } from "#/motion/melee-kit.ts";
 import { armL, armR, feet, legs, type Part } from "#/motion/pose.ts";
+import { over } from "#/motion/posing.ts";
 import { DART, scenes } from "#/motion/scenes.ts";
 import { FOREVER, HIP, at, both, hold } from "#/motion/show-kit.ts";
 
@@ -16,6 +17,17 @@ const SOW: Part = {
   rg: 0.4,
   sail: 1.0,
   sailUp: 0.35,
+};
+const SIDEARM: Part = {
+  ...lean(0.3, -1.2, 0.3),
+  pitch: 0.06,
+  py: -3.0,
+  headX: -0.2,
+  headY: 0.45,
+  ...arms([0.85, 1.05, -0.7], [-1.15, 0.3, -0.7]),
+  rg: 0.5,
+  sail: 0.9,
+  sailUp: 0.3,
 };
 const REAP: Part = {
   ...lean(0.5, 0.95, 0.12),
@@ -146,25 +158,82 @@ export const skipjack: MachineMotion = {
       fire: { ...lean(-0.12, 0.35), rx: 0.8, rz: 0.8, re: -0.4, sail: 0.35, sailBack: 0.4 },
     }),
     sub: {
-      ready: {
-        ...lean(0.3, -1.15, 0.3),
-        pitch: 0.06,
-        headX: -0.2,
-        ...arms([0.85, 1.05, -0.7], [-1.15, 0.3, -0.7]),
-        rg: 0.5,
-        sail: 0.9,
-        sailUp: 0.3,
-      },
-      fire: {
-        ...lean(0.52, 1.05, 0.2),
-        pitch: 0.24,
-        headX: -0.42,
-        ...arms([-1.05, 0.42, -0.08, 0.42], [0.75, 0.9, -0.5]),
-        rg: -0.3,
-        sail: 0.4,
-        sailUp: 0.1,
-      },
+      ready: SIDEARM,
       legs: "charge",
+      slip: 1.25,
+      score: [
+        [0, {}],
+        [7.5, SIDEARM],
+        [
+          11.5,
+          {
+            ...lean(0.46, 0.95, 0.16),
+            pitch: 0.18,
+            py: -3.3,
+            headX: -0.36,
+            headY: -0.3,
+            ...arms([-1.15, 0.5, -0.1, 0.42], [0.75, 0.9, -0.5]),
+            rg: -0.3,
+            sail: 0.4,
+            sailUp: 0.1,
+          },
+        ],
+        [
+          14,
+          {
+            ...lean(0.4, 1.35, -0.12),
+            pitch: 0.12,
+            py: -3.0,
+            headX: -0.3,
+            headY: -0.6,
+            ...arms([-1.0, -0.35, -1.5, 0.5], [0.95, 0.7, -0.7]),
+            rg: 0.4,
+            sail: 0.7,
+            sailUp: 0.35,
+          },
+        ],
+        [
+          17.5,
+          {
+            ...lean(0.2, -0.55, -0.2),
+            pitch: 0.04,
+            py: -2.4,
+            headX: -0.14,
+            headY: 0.3,
+            ...arms([-1.25, 1.05, -0.08], [-0.5, 1.15, -0.7]),
+            rg: -0.3,
+            sail: 1.05,
+            sailUp: 0.5,
+          },
+        ],
+        [20, over(SIDEARM, 1.1)],
+        [
+          23.8,
+          {
+            ...lean(0.72, 1.2, 0.26),
+            pitch: 0.34,
+            headX: -0.6,
+            headY: -0.4,
+            py: -3.4,
+            ...arms([-1.2, 0.3, -0.05, 0.5], [0.95, 1.05, -0.35]),
+            rg: -0.3,
+            sail: 0.25,
+          },
+        ],
+        [
+          30,
+          {
+            ...lean(0.6, 1.0, 0.22),
+            pitch: 0.26,
+            headX: -0.5,
+            headY: -0.3,
+            py: -3.0,
+            ...arms([-0.85, 0.25, -0.35, 0.3], [0.8, 0.95, -0.45]),
+            sail: 0.4,
+          },
+        ],
+        [37, {}],
+      ],
     },
     spshot: {
       ready: {

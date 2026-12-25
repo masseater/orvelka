@@ -58,6 +58,7 @@ export interface GlowOptions {
   delay?: number;
   late?: number;
   front?: number;
+  flown?: boolean;
 }
 
 interface Glow extends Required<Omit<GlowOptions, "at" | "vel" | "color" | "normal" | "spin">> {
@@ -221,6 +222,7 @@ export class Glows {
       delay: o.delay ?? 0,
       late: o.late ?? 1,
       front: o.front ?? 0,
+      flown: o.flown ?? false,
       age: 0,
       roll: this.dice() * 6.28,
       turn: (o.spin ?? 0.02) * (s > 0.5 ? 1 : -1),
@@ -262,6 +264,7 @@ export class Glows {
       const fade =
         s.type === GLOW.scar ? Math.min(1, (1 - t) * 3) : line ? 1 - t ** 3 : (1 - t) ** 1.5;
       const pull = Math.min(s.front, far * 0.55) / Math.max(far, 0.01);
+      const tail = s.flown ? Math.min(s.stretch, (s.age + alpha) / 2) : s.stretch;
       this.batch.put(
         [
           x + (eye.x - x) * pull,
@@ -271,9 +274,7 @@ export class Glows {
         ],
         [s.color[0], s.color[1], s.color[2], s.alpha * fade * near],
         [s.type, s.roll, t, s.seed],
-        line
-          ? [s.vx * s.stretch, s.vy * s.stretch, s.vz * s.stretch, s.hold]
-          : [s.nx, s.ny, s.nz, s.hold],
+        line ? [s.vx * tail, s.vy * tail, s.vz * tail, s.hold] : [s.nx, s.ny, s.nz, s.hold],
       );
     }
     this.batch.end();

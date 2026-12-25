@@ -205,6 +205,7 @@ export class Kit {
         fall: o.fall ?? 0.034,
         stretch: o.stretch ?? 2.4,
         floor: o.floor ?? -999,
+        flown: way !== undefined,
       });
     }
   }

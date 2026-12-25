@@ -51,9 +51,10 @@ import { scorched } from "./fire.ts";
 import { GLOW } from "./glows.ts";
 import { ASH, BEHIND, Kit, SOOT, SPARK, type Shake } from "./kit.ts";
 import { Afterimage, Mantle } from "./mirage.ts";
-import { brew, foretell, massive, omenOf } from "./omen.ts";
+import { aimOf, brew, foretell, massive, omenOf } from "./omen.ts";
 import { BOOK } from "./plume.ts";
 import { pound } from "./pulse.ts";
+import { beadOf, crack, gauge, sight } from "./ray.ts";
 import { Rubble } from "./rubble.ts";
 import { Sand, type Keel } from "./sand.ts";
 import { HUES, Seams, mark } from "./seams.ts";
@@ -96,7 +97,7 @@ const MUZZLES: Record<string, string[]> = {
   "halyard.super": ["gun"],
   "cutwater.main": ["palm"],
   "cutwater.sub": ["palm"],
-  "cutwater.cs": ["palm", "palmR"],
+  "cutwater.cs": ["palm"],
   "bollard.main": ["cannonL", "cannonR"],
   "bollard.super": ["cannonL", "cannonR"],
   "bollard.cs": ["cannonL", "cannonR"],
@@ -205,6 +206,18 @@ const BLAZE = new Set<Look>([
 const SPENT = 0.24;
 const SLATE: V = lin(0x33415a);
 const BOULDER = 4;
+const DIAL = [
+  [74, 5.3],
+  [54, 6.8],
+  [33, 5.9],
+  [12, 7.4],
+].flatMap(([turn, far]) =>
+  [1, -1].map((s): [number, number, number] => [
+    s * Math.sin((turn! * Math.PI) / 180) * far!,
+    Math.cos((turn! * Math.PI) / 180) * far!,
+    0,
+  ]),
+);
 const BORE: Partial<Record<Look, number>> = {
   laser: 2.4,
   lance: 1.9,
@@ -252,6 +265,8 @@ const charging = (f: Fighter): boolean =>
   f.meleeKey !== "" && f.meleePhase === 0 && f.moveFrame > (meleeOf(f)!.brace ?? 0);
 const lunging = (f: Fighter): boolean =>
   f.state === ST.act && f.hitstop === 0 && pace(f) > (charging(f) ? 1.4 : 2.6);
+const sliding = (f: Fighter): boolean =>
+  f.state === ST.act && f.meleeKey === "" && f.action?.move === "stop" && !f.action.dive;
 const soaring = (f: Fighter): boolean =>
   (f.state === ST.rise || f.state === ST.fall) && Math.hypot(f.vx, f.vz) > 1.6;
 const flareOf = (f: Fighter): number => {
@@ -266,6 +281,7 @@ const flareOf = (f: Fighter): number => {
   if (popped >= 0) return mix(2.4, 1, clamp((popped - 8) / 9, 0, 1));
   if (charging(f))
     return mix(2.3, clamp(0.5 + 0.45 * pace(f), 1, 2), clamp((f.moveFrame - 4) / 10, 0, 1));
+  if (sliding(f)) return clamp(0.6 + 0.5 * pace(f), 1, 1.9);
   if (f.state === ST.dash) return stateFrame < 4 ? 0.6 : clamp(0.35 + 0.5 * pace(f), 0.9, 2.6);
   if (f.state === ST.morph) return stateFrame < 6 ? 0.6 : stateFrame < 22 ? 2.4 : 1.6;
   if (f.state !== ST.rise) return 1;
@@ -581,6 +597,7 @@ export class Effects {
         life: 28,
       });
     const jab = own && !!f?.action && !!actOf(f.action.id, f.action.weapon).jab;
+    const mouths = muzzlesOf(source)?.length ?? 1;
     if (look === "tracer") {
       const hot = kit.r(1.2, 0.8) * (volley.length > 2 ? 0.8 : 1);
       const tip: V = [p[0] + way[0] * 0.8, p[1] + way[1] * 0.8, p[2] + way[2] * 0.8];
@@ -646,7 +663,8 @@ export class Effects {
           lift: 0.002,
         });
       kit.sparks(p, Math.round(5 * big), 1.5, { way, spread: 0.45, life: 12, size: 0.1 });
-    } else {
+    } else if (look === "ray") return crack(kit, w.stage, p, way, team, own && f.grounded === 1);
+    else {
       if (lead && !jab) kit.lamps.flash(p, kit.sides.rgb(team), 190 * big * big, 6);
       kit.glows.add(GLOW.star, {
         at: p,
@@ -671,12 +689,14 @@ export class Effects {
         color: kit.sides.tone(team, 5, 0.5),
       });
     }
-    if (jab)
+    if (jab && volley.indexOf(e) < mouths)
       this.muzzled(
         w,
         p,
         way,
-        big * (f!.moveFrame > f!.action!.start + 1 ? 0.6 : 1),
+        big *
+          Math.max(1, volley.length / mouths) ** 0.3 *
+          (f!.moveFrame > f!.action!.start + 1 ? 0.6 : 1),
         team,
         BLAZE.has(look) || look === "tracer",
       );
@@ -2020,6 +2040,17 @@ export class Effects {
         foe && alive(foe) ? [foe.x, foe.y, foe.z] : null,
       );
     }
+    const bead = beadOf(f);
+    if (bead) {
+      a.place(w, f, 1);
+      gauge(
+        kit,
+        f,
+        bead,
+        center(this.holes(a, f.action!.id)),
+        a.rig.bones["fan"] ? DIAL.map((at) => xyz(a.point("@fan", at))) : [],
+      );
+    }
     if (a.motion.flight.kick.lengthSq()) this.launch(w, f, a.motion.flight.kick);
     if (a.motion.floats) this.part(w, f, a, a.motion.floats);
     if (a.motion.davits)
@@ -2303,7 +2334,10 @@ export class Effects {
         deep: [clamp(v / 1.5, 0, 1), clamp(v / 1.5, 0, 1)],
       };
     const circling = charging(f) && meleeOf(f)!.around[0] ? f.meleeSide : 0;
-    if (v < 1.2 || !((f.state === ST.dash && f.stateFrame > 2) || soaring(f) || charging(f)))
+    if (
+      v < 1.2 ||
+      !((f.state === ST.dash && f.stateFrame > 2) || soaring(f) || charging(f) || sliding(f))
+    )
       return null;
     const k = clamp(1 - (f.y - g) / 13, 0, 1) * clamp((v - 1.1) / 1.1, 0, 1);
     return {
@@ -2379,6 +2413,20 @@ export class Effects {
           xyz(a.at),
           a.yaw,
           foe && alive(bySlot(w, foe.slot)!) ? xyz(foe.at) : null,
+          eye,
+        );
+      }
+      const bead = beadOf(f);
+      if (bead) {
+        const foe = actors.find((q) => q.slot === aimedAt(f));
+        const goal: V | null = bead.held >= 0 ? [f.aimX, f.aimY, f.aimZ] : foe ? xyz(foe.at) : null;
+        sight(
+          kit,
+          w.stage,
+          f.team,
+          bead,
+          center(this.holes(a, f.action!.id)),
+          aimOf({ sp: f.action!.spawns![0]! }, xyz(a.at), a.yaw, f.side, goal),
           eye,
         );
       }

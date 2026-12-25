@@ -3,7 +3,7 @@ import type { MachineCues } from "#/camera/machine-cues.ts";
 
 export const skipjack: MachineCues = {
   shots: {
-    sub: wide({ dolly: 1.12 }),
+    sub: wide({ dolly: 1.06, rise: -3 }),
     spshot: wide({ dolly: 1.1, rise: -5 }),
     "spshot.side": wide({ dolly: 1.14, rise: -4 }),
     "spshot.back": wide({ dolly: 1.08 }),
