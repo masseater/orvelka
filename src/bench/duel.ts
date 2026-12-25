@@ -1,10 +1,8 @@
-import { parse, rig } from "../../tests/drive.ts";
-import { STAGES } from "../sim/stage.ts";
-import { NEUTRAL } from "../sim/input.ts";
-import { stepWorld } from "../sim/world.ts";
-import type { BurstId } from "../tuning.ts";
-import { Hud } from "../ui/hud.ts";
-import { finishDraws } from "../view/ahead.ts";
+import { Hud } from "#/hud/index.ts";
+import { finishDraws } from "#/render/index.ts";
+import { NEUTRAL, stepWorld } from "#/sim/index.ts";
+import { parse, rig } from "#/trials/index.ts";
+import { STAGES, type BurstId } from "#/tuning/index.ts";
 import { battleView, loadBattle, screen } from "./album.ts";
 import { numbers, seats } from "./query.ts";
 
@@ -35,5 +33,5 @@ export async function duel(q: URLSearchParams): Promise<void> {
   view.frame(1, () => innerWidth / innerHeight);
   view.frame(1, () => innerWidth / innerHeight);
   hud.draw(w, view);
-  window.benchInfo = { tris: renderer.info.render.triangles, calls: renderer.info.render.drawCalls, st: w.fighters.map((f) => [f.st, f.hp, Math.round(f.boost)]) };
+  window.benchInfo = { tris: renderer.info.render.triangles, calls: renderer.info.render.drawCalls, st: w.fighters.map((f) => [f.state, f.hp, Math.round(f.boost)]) };
 }

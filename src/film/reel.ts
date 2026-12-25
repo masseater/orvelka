@@ -1,33 +1,22 @@
 import { Vector3 } from "three/webgpu";
-import { crew } from "../app/foundry.ts";
-import type { Sound } from "../audio/sound.ts";
-import { load, refine } from "../mech/index.ts";
-import { stock } from "../mech/munition.ts";
-import { NEUTRAL } from "../sim/input.ts";
-import { setState } from "../sim/hit.ts";
-import { STAGES } from "../sim/stage.ts";
-import { ST, type World, bySlot } from "../sim/state.ts";
-import { cloneWorld, stepWorld } from "../sim/world.ts";
-import { MACHINES } from "../tuning.ts";
-import { Brush } from "../ui/brush.ts";
-import { Hud } from "../ui/hud.ts";
-import { proclaim } from "../ui/proclaim.ts";
-import { loadTypeface } from "../ui/typeface.ts";
-import type { Actor } from "../view/actor.ts";
-import { createRenderer } from "../view/arena.ts";
-import { BattleView } from "../view/battle.ts";
-import { type Take, crestOf } from "../view/camera.ts";
-import type { Quality } from "../view/pipeline.ts";
-import { quarry, rockOf } from "../view/quarry.ts";
-import type { Playing } from "../view/shows.ts";
-import { LOOKS } from "../view/stagebuild.ts";
-import { type Casting, FOE, HERO, MATE, type Spot, setting } from "./bout.ts";
-import { type Clip, FPS, type Score, beatOf, edit } from "./edit.ts";
-import { type Choice, type Size, type View, choose, follow } from "./lens.ts";
-import { type Obstacle, obstaclesOf } from "./obstacle.ts";
-import { type Place, placesOf } from "./place.ts";
+import type { Sound } from "#/audio/index.ts";
+import { BattleView } from "#/battle/index.ts";
+import { crestOf, type Take } from "#/camera/index.ts";
+import { Hud, proclaim } from "#/hud/index.ts";
+import { Brush, loadTypeface } from "#/lettering/index.ts";
+import { crew, load, refine, stock } from "#/mech/index.ts";
+import type { Actor, Playing } from "#/motion/index.ts";
+import type { Quality } from "#/render/index.ts";
+import { NEUTRAL, ST, bySlot, cloneWorld, setState, stepWorld, type World } from "#/sim/index.ts";
+import { FOE, HERO, MATE, setting, type Casting, type Spot } from "#/sparring/index.ts";
+import { LOOKS, createRenderer, quarry, rockOf } from "#/stage/index.ts";
+import { MACHINES, STAGES } from "#/tuning/index.ts";
+import { FPS, beatOf, edit, type Clip, type Score } from "./edit.ts";
+import { choose, follow, type Choice, type Size, type View } from "./lens.ts";
+import { obstaclesOf, type Obstacle } from "./obstacle.ts";
+import { placesOf, type Place } from "./place.ts";
 import { Plates, TALL, WIDE, loadFaces } from "./plates.ts";
-import { type Act, arrive, clickAt, outlineOf, roomFor, stay, watchFace, watchFall, watchLast } from "./pose.ts";
+import { arrive, clickAt, outlineOf, roomFor, stay, watchFace, watchFall, watchLast, type Act } from "./pose.ts";
 import { castOf, screenplay } from "./script.ts";
 
 export interface Order {
@@ -53,6 +42,10 @@ const canvas = (): HTMLCanvasElement => Object.assign(document.createElement("ca
 const takeOf = ({ eye, look, fov }: View): Take => ({ eye: new Vector3(...eye), look: new Vector3(...look), fov, roll: 0 });
 
 export class Reel {
+  private readonly cast: Casting;
+  readonly world: World;
+  private readonly screen: HTMLCanvasElement;
+  private readonly places: readonly [Place, Place];
   readonly picture = canvas();
   readonly clips: readonly Clip[];
   readonly length: number;
@@ -92,7 +85,11 @@ export class Reel {
 
   readonly view: BattleView;
 
-  private constructor(order: Order, private readonly cast: Casting, readonly world: World, private readonly screen: HTMLCanvasElement, show: (w: World) => BattleView, private readonly places: readonly [Place, Place], solid: Obstacle, sun: readonly [number, number, number]) {
+  private constructor(order: Order, cast: Casting, world: World, screen: HTMLCanvasElement, show: (w: World) => BattleView, places: readonly [Place, Place], solid: Obstacle, sun: readonly [number, number, number]) {
+    this.cast = cast;
+    this.world = world;
+    this.screen = screen;
+    this.places = places;
     const { hero, score, only } = order;
     this.beat = beatOf(score);
     this.view = show(world);

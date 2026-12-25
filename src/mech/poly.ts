@@ -1,9 +1,6 @@
 import { Matrix4, Vector3 } from "three/webgpu";
-import { cross, dot, sub } from "./vec.ts";
-import { mixv } from "../sim/math.ts";
-
-export type V2 = readonly [number, number];
-export type V3 = readonly [number, number, number];
+import { mixv } from "#/math.ts";
+import { cross, dot, sub, type V2, type V3 } from "#/vec.ts";
 
 export interface Face {
   v: number[];

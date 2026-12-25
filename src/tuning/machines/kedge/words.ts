@@ -1,4 +1,4 @@
-import { words } from "../vocabulary.ts";
+import { words } from "#/tuning/language/index.ts";
 
 export default words({
   name: "KEDGE", kana: "ケッジ", role: "支援・換装",

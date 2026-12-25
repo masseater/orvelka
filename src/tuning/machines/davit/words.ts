@@ -1,4 +1,4 @@
-import { words } from "../vocabulary.ts";
+import { words } from "#/tuning/language/index.ts";
 
 export default words({
   name: "DAVIT", kana: "ダビット", role: "格闘・分離腕",

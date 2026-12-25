@@ -1,4 +1,4 @@
-import { words } from "../vocabulary.ts";
+import { words } from "#/tuning/language/index.ts";
 
 export default words({
   name: "CUTWATER", kana: "カットウォーター", role: "格闘・切り込み",

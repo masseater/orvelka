@@ -1,6 +1,6 @@
-import { shotsOf } from "../sim/blow.ts";
-import { CARDS, type Look, REACTIONS, type ShotSpec, isMelee } from "../tuning.ts";
-import { MIGHT, STRIKES, type Strike } from "../view/strike.ts";
+import { MIGHT, STRIKES, type Strike } from "#/motion/index.ts";
+import { shotsOf } from "#/sim/index.ts";
+import { CARDS, REACTIONS, isMelee, type Look, type ShotSpec } from "#/tuning/index.ts";
 
 export type Impact = "cut" | "bash" | "scorch" | "chip" | "hit" | "snare";
 

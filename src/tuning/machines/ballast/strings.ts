@@ -1,4 +1,4 @@
-import { chain, circle, launch, plunge, pounce, strings, through, thrust } from "../vocabulary.ts";
+import { chain, circle, launch, plunge, pounce, strings, through, thrust } from "#/tuning/language/index.ts";
 
 export default strings({
   n: chain({

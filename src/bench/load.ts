@@ -1,7 +1,6 @@
-import { Cpu } from "../ai/cpu.ts";
-import { createWorld } from "../sim/state.ts";
-import { stepWorld } from "../sim/world.ts";
-import { finishDraws } from "../view/ahead.ts";
+import { Cpu } from "#/ai/index.ts";
+import { finishDraws } from "#/render/index.ts";
+import { createWorld, stepWorld } from "#/sim/index.ts";
 import { battleView, loadBattle, screen } from "./album.ts";
 import { lists, numbers } from "./query.ts";
 

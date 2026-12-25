@@ -1,4 +1,4 @@
-import { words } from "../vocabulary.ts";
+import { words } from "#/tuning/language/index.ts";
 
 export default words({
   name: "FOGHORN", kana: "フォグホーン", role: "範囲・妨害",

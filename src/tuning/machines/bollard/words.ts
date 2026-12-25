@@ -1,4 +1,4 @@
-import { words } from "../vocabulary.ts";
+import { words } from "#/tuning/language/index.ts";
 
 export default words({
   name: "BOLLARD", kana: "ボラード", role: "射撃・地走",

@@ -1,4 +1,4 @@
-import { RATE } from "../audio/bank.ts";
+import { RATE } from "#/audio/index.ts";
 
 const LEVEL = { music: -19, voice: -17, whole: -15 } as const;
 const MOST = 2.2;

@@ -1,6 +1,6 @@
 import type { BufferGeometry } from "three/webgpu";
-import type { Look } from "../tuning.ts";
-import { read } from "./index.ts";
+import type { Look } from "#/tuning/index.ts";
+import { read } from "./library.ts";
 import { scatter } from "./pack.ts";
 
 type Rounds = Partial<Record<Look, string>>;

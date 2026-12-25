@@ -1,5 +1,4 @@
-import { RATE } from "../audio/bank.ts";
-import type { Sound } from "../audio/sound.ts";
+import { RATE, type Sound } from "#/audio/index.ts";
 import { FPS } from "./edit.ts";
 
 const NUDGE = 1e-4;

@@ -1,9 +1,6 @@
-import { NEUTRAL } from "../sim/input.ts";
-import { groundAt } from "../sim/stage.ts";
-import { ST, bySlot, createWorld, spec } from "../sim/state.ts";
-import { stepWorld } from "../sim/world.ts";
-import { Hud } from "../ui/hud.ts";
-import { parse } from "../../tests/drive.ts";
+import { Hud } from "#/hud/index.ts";
+import { NEUTRAL, ST, bySlot, createWorld, groundAt, spec, stepWorld } from "#/sim/index.ts";
+import { parse } from "#/trials/index.ts";
 import { Album, battleView, loadBattle, screen } from "./album.ts";
 import { lists, numbers, seats } from "./query.ts";
 
@@ -31,7 +28,7 @@ export async function cue(q: URLSearchParams): Promise<void> {
     const far = num("dist", 40);
     const [x, z] = [num("x", 130), num("z", 180)];
     Object.assign(foe, { x, z, y: groundAt(w.stage, x, z, 4) + num("up", 0), yaw: num("yaw", 0), hp: 1, target: me.slot });
-    if (num("up", 0)) Object.assign(foe, { st: ST.fall, grounded: 0 });
+    if (num("up", 0)) Object.assign(foe, { state: ST.fall, grounded: 0 });
     Object.assign(me, { x, z: z + far, y: groundAt(w.stage, x, z + far, 4), yaw: Math.PI, target: foe.slot });
     w.gauge[foe.team] = q.has("time") ? 6000 : spec(foe).cost;
     if (q.has("time")) w.timeLeft = 30;

@@ -1,4 +1,4 @@
-import { fileOf } from "../files.ts";
+import { fileOf } from "#/files.ts";
 import { decode, grab, slip } from "./bank.ts";
 
 export type Mood = "menu" | "battle0" | "battle1" | "battle2" | "off";

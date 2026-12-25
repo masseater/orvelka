@@ -1,9 +1,7 @@
-import { BTN } from "../sim/input.ts";
-import { ST, type World, bySlot } from "../sim/state.ts";
-import { type BurstId, CARDS, MACHINES, type MoveCard, derived, isMelee, trunk } from "../tuning.ts";
-import { LEAD, type Scene, armory } from "./arms.ts";
-import { Bout, type Casting, HERO, type Move, type Spot, push, setting, squirm, still } from "./bout.ts";
-import { type Taste, type Token, land, primed, seek, struck, tokensOf } from "./seek.ts";
+import { BTN, ST, bySlot, type World } from "#/sim/index.ts";
+import { Bout, HERO, land, primed, push, seek, setting, squirm, still, struck, tokensOf, type Casting, type Move, type Spot, type Taste, type Token } from "#/sparring/index.ts";
+import { CARDS, MACHINES, derived, isMelee, trunk, type BurstId, type MoveCard } from "#/tuning/index.ts";
+import { LEAD, armory, type Scene } from "./arms.ts";
 
 export type Kind = "arm" | "craft" | "branch" | "combo" | "super";
 export interface Cut extends Scene {
@@ -43,7 +41,7 @@ function settle(b: Bout): Bout {
   const c = b.copy();
   const { at } = c;
   c.held = 0;
-  c.until((q) => !q.hero.act && !q.hero.mk && q.at > at + 24, 110);
+  c.until((q) => !q.hero.action && !q.hero.meleeKey && q.at > at + 24, 110);
   return c;
 }
 
@@ -115,7 +113,7 @@ function craft(cast: Casting, spot: Spot, shown: Set<string>): Cut[] {
         const c = b.copy();
         c.wait(pause);
         for (const w of order) {
-          if (c.hero.st !== ST.morph || !c.begin(push(trunk(w.key) as "main", "fore"), 60)) break;
+          if (c.hero.state !== ST.morph || !c.begin(push(trunk(w.key) as "main", "fore"), 60)) break;
           if (isMelee(w.def) || w.def.weapon === "melee") c.until((q) => q.blows.some((k) => k.id === w.id), 60);
           else c.wait(16);
         }
@@ -135,7 +133,7 @@ function finale(cast: Casting, spot: Spot, shown: Set<string>): Cut[] {
   const roots = DUEL.map((d) => {
     const b = root(cast, spot, d, (w) => { bySlot(w, HERO)!.ex = 100; });
     b.begin(push("super"), 30);
-    b.until((q) => q.hero.st !== ST.burst, 90);
+    b.until((q) => q.hero.state !== ST.burst, 90);
     return b;
   });
   const last = cardsOf(machine).find((c) => c.weapon === "super")!.id;

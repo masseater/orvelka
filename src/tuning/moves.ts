@@ -1,4 +1,4 @@
-import type { Kind } from "./language/kinds.ts";
+import type { Kind } from "./kinds.ts";
 import type { HitKind } from "./reactions.ts";
 import type { SlideKind } from "./slides.ts";
 

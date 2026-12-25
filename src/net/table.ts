@@ -1,8 +1,15 @@
-import { STAGES } from "../sim/stage.ts";
-import type { Slot } from "../sim/state.ts";
-import { type BurstId, BURSTS, CPU, MACHINES } from "../tuning.ts";
-import type { BoutPlan } from "./bout.ts";
+import type { MatchSetup, Slot } from "#/sim/index.ts";
+import { BURSTS, CPU, MACHINES, STAGES, type BurstId } from "#/tuning/index.ts";
 import { SEATS } from "./timeline.ts";
+
+export interface BoutPlan {
+  id: number;
+  nthBout: number;
+  setup: MatchSetup;
+  seats: (number | null)[];
+  hands: number[];
+  cpuLevels: number[];
+}
 
 export const MOST_MEMBERS = 8;
 export const ANY = -1;

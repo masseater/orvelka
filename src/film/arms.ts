@@ -1,10 +1,7 @@
-import { BTN, NEUTRAL, packPad } from "../sim/input.ts";
-import { ST, type World, bySlot } from "../sim/state.ts";
-import { setState } from "../sim/hit.ts";
-import { type ActionDef, type Button, CARDS, type Fork, MACHINES, type MoveCard, actionsOf, formAfter, trunk } from "../tuning.ts";
-import { type Arm, type Exit, type Link, armsOf } from "../ui/links.ts";
-import { Bout, type Casting, FOE, HERO, type Habit, MATE, type Press, type Spot, type Way, push, setting, stand, still } from "./bout.ts";
-import { type Token, dash, primed, release } from "./seek.ts";
+import { armsOf, type Arm, type Exit, type Link } from "#/links.ts";
+import { BTN, NEUTRAL, ST, bySlot, packPad, setState, type World } from "#/sim/index.ts";
+import { Bout, FOE, HERO, MATE, dash, primed, push, release, setting, stand, still, type Casting, type Habit, type Press, type Spot, type Token, type Way } from "#/sparring/index.ts";
+import { CARDS, MACHINES, actionsOf, formAfter, trunk, type ActionDef, type Button, type Fork, type MoveCard } from "#/tuning/index.ts";
 
 export const LEAD = 70;
 const LONGEST = 200;
@@ -94,7 +91,7 @@ function follow(b: Bout, limit: number): number {
     const n = b.blows.length + b.notes.length;
     b.step();
     if (b.blows.length + b.notes.length > n) last = b.at;
-    if (b.at - last > QUIET && !b.hero.act && !b.hero.mk && !b.w.shots.some((s) => s.owner === HERO)) break;
+    if (b.at - last > QUIET && !b.hero.action && !b.hero.meleeKey && !b.w.shots.some((s) => s.owner === HERO)) break;
   }
   return last;
 }
@@ -137,7 +134,7 @@ function play(cast: Casting, spot: Spot, plan: Plan, shown: ReadonlySet<string>)
           const b = new Bout(start, habit);
           run(b);
           const press = b.at;
-          if (!perform(b, plan, hand) || b.hero.actTurned) continue;
+          if (!perform(b, plan, hand) || b.hero.turnedAround) continue;
           const linked = b.at;
           const last = follow(b, press + LONGEST);
           if (exit && !b.blows.some((q) => q.at >= linked && q.id !== card.id)) continue;

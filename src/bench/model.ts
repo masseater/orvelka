@@ -1,13 +1,9 @@
 import { CylinderGeometry, Group, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PerspectiveCamera, Vector3 } from "three/webgpu";
-import { fold } from "../mech/craft.ts";
-import { load, mechOf, refine } from "../mech/index.ts";
-import { munition, stock } from "../mech/munition.ts";
-import { MACHINES } from "../tuning.ts";
-import { createWorld } from "../sim/state.ts";
-import { mechMaterial } from "../view/material.ts";
-import { Motion } from "../view/motion.ts";
-import { createRig } from "../view/rig.ts";
-import { STUDIO, sunLight } from "../view/sky.ts";
+import { fold, load, mechOf, munition, refine, stock } from "#/mech/index.ts";
+import { Motion, createRig, mechMaterial } from "#/motion/index.ts";
+import { createWorld } from "#/sim/index.ts";
+import { STUDIO, sunLight } from "#/stage/index.ts";
+import { MACHINES } from "#/tuning/index.ts";
 import { studio } from "./album.ts";
 import { lists, numbers } from "./query.ts";
 
@@ -70,7 +66,7 @@ export async function model(q: URLSearchParams): Promise<void> {
     if (q.has("live")) {
       const w = createWorld({ stage: 0, seed: 1, slots: [{ machine: MACHINES.findIndex((o) => o.id === model.id), burst: 0 }, null, { machine: 0, burst: 0 }], training: true });
       const f = w.fighters[0]!;
-      Object.assign(f, { x: 0, z: 130, y: 0, yaw: Math.PI, grounded: 1, st: 0 });
+      Object.assign(f, { x: 0, z: 130, y: 0, yaw: Math.PI, grounded: 1, state: 0 });
       Object.assign(w.fighters[1]!, { x: 0, z: -100, y: 0 });
       const act = new Motion(r, 0);
       for (let k = 0; k < 90; k++) act.tick(w, f);

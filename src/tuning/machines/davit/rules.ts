@@ -1,4 +1,4 @@
-import { beam, drone, hook, missile, ram, rules, shell } from "../vocabulary.ts";
+import { beam, drone, hook, missile, ram, rules, shell } from "#/tuning/language/index.ts";
 
 export default rules({
   cost: 2500, kind: "duelist", hp: 660, lock: 156, gun: [6.5, 16, 5], charge: { shot: 95, melee: 100 },

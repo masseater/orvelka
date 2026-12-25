@@ -1,4 +1,4 @@
-import { DEG } from "../../sim/math.ts";
+import { DEG } from "#/math.ts";
 
 export const BULLET = {
   beam: { kind: "shot", look: "beam", corr: 0.3, down: 2, hit: "stagger", speed: 7, radius: 1, life: 110, home: 0.5 },

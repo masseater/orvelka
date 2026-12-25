@@ -1,8 +1,8 @@
-import { type CPU, SYSTEM } from "../tuning.ts";
-import { len2, len3 } from "../sim/math.ts";
-import { type Fighter, type World, aimedAt } from "../sim/state.ts";
+import { len2, len3 } from "#/math.ts";
+import { aimedAt, type Fighter, type World } from "#/sim/index.ts";
+import { SYSTEM, type CPU } from "#/tuning/index.ts";
 import { PLAYS, spreads, widest } from "./book.ts";
-import { type Foe, type Own, type Shape, type Sight, type Threat, type View, look, turretVolley } from "./eye.ts";
+import { look, turretVolley, type Foe, type Own, type Shape, type Sight, type Threat, type View } from "./eye.ts";
 
 export type Skill = (typeof CPU.levels)[number];
 
@@ -38,7 +38,7 @@ export function misjudgment(u: number): number {
   return 2.2 * v * Math.abs(v);
 }
 
-const changedPose = (a: Shape, b: Shape): boolean => a.st !== b.st || a.move !== b.move || a.sf < b.sf;
+const changedPose = (a: Shape, b: Shape): boolean => a.state !== b.state || a.move !== b.move || a.stateFrame < b.stateFrame;
 
 export class Eyes {
   private readonly seed: number;
@@ -98,17 +98,17 @@ export class Eyes {
     const spawn = def?.spawns?.[0];
     if (!spawn) return undefined;
     const flat = { id: -9 - foe.slot, by: foe.slot, source: foe.move, target: me.slot, lungesIn: 0, lungeSpeed: 0 };
-    const volley = spawn.shot.kind === "drone" && foe.target === me.slot ? turretVolley(spawn.shot, foe.sf - spawn.at) : undefined;
+    const volley = spawn.shot.kind === "drone" && foe.target === me.slot ? turretVolley(spawn.shot, foe.stateFrame - spawn.at) : undefined;
     if (volley) return { ...flat, ...volley, kind: "turret", x: me.x, y: me.y, z: me.z, vx: 0, vy: 0, vz: 0, homing: 0, since: foe.since };
     if (PLACED_KINDS.has(spawn.shot.kind) && !(spawn.shot.run && spawn.shot.dmg)) return undefined;
     if (spreads(spawn.shot)) {
-      const past = spawn.at + spawn.shot.life - foe.sf;
-      return past > 0 ? { ...flat, kind: "pulse", x: foe.x, y: foe.y + spawn.from[1], z: foe.z, vx: 0, vy: 0, vz: 0, radius: widest(spawn.shot), homing: 0, hitsIn: spawn.at - foe.sf, endsIn: past, since: foe.since } : undefined;
+      const past = spawn.at + spawn.shot.life - foe.stateFrame;
+      return past > 0 ? { ...flat, kind: "pulse", x: foe.x, y: foe.y + spawn.from[1], z: foe.z, vx: 0, vy: 0, vz: 0, radius: widest(spawn.shot), homing: 0, hitsIn: spawn.at - foe.stateFrame, endsIn: past, since: foe.since } : undefined;
     }
     if (foe.target !== me.slot) return undefined;
-    const wave = def.loop ? Math.floor(Math.max(0, foe.sf - spawn.at) / AUTOFIRE_WAVE) : 0;
+    const wave = def.loop ? Math.floor(Math.max(0, foe.stateFrame - spawn.at) / AUTOFIRE_WAVE) : 0;
     const since = foe.since + wave * AUTOFIRE_WAVE;
-    const flown = foe.sf - spawn.at - wave * AUTOFIRE_WAVE;
+    const flown = foe.stateFrame - spawn.at - wave * AUTOFIRE_WAVE;
     const beam = spawn.shot.kind === "laser";
     const [earliest, latest] = dodgesFramesBeforeHit ? [-dodgesFramesBeforeHit, -1] : [EXPECTED_SHOT_DELAY.least + Math.floor(this.dice(since, foe.slot + 16) * EXPECTED_SHOT_DELAY.more), AUTOFIRE_WAVE];
     if ((!beam && flown < earliest) || flown > latest) return undefined;
@@ -151,7 +151,7 @@ export class Eyes {
       const boostLeft = Math.min(1, Math.max(0, gaze.boostLeft - f.boostUse));
       this.foesSeen.set(f.slot, { ...gaze, boostLeft });
       return {
-        ...f, x: f.x + f.vx * lag, y: f.y + f.vy * lag, z: f.z + f.vz * lag, st: noticed.st, sf: elapsed, move: noticed.move, since: noticed.since,
+        ...f, x: f.x + f.vx * lag, y: f.y + f.vy * lag, z: f.z + f.vz * lag, state: noticed.state, stateFrame: elapsed, move: noticed.move, since: noticed.since,
         busyFor: Math.round(noticed.busyFor * (1 + skill.misreadsTimingBy * strain * misjudgment(this.dice(noticed.since, f.slot + 8)))) - elapsed, swinging: noticed.swinging,
         shielded: isNoticedMove && f.shielded, counters: isNoticedMove && f.counters, evadesFor: Math.max(0, noticed.evadesFor - elapsed), boostLeft: 0.5 + (boostLeft - 0.5) * skill.avoidsWaste,
       };

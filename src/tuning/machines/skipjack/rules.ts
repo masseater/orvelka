@@ -1,4 +1,4 @@
-import { beam, lamp, laser, pool, rules, skim, slide } from "../vocabulary.ts";
+import { beam, lamp, laser, pool, rules, skim, slide } from "#/tuning/language/index.ts";
 
 export default rules({
   cost: 2500, kind: "allround", hp: 600, lock: 176, gun: [3, 6, 6], charge: { shot: 85, melee: 100 },

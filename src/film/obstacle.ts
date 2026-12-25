@@ -1,5 +1,6 @@
 import type { BufferGeometry } from "three/webgpu";
-import { type Stage, surfaceAt } from "../sim/stage.ts";
+import { surfaceAt } from "#/sim/index.ts";
+import type { Stage } from "#/tuning/index.ts";
 
 const CELL = 3;
 const LAYERS = 16;

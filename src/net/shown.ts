@@ -1,8 +1,6 @@
-import { clamp, wrap } from "../sim/math.ts";
-import { groundAt } from "../sim/stage.ts";
-import { type Fighter, type MatchSetup, ST, type SimEvent, type World, bySlot, createWorld } from "../sim/state.ts";
-import { cloneWorld } from "../sim/world.ts";
-import { SYSTEM } from "../tuning.ts";
+import { clamp, wrap } from "#/math.ts";
+import { ST, bySlot, cloneWorld, createWorld, groundAt, type Fighter, type MatchSetup, type SimEvent, type World } from "#/sim/index.ts";
+import { SYSTEM } from "#/tuning/index.ts";
 import type { Timeline } from "./timeline.ts";
 
 const JUMPED_FRAMES = 8;
@@ -73,9 +71,9 @@ export class ShownWorld {
     let hidesDeath = false;
     next.fighters = next.fighters.map((f) => {
       const shown = bySlot(this.world, f.slot)!;
-      const { deaths, st } = bySlot(revealed, f.slot)!;
-      const diesUnrevealed = f.st === ST.dead && shown.st !== ST.dead && deaths < f.deaths;
-      const returnsUnrevealed = f.st !== ST.dead && shown.st === ST.dead && st === ST.dead;
+      const { deaths, state } = bySlot(revealed, f.slot)!;
+      const diesUnrevealed = f.state === ST.dead && shown.state !== ST.dead && deaths < f.deaths;
+      const returnsUnrevealed = f.state !== ST.dead && shown.state === ST.dead && state === ST.dead;
       if (diesUnrevealed && !jumped) {
         hidesDeath = true;
         return { ...shown, hp: 0 };
@@ -91,7 +89,7 @@ export class ShownWorld {
   }
 
   private glide(w: World, f: Fighter, shown: Fighter, truth: Fighter): void {
-    const isOtherBody = f.st === ST.dead || shown.st === ST.dead || f.deaths !== shown.deaths;
+    const isOtherBody = f.state === ST.dead || shown.state === ST.dead || f.deaths !== shown.deaths;
     const offset = offsetFrom(truth, shown);
     const rest = shrink(offset);
     if (isOtherBody || !rest) return;

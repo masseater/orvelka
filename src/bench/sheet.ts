@@ -1,7 +1,5 @@
-import { AmbientLight, Color, DirectionalLight, EdgesGeometry, Group, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, MeshLambertMaterial, OrthographicCamera, Scene, WebGPURenderer } from "three/webgpu";
-import { BufferAttribute, BufferGeometry } from "three/webgpu";
-import { BLUEPRINTS } from "../mech/design.ts";
-import { bake } from "../mech/bake.ts";
+import { AmbientLight, BufferAttribute, BufferGeometry, Color, DirectionalLight, EdgesGeometry, Group, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, MeshLambertMaterial, OrthographicCamera, Scene, WebGPURenderer } from "three/webgpu";
+import { BLUEPRINTS, bake } from "#/mech/index.ts";
 
 export async function sheet(q: URLSearchParams): Promise<void> {
   const list = q.get("m") === "all" ? BLUEPRINTS : BLUEPRINTS.filter((b) => b.id === (q.get("m") ?? "halyard"));

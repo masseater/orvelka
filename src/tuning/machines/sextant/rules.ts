@@ -1,4 +1,4 @@
-import { beam, drone, lance, laser, mine, ray, rules, star } from "../vocabulary.ts";
+import { beam, drone, lance, laser, mine, ray, rules, star } from "#/tuning/language/index.ts";
 
 export default rules({
   cost: 2500, kind: "gunner", hp: 610, lock: 240, gun: [2.6, 13, 7], charge: { shot: 95, melee: 110 },

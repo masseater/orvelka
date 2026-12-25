@@ -1,0 +1,74 @@
+import type { V2, V3 } from "#/vec.ts";
+import { all, core, facing, facings, steps, twin, vent, type Cut } from "./armour.ts";
+import type { Blueprint } from "./blueprint.ts";
+import { carve, chamfered, cleave, dent, dye, plated, shave, swollen, through, type Cage } from "./cage.ts";
+import { M } from "./kit.ts";
+import { add, cyl, move, paint, sym, tube, type Solid } from "./sdf.ts";
+import { hinge } from "./skeleton.ts";
+
+const { eye, frame, gun, rubber, trim } = M;
+
+export const visor = (b: Blueprint, whole: Cage, ...lids: readonly Cut[]): void =>
+  b.frame("head", add(core(whole, 0.12), plated(dye(lids.reduce((c, q) => shave(c, q), swollen(whole, -0.05)), all, eye), 0)), { h: 0.016, name: "visor" });
+export const crownPlates = (b: Blueprint, [behind, before]: readonly [Cage, Cage], way: V3, by: number, [mat, back]: readonly [number, number]): void =>
+  b.armor("head", add(plated(facings(before, way, 0.06, 0.022, 0.8, by), 0.014), plated(dye(behind, all, back), 0.014)), { mat, h: 0.016, name: "crown" });
+
+export const ridgedRump = (b: Blueprint, c: Cage, mat: number): void => b.armor("pelvis", plated(facings(c, [0.25, 0.1, -1], 0.08, 0.045), 0.026), { mat, name: "rump" });
+export const flatRump = (b: Blueprint, c: Cage, mat: number): void => b.armor("pelvis", plated(facing(c, [0, 0.2, -1], 0.1, 0.04, 0.9, 0.4), 0.028), { mat, name: "rump" });
+export const skirtPin = (b: Blueprint, r: number, w: number, x = 0.06, y = 0.05): void => b.frame("skirtS", paint(move(cyl(r, -w, w, "z", 0.02), x, y, 0), gun), { name: "hinge" });
+export const sternPlates = (b: Blueprint, c: Cage, gap: number, mat: number): void => {
+  b.armor("skirtB", add(...cleave(c, [1, 0, 0, 0], gap).map((q) => plated(facing(q, [0, 0.2, -1], 0.1, 0.04, 0.8, 0.14), 0.026)), core(c, 0.12)), { mat, name: "stern plate" });
+  hinge(b, "skirtB", 0.42, 0.04, 0.1);
+};
+
+export const upperArm = (b: Blueprint, c: Cage, mat: number, w: number, bevel = 0.026): void =>
+  b.armor("shoulder", plated(facing(facing(c, [1, 0, 0], w), [0, 0, 1], w), bevel), { mat, name: "upper arm" });
+export const forearm = (b: Blueprint, c: Cage, [mat, ends]: readonly [number, number], ...cuts: readonly Cut[]): void => {
+  const [cuff, plate, elbow] = steps(c, 0.045, ...cuts);
+  const panelled = facing(facing(facing(plate!, [1, 0, 0], 0.08), [-1, 0, 0], 0.08), [0, 0, 1], 0.08);
+  b.armor("elbow", add(plated(dye(cuff!, all, ends), 0.026), plated(panelled, 0.028), plated(dye(elbow!, all, ends), 0.024), core(c, 0.09), vent([0.18, 0.2, 4, frame], plate!, [0, 0, -1], 0, 0, -0.02)), { mat, name: "forearm" });
+};
+
+const shells = (c: Cage, behind: Cut, middle: number): [rear: Cage, inner: Cage, outer: Cage] => {
+  const [rear, front] = cleave(c, behind, 0.05);
+  return [rear, ...cleave(front, through([1, 0, 0], [middle, 0, 0]), 0.045)];
+};
+export const hamstring = (c: Cage, ink: number): Solid => plated(facing(dye(c, all, ink), [-1, 0, -0.2], 0.1, 0.04, 0.8, 0.5), 0.028);
+export const thighPlates = (b: Blueprint, c: Cage, [mat, ink]: readonly [number, number], w: number, ...cuts: readonly Cut[]): void => {
+  const [rear, inner, outer] = shells(c, through([0.4, 0, 1], [0.1, 0, -0.08]), 0.04), [top, long, ...foot] = steps(outer, 0.05, ...cuts);
+  b.armor("hip", add(
+    hamstring(rear, ink), plated(facing(dye(inner, all, ink), [-0.4, 0, 1], 0.09, 0.04, 0.8, 0.5), 0.026),
+    plated(dye(top!, all, ink), 0.028), plated(facing(long!, [0.4, 0, 1], w, 0.045, 0.7, 0.3), 0.028), ...foot.map((q) => plated(dye(q, all, ink), 0.024)), core(c, 0.09),
+  ), { mat, name: "thigh" });
+};
+
+export const shinPlates = (b: Blueprint, c: Cage, [mat, inside, hem]: readonly [number, number, number], behind: Cut, above: Cut): void => {
+  const [back, inner, outer] = shells(c, behind, 0.03), [long, low] = steps(outer, 0.05, above);
+  b.armor("knee", add(
+    plated(facing(long!, [0.5, 0, 0.8], 0.1, 0.045, 0.8, 0.3), 0.028), plated(dye(low!, all, hem), 0.026), plated(facing(dye(inner, all, inside), [-0.5, 0, 0.8], 0.1, 0.04, 0.8, 0.3), 0.026),
+    plated(dent(facing(back, [1, 0, -0.2], 0.12, 0.045, 0.8, 0.3), [0, 0.1, -1], { w: 0.14, deep: 0.1, ink: gun }), 0.028), core(c, 0.12),
+  ), { mat, name: "shin" });
+};
+export const calfPlates = (b: Blueprint, c: Cage, mat: number, bevel = 0.028): void =>
+  b.armor("knee", plated(facing(facing(c, [0.8, 0, -0.6], 0.1, 0.045, 0.85, 0.3), [0, 0, -1], 0.12, 0.05, 0.85, 0.3), bevel), { mat, name: "calf" });
+export const booster = (b: Blueprint, c: Cage, mat: number, slot: V2, rim = 0.08): void =>
+  b.armor("knee", add(plated(dent(c, [0, 0, -1], { w: rim, deep: 0.06, ink: gun }), 0.024), vent([...slot, 5, frame], c, [0, 0, -1], 0, 0, -0.06)), { mat, name: "booster" });
+
+export const instep = (b: Blueprint, c: Cage, [mat, below]: readonly [number, number], cut: Cut): void => {
+  const [low, high] = cleave(c, cut, 0.045);
+  b.armor("ankle", add(plated(facings(high, [0.4, 0.5, 0.7], 0.07, 0.035), 0.024), plated(dye(low, all, below), 0.022), core(c, 0.07)), { mat, name: "shield" });
+};
+export const footArch = (top: number, w: number, ink: number): Cage =>
+  chamfered(carve({ side: [[-0.62, -0.2], [-0.4, 0.26], [0.34, 0.3], [0.94, -0.3], [1.3, -0.72], [1.2, -0.94], [-0.6, -0.94]], front: twin([[top, 0.34], [w, -0.2], [w, -0.94]]) }, ink), 0.045);
+export const heelPlates = (b: Blueprint, c: Cage, pad: Cage, mat: number): void => b.armor("ankle", add(plated(facing(c, [0, 0.6, -0.8], 0.08), 0.026), plated(pad, 0.018)), { mat, name: "heel" });
+export const forkedToe = (b: Blueprint, prong: Cage, sole: Cage, [mat, tip]: readonly [number, number], z: number): void => {
+  const [claw, rear] = cleave(prong, through([0.2, 0.4, -1], [0.3, 0, z]), 0.045);
+  b.armor("toe", sym(add(plated(facing(rear, [0.4, 1, 0.1], 0.08, 0.035, 0.7, 0.1), 0.026), plated(dye(claw, all, tip), 0.022), plated(sole, 0.018))), { mat, name: "toe" });
+};
+
+export const handle = (side: readonly V2[], w: number, ink: number = rubber): Solid => {
+  const ys = side.map((q) => q[1]);
+  return plated(chamfered(carve({ side, front: twin([[w, Math.max(...ys)], [w, Math.min(...ys)]]) }, ink), 0.04), 0.02);
+};
+export const triggerGuard = (points: readonly V3[]): Solid => paint(tube(points, 0.035), trim);
+export const scoped = (c: Cage, z = 0): Solid[] => [plated(dent(c, [0, 0.2, 1], { w: 0.03, deep: 0.05, ink: eye }), 0.012), paint(move(cyl(0.09, 0.44, 0.66, "y", 0.01), 0, 0, z), frame)];

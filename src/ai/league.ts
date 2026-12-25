@@ -1,7 +1,6 @@
-import type { Weights } from "../tuning.ts";
+import { ST, createWorld, hashWorld, isStray, stepWorld, type MatchSetup, type SimEvent, type World } from "#/sim/index.ts";
+import type { Weights } from "#/tuning/index.ts";
 import { Cpu } from "./cpu.ts";
-import { ST, type MatchSetup, type SimEvent, type World, createWorld, isStray } from "../sim/state.ts";
-import { hashWorld, stepWorld } from "../sim/world.ts";
 
 const STATE_NAMES: Record<number, string> = Object.fromEntries(Object.entries(ST).map(([k, v]) => [v, k]));
 
@@ -29,7 +28,7 @@ export function playMatch(setup: MatchSetup, level: number | number[], watch?: (
   const t: Tally = { winner: 2, frames: 0, gauge: [0, 0], dealt: [0, 0, 0, 0], byAction: {}, deeds: {}, opens: {}, caught: 0, hash: 0 };
   const row = (id: string) => (t.byAction[id] ??= { uses: 0, hits: 0, damage: 0 });
   while (!w.over && w.frame < 60 * 60 * 6) {
-    const before = w.fighters.map((f) => ({ st: f.st, corr: f.corr, act: f.mk ? "melee" : (f.act?.id ?? "") }));
+    const before = w.fighters.map((f) => ({ st: f.state, corr: f.correction, act: f.meleeKey ? "melee" : (f.action?.id ?? "") }));
     stepWorld(w, [0, 1, 2, 3].map((s) => minds.find((m) => m.slot === s)?.think(w) ?? 5));
     for (const e of w.events) {
       const deed = DEEDS[e.t]?.(e.v);
@@ -48,7 +47,7 @@ export function playMatch(setup: MatchSetup, level: number | number[], watch?: (
     }
     watch?.(w);
   }
-  t.caught = w.fighters.reduce((n, f) => n + f.caught, 0);
+  t.caught = w.fighters.reduce((n, f) => n + f.caughtOnLanding, 0);
   t.winner = w.winner;
   t.frames = w.frame;
   t.gauge = [w.gauge[0], w.gauge[1]];

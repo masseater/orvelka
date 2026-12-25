@@ -1,11 +1,9 @@
 import { Vector3 } from "three/webgpu";
-import { groundAt } from "../sim/stage.ts";
-import { ST, type SimEvent, type World, bySlot, spec } from "../sim/state.ts";
-import type { MechRig } from "../view/rig.ts";
-import { CLICK, type Playing } from "../view/shows.ts";
-import { HERO, type Spot } from "./bout.ts";
+import { clickOf, type MechRig, type Playing } from "#/motion/index.ts";
+import { ST, bySlot, groundAt, spec, type SimEvent, type World } from "#/sim/index.ts";
+import { HERO, type Spot } from "#/sparring/index.ts";
 import { ENTER } from "./edit.ts";
-import { type Size, type Vec, type View, onScreen } from "./lens.ts";
+import { onScreen, type Size, type Vec, type View } from "./lens.ts";
 
 const KNEEL = 12;
 const EDGE = 0.94;
@@ -27,12 +25,12 @@ function put(w: World, { x, z, yaw }: Spot, t: number, lift: number): SimEvent {
   const y = groundAt(w.stage, x, z, 60) + lift;
   w.frame++;
   w.events = [];
-  Object.assign(f, { x, z, y, vx: 0, vy: 0, vz: 0, yaw, target: -1, grounded: lift > 0 ? 0 : 1, st: ST.ground, sf: t, sd: 0, act: null, mk: "", stop: 0 });
+  Object.assign(f, { x, z, y, vx: 0, vy: 0, vz: 0, yaw, target: -1, grounded: lift > 0 ? 0 : 1, state: ST.ground, stateFrame: t, stateLength: 0, action: null, meleeKey: "", hitstop: 0 });
   return { t: "land", a: HERO, b: -1, x, y, z, v: 0, s: "" };
 }
 
 const landing = (beat: number): number => Math.round(ENTER.land * beat);
-const windOf = (w: World): number => CLICK[spec(bySlot(w, HERO)!).id] ?? 40;
+const windOf = (w: World): number => clickOf(spec(bySlot(w, HERO)!).id);
 
 export const clickAt = (w: World, beat: number): number => Math.round((ENTER.land + Math.ceil((windOf(w) + KNEEL) / beat)) * beat);
 
@@ -42,8 +40,8 @@ export function arrive(w: World, spot: Spot, t: number, beat: number): Act {
   const wind = windOf(w);
   const kneel = clickAt(w, beat) - landing(beat) - wind;
   const f = bySlot(w, HERO)!;
-  if (s > 0) Object.assign(f, { st: ST.enter, sf: Math.max(0, 60 - s), vy: -1.5 - 0.06 * s });
-  else if (s > -kneel) Object.assign(f, { st: ST.land, sf: -s, sd: Math.max(38, kneel + 12) });
+  if (s > 0) Object.assign(f, { state: ST.enter, stateFrame: Math.max(0, 60 - s), vy: -1.5 - 0.06 * s });
+  else if (s > -kneel) Object.assign(f, { state: ST.land, stateFrame: -s, stateLength: Math.max(38, kneel + 12) });
   if (!s) w.events.push(down);
   const at = -s - kneel;
   return { play: at >= 0 ? { name: "enter", t: at } : null, cue: s === 0 ? "drop" : at === wind - 16 ? "pose" : null };

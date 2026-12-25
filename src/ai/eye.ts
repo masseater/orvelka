@@ -1,12 +1,6 @@
-import { type ShotSpec, SYSTEM, arrival, leaveOf } from "../tuning.ts";
-import { DUTY } from "../sim/assist.ts";
-import { dashCost } from "../sim/fighter.ts";
-import { braced, facingError, shielded, walled } from "../sim/hit.ts";
-import { type Climb, climbOf } from "../sim/legs.ts";
-import { atan2, len2, len3 } from "../sim/math.ts";
-import { armourOf, homeOf, lockState, reachOf, veiled } from "../sim/shots.ts";
-import { groundAt } from "../sim/stage.ts";
-import { ST, type Assist, type Fighter, type Shot, type World, aimedAt, allyOf, bySlot, meleeOf, spec, usesSuper } from "../sim/state.ts";
+import { atan2, len2, len3 } from "#/math.ts";
+import { DUTY, ST, aimedAt, allyOf, armourOf, braced, bySlot, climbOf, dashCost, facingError, groundAt, hiddenByFog, homingRate, lockState, meleeOf, radiusOf, shielded, spec, usesSuper, walled, type Assist, type Climb, type Fighter, type Shot, type World } from "#/sim/index.ts";
+import { SYSTEM, arrival, leaveOf, type ShotSpec } from "#/tuning/index.ts";
 import { PLAYS, spreads, widest } from "./book.ts";
 import type { Wound } from "./combo.ts";
 
@@ -15,8 +9,8 @@ export interface Shape {
   machine: number;
   x: number; y: number; z: number;
   vx: number; vy: number; vz: number;
-  st: Fighter["st"];
-  sf: number;
+  state: Fighter["state"];
+  stateFrame: number;
   move: string;
   busyFor: number;
   swinging: number;
@@ -54,7 +48,7 @@ export interface Threat {
   endsIn: number;
   since: number;
 }
-export type Mate = Pick<Fighter, "slot" | "machine" | "x" | "y" | "z" | "st" | "grounded" | "yellow" | "boost" | "hp" | "target" | "order"> & { cutting: number };
+export type Mate = Pick<Fighter, "slot" | "machine" | "x" | "y" | "z" | "state" | "grounded" | "yellowLock" | "boost" | "hp" | "target" | "order"> & { cutting: number };
 export interface Own {
   gauge: number;
   burstGauge: number;
@@ -89,13 +83,12 @@ const TURRET_HITS_SOON = 20;
 const HELPLESS_STATES: ReadonlySet<number> = new Set([ST.land, ST.stagger, ST.stun, ST.recoil, ST.slide]);
 const LINGERS_AFTER_FIRING = 8;
 
-const B = SYSTEM.boost;
 function boostUsePerFrame(f: Fighter): number {
-  switch (f.st) {
-    case ST.dash: return f.sf === 1 ? dashCost(f) : f.sf > B.cruiseStart ? B.cruisePerFrame : 0;
-    case ST.step: return f.sf === 1 ? B.step : 0;
-    case ST.rise: return SYSTEM.boostMax / B.riseFrames;
-    case ST.act: return f.mk ? B.meleeRushDrain : B.stopActionDrain;
+  switch (f.state) {
+    case ST.dash: return f.stateFrame === 1 ? dashCost(f) : f.stateFrame > SYSTEM.boost.cruiseStart ? SYSTEM.boost.cruisePerFrame : 0;
+    case ST.step: return f.stateFrame === 1 ? SYSTEM.boost.step : 0;
+    case ST.rise: return SYSTEM.boostMax / SYSTEM.boost.riseFrames;
+    case ST.act: return f.meleeKey ? SYSTEM.boost.meleeRushDrain : SYSTEM.boost.stopActionDrain;
     case ST.morph: return spec(f).morph!.drain;
     case ST.ground: case ST.land: case ST.down: case ST.getUp: case ST.enter: return -SYSTEM.boostMax;
     default: return 0;
@@ -103,9 +96,9 @@ function boostUsePerFrame(f: Fighter): number {
 }
 
 function busyFor(f: Fighter): number {
-  if (f.st !== ST.act) return f.sd - f.sf;
-  if (!f.act) return 24;
-  return (f.act.noDash ? f.act.total : Math.min(f.act.total, (PLAYS.get(f.act.id)?.doneAt ?? f.act.total) + LINGERS_AFTER_FIRING)) - f.af;
+  if (f.state !== ST.act) return f.stateLength - f.stateFrame;
+  if (!f.action) return 24;
+  return (f.action.noDash ? f.action.total : Math.min(f.action.total, (PLAYS.get(f.action.id)?.doneAt ?? f.action.total) + LINGERS_AFTER_FIRING)) - f.moveFrame;
 }
 
 const framesToReach = (a: { x: number; z: number }, b: { x: number; z: number }, near: number, speed: number): number => Math.max(0, len2(a.x - b.x, a.z - b.z) - near) / speed;
@@ -116,25 +109,25 @@ function swingTimingOf(w: World, f: Fighter): SwingTiming {
   const t = bySlot(w, aimedAt(f));
   const d = meleeOf(f);
   if (d) {
-    const s = d.stages[f.mStage]!;
-    const due = f.mPhase === 0 ? arrival(d, t ? len2(t.x - f.x, t.z - f.z) : d.stretch, 1, f.mPace) - Math.min(f.af, d.brace ?? 0) : s.start - f.af;
-    return { hitsIn: due, endsIn: due + (s.spawns ? leaveOf(s) : s.active), radius: s.path && f.mPhase ? SYSTEM.melee.path.trackWithin : s.reach };
+    const s = d.stages[f.meleeStage]!;
+    const due = f.meleePhase === 0 ? arrival(d, t ? len2(t.x - f.x, t.z - f.z) : d.stretch, 1, f.rushPace) - Math.min(f.moveFrame, d.brace ?? 0) : s.start - f.moveFrame;
+    return { hitsIn: due, endsIn: due + (s.spawns ? leaveOf(s) : s.active), radius: s.path && f.meleePhase ? SYSTEM.melee.path.trackWithin : s.reach };
   }
-  const b = f.act?.blow;
-  return b ? { hitsIn: b.start - f.af, endsIn: b.start + b.active - f.af, radius: b.reach } : { hitsIn: 0, endsIn: f.act!.total - f.af, radius: 0 };
+  const b = f.action?.blow;
+  return b ? { hitsIn: b.start - f.moveFrame, endsIn: b.start + b.active - f.moveFrame, radius: b.reach } : { hitsIn: 0, endsIn: f.action!.total - f.moveFrame, radius: 0 };
 }
 
 function assistSwingTimingOf(w: World, q: Assist): SwingTiming {
   const t = bySlot(w, q.target);
   const b = q.spec.blow!;
-  const due = q.phase === DUTY.blow ? b.start - q.af : (t ? framesToReach(t, q, q.spec.approach!, q.spec.speed!) : q.spec.stay) + b.start + (q.phase === DUTY.open ? q.spec.opens! - q.af : 0);
+  const due = q.phase === DUTY.blow ? b.start - q.motionFrame : (t ? framesToReach(t, q, q.spec.approach!, q.spec.speed!) : q.spec.stay) + b.start + (q.phase === DUTY.open ? q.spec.opens! - q.motionFrame : 0);
   return { hitsIn: due, endsIn: due + b.active, radius: b.reach };
 }
 
-function lungeOf({ spec: { phases }, age, track, vx, vy, vz }: Shot): Pick<Threat, "lungesIn" | "lungeSpeed"> {
+function lungeOf({ spec: { phases }, age, tracking, vx, vy, vz }: Shot): Pick<Threat, "lungesIn" | "lungeSpeed"> {
   const v = len3(vx, vy, vz);
   const next = phases?.find((p) => p.from > age && p.speed > v * 2) ?? phases?.findLast((p) => p.from <= age && p.speed > v * 1.1);
-  return track && next ? { lungesIn: Math.max(0, next.from - age), lungeSpeed: next.speed } : { lungesIn: 0, lungeSpeed: 0 };
+  return tracking && next ? { lungesIn: Math.max(0, next.from - age), lungeSpeed: next.speed } : { lungesIn: 0, lungeSpeed: 0 };
 }
 
 export function turretVolley({ child, relay, delay = 0, every = 40, shots = 1 }: ShotSpec, age: number): Pick<Threat, "hitsIn" | "endsIn" | "radius"> | undefined {
@@ -149,24 +142,24 @@ function threatOfShot(s: Shot): Threat {
   if (k === "drone") return { ...flat, kind: "turret", homing: 0, lungesIn: 0, lungeSpeed: 0, ...turretVolley(s.spec, s.age)! };
   return spreads(s.spec)
     ? { ...flat, kind: "pulse", radius: widest(s.spec), homing: 0, lungesIn: 0, lungeSpeed: 0, endsIn: s.spec.life - s.age }
-    : { ...flat, kind: k === "mine" || (k === "shot" && !s.spec.speed) ? "mine" : k === "laser" ? "beam" : "shot", radius: reachOf(s), homing: s.track ? homeOf(s) : 0, ...lungeOf(s), endsIn: 0 };
+    : { ...flat, kind: k === "mine" || (k === "shot" && !s.spec.speed) ? "mine" : k === "laser" ? "beam" : "shot", radius: radiusOf(s), homing: s.tracking ? homingRate(s) : 0, ...lungeOf(s), endsIn: 0 };
 }
 
-const foeBeingCutBy = (f: Fighter): number => (usesSuper(f) || (f.mHits + f.mStage > 0 && (f.mk !== "" || f.act?.weapon === "melee")) ? f.mark : -1);
-const mateOf = (f: Fighter): Mate => ({ slot: f.slot, machine: f.machine, x: f.x, y: f.y, z: f.z, st: f.st, grounded: f.grounded, yellow: f.yellow, boost: f.boost, hp: f.hp, target: f.target, order: f.order, cutting: foeBeingCutBy(f) });
+const foeBeingCutBy = (f: Fighter): number => (usesSuper(f) || (f.hitsLanded + f.meleeStage > 0 && (f.meleeKey !== "" || f.action?.weapon === "melee")) ? f.moveTarget : -1);
+const mateOf = (f: Fighter): Mate => ({ slot: f.slot, machine: f.machine, x: f.x, y: f.y, z: f.z, state: f.state, grounded: f.grounded, yellowLock: f.yellowLock, boost: f.boost, hp: f.hp, target: f.target, order: f.order, cutting: foeBeingCutBy(f) });
 
-function turnsByLever({ st, act, input }: Fighter): boolean | undefined {
-  if (st === ST.morph) return true;
-  if (act) return false;
-  if (st === ST.dash || ((st === ST.ground || st === ST.rise) && (input.x !== 0 || input.y !== 0))) return true;
-  return st <= ST.land || st === ST.slide ? undefined : false;
+function turnsByLever({ state, action, input }: Fighter): boolean | undefined {
+  if (state === ST.morph) return true;
+  if (action) return false;
+  if (state === ST.dash || ((state === ST.ground || state === ST.rise) && (input.x !== 0 || input.y !== 0))) return true;
+  return state <= ST.land || state === ST.slide ? undefined : false;
 }
 
 function ownOf(w: World, me: Fighter): Own {
   const shots = w.shots.filter((s) => s.owner === me.slot && !s.dead);
   const beam = shots.find((s) => s.spec.bend);
   return {
-    gauge: w.gauge[me.team as 0 | 1], burstGauge: me.ex, redLock: me.mark >= 0 ? me.red === 1 : lockState(w, me).red, yaw: me.yaw, turnsByLever: turnsByLever(me),
+    gauge: w.gauge[me.team as 0 | 1], burstGauge: me.ex, redLock: me.moveTarget >= 0 ? me.redLock === 1 : lockState(w, me).red, yaw: me.yaw, turnsByLever: turnsByLever(me),
     shotsOut: shots.map((s) => s.source), placedShots: shots.flatMap((s) => (s.hits < (s.spec.shots ?? 1) ? (s.spec.relay ?? []).map((id) => ({ id, dmg: s.spec.child!.dmg })) : [])), assistOut: w.assists.some((q) => q.owner === me.slot && q.state !== "go"),
     beam: beam && { x: beam.x - me.x, z: beam.z - me.z, yaw: atan2(beam.vx, beam.vz), turn: me.input.x * beam.spec.bend! },
   };
@@ -178,15 +171,15 @@ export function look(w: World, me: Fighter): View {
   const mate = allyOf(w, me);
   for (const f of w.fighters) {
     if (f.team === me.team) continue;
-    const move = meleeOf(f)?.id ?? f.act?.id ?? "";
-    const swinging = f.st === ST.act && (f.mk !== "" || f.act?.weapon === "melee");
+    const move = meleeOf(f)?.id ?? f.action?.id ?? "";
+    const swinging = f.state === ST.act && (f.meleeKey !== "" || f.action?.weapon === "melee");
     const angle = facingError(f, me.x, me.z);
     const isShielded = shielded(f, angle);
     foes.push({
-      slot: f.slot, machine: f.machine, x: f.x, y: f.y, z: f.z, vx: f.vx, vy: f.vy, vz: f.vz, st: f.st, sf: f.sf, move, busyFor: busyFor(f), swinging: swinging ? 1 : 0,
-      untouchable: f.st === ST.dead || f.st === ST.enter || f.yellow || f.inv > 0 || f.st === ST.getUp ? 1 : 0, hp: f.hp, wound: { corr: f.corr, down: f.downValue, taken: f.taken, hp: f.yellow ? 0 : f.hp, at: 0, gain: 0 }, target: aimedAt(f), lockRange: spec(f).lock, climb: climbOf(spec(f), f.mode),
-      shielded: isShielded || walled(f, angle), counters: isShielded || braced(f), armored: armourOf(w, f) !== undefined, hidden: veiled(w, f, me.x, me.y, me.z), evadesFor: f.act?.evade?.to ?? 0,
-      skims: f.skips > 0, boostUse: boostUsePerFrame(f) / SYSTEM.boostMax,
+      slot: f.slot, machine: f.machine, x: f.x, y: f.y, z: f.z, vx: f.vx, vy: f.vy, vz: f.vz, state: f.state, stateFrame: f.stateFrame, move, busyFor: busyFor(f), swinging: swinging ? 1 : 0,
+      untouchable: f.state === ST.dead || f.state === ST.enter || f.yellowLock || f.invincibleLeft > 0 || f.state === ST.getUp ? 1 : 0, hp: f.hp, wound: { corr: f.correction, down: f.downValue, taken: f.comboDamage, hp: f.yellowLock ? 0 : f.hp, at: 0, gain: 0 }, target: aimedAt(f), lockRange: spec(f).lock, climb: climbOf(spec(f), f.mode),
+      shielded: isShielded || walled(f, angle), counters: isShielded || braced(f), armored: armourOf(w, f) !== undefined, hidden: hiddenByFog(w, f, me.x, me.y, me.z), evadesFor: f.action?.evade?.to ?? 0,
+      skims: f.skipsLeft > 0, boostUse: boostUsePerFrame(f) / SYSTEM.boostMax,
     });
     if (swinging) threats.push({ id: -1 - f.slot, by: f.slot, source: move, kind: "melee", target: aimedAt(f), x: f.x, y: f.y, z: f.z, vx: f.vx, vy: f.vy, vz: f.vz, homing: 0, lungesIn: 0, lungeSpeed: 0, since: 0, ...swingTimingOf(w, f) });
   }
@@ -235,7 +228,7 @@ export function bestShareOfHits(gauge: number, a: Life, b: Life, shares: readonl
 export function landsIn(w: Place, foe: Foe): number {
   let y = foe.y - groundAt(w.stage, foe.x, foe.z, foe.y);
   let v = Math.min(0, foe.vy);
-  let n = foe.st === ST.dashEnd || foe.st === ST.stepEnd || foe.st === ST.ukemi ? Math.max(0, foe.busyFor) : 0;
+  let n = foe.state === ST.dashEnd || foe.state === ST.stepEnd || foe.state === ST.ukemi ? Math.max(0, foe.busyFor) : 0;
   while (y > 0 && n < 90) {
     v = Math.max(-foe.climb.sink, v - foe.climb.gravity);
     y += v;
@@ -246,14 +239,14 @@ export function landsIn(w: Place, foe: Foe): number {
 
 export function openingOf(w: Place, foe: Foe, me: number): Opening | null {
   if (foe.untouchable) return null;
-  if (HELPLESS_STATES.has(foe.st)) return foe.busyFor > 1 ? { from: 0, to: foe.busyFor, isLanding: false } : null;
-  if (foe.st === ST.act) {
+  if (HELPLESS_STATES.has(foe.state)) return foe.busyFor > 1 ? { from: 0, to: foe.busyFor, isLanding: false } : null;
+  if (foe.state === ST.act) {
     if (foe.swinging && foe.target !== me) return { from: 0, to: Math.max(26, foe.busyFor), isLanding: false };
     return foe.busyFor > 6 ? { from: foe.evadesFor, to: foe.busyFor, isLanding: false } : null;
   }
-  if (foe.st === ST.knock) return { from: 0, to: Math.max(18, foe.busyFor), isLanding: false };
-  if (foe.st !== ST.fall && foe.st !== ST.dashEnd && foe.st !== ST.stepEnd && foe.st !== ST.ukemi) return null;
-  if (foe.st !== ST.ukemi && (foe.vy > 0.1 || foe.skims)) return null;
+  if (foe.state === ST.knock) return { from: 0, to: Math.max(18, foe.busyFor), isLanding: false };
+  if (foe.state !== ST.fall && foe.state !== ST.dashEnd && foe.state !== ST.stepEnd && foe.state !== ST.ukemi) return null;
+  if (foe.state !== ST.ukemi && (foe.vy > 0.1 || foe.skims)) return null;
   const at = landsIn(w, foe);
   return { from: at, to: at + SYSTEM.landing.base + 4, isLanding: true };
 }
@@ -293,7 +286,7 @@ export function isUnderFire(sight: Sight, slot: number, x: number, z: number, ru
 
 export const isWatched = (sight: Sight, me: Fighter, from = 0): boolean => sight.foes.some((foe) => {
   const d = len2(foe.x - me.x, foe.z - me.z);
-  return foe.target === me.slot && !foe.untouchable && !HELPLESS_STATES.has(foe.st) && foe.st !== ST.knock && foe.st !== ST.down && d >= from && d < foe.lockRange;
+  return foe.target === me.slot && !foe.untouchable && !HELPLESS_STATES.has(foe.state) && foe.state !== ST.knock && foe.state !== ST.down && d >= from && d < foe.lockRange;
 });
 
 export const isClosingIn = (foe: Foe, me: Fighter): boolean => {

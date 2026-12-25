@@ -1,5 +1,5 @@
-import { shotsOf } from "../sim/blow.ts";
-import { CARDS, type Look, type ShotSpec } from "../tuning.ts";
+import { shotsOf } from "#/sim/index.ts";
+import { CARDS, type Look, type ShotSpec } from "#/tuning/index.ts";
 import { armOf } from "./impact.ts";
 import { SOUNDS, type SoundName } from "./names.ts";
 

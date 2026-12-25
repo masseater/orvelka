@@ -1,4 +1,4 @@
-import { bolt, lance, laser, lob, mine, missile, rules, wall } from "../vocabulary.ts";
+import { bolt, lance, laser, lob, mine, missile, rules, wall } from "#/tuning/language/index.ts";
 
 export default rules({
   cost: 2000, kind: "artillery", hp: 660, lock: 255, gun: [-5, 17, -1], charge: { shot: 110, melee: 110 },

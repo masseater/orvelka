@@ -1,17 +1,13 @@
 import { CylinderGeometry, Group, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PerspectiveCamera, PlaneGeometry } from "three/webgpu";
-import { parse, rig } from "../../tests/drive.ts";
-import { mechOf, refine } from "../mech/index.ts";
-import { NEUTRAL } from "../sim/input.ts";
-import { type Fighter, ST } from "../sim/state.ts";
-import { stepWorld } from "../sim/world.ts";
-import { MACHINES } from "../tuning.ts";
-import { Motion } from "../view/motion.ts";
-import type { ShowName } from "../view/shows.ts";
+import { mechOf, refine } from "#/mech/index.ts";
+import { Motion, createRig, type ShowName } from "#/motion/index.ts";
+import { NEUTRAL, ST, stepWorld, type Fighter } from "#/sim/index.ts";
+import { STUDIO, sunLight } from "#/stage/index.ts";
+import { parse, rig } from "#/trials/index.ts";
+import { MACHINES } from "#/tuning/index.ts";
+import { studio } from "./album.ts";
 import { drain, pick, scriptOf, strike } from "./pick.ts";
 import { lists, numbers } from "./query.ts";
-import { createRig } from "../view/rig.ts";
-import { STUDIO, sunLight } from "../view/sky.ts";
-import { studio } from "./album.ts";
 
 export async function strip(q: URLSearchParams): Promise<void> {
   const [num, listed] = [numbers(q), lists(q)];
@@ -46,7 +42,7 @@ export async function strip(q: URLSearchParams): Promise<void> {
   const kneel = num("kneel", 12);
   const act = (t: number): void => {
     const down = show === "enter" && t < kneel;
-    Object.assign(f, { target: -1, st: down ? ST.land : ST.ground, sf: down ? t : t - kneel, sd: down ? 38 : 0, vy: down && !t ? -1.6 : 0 });
+    Object.assign(f, { target: -1, state: down ? ST.land : ST.ground, stateFrame: down ? t : t - kneel, stateLength: down ? 38 : 0, vy: down && !t ? -1.6 : 0 });
     motion.show = down ? null : { name: show!, t: show === "enter" ? t - kneel : t };
   };
   let n = 0;

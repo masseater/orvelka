@@ -1,4 +1,4 @@
-import { lob, ram, rules, shift, tracer } from "../vocabulary.ts";
+import { lob, ram, rules, shift, tracer } from "#/tuning/language/index.ts";
 
 export default rules({
   cost: 1500, kind: "allround", hp: 560, lock: 180, gun: [2.6, 11, 9.6], charge: { shot: 110, melee: 110 },

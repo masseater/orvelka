@@ -1,4 +1,4 @@
-import { call, fog, lob, pulse, rules, wave } from "../vocabulary.ts";
+import { call, fog, lob, pulse, rules, wave } from "#/tuning/language/index.ts";
 
 export default rules({
   cost: 2000, kind: "allround", hp: 660, gun: [2, 16, 6], charge: { shot: 100, melee: 110 },

@@ -1,4 +1,4 @@
-import { beam, bolt, call, drone, ram, rules, shift } from "../vocabulary.ts";
+import { beam, bolt, call, drone, ram, rules, shift } from "#/tuning/language/index.ts";
 
 export default rules({
   cost: 1500, kind: "duelist", hp: 470, lock: 190, gun: [2.4, 19, 2], charge: { shot: 100, melee: 110 },

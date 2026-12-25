@@ -1,18 +1,13 @@
 import { ACESFilmicToneMapping, Color, PCFShadowMap, Scene, WebGPURenderer } from "three/webgpu";
-import { rig } from "../../tests/drive.ts";
-import { crew } from "../app/foundry.ts";
-import { refine } from "../mech/index.ts";
-import { stock } from "../mech/munition.ts";
-import { STAGES } from "../sim/stage.ts";
-import type { World } from "../sim/state.ts";
-import { type BurstId, MACHINES } from "../tuning.ts";
-import { loadTypeface } from "../ui/typeface.ts";
-import { createRenderer } from "../view/arena.ts";
-import { finishDraws } from "../view/ahead.ts";
-import { BattleView } from "../view/battle.ts";
-import type { Quality } from "../view/pipeline.ts";
-import { plumes } from "../view/plume.ts";
-import { STUDIO, environment } from "../view/sky.ts";
+import { BattleView } from "#/battle/index.ts";
+import { plumes } from "#/effects/index.ts";
+import { loadTypeface } from "#/lettering/index.ts";
+import { crew, refine, stock } from "#/mech/index.ts";
+import { finishDraws, type Quality } from "#/render/index.ts";
+import type { World } from "#/sim/index.ts";
+import { STUDIO, createRenderer, environment } from "#/stage/index.ts";
+import { rig } from "#/trials/index.ts";
+import { MACHINES, STAGES, type BurstId } from "#/tuning/index.ts";
 import { numbers } from "./query.ts";
 
 export async function screen(q: URLSearchParams, w = innerWidth, h = innerHeight, ratio = devicePixelRatio): Promise<WebGPURenderer> {
@@ -62,11 +57,17 @@ export function battleView(renderer: WebGPURenderer, q: URLSearchParams, w: Worl
 const canvas = (width: number, height: number): HTMLCanvasElement => Object.assign(document.createElement("canvas"), { width, height });
 
 export class Album {
+  private readonly renderer: WebGPURenderer;
+  private readonly w: number;
+  private readonly h: number;
   readonly layer: HTMLCanvasElement;
   private readonly pen: CanvasRenderingContext2D;
   private warm = false;
 
-  constructor(private readonly renderer: WebGPURenderer, private readonly w: number, private readonly h: number, cols: number, rows: number) {
+  constructor(renderer: WebGPURenderer, w: number, h: number, cols: number, rows: number) {
+    this.renderer = renderer;
+    this.w = w;
+    this.h = h;
     this.layer = canvas(w, h);
     const board = canvas(w * cols, h * rows);
     document.body.append(board);

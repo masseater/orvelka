@@ -1,7 +1,7 @@
 import { MeshoptDecoder } from "meshoptimizer/decoder";
 import { BufferAttribute, BufferGeometry, Color } from "three/webgpu";
 import type { BoneDef, Craft, MechModel, Nozzle, Paint, PartInfo, Shut } from "./build.ts";
-import { type Sheet, layout } from "./sheet.ts";
+import { layout, type Sheet } from "./sheet.ts";
 
 type V3 = [number, number, number];
 

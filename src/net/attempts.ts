@@ -1,4 +1,4 @@
-import { type RefusingSide, refusingSide } from "./nat.ts";
+import { refusingSide, type RefusingSide } from "./nat.ts";
 
 const GATHER_AT_MOST_MS = 3000;
 const SLOW_AFTER_MS = 8000;

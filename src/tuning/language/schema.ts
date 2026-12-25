@@ -1,5 +1,5 @@
 import { Schema, Struct } from "effect";
-import { KIND, type Kind } from "./kinds.ts";
+import { KIND, type Kind } from "#/tuning/kinds.ts";
 import { BULLETS, Button, Form, Frame, Key, Lever, Move, Rate, V3, When, act, flag, int, nameMoves, num, opt, says, swing } from "./fields.ts";
 
 const DEEDS = ["call", "slide", "shift", "guard", "ram", "plunge"] as const;
@@ -60,7 +60,7 @@ const Craft = Schema.Struct({
   main: opt(Move), sub: opt(Move), spShot: opt(Move), spMelee: opt(Move),
 });
 
-const Rules = Schema.TaggedStruct("rules", {
+export const Rules = Schema.TaggedStruct("rules", {
   draft: flag("作りかけの機体。まだ選べない"),
   cost: says(Schema.Literals([3000, 2500, 2000, 1500]), "撃破されたときに減る、味方の戦力ゲージの量"),
   kind: says(Schema.Literals(Object.keys(KIND) as Kind[]), "種別。ロック距離、格闘の伸び、技のつなぎの既定が決まる"),
@@ -96,7 +96,7 @@ const Rules = Schema.TaggedStruct("rules", {
   routes: opt(Schema.Array(Schema.Tuple([Key, When, Schema.Array(Key), opt(Form)])), "共通のつなぎと違うところ。元の技、時機、次の技、形態"),
   branches: opt(branches),
 });
-const Strings = Schema.TaggedStruct("strings", {
+export const Strings = Schema.TaggedStruct("strings", {
   n: says(Swing, "レバーを入れない格闘"),
   f: says(Swing, "前へ入れた格闘"),
   s: says(Swing, "横へ入れた格闘"),
@@ -107,7 +107,7 @@ const Strings = Schema.TaggedStruct("strings", {
 });
 const text = Schema.NonEmptyString;
 const lines = Schema.Array(text);
-const Words = Schema.TaggedStruct("words", {
+export const Words = Schema.TaggedStruct("words", {
   name: text,
   kana: text,
   role: says(text, "役割を一言で"),

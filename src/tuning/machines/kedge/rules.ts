@@ -1,4 +1,4 @@
-import { call, drone, lance, lob, mine, rules, shell, shift, tracer } from "../vocabulary.ts";
+import { call, drone, lance, lob, mine, rules, shell, shift, tracer } from "#/tuning/language/index.ts";
 
 export default rules({
   cost: 1500, kind: "artillery", hp: 570, gun: [0, 11, 6], charge: { shot: 100, melee: 110 },

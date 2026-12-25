@@ -1,8 +1,6 @@
-import { close, parse } from "../../tests/drive.ts";
-import { NEUTRAL } from "../sim/input.ts";
-import type { Fighter, World } from "../sim/state.ts";
-import { stepWorld } from "../sim/world.ts";
-import { CARDS, MACHINES, type MoveCard, isMelee, trunk } from "../tuning.ts";
+import { NEUTRAL, stepWorld, type Fighter, type World } from "#/sim/index.ts";
+import { close, parse } from "#/trials/index.ts";
+import { CARDS, MACHINES, isMelee, trunk, type MoveCard } from "#/tuning/index.ts";
 import { Album, battleView, field, loadBattle, screen } from "./album.ts";
 import { during, open } from "./pick.ts";
 import { numbers } from "./query.ts";
@@ -23,11 +21,11 @@ function beatsOf(run: () => { w: World; me: Fighter }, c: MoveCard): { at: numbe
     stepWorld(w, [word, NEUTRAL, NEUTRAL, NEUTRAL]);
     const on = during(me, c);
     if (on && !was && from < 0) from = t;
-    if (on && me.mk && me.mPhase === 1 && swung < 0) swung = t;
+    if (on && me.meleeKey && me.meleePhase === 1 && swung < 0) swung = t;
     if (on && w.events.some((e) => e.t === "hit" && e.b === me.slot)) for (const k of AROUND) at.add(t + k);
-    if (on && me.act?.dive) {
-      if (me.sf % 4 === 1) at.add(t);
-      if (me.grounded && landed < 0 && me.af > me.act.dive.from) for (const k of [0, 4, 12]) at.add((landed = t) + k);
+    if (on && me.action?.dive) {
+      if (me.stateFrame % 4 === 1) at.add(t);
+      if (me.grounded && landed < 0 && me.moveFrame > me.action.dive.from) for (const k of [0, 4, 12]) at.add((landed = t) + k);
     }
     was = on;
   });
@@ -68,7 +66,7 @@ export async function bouts(q: URLSearchParams): Promise<void> {
       view.tick();
       side?.();
       if (t !== at[n]) continue;
-      await album.shoot(n % cols, row + Math.floor(n / cols), () => view.frame(1, () => cw / ch), `${n ? "" : `${card.key} `}${t - from}F ${me.mk ? `${me.mStage + 1}.${me.af}` : me.act ? `af${me.af}` : ""}`, { px: 14 });
+      await album.shoot(n % cols, row + Math.floor(n / cols), () => view.frame(1, () => cw / ch), `${n ? "" : `${card.key} `}${t - from}F ${me.meleeKey ? `${me.meleeStage + 1}.${me.moveFrame}` : me.action ? `af${me.moveFrame}` : ""}`, { px: 14 });
       n++;
     }
     row += rows[i]!;

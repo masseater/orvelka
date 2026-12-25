@@ -1,0 +1,24 @@
+import { cameraPosition, clamp, dot, float, length, max, mix, smoothstep, uniform } from "three/tsl";
+import { Vector3 } from "three/webgpu";
+import { f1, f3, type F1, type F3 } from "#/render/index.ts";
+
+export class Peek {
+  private readonly spot = uniform(new Vector3());
+  private readonly open = uniform(0);
+
+  at(p: { x: number; y: number; z: number } | null): void {
+    this.open.value = p ? 1 : 0;
+    if (p) this.spot.value.set(p.x, p.y + 9, p.z);
+  }
+
+  through(world: F3): F1 {
+    const to = f3(this.spot.sub(cameraPosition));
+    const span = f1(max(length(to), 1));
+    const ray = f3(to.div(span));
+    const rel = f3(world.sub(cameraPosition));
+    const along = f1(dot(rel, ray));
+    const off = f1(length(rel.sub(ray.mul(along))));
+    const wide = f1(mix(float(5), float(15), clamp(along.div(span), 0, 1)));
+    return f1(smoothstep(wide.mul(1.5), wide.mul(0.5), off).mul(smoothstep(span.add(8), span.sub(4), along)).mul(this.open));
+  }
+}

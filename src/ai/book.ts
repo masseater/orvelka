@@ -1,6 +1,5 @@
-import { firesAt, gives } from "../sim/cancel.ts";
-import { BTN } from "../sim/input.ts";
-import { CARDS, MACHINES, SYSTEM, fallsOf, isMelee, leapFrames, swarms, trunk, type ActionDef, type Aim, type Button, type Lever, type MeleeDef, type MeleeKey, type MoveCard, type MoveKey, type ShotSpec, type Weapon } from "../tuning.ts";
+import { BTN, firesAt, firesOnRelease } from "#/sim/index.ts";
+import { CARDS, MACHINES, SYSTEM, fallsOf, isMelee, leapFrames, swarms, trunk, type ActionDef, type Aim, type Button, type Lever, type MeleeDef, type MeleeKey, type MoveCard, type MoveKey, type ShotSpec, type Weapon } from "#/tuning/index.ts";
 import { afterHits, bestValue, strokeOf } from "./combo.ts";
 
 export interface Travel {
@@ -114,7 +113,7 @@ const staysOut = (a: ActionDef): boolean => a.spawns?.some((s) => ["drone", "fog
 
 const escortRangeOf = ({ glide: g }: ActionDef): number => (g?.toward === "ally" ? (g.to - g.from) * g.speed : INSTANT);
 
-const cancelsEarlyBy = (a: ActionDef): number => (!a.loop && gives(a) && doneAtOf(a) === firesAt(a) + 1 ? SYSTEM.input.firesAnywayWithin : 0);
+const cancelsEarlyBy = (a: ActionDef): number => (!a.loop && firesOnRelease(a) && doneAtOf(a) === firesAt(a) + 1 ? SYSTEM.input.firesAnywayWithin : 0);
 
 const hitsAllAround = (a: ActionDef): boolean => a.counter !== undefined || a.barrier?.around === true || (a.blow?.arc ?? 0) >= ALL_AROUND_ARC || a.spawns?.some((s) => s.shot.speed < STILL_BELOW_SPEED) === true;
 

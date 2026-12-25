@@ -1,4 +1,4 @@
-import { words } from "../vocabulary.ts";
+import { words } from "#/tuning/language/index.ts";
 
 export default words({
   name: "CAPSTAN", kana: "キャプスタン", role: "重射撃・巻き上げ",

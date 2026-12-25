@@ -1,9 +1,5 @@
-import { NEUTRAL } from "../sim/input.ts";
-import { goalAt, launch } from "../sim/shots.ts";
-import { groundAt } from "../sim/stage.ts";
-import { type SimEvent, bySlot, emit } from "../sim/state.ts";
-import { stepWorld } from "../sim/world.ts";
-import { type ActionDef, CARDS, isMelee } from "../tuning.ts";
+import { NEUTRAL, bySlot, emit, goalAt, groundAt, launch, stepWorld, type SimEvent } from "#/sim/index.ts";
+import { CARDS, isMelee, type ActionDef } from "#/tuning/index.ts";
 import { Album, battleView, field, loadBattle, screen } from "./album.ts";
 import { lists, numbers } from "./query.ts";
 
@@ -36,7 +32,7 @@ export async function plant(q: URLSearchParams): Promise<void> {
         const [s, k] = [Math.sin(me.yaw), Math.cos(me.yaw)];
         if (!c || isMelee(c.def)) {
           const f = bySlot(w, slot)!;
-          if (t0 === "slow") f.slow = Number(v0);
+          if (t0 === "slow") f.slowLeft = Number(v0);
           else emit(w, t0 as SimEvent["t"], f, Number(v0 ?? 0));
           continue;
         }

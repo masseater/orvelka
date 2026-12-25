@@ -1,4 +1,4 @@
-import { words } from "../vocabulary.ts";
+import { words } from "#/tuning/language/index.ts";
 
 export default words({
   name: "OUTRIGGER", kana: "アウトリガー", role: "砲撃・張り出し射撃",

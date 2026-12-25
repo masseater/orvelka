@@ -1,8 +1,8 @@
-import type { World } from "../sim/state.ts";
-import { type Bout, type BoutPlan, CPU_TAKES_OVER_FRAMES, FRAME_MS } from "./bout.ts";
+import type { World } from "#/sim/index.ts";
+import { CPU_TAKES_OVER_FRAMES, FRAME_MS, type Bout } from "./bout.ts";
 import type { Room } from "./room.ts";
 import { ShownWorld } from "./shown.ts";
-import type { BoutResult } from "./table.ts";
+import type { BoutPlan, BoutResult } from "./table.ts";
 
 const SIXTY_HZ_WITHIN_MS = 0.9;
 const OFF_BEAT_AT_MOST_FRAMES = 0.25;

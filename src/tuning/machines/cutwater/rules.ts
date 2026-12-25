@@ -1,4 +1,4 @@
-import { boomerang, call, flurry, guard, hook, ram, rules, shell, wall } from "../vocabulary.ts";
+import { boomerang, call, flurry, guard, hook, ram, rules, shell, wall } from "#/tuning/language/index.ts";
 
 export default rules({
   cost: 2500, kind: "melee", hp: 680, lock: 134, gun: [-3, 12, 6], charge: { shot: 80, melee: 100 },

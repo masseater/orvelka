@@ -1,8 +1,6 @@
-import { enter, parse, rig, struck } from "../../tests/drive.ts";
-import { NEUTRAL } from "../sim/input.ts";
-import { type Fighter, type World, actionsOf, spec, stageOf } from "../sim/state.ts";
-import { stepWorld } from "../sim/world.ts";
-import { CARDS, type HitKind, type MoveCard, REACTIONS, derived, isMelee } from "../tuning.ts";
+import { NEUTRAL, spec, stageOf, stepWorld, type Fighter, type World } from "#/sim/index.ts";
+import { enter, parse, rig, struck } from "#/trials/index.ts";
+import { CARDS, REACTIONS, actionsOf, derived, isMelee, type HitKind, type MoveCard } from "#/tuning/index.ts";
 
 export const MASH = Array.from({ length: 9 }, () => "5B 5*9").join(" ");
 
@@ -12,7 +10,7 @@ export function cardOf(f: Fighter, move: string): MoveCard {
   return c;
 }
 
-export const during = (f: Fighter, c: MoveCard): boolean => f.act?.id === c.id || (f.mk !== "" && `${spec(f).id}.${f.mk}` === c.id && f.mPhase === 1);
+export const during = (f: Fighter, c: MoveCard): boolean => f.action?.id === c.id || (f.meleeKey !== "" && `${spec(f).id}.${f.meleeKey}` === c.id && f.meleePhase === 1);
 
 export const open = (f: Fighter, c: MoveCard): string => `${enter(f, c)} ${isMelee(c.def) && !c.def.auto ? `5*7 ${MASH}` : ""}`;
 
@@ -31,26 +29,26 @@ export function pick(machine: number, script: (f: Fighter) => string, o: { dist:
   const out: number[] = [];
   let was = 0;
   for (let t = 0; t < words.length; t++) {
-    if (f.stop > 0 || (c && derived(c) && !during(f, c))) {
+    if (f.hitstop > 0 || (c && derived(c) && !during(f, c))) {
       stepWorld(w, [words[t]!, NEUTRAL, NEUTRAL, NEUTRAL]);
       continue;
     }
-    if (f.mk && f.mPhase === 0 && f.af === 5) out.push(t);
+    if (f.meleeKey && f.meleePhase === 0 && f.moveFrame === 5) out.push(t);
     const s = stageOf(f);
     if (s) {
       const list = [Math.round(s.start * 0.6), s.start - 3, s.start - 1, s.start, s.start + 3, ...(s.active > 8 ? [s.start + 9, s.start + 15] : []), s.start + 12, s.total - 6];
-      if (list.includes(f.af)) out.push(t);
-    } else if (f.act?.dive) {
-      const { from } = f.act.dive;
-      if (f.af > from + 1) {
+      if (list.includes(f.moveFrame)) out.push(t);
+    } else if (f.action?.dive) {
+      const { from } = f.action.dive;
+      if (f.moveFrame > from + 1) {
         if (was <= from + 1) out.push(t, t + 3, t + 9);
-      } else if (f.af >= from || f.af === 4 || f.af === from - 4) out.push(t);
-      was = f.af;
-    } else if (f.act) {
-      const a = f.act;
+      } else if (f.moveFrame >= from || f.moveFrame === 4 || f.moveFrame === from - 4) out.push(t);
+      was = f.moveFrame;
+    } else if (f.action) {
+      const a = f.action;
       const last = Math.max(a.start, ...(a.spawns ?? []).map((q) => q.at));
       const list = [Math.round(a.start * 0.5), a.start - 1, a.start + 1, a.start + 4, a.start + 9, Math.round((last + a.total) / 2), a.total - 4, ...(last > a.start + 12 ? [Math.round((a.start + last) / 2), last] : [])];
-      if (list.includes(f.af)) out.push(t);
+      if (list.includes(f.moveFrame)) out.push(t);
     }
     stepWorld(w, [words[t]!, NEUTRAL, NEUTRAL, NEUTRAL]);
   }

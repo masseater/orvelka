@@ -50,7 +50,7 @@ jobs:
           echo "NODE_PATH=$RUNNER_TEMP/driver/node_modules" >> "$GITHUB_ENV"
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
-      - run: node tools/online.ts meet
+      - run: node bin/online.ts meet
         env:
           CHANNEL: chrome
           MEETING: ${{ github.run_id }}.${{ github.run_attempt }}.${{ matrix.pair }}
@@ -84,7 +84,7 @@ jobs:
         run: node "$RUNNER_TEMP/driver/node_modules/playwright/cli.js" install --with-deps "$BROWSER"
         env:
           BROWSER: ${{ matrix.browser }}
-      - run: node tools/online.ts crossing
+      - run: node bin/online.ts crossing
         env:
           BROWSER: ${{ matrix.browser }}
           CHANNEL: ${{ matrix.channel }}
@@ -107,4 +107,4 @@ jobs:
       - *install
       - *driver
       - run: node "$RUNNER_TEMP/driver/node_modules/playwright/cli.js" install --with-deps chromium firefox webkit
-      - run: node tools/engines.ts
+      - run: node bin/engines.ts

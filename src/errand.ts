@@ -11,12 +11,15 @@ const answerOf = <Sent>(worker: Worker, order: unknown): Promise<Sent> => new Pr
 });
 
 export class Errands {
+  private readonly hire: () => Worker;
   private busy = 0;
   private readonly idle: Worker[] = [];
   private readonly queue: (() => void)[] = [];
   private leaving: ReturnType<typeof setTimeout> | undefined;
 
-  constructor(private readonly hire: () => Worker) {}
+  constructor(hire: () => Worker) {
+    this.hire = hire;
+  }
 
   async run<Sent, Made>(order: unknown, open: (sent: Sent) => Made, here: () => Made | Promise<Made>): Promise<Made> {
     if (typeof Worker === "undefined") return here();

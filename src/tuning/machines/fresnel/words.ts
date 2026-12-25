@@ -1,4 +1,4 @@
-import { words } from "../vocabulary.ts";
+import { words } from "#/tuning/language/index.ts";
 
 export default words({
   name: "FRESNEL", kana: "フレネル", role: "射撃・交差射撃",

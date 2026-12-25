@@ -1,4 +1,4 @@
-import { AGAIN, type Threat } from "../ui/threats.ts";
+import { AGAIN, type Threat } from "#/threats/index.ts";
 
 export const DODGE = { shot: 20, missile: 22, laser: 24, melee: 27 } as const;
 const NIGH = 14;

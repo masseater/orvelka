@@ -1,4 +1,4 @@
-import { bolt, laser, mine, ram, rules, shell, shift, torpedo } from "../vocabulary.ts";
+import { bolt, laser, mine, ram, rules, shell, shift, torpedo } from "#/tuning/language/index.ts";
 
 export default rules({
   cost: 2000, kind: "gunner", hp: 670, gun: [4.6, 8.9, 9.8], charge: { shot: 100, melee: 110 },

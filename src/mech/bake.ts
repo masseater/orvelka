@@ -1,6 +1,6 @@
 import { ShapeUtils, Vector2 } from "three/webgpu";
-import type { Face, Poly, V3 } from "./poly.ts";
-import { cross, dot } from "./vec.ts";
+import { cross, dot, type V3 } from "#/vec.ts";
+import type { Face, Poly } from "./poly.ts";
 
 export interface Baked {
   pos: number[];
@@ -18,6 +18,7 @@ const KEYS = 6;
 const long = (x: number, y: number, z: number): number => Math.sqrt(x * x + y * y + z * z);
 
 class Mesh {
+  readonly p: Poly;
   readonly faces: readonly Face[];
   readonly from: Int32Array;
   readonly own: Int32Array;
@@ -30,7 +31,8 @@ class Mesh {
   readonly normal: Float64Array;
   readonly area: Float64Array;
 
-  constructor(readonly p: Poly) {
+  constructor(p: Poly) {
+    this.p = p;
     this.faces = p.faces;
     const n = p.faces.length;
     this.from = new Int32Array(n + 1);
@@ -191,12 +193,17 @@ function smooth(m: Mesh): Float64Array {
 }
 
 class Weld {
+  private readonly at: Float64Array;
+  private readonly lean: Float64Array;
   readonly out: Baked = { pos: [], nor: [], info: [], idx: [] };
   private readonly keys: number[] = [];
   private table = new Int32Array(1024).fill(-1);
   private readonly now = new Int32Array(KEYS);
 
-  constructor(private readonly at: Float64Array, private readonly lean: Float64Array) {}
+  constructor(at: Float64Array, lean: Float64Array) {
+    this.at = at;
+    this.lean = lean;
+  }
 
   private hash(k: ArrayLike<number>, o: number): number {
     let h = 0;

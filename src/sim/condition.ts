@@ -1,0 +1,61 @@
+import { CMD, SYSTEM, untechable } from "#/tuning/index.ts";
+import { ST, meleeOf, spec, type Fighter } from "./state.ts";
+import { aboutToFire } from "./timing.ts";
+
+export const isMeleeAct = (f: Fighter): boolean => f.meleeKey !== "" || f.action?.weapon === "melee";
+
+export function leaveMove(f: Fighter): void {
+  if (!aboutToFire(f)) return endAction(f);
+  f.firesAnyway = 1;
+  f.turnedAround = 0;
+}
+
+export function endAction(f: Fighter): void {
+  f.action = null;
+  f.moveFrame = 0;
+  f.meleeKey = "";
+  f.meleeStage = 0;
+  f.meleePhase = 0;
+  f.hitsLanded = 0;
+  f.plannedPress = 0;
+  f.tracking = 0;
+  f.moveTarget = -1;
+  f.redLock = 0;
+  f.turnedAround = 0;
+  f.firesAnyway = 0;
+  f.rounds = 0;
+  f.grip = null;
+  f.grippedBy = -1;
+}
+
+export function setState(f: Fighter, st: Fighter["state"], frames = 0): void {
+  if (st !== ST.rise && st !== ST.fall) f.hop = 0;
+  f.state = st;
+  f.stateFrame = 0;
+  f.stateLength = frames;
+}
+
+export const floored = (f: Fighter): boolean => f.yellowLock > 0 || f.hp <= 0 || !alive(f);
+export const helpless = (f: Fighter): boolean => untechable(f.reaction) || floored(f);
+
+export const limp = (f: Pick<Fighter, "state">): boolean => f.state === ST.knock || f.state === ST.stagger || f.state === ST.stun;
+export const limpOrLying = (f: Fighter): boolean => limp(f) || f.state === ST.down;
+
+export const fixed = (f: Fighter): boolean => (f.action ?? meleeOf(f))?.noDash === true;
+export const usesSuper = (f: Fighter): boolean => (f.action ?? meleeOf(f)) === spec(f).actions.super;
+
+export const alive = (f: Fighter): boolean => f.state !== ST.dead && f.state !== ST.enter;
+export const burstReady = (f: Fighter): boolean => (f.burstLeft > 0 ? !f.superUsed : f.ex >= 50);
+
+export const isReacting = (f: Fighter): boolean =>
+  f.state === ST.stagger || f.state === ST.stun || f.state === ST.knock || f.state === ST.down || f.state === ST.getUp || f.state === ST.guardHit;
+
+export const heartOf = (f: Pick<Fighter, "state"> | undefined): number => (f?.state === ST.down ? SYSTEM.body.lying : SYSTEM.body.center);
+
+export const isFree = (f: Fighter): boolean =>
+  f.state <= ST.stepEnd || f.state === ST.slide || f.state === ST.ukemi || f.state === ST.morph;
+
+export const noCmd = (f: Fighter): void => {
+  f.input.cmd = CMD.none;
+  f.input.cmdAge = 99;
+};

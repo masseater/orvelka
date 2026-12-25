@@ -1,16 +1,11 @@
 import { PerspectiveCamera, Vector3 } from "three/webgpu";
-import { rig, parse } from "../../tests/drive.ts";
-import { load, mechOf } from "../mech/index.ts";
-import { STAGES, groundAt } from "../sim/stage.ts";
-import { stepWorld } from "../sim/world.ts";
-import { MACHINES } from "../tuning.ts";
-import { createArena } from "../view/arena.ts";
-import { finishDraws } from "../view/ahead.ts";
-import { Motion } from "../view/motion.ts";
-import { createPipeline, type Quality } from "../view/pipeline.ts";
-import { createRig } from "../view/rig.ts";
-import { type Mount, sign } from "../view/letters.ts";
-import { LOOKS } from "../view/stagebuild.ts";
+import { load, mechOf } from "#/mech/index.ts";
+import { Motion, createRig } from "#/motion/index.ts";
+import { createPipeline, finishDraws, type Quality } from "#/render/index.ts";
+import { groundAt, stepWorld } from "#/sim/index.ts";
+import { LOOKS, createArena, sign, type Mount } from "#/stage/index.ts";
+import { parse, rig } from "#/trials/index.ts";
+import { MACHINES, STAGES } from "#/tuning/index.ts";
 import { screen } from "./album.ts";
 import { lists, numbers } from "./query.ts";
 

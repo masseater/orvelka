@@ -1,4 +1,4 @@
-import { words } from "../vocabulary.ts";
+import { words } from "#/tuning/language/index.ts";
 
 export default words({
   name: "SKIPJACK", kana: "スキップジャック", role: "変則機動・水切り",

@@ -1,4 +1,4 @@
-import { hook, lance, lob, ram, rules, shift } from "../vocabulary.ts";
+import { hook, lance, lob, ram, rules, shift } from "#/tuning/language/index.ts";
 
 export default rules({
   cost: 3000, kind: "gunner", hp: 790, gun: [3.6, 12, 12], charge: { shot: 105, melee: 110 },

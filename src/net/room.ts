@@ -1,11 +1,11 @@
-import type { Slot } from "../sim/state.ts";
-import { Bout, type BoutPlan, type Jury, LATE_INPUT_LIMIT_FRAMES } from "./bout.ts";
+import type { Slot } from "#/sim/index.ts";
+import { Bout, LATE_INPUT_LIMIT_FRAMES, type Jury } from "./bout.ts";
 import { Reader, Writer } from "./bytes.ts";
 import { Link } from "./link.ts";
 import { OwnLine } from "./ownline.ts";
 import { Pulses } from "./pulses.ts";
-import { type Succession, bestSupportSinceSplit, currentReign, firstSuccession, frameOfSplit, isSuccession, onlyRenewsReign, outranks, readSuccession, succeededBy, writeSuccession } from "./succession.ts";
-import { MOST_MEMBERS, type Member, type Request, type Table, admit, applyRequest, callBoutWhenReady, closeBout, isCount, isTable, newTable, notReadyYet, readyEveryone, removeMember, sameResult } from "./table.ts";
+import { bestSupportSinceSplit, currentReign, firstSuccession, frameOfSplit, isSuccession, onlyRenewsReign, outranks, readSuccession, succeededBy, writeSuccession, type Succession } from "./succession.ts";
+import { MOST_MEMBERS, admit, applyRequest, callBoutWhenReady, closeBout, isCount, isTable, newTable, notReadyYet, readyEveryone, removeMember, sameResult, type BoutPlan, type Member, type Request, type Table } from "./table.ts";
 import type { Advance } from "./timeline.ts";
 import type { Transport } from "./transport.ts";
 

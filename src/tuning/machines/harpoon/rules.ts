@@ -1,4 +1,4 @@
-import { lob, missile, net, ram, rules, shift, slide, spear, wave } from "../vocabulary.ts";
+import { lob, missile, net, ram, rules, shift, slide, spear, wave } from "#/tuning/language/index.ts";
 
 export default rules({
   cost: 2500, kind: "allround", hp: 710, lock: 186, gun: [-3, 13, 6], charge: { shot: 85, melee: 105 },

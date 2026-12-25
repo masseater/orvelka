@@ -1,8 +1,7 @@
-import { SYSTEM, type MeleeStage } from "../tuning.ts";
-import type { Pose } from "./hit.ts";
-import { atan2, len2, wrap } from "./math.ts";
-import { type Point, STAGES, type Touched, brittleNear, groundAt, without } from "./stage.ts";
-import type { World } from "./state.ts";
+import { atan2, len2, wrap } from "#/math.ts";
+import { STAGES, SYSTEM, type MeleeStage } from "#/tuning/index.ts";
+import { brittleNear, groundAt, without, type Point, type Touched } from "./stage.ts";
+import type { Pose, World } from "./state.ts";
 
 const { touch, crash } = SYSTEM.walls;
 const { radius, height, center, stepUp } = SYSTEM.body;

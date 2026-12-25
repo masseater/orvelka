@@ -1,5 +1,21 @@
-import type { Blueprint, Mass } from "./design.ts";
-import { type Poly, type V2, type V3, hull, lathe, slab, tube } from "./poly.ts";
+import type { V2, V3 } from "#/vec.ts";
+import { hull, lathe, slab, tube, type Poly } from "./poly.ts";
+
+export interface Mass {
+  poly: Poly;
+  color: number;
+  both: boolean;
+}
+export interface Blueprint {
+  id: string;
+  name: string;
+  role: string;
+  idea: string;
+  shape: string;
+  height: number;
+  swatches: [number, string][];
+  masses: Mass[];
+}
 
 export const one = (poly: Poly, color: number): Mass => ({ poly, color, both: false });
 export const two = (poly: Poly, color: number): Mass => ({ poly, color, both: true });

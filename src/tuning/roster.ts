@@ -1,21 +1,5 @@
-import { type ActionDef, type Branch, LEVERS, type Lever, type MachineSpec, type MeleeDef, type MeleeKey, type MeleeStage, type MoveKey, SHAPED, type Weapon, trunk } from "./moves.ts";
-import { ballast } from "./machines/ballast/index.ts";
-import { bollard } from "./machines/bollard/index.ts";
-import { capstan } from "./machines/capstan/index.ts";
-import { cutwater } from "./machines/cutwater/index.ts";
-import { davit } from "./machines/davit/index.ts";
-import { fender } from "./machines/fender/index.ts";
-import { fid } from "./machines/fid/index.ts";
-import { foghorn } from "./machines/foghorn/index.ts";
-import { fresnel } from "./machines/fresnel/index.ts";
-import { halyard } from "./machines/halyard/index.ts";
-import { harpoon } from "./machines/harpoon/index.ts";
-import { kedge } from "./machines/kedge/index.ts";
-import { limpet } from "./machines/limpet/index.ts";
-import { outrigger } from "./machines/outrigger/index.ts";
-import { semaphore } from "./machines/semaphore/index.ts";
-import { sextant } from "./machines/sextant/index.ts";
-import { skipjack } from "./machines/skipjack/index.ts";
+import { ballast, bollard, capstan, cutwater, davit, fender, fid, foghorn, fresnel, halyard, harpoon, kedge, limpet, outrigger, semaphore, sextant, skipjack } from "#/tuning/machines/index.ts";
+import { LEVERS, SHAPED, trunk, type ActionDef, type Branch, type Lever, type MachineSpec, type MeleeDef, type MeleeKey, type MeleeStage, type MoveKey, type Weapon } from "./moves.ts";
 
 export const MACHINES: readonly MachineSpec[] = [halyard, cutwater, bollard, kedge, fresnel, fid, sextant, harpoon, fender, foghorn, limpet, semaphore, ballast, skipjack, outrigger, capstan, davit];
 

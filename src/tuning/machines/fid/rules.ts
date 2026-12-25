@@ -1,4 +1,4 @@
-import { fin, flurry, needle, ram, rules, shift, slide, spear } from "../vocabulary.ts";
+import { fin, flurry, needle, ram, rules, shift, slide, spear } from "#/tuning/language/index.ts";
 
 export default rules({
   cost: 3000, kind: "melee", hp: 750, lock: 152, gun: [-3, 13, 6], charge: { shot: 85, melee: 100 },

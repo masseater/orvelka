@@ -1,0 +1,136 @@
+import { Mesh, NeutralToneMapping, PCFShadowMap, Scene, WebGPURenderer, type BufferGeometry, type Material, type Vector3 } from "three/webgpu";
+import { isStock } from "#/mech/index.ts";
+import { Air } from "#/render/index.ts";
+import type { Stage } from "#/tuning/index.ts";
+import { Daylight } from "./daylight.ts";
+import { Glass, HEART, share } from "./glass.ts";
+import { castMaterial, opening, propMaterial, type Prop } from "./ground.ts";
+import { Lamps } from "./lamps.ts";
+import { loam } from "./loam.ts";
+import { LOOKS, linear } from "./looks.ts";
+import { lean, nearby } from "./plots.ts";
+import { Poses } from "./poses.ts";
+import { rockOf } from "./quarry.ts";
+import { Quilt, patchOf } from "./quilt.ts";
+import { release } from "./release.ts";
+import { Ruins } from "./ruins.ts";
+import { raze } from "./site.ts";
+import { environment, fill, skyDome } from "./sky.ts";
+import { Chart, soilMaterial } from "./soil.ts";
+import { MOVES, STANDS, Sun } from "./sun.ts";
+
+export async function createRenderer(antialias = false, forceWebGL = false): Promise<WebGPURenderer> {
+  const r = new WebGPURenderer({ antialias, forceWebGL, powerPreference: "high-performance" });
+  r.toneMapping = NeutralToneMapping;
+  r.toneMappingExposure = 0.92;
+  r.shadowMap.enabled = true;
+  r.shadowMap.type = PCFShadowMap;
+  await r.init();
+  return r;
+}
+
+const EMULATED = /swiftshader|warp|llvmpipe|softpipe|basic render/i;
+
+export function isEmulated({ backend }: WebGPURenderer): boolean {
+  const { device, gl } = backend as { device?: { adapterInfo?: GPUAdapterInfo }; gl?: WebGL2RenderingContext };
+  if (device) return !!device.adapterInfo?.isFallbackAdapter || EMULATED.test(device.adapterInfo?.architecture ?? "");
+  const names = gl!.getExtension("WEBGL_debug_renderer_info");
+  return EMULATED.test(String(gl!.getParameter(names?.UNMASKED_RENDERER_WEBGL ?? gl!.RENDERER)));
+}
+
+const AMBIENCE = 0.62;
+const FLUNG = 2.2;
+const GLIMPSE = 3;
+
+export interface Arena {
+  field: Stage;
+  scene: Scene;
+  lamps: Lamps;
+  stand(shape: BufferGeometry): Mesh;
+  glass: Glass;
+  ruins: Ruins;
+  focus(i: number, eye: Vector3, at: Vector3 | null): void;
+  shade(size: number): void;
+  tighten(x: number, z: number, r: number): void;
+  aim(x: number, y: number, z: number, r: number): void;
+  dispose(): void;
+}
+
+export function createArena(renderer: WebGPURenderer, stage: Stage, shadow = 4096): Arena {
+  const look = LOOKS[stage.id]!;
+  const scene = new Scene();
+  scene.add(skyDome(renderer, look.sky, 3200, true));
+  const env = environment(renderer, look.sky);
+  scene.environment = env.texture;
+  scene.environmentIntensity = AMBIENCE;
+  (scene as unknown as { fogNode: unknown }).fogNode = new Air(look.sky).fog();
+  const rock = rockOf(stage);
+  const lamps = new Lamps();
+  const sun = new Sun(look.sky, stage.half * 1.12, shadow);
+  const { shade } = look;
+  const day = new Daylight(look.sky, env.texture, AMBIENCE, sun, lamps.flashes, shade);
+  const { brittle } = rock;
+  const poses = new Poses(brittle.chunks.map((c) => c.host));
+  const open = opening(stage.solids.length);
+  const [fixed, posed] = [undefined, poses].map((p) => propMaterial(linear(look.dust), shade, day, open, p)) as [Prop, Prop];
+  const props = new Quilt(rock.shape, fixed.solid, rock.plots.near.length + rock.plots.far.length, nearby(rock.plots));
+  const ranges = brittle.plots.map((p) => patchOf({ ...p, r: p.r * FLUNG }));
+  const walls = new Quilt(brittle.shape, posed.solid, ranges.length, () => ranges);
+  const caster = (shape: BufferGeometry, material: Material, layer: number): Mesh => {
+    const m = new Mesh(shape, material);
+    m.castShadow = true;
+    m.layers.set(layer);
+    return m;
+  };
+  const falling = caster(share(brittle.shape, 0, GLIMPSE), castMaterial(poses, true), MOVES);
+  falling.visible = falling.frustumCulled = false;
+  const casts = [caster(rock.near, fixed.solid, STANDS), caster(brittle.shape, castMaterial(poses, false), STANDS), falling];
+  const glass = new Glass(stage, [{ shape: rock.shape, hosts: rock.hosts, material: fixed.glass }, { shape: brittle.shape, hosts: brittle.hosts, material: posed.glass }], open.hosts);
+  const { soil } = look;
+  const site = rock.site.slice();
+  const maps = { loam: loam(renderer, soil.kind), chart: new Chart(site) };
+  const ruins = new Ruins(stage, brittle.chunks, poses, open.hosts, (loose, fallen) => {
+    const spans = brittle.plots.filter((p) => loose.includes(p.host));
+    const from = Math.min(...spans.map((p) => p.start));
+    falling.visible = spans.length > 0;
+    if (spans.length) falling.geometry.setDrawRange(from, Math.max(...spans.map((p) => p.start + p.count)) - from);
+    sun.renew();
+    for (const { host } of brittle.plots) raze(site, rock.site, stage.solids[host - 1]!, fallen.includes(host));
+    maps.chart.resend();
+  });
+  const ground = new Mesh(rock.ground, soilMaterial(maps, soil, day));
+  ground.receiveShadow = true;
+  ground.renderOrder = 0.5;
+  scene.add(props, walls, ...casts, ...glass.meshes, ground);
+  const kept = new Set([rock.shape, rock.near, rock.ground, brittle.shape, falling.geometry]);
+  scene.add(...sun.parts, ...lamps.flashes, fill(look.sky));
+  return {
+    field: stage,
+    scene,
+    lamps,
+    stand(shape) {
+      const m = new Mesh(lean(shape), fixed.solid);
+      m.castShadow = m.receiveShadow = true;
+      m.layers.enable(MOVES);
+      scene.add(m);
+      return m;
+    },
+    glass,
+    ruins,
+    focus(i, eye, at) {
+      if (at) open.focus.value.set(at.x, at.y + HEART, at.z);
+      open.melt.value = at ? 1 : 0;
+      glass.show(i, eye, at);
+    },
+    shade: (size) => sun.size(size),
+    tighten: (x, z, r) => sun.aim(x, 8, z, r),
+    aim: (x, y, z, r) => sun.aim(x, y, z, r),
+    dispose() {
+      release(scene, (x) => kept.has(x) || isStock(x) || x.hasAttribute("skinIndex"));
+      maps.chart.dispose();
+      poses.map.dispose();
+      sun.dispose();
+      env.dispose();
+    },
+  };
+}

@@ -1,5 +1,6 @@
+import type { V3 } from "#/vec.ts";
 import { MAT } from "./build.ts";
-import { type V3, Poly, hull, lathe, tube } from "./poly.ts";
+import { Poly, hull, lathe, tube } from "./poly.ts";
 
 export function merge(...list: Poly[]): Poly {
   const out = new Poly();

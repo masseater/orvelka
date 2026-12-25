@@ -1,12 +1,9 @@
 import { Vector3 } from "three/webgpu";
-import { close, parse, rig } from "../../tests/drive.ts";
-import { NEUTRAL } from "../sim/input.ts";
-import { STAGES } from "../sim/stage.ts";
-import type { Fighter } from "../sim/state.ts";
-import { stepWorld } from "../sim/world.ts";
-import { type BurstId, CARDS, derived } from "../tuning.ts";
-import { Hud } from "../ui/hud.ts";
-import type { Follow } from "../view/camera.ts";
+import type { Follow } from "#/camera/index.ts";
+import { Hud } from "#/hud/index.ts";
+import { NEUTRAL, stepWorld, type Fighter } from "#/sim/index.ts";
+import { close, parse, rig } from "#/trials/index.ts";
+import { CARDS, STAGES, derived, type BurstId } from "#/tuning/index.ts";
 import { Album, battleView, loadBattle, screen } from "./album.ts";
 import { drain, during, open, strike } from "./pick.ts";
 import { numbers, seats } from "./query.ts";
@@ -82,7 +79,7 @@ export async function reel(q: URLSearchParams): Promise<void> {
     if (card && zero === 9999 && during(me, card)) zero = t;
     const at = t - zero - from;
     if (at < 0 || at % every) continue;
-    await album.shoot(n % cols, Math.floor(n / cols), () => view.frame(1, () => cw / ch), `${t - zero}F st${me.st} af${me.af}${me.mk ? ` ${me.mk}${me.mStage}.${me.mPhase}` : ""}`, { over, px: 14, at: [cw / 2 - 60, 40] });
+    await album.shoot(n % cols, Math.floor(n / cols), () => view.frame(1, () => cw / ch), `${t - zero}F st${me.state} af${me.moveFrame}${me.meleeKey ? ` ${me.meleeKey}${me.meleeStage}.${me.meleePhase}` : ""}`, { over, px: 14, at: [cw / 2 - 60, 40] });
     n++;
   }
 }

@@ -15,7 +15,8 @@
     "noFallthroughCasesInSwitch": true,
     "skipLibCheck": true,
     "noEmit": true,
-    "allowImportingTsExtensions": true
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true
   },
-  "include": ["src", "tests", "tools", "vite.config.ts"]
+  "include": ["src", "bin", "vite.config.ts"]
 }

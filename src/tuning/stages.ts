@@ -1,4 +1,4 @@
-import { PI, atan2, len2 } from "../sim/math.ts";
+import { PI, atan2, len2 } from "#/math.ts";
 
 export type Solid =
   | { t: "box"; x: number; z: number; hx: number; hz: number; yaw: number; y0: number; y1: number; tag: string; hp?: number }

@@ -1,4 +1,4 @@
-import { STROKES } from "../ui/strokes.ts";
+import { STROKES } from "#/lettering/index.ts";
 import { ETCHINGS } from "./scrimshaw.ts";
 
 type Pen = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;

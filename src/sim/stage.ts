@@ -1,8 +1,5 @@
-import { SYSTEM } from "../tuning.ts";
-import type { Solid, Stage } from "../tuning/stages.ts";
-import { clamp, cos, len2, len3, sin } from "./math.ts";
-
-export { STAGES, type Solid, type Stage } from "../tuning/stages.ts";
+import { clamp, cos, len2, len3, sin } from "#/math.ts";
+import { SYSTEM, type Solid, type Stage } from "#/tuning/index.ts";
 
 const CELL = 40;
 const MARGIN = 16;

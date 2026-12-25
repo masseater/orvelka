@@ -1,4 +1,4 @@
-import { SHAPED, shapesOf } from "../moves.ts";
+import { SHAPED, shapesOf } from "#/tuning/moves.ts";
 import type { Rules, Strings, Words } from "./schema.ts";
 
 export interface Sheet {

@@ -1,21 +1,22 @@
-import { CARDS, trunk, type ActionDef, type Magazine, type MoveKey } from "../tuning.ts";
-import { ST, type Fighter, type World, actionsOf, ammoSlot, burstOf, emit, isFree, spec } from "./state.ts";
+import { CARDS, actionsOf, trunk, type ActionDef, type Magazine, type MoveKey } from "#/tuning/index.ts";
+import { isFree } from "./condition.ts";
+import { ST, ammoSlot, burstOf, emit, spec, type Fighter, type World } from "./state.ts";
 
-const stockAt = (f: Fighter, k: number): Magazine | undefined => actionsOf(spec(f))[k]?.ammo;
+const magazineAt = (f: Fighter, k: number): Magazine | undefined => actionsOf(spec(f))[k]?.ammo;
 
-export const unloaded = (f: Fighter, a: ActionDef): boolean => {
+export const needsLoading = (f: Fighter, a: ActionDef): boolean => {
   const k = ammoSlot(a);
-  return stockAt(f, k)?.mode === "hand" && f.ammo[k]! < 1;
+  return magazineAt(f, k)?.mode === "hand" && f.ammo[k]! < 1;
 };
 
-export function load(w: World, f: Fighter, a: ActionDef): void {
+export function startLoading(w: World, f: Fighter, a: ActionDef): void {
   const k = ammoSlot(a);
   if (f.loading === k + 1) return;
   f.loading = k + 1;
   emit(w, "load", f, 0, a.id);
 }
 
-export function regain(f: Fighter, key: MoveKey | "block"): void {
+export function regainAmmo(f: Fighter, key: MoveKey | "block"): void {
   actionsOf(spec(f)).forEach((a, k) => {
     const d = a?.ammo;
     const n = d?.regain?.[key] ?? d?.regain?.[trunk(key) as MoveKey];
@@ -25,18 +26,18 @@ export function regain(f: Fighter, key: MoveKey | "block"): void {
   });
 }
 
-const landed = (f: Fighter): boolean => f.st === ST.ground || f.st === ST.land;
+const onGround = (f: Fighter): boolean => f.state === ST.ground || f.state === ST.land;
 
 export function reloadAll(w: World, f: Fighter): void {
   const rate = burstOf(f)?.reload ?? 1;
-  const using = f.act ? ammoSlot(f.act) : -1;
+  const using = f.action ? ammoSlot(f.action) : -1;
   const away = w.assists.filter((q) => q.owner === f.slot).map((q) => CARDS.get(q.source)!.slot);
-  if (f.loading && (f.act || f.mk || !(isFree(f) || f.st === ST.land) || !unloaded(f, actionsOf(spec(f))[f.loading - 1]!))) f.loading = 0;
+  if (f.loading && (f.action || f.meleeKey || !(isFree(f) || f.state === ST.land) || !needsLoading(f, actionsOf(spec(f))[f.loading - 1]!))) f.loading = 0;
   actionsOf(spec(f)).forEach((a, k) => {
     const d = a?.ammo;
     if (!d || f.ammo[k]! >= d.max || (k === using && d.mode !== "each") || away.includes(k)) return;
     if (d.mode === "land") {
-      if (landed(f)) f.ammo[k] = d.max;
+      if (onGround(f)) f.ammo[k] = d.max;
       return;
     }
     if (d.mode === "hand" ? f.loading !== k + 1 : d.mode === "all" && f.ammo[k]! > 0) return;
@@ -47,4 +48,12 @@ export function reloadAll(w: World, f: Fighter): void {
     f.ammo[k] = d.mode === "each" ? f.ammo[k]! + 1 : d.max;
     if (d.mode === "hand") emit(w, "load", f, 1, a.id);
   });
+}
+
+export function loadAmmo(f: Fighter, start: boolean): void {
+  actionsOf(spec(f)).forEach((a, i) => {
+    f.ammo[i] = a?.ammo ? (start && a.ammo.start !== undefined ? a.ammo.start : a.ammo.max) : 0;
+    f.reload[i] = 0;
+  });
+  f.loading = 0;
 }

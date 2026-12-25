@@ -1,4 +1,4 @@
-import { barnacle, drone, guard, lob, mine, rules, shell } from "../vocabulary.ts";
+import { barnacle, drone, guard, lob, mine, rules, shell } from "#/tuning/language/index.ts";
 
 export default rules({
   cost: 1500, kind: "artillery", hp: 520, gun: [0, 15, -4], charge: { shot: 105, melee: 110 },

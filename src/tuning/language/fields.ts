@@ -1,7 +1,7 @@
 import { Schema } from "effect";
-import { HIT_KINDS, REACTIONS } from "../reactions.ts";
-import { SLIDES } from "../slides.ts";
-import type { AimKey, BulletKey, VolleyKey } from "./build.ts";
+import { HIT_KINDS, REACTIONS } from "#/tuning/reactions.ts";
+import { SLIDES } from "#/tuning/slides.ts";
+import type { AimKey, BulletKey, VolleyKey } from "./keys.ts";
 
 export const says = <S extends Schema.Top>(s: S, description: string): S["Rebuild"] => s.annotate({ description });
 export const opt = <S extends Schema.Top>(s: S, description?: string): Schema.optionalKey<S["Rebuild"]> => Schema.optionalKey(s.annotate(description === undefined ? {} : { description }));

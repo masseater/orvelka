@@ -1,8 +1,7 @@
 import { Vector3 } from "three/webgpu";
-import { rig } from "../../tests/drive.ts";
-import { NEUTRAL } from "../sim/input.ts";
-import { STAGES, type Solid, without } from "../sim/stage.ts";
-import { stepWorld } from "../sim/world.ts";
+import { NEUTRAL, stepWorld, without } from "#/sim/index.ts";
+import { rig } from "#/trials/index.ts";
+import { STAGES, type Solid } from "#/tuning/index.ts";
 import { Album, battleView, loadBattle, screen } from "./album.ts";
 import { lists, numbers } from "./query.ts";
 

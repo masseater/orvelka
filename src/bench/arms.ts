@@ -1,9 +1,7 @@
 import { Vector3 } from "three/webgpu";
-import { close, parse } from "../../tests/drive.ts";
-import { NEUTRAL } from "../sim/input.ts";
-import { type World, bySlot } from "../sim/state.ts";
-import { stepWorld } from "../sim/world.ts";
-import { type BurstId, CARDS, MACHINES, derived, isMelee } from "../tuning.ts";
+import { NEUTRAL, bySlot, stepWorld, type World } from "#/sim/index.ts";
+import { close, parse } from "#/trials/index.ts";
+import { CARDS, MACHINES, derived, isMelee, type BurstId } from "#/tuning/index.ts";
 import { Album, battleView, field, loadBattle, screen } from "./album.ts";
 import { during, open } from "./pick.ts";
 import { lists, numbers } from "./query.ts";
@@ -57,7 +55,7 @@ export async function arms(q: URLSearchParams): Promise<void> {
     let opened = -1;
     await run(dry, (t) => {
       if (!doing(dry, i)) return false;
-      if (opened < 0 && dry.fighters[0]!.st === 11) opened = t;
+      if (opened < 0 && dry.fighters[0]!.state === 11) opened = t;
       if (dry.events.some((e) => (melee || landed ? e.t === "hit" && e.b === 0 : (e.t === "shoot" || e.t === "call" || e.t === "mode") && (e.a === 0 || e.b === 0)))) zero = t;
       return zero >= 0;
     });

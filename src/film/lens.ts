@@ -1,7 +1,6 @@
-import { type Stage, segmentHit, surfaceAt } from "../sim/stage.ts";
-import { ST, type World, bySlot } from "../sim/state.ts";
-import { cloneWorld, stepWorld } from "../sim/world.ts";
-import { type Bout, FOE, HERO, MATE } from "./bout.ts";
+import { ST, bySlot, cloneWorld, segmentHit, stepWorld, surfaceAt, type World } from "#/sim/index.ts";
+import { FOE, HERO, MATE, type Bout } from "#/sparring/index.ts";
+import type { Stage } from "#/tuning/index.ts";
 import type { Obstacle } from "./obstacle.ts";
 import type { Place } from "./place.ts";
 
@@ -50,7 +49,7 @@ export type Track = readonly (readonly Body[])[];
 const loft = (high: number): number => (high > LOFT.free ? LOFT.free + (high - LOFT.free) * LOFT.rate : high);
 const bodyOf = (w: World, slot: number, size: Size): Body | null => {
   const f = bySlot(w, slot)!;
-  return f.st === ST.dead ? null : { x: f.x, y: f.y, z: f.z, yaw: f.yaw, size };
+  return f.state === ST.dead ? null : { x: f.x, y: f.y, z: f.z, yaw: f.yaw, size };
 };
 
 export function follow(bout: Bout, from: number, frames: number, [hero, foe, other]: readonly [Size, Size, Size], alone = false): Track {

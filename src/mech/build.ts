@@ -1,8 +1,26 @@
-import { BufferAttribute, BufferGeometry, Color, Euler, Matrix4, Quaternion, Vector3 } from "three/webgpu";
-import { type Baked, bake } from "./bake.ts";
-import type { Shells } from "./shells.ts";
+import { BufferAttribute, BufferGeometry, Color, Euler, Matrix4, Quaternion, Vector3, type Vector3Like } from "three/webgpu";
+import type { V3 } from "#/vec.ts";
+import { bake, type Baked } from "./bake.ts";
+import { reseed, type Poly } from "./poly.ts";
 import type { Sheet } from "./sheet.ts";
-import { type Poly, type V3, reseed } from "./poly.ts";
+
+export interface Shell {
+  points: Float32Array;
+  clumps: Float32Array;
+  lo: Vector3Like;
+  size: [number, number, number];
+  sd: Float32Array;
+  dents: Uint8Array;
+  veil: Veil;
+  mid: Vector3Like;
+  radius: number;
+}
+export interface Veil {
+  rim: number;
+  size: [number, number, number];
+  dents: Uint8Array;
+}
+export type Shells = Map<string, Shell>;
 
 export const MAT = {
   main: 0, second: 1, accent: 2, frame: 3, steel: 4, rubber: 5, eye: 6, heat: 7, trim: 8, brass: 9, mark: 10, gun: 11, edge: 12, deep: 13,
@@ -89,12 +107,16 @@ function placed(poly: Poly, o: AddOptions): Poly {
 }
 
 export class Builder {
+  readonly id: string;
+  readonly palette: Palette;
   bones: BoneDef[] = [];
   parts: PartInfo[] = [];
   private readonly pieces: { of: Baked; bone: number }[] = [];
   private count = 0;
 
-  constructor(readonly id: string, readonly palette: Palette, seed: number) {
+  constructor(id: string, palette: Palette, seed: number) {
+    this.id = id;
+    this.palette = palette;
     reseed(seed);
   }
 

@@ -1,10 +1,9 @@
 import { Matrix4, Vector3 } from "three/webgpu";
-import { STAGES } from "../sim/stage.ts";
-import { type Fighter, type SimEvent, type World, bySlot, createFighter, createWorld } from "../sim/state.ts";
-import { type BurstId, MACHINES } from "../tuning.ts";
-import { Hud } from "../ui/hud.ts";
-import { loadTypeface } from "../ui/typeface.ts";
-import type { BattleView } from "../view/battle.ts";
+import type { BattleView } from "#/battle/index.ts";
+import { Hud } from "#/hud/index.ts";
+import { loadTypeface } from "#/lettering/index.ts";
+import { bySlot, createFighter, createWorld, type Fighter, type SimEvent, type World } from "#/sim/index.ts";
+import { MACHINES, STAGES, type BurstId } from "#/tuning/index.ts";
 import { numbers } from "./query.ts";
 import type { Kept } from "./sight.ts";
 
@@ -21,8 +20,8 @@ export interface Case {
 }
 
 function swap(w: World, f: Fighter, machine: number): Fighter {
-  const { x, y, z, yaw, vx, vy, vz, target, team, st, sf, sd } = f;
-  return Object.assign(createFighter(f.slot, { machine, burst: f.burstType as BurstId }, w.stage), { x, y, z, yaw, vx, vy, vz, target, team, st, sf, sd });
+  const { x, y, z, yaw, vx, vy, vz, target, team, state, stateFrame, stateLength } = f;
+  return Object.assign(createFighter(f.slot, { machine, burst: f.burstType as BurstId }, w.stage), { x, y, z, yaw, vx, vy, vz, target, team, state: state, stateFrame: stateFrame, stateLength: stateLength });
 }
 
 function put(into: unknown, path: string, value: unknown): void {

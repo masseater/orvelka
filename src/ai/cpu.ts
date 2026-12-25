@@ -1,18 +1,10 @@
-import { type ActionDef, BURSTS, CMD, CPU, MACHINES, type MoveKey, SYSTEM, type Weights, actionsOf, arrival, formAfter, isMelee, leapFrames, trunk, weightsAt, type Fork, type Lever } from "../tuning.ts";
-import { beat, burstOpen, cutOpen, emptied, firesAt, forksNow, moveKey, routeLive, routeOpen, steadiesAt } from "../sim/cancel.ts";
-import { dashCost, landingFrames, rushRate, stepShut } from "../sim/fighter.ts";
-import { BTN, NEUTRAL, packPad, unpackPad, type Pad } from "../sim/input.ts";
-import { braced, downRate } from "../sim/hit.ts";
-import { legsOf } from "../sim/legs.ts";
-import { unloaded } from "../sim/magazine.ts";
-import { atan2, clamp, cos, len2, len3, sin, wrap } from "../sim/math.ts";
-import { limp, rouseIn } from "../sim/rouse.ts";
-import { groundAt, segmentHit } from "../sim/stage.ts";
-import { ORDER, ST, type Fighter, type World, aimedAt, alive, ammoSlot, burstOf, bySlot, fixed, isReacting, meleeOf, spec, stageOf } from "../sim/state.ts";
-import { BOOK, BUTTONS, MELEE_STARTS, LEVER, PLAYS, FLYING_BOOK, type MeleeStart, type Play } from "./book.ts";
-import { type Blow, type Stroke, type NextMove, type Wound, countedHits, afterHits, delayed, bestValue, strokeOf, meleeTurnsFrom, nextMovesFrom } from "./combo.ts";
-import { type Foe, type Opening, type Life, type Mate, type Own, type Place, type Sight, type Threat, openingOf, closestPass, isClosingIn, isUnderFire, bestShareOfHits, hpUntilGaugeIsGone, isWatched } from "./eye.ts";
-import { Eyes, type Skill, misjudgment, framesFromSpan } from "./notice.ts";
+import { atan2, clamp, cos, len2, len3, sin, wrap } from "#/math.ts";
+import { BTN, NEUTRAL, ORDER, ST, aimedAt, alive, allReleased, ammoSlot, braced, burstOf, burstRouteOpen, bySlot, cutOpen, dashCost, downRate, firesAt, fixed, forksNow, groundAt, isReacting, landingFrames, legsOf, limp, meleeOf, moveKey, needsLoading, packPad, rouseIn, routeLive, routeOpen, rushRate, segmentHit, spec, stageOf, stageTiming, steadiesAt, stepShut, unpackPad, type Fighter, type Pad, type World } from "#/sim/index.ts";
+import { BURSTS, CMD, CPU, MACHINES, SYSTEM, actionsOf, arrival, formAfter, isMelee, leapFrames, trunk, weightsAt, type ActionDef, type Fork, type Lever, type MoveKey, type Weights } from "#/tuning/index.ts";
+import { BOOK, BUTTONS, FLYING_BOOK, LEVER, MELEE_STARTS, PLAYS, type MeleeStart, type Play } from "./book.ts";
+import { afterHits, bestValue, countedHits, delayed, meleeTurnsFrom, nextMovesFrom, strokeOf, type Blow, type NextMove, type Stroke, type Wound } from "./combo.ts";
+import { bestShareOfHits, closestPass, hpUntilGaugeIsGone, isClosingIn, isUnderFire, isWatched, openingOf, type Foe, type Life, type Mate, type Opening, type Own, type Place, type Sight, type Threat } from "./eye.ts";
+import { Eyes, framesFromSpan, misjudgment, type Skill } from "./notice.ts";
 
 type X = Pad["x"];
 type Y = Pad["y"];
@@ -27,7 +19,7 @@ const DIRECTIONS: readonly (readonly [X, Y])[] = [[1, 0], [-1, 0], [1, 1], [-1, 
 const STRAIGHT_DIRECTIONS = DIRECTIONS.filter(([x, y]) => !x || !y);
 const padOf = (x: X, y: Y, btn = 0): number => packPad({ x, y, btn });
 const isBehindCover = (w: Place, me: Fighter, foe: Foe): boolean => segmentHit(w.stage, me.x, me.y + 12, me.z, foe.x, foe.y + SYSTEM.body.center, foe.z) >= 0;
-const isInPlay = (f: Mate): boolean => f.st !== ST.dead && f.st !== ST.enter;
+const isInPlay = (f: Mate): boolean => f.state !== ST.dead && f.state !== ST.enter;
 const framesToHit = (play: Play, { foe, distance, above }: Scene): number => {
   const { lobFrames, lobFramesMin } = SYSTEM.shot;
   if (play.def.dive) return leapFrames(play.def, SYSTEM.melee.bladeTall, above);
@@ -39,12 +31,12 @@ const placedDamage = (play: Play, { own }: Scene): number => (play.triggersPlace
 const lifeOf = (machine: number, hp: number): Life => ({ cost: MACHINES[machine]!.cost, full: MACHINES[machine]!.hp, hp });
 const shoots = ({ def }: Play): boolean => (def.spawns?.[0]?.shot.dmg ?? 0) > 0;
 const chargeShotOf = (me: Fighter): Play => PLAYS.get(spec(me).actions.chargeShot.id)!;
-const awaitsPress = ({ next, input }: Fighter): boolean => next !== 0 || (input.cmd !== CMD.none && input.cmdAge <= SYSTEM.input.buffer);
+const awaitsPress = ({ plannedPress, input }: Fighter): boolean => plannedPress !== 0 || (input.cmd !== CMD.none && input.cmdAge <= SYSTEM.input.buffer);
 const leapLandsOn = (play: Play, me: Fighter, scene: Scene): boolean => {
   const { foe, opening } = scene;
   const { dive, blow } = play.def;
   const arrival = framesToHit(play, scene) * scene.misreading;
-  if (opening ? arrival > opening.to : foe.st === ST.land) return false;
+  if (opening ? arrival > opening.to : foe.state === ST.land) return false;
   if (limp(foe)) return true;
   const movesFor = opening?.isLanding ? Math.min(opening.from, arrival) : arrival;
   const [dx, dz] = [foe.x - me.x, foe.z - me.z];
@@ -53,11 +45,11 @@ const leapLandsOn = (play: Play, me: Fighter, scene: Scene): boolean => {
   const aside = (Math.abs(foe.vx * dz - foe.vz * dx) / l) * movesFor;
   return len2(ahead, aside) <= blow!.reach && atan2(aside, ahead) <= blow!.arc;
 };
-const hasMissed = ({ act, mHits, af, grounded }: Fighter): boolean => act?.blow !== undefined && mHits === 0 && (act.dive ? grounded === 1 && af > act.dive.from + 1 : af >= act.blow.start + act.blow.active);
+const hasMissed = ({ action, hitsLanded, moveFrame, grounded }: Fighter): boolean => action?.blow !== undefined && hitsLanded === 0 && (action.dive ? grounded === 1 && moveFrame > action.dive.from + 1 : moveFrame >= action.blow.start + action.blow.active);
 const repeat = (n: number, word: number): number[] => Array.from({ length: n }, () => word);
 const isStoppedByBarrier = (f: Fighter, yaw: number, x: number, z: number, at: number): boolean => {
-  const b = f.act?.barrier;
-  return b !== undefined && f.af + at >= b.from && f.af + at <= b.to && (b.around === true || Math.abs(wrap(atan2(x - f.x, z - f.z) - yaw)) < SYSTEM.react.barrierArc);
+  const b = f.action?.barrier;
+  return b !== undefined && f.moveFrame + at >= b.from && f.moveFrame + at <= b.to && (b.around === true || Math.abs(wrap(atan2(x - f.x, z - f.z) - yaw)) < SYSTEM.react.barrierArc);
 };
 
 interface Mind {
@@ -230,18 +222,18 @@ export class Cpu {
   private noteMyHits(w: World, me: Fighter, seen: Sight, now: number): void {
     const mind = this.mind;
     const foes = w.fighters.filter((f) => f.team !== me.team);
-    const hurtFoes = me.mHits > mind.hitsSeen ? foes.filter((f, i) => f.hp < mind.foeHpsSeen[i]!) : [];
+    const hurtFoes = me.hitsLanded > mind.hitsSeen ? foes.filter((f, i) => f.hp < mind.foeHpsSeen[i]!) : [];
     const victim = hurtFoes.find((f) => f.slot === aimedAt(me)) ?? hurtFoes[0];
-    const def = meleeOf(me) ?? me.act;
+    const def = meleeOf(me) ?? me.action;
     if (victim && def) {
-      const blows = countedHits(def, me.mStage);
+      const blows = countedHits(def, me.meleeStage);
       const rate = downRate(me, isMelee(def) || def.blow !== undefined);
-      const fresh = blows.slice(Math.min(mind.hitsSeen, blows.length - 1), me.mHits).map((b) => ({ at: now, slot: victim.slot, blow: { ...b, at: 0, down: b.down * rate } }));
+      const fresh = blows.slice(Math.min(mind.hitsSeen, blows.length - 1), me.hitsLanded).map((b) => ({ at: now, slot: victim.slot, blow: { ...b, at: 0, down: b.down * rate } }));
       mind.myRecentHits = [...mind.myRecentHits, ...fresh].filter((q) => q.at > now - seen.framesLate);
       const onVictim = mind.myRecentHits.filter((q) => q.slot === victim.slot).map((q) => q.blow);
       mind.foeWound = { ...afterHits({ blows: onVictim, doneAt: 0, cannotCancel: true }, seen.foes.find((foe) => foe.slot === victim.slot)!.wound, 1), at: 0, gain: 0 };
     }
-    mind.hitsSeen = me.mHits;
+    mind.hitsSeen = me.hitsLanded;
     mind.foeHpsSeen = foes.map((f) => f.hp);
     const justFelled = mind.foeWound !== null && (mind.foeWound.hp <= 0 || mind.foeWound.down >= SYSTEM.damage.downLimit) ? mind.myRecentHits.findLast((q) => q.at > now - seen.framesLate) : undefined;
     if (justFelled) seen.foes.find((foe) => foe.slot === justFelled.slot)!.untouchable = 1;
@@ -363,13 +355,13 @@ export class Cpu {
     this.dropPlans();
     mind.tacticLeft = 0;
     mind.panic = Math.min(1, mind.panic + this.weights.panic.risesPerHurtFrame);
-    if (me.st === ST.down) {
+    if (me.state === ST.down) {
       if (mind.liesFor === 0) mind.liesFor = W.liesFor + Math.floor(this.random() * W.liesForSpread);
-      return me.sf < mind.liesFor ? NEUTRAL : padOf(...this.recoveryLever(me, seen, `lying ${w.frame - me.sf}`), BTN.jump);
+      return me.stateFrame < mind.liesFor ? NEUTRAL : padOf(...this.recoveryLever(me, seen, `lying ${w.frame - me.stateFrame}`), BTN.jump);
     }
-    if (me.st === ST.getUp) return NEUTRAL;
-    const key = `hurt ${w.frame - me.sf}`;
-    if (me.burstLeft === 0 && seen.own.burstGauge >= BURSTS[me.burstType]!.escapeAt && me.sf === Math.round(framesFromSpan(skill.noticesAfter, this.rollOf(`burst out ${key}`))) && this.random() < skill.punishesOpenings * (me.hp < me.hpMax * W.weakBelowHp ? W.burstsOutWhenWeak : W.burstsOut)) return padOf(0, 0, BTN.burst);
+    if (me.state === ST.getUp) return NEUTRAL;
+    const key = `hurt ${w.frame - me.stateFrame}`;
+    if (me.burstLeft === 0 && seen.own.burstGauge >= BURSTS[me.burstType]!.escapeAt && me.stateFrame === Math.round(framesFromSpan(skill.noticesAfter, this.rollOf(`burst out ${key}`))) && this.random() < skill.punishesOpenings * (me.hp < me.hpMax * W.weakBelowHp ? W.burstsOutWhenWeak : W.burstsOut)) return padOf(0, 0, BTN.burst);
     if (rouseIn(me) === 0 && this.decides(key, W.recovers * (1 + skill.avoidsWaste)) && this.random() < W.recoversEachFrame) return padOf(...this.recoveryLever(me, seen, key), BTN.jump);
     return NEUTRAL;
   }
@@ -377,7 +369,7 @@ export class Cpu {
   private fight(w: Place, me: Fighter, seen: Sight): number {
     const mind = this.mind;
     mind.liesFor = 0;
-    const flying = me.st === ST.morph;
+    const flying = me.state === ST.morph;
     const dodge = flying ? null : this.dodge(w, me, seen);
     if (dodge) {
       this.dropPlans();
@@ -393,16 +385,16 @@ export class Cpu {
     const mateInTrouble = seen.mate !== undefined && this.isInTrouble(seen, seen.mate);
     if (mind.tacticLeft === 0 || (mateInTrouble && mind.tactic !== "helpMate" && this.decides(`help mate ${w.frame >> 6}`, this.skill.playsForTeam))) this.chooseTactic(me, foe, seen, mateInTrouble);
     const scene = this.readScene(w, me, foe, seen, mateInTrouble);
-    if (foe.untouchable || foe.st === ST.down || !scene.redLock) mind.autofireLeft = 0;
-    if (me.mk) return this.swing(w, me, scene, seen);
-    if (me.st === ST.act && me.act) return this.endAction(w, me, scene, seen);
+    if (foe.untouchable || foe.state === ST.down || !scene.redLock) mind.autofireLeft = 0;
+    if (me.meleeKey) return this.swing(w, me, scene, seen);
+    if (me.state === ST.act && me.action) return this.endAction(w, me, scene, seen);
     return this.reloadMain(w, me) ?? this.attack(w, me, scene, seen) ?? (flying ? this.fly(w, me, scene, seen) : this.move(w, me, scene, seen));
   }
 
   private reloadMain(w: Place, me: Fighter): number | undefined {
     const main = BOOK[me.machine]![me.mode]!.find((play) => play.weapon === "main");
-    if (!main || me.loading || !unloaded(me, main.def) || !this.chordIsSettled(me) || !this.decides(`reload ${w.frame >> 4}`, this.skill.avoidsWaste)) return undefined;
-    return !me.act || (ammoSlot(me.act) === main.slot && emptied(me.act, me.af - this.mind.pauseAfterFiring)) ? this.tapButton(me, this.mind.leverX, this.mind.leverY, BTN.shot) : undefined;
+    if (!main || me.loading || !needsLoading(me, main.def) || !this.chordIsSettled(me) || !this.decides(`reload ${w.frame >> 4}`, this.skill.avoidsWaste)) return undefined;
+    return !me.action || (ammoSlot(me.action) === main.slot && allReleased(me.action, me.moveFrame - this.mind.pauseAfterFiring)) ? this.tapButton(me, this.mind.leverX, this.mind.leverY, BTN.shot) : undefined;
   }
 
   private emptinessRefilledBy(me: Fighter, key: MoveKey | "block"): number {
@@ -410,7 +402,7 @@ export class Cpu {
   }
 
   private isInTrouble(seen: Sight, f: Mate): boolean {
-    return isInPlay(f) && (f.st === ST.land || (f.st >= ST.stagger && f.st <= ST.getUp) || (!f.grounded && f.boost < SYSTEM.boostMax * 0.2)) && isUnderFire(seen, f.slot, f.x, f.z);
+    return isInPlay(f) && (f.state === ST.land || (f.state >= ST.stagger && f.state <= ST.getUp) || (!f.grounded && f.boost < SYSTEM.boostMax * 0.2)) && isUnderFire(seen, f.slot, f.x, f.z);
   }
 
   private chooseTactic(me: Fighter, foe: Foe, seen: Sight, mateInTrouble: boolean): void {
@@ -539,12 +531,12 @@ export class Cpu {
   }
 
   private dodge(w: Place, me: Fighter, seen: Sight): number[] | null {
-    if (this.mind.dodgeCommittedFor > 0 || fixed(me) || (me.st === ST.step && me.sf < 8) || me.st === ST.land || me.st === ST.guard || me.st === ST.burst || me.st === ST.recoil) return null;
+    if (this.mind.dodgeCommittedFor > 0 || fixed(me) || (me.state === ST.step && me.stateFrame < 8) || me.state === ST.land || me.state === ST.guard || me.state === ST.burst || me.state === ST.recoil) return null;
     const { dodgesFramesBeforeHit } = this.skill;
     const footing: Footing = {
       axes: axesToward(me, seen.foes.find((foe) => foe.slot === aimedAt(me))),
-      free: me.st !== ST.act && !me.act,
-      locked: me.st === ST.act && !me.mk && me.act?.weapon !== "melee" && !(me.burstLeft > 0 && BURSTS[me.burstType]!.shotStep) && !routeOpen(me, "step"),
+      free: me.state !== ST.act && !me.action,
+      locked: me.state === ST.act && !me.meleeKey && me.action?.weapon !== "melee" && !(me.burstLeft > 0 && BURSTS[me.burstType]!.shotStep) && !routeOpen(me, "step"),
       lastMoment: dodgesFramesBeforeHit && dodgesFramesBeforeHit + (this.isAboutToLand(w, me) ? landingFrames(me) : 0),
     };
     for (const threat of seen.threats) {
@@ -572,7 +564,7 @@ export class Cpu {
   private leavePulse(w: Place, me: Fighter, seen: Sight, pulse: Threat, { axes }: Footing): Answer {
     const [dx, dz] = [me.x - pulse.x, me.z - pulse.z];
     const inside = pulse.radius + this.weights.dodge.pulseMargin - len3(dx, me.y + SYSTEM.body.center - pulse.y, dz);
-    const leaving = me.st === ST.dash && dx * me.vx + dz * me.vz > 0.7 * len2(dx, dz) * len2(me.vx, me.vz);
+    const leaving = me.state === ST.dash && dx * me.vx + dz * me.vz > 0.7 * len2(dx, dz) * len2(me.vx, me.vz);
     return inside > 0 && pulse.endsIn > 0 && !leaving && me.boost > dashCost(me) && this.decides(`dodge ${attackKey(pulse)}`, this.skill.dodges) ? this.dashOutOfPulse(w, me, seen, axes, pulse, inside) : undefined;
   }
 
@@ -589,7 +581,7 @@ export class Cpu {
   private answerMelee(w: Place, me: Fighter, seen: Sight, melee: Threat, { axes, free, locked }: Footing): Answer {
     const skill = this.skill;
     const W = this.weights.dodge;
-    const wardingOff = me.st === ST.act && me.act !== null && PLAYS.get(me.act.id)?.aim === "ward" && me.af <= PLAYS.get(me.act.id)!.doneAt;
+    const wardingOff = me.state === ST.act && me.action !== null && PLAYS.get(me.action.id)?.aim === "ward" && me.moveFrame <= PLAYS.get(me.action.id)!.doneAt;
     if (braced(me) || wardingOff) return undefined;
     const key = `${melee.id}.${melee.since}`;
     const distance = len3(melee.x - me.x, melee.y - me.y, melee.z - me.z);
@@ -636,7 +628,7 @@ export class Cpu {
   }
 
   private guards(me: Fighter, key: string, weight: number): boolean {
-    return me.guardCool === 0 && this.decides(`guard ${key}`, this.skill.guards * weight * (1 + this.emptinessRefilledBy(me, "block") * this.weights.dodge.moreToRefillAmmo));
+    return me.guardCooldown === 0 && this.decides(`guard ${key}`, this.skill.guards * weight * (1 + this.emptinessRefilledBy(me, "block") * this.weights.dodge.moreToRefillAmmo));
   }
 
   private dashOutOfAction(w: Place, me: Fighter, seen: Sight, threat: Threat, key: string, chance: number): Answer {
@@ -688,7 +680,7 @@ export class Cpu {
     const isMeleeStyle = spec(me).character.style.melee > 0.5;
     if (isMeleeStyle && d < 70 && !this.isCharged(me, BTN.melee)) mind.heldButtons &= ~BTN.melee;
     const buffered = SYSTEM.input.buffer + 2;
-    const isBusy = me.st === ST.land ? me.sd - me.sf > buffered : me.st === ST.act && me.act !== null && me.act.total - me.af > buffered;
+    const isBusy = me.state === ST.land ? me.stateLength - me.stateFrame > buffered : me.state === ST.act && me.action !== null && me.action.total - me.moveFrame > buffered;
     if (!isBusy || !this.chordIsSettled(me)) return;
     if (!(mind.heldButtons & BTN.melee) && !(isMeleeStyle && d < 110) && !routeOpen(me, "melee") && this.wantsCharge(me, "chargeMelee")) mind.heldButtons |= BTN.melee;
     else if (!(mind.heldButtons & BTN.shot) && !routeOpen(me, "main") && this.wantsCharge(me, "chargeShot")) mind.heldButtons |= BTN.shot;
@@ -715,7 +707,7 @@ export class Cpu {
     const skill = this.skill;
     const current = seen.foes.find((foe) => foe.slot === me.target);
     const other = seen.foes.find((foe) => foe.slot !== me.target);
-    const isGone = (foe: Foe): boolean => foe.st === ST.dead || foe.st === ST.enter;
+    const isGone = (foe: Foe): boolean => foe.state === ST.dead || foe.state === ST.enter;
     if (!current || !other || isGone(other)) return undefined;
     const life = (foe: Foe): Life => lifeOf(foe.machine, foe.hp);
     const savedByCurrent = isGone(current) ? 0 : (hpUntilGaugeIsGone(seen.foeGauge, life(other), life(current)) - hpUntilGaugeIsGone(seen.foeGauge, life(current), life(other))) * W.perHpSavedToWin;
@@ -723,7 +715,7 @@ export class Cpu {
       if (isGone(foe)) return -99;
       const distance = len2(foe.x - me.x, foe.z - me.z);
       let score = -distance / W.unitsPerPoint;
-      if (foe.untouchable || foe.st === ST.down) score -= W.untouchablePenalty;
+      if (foe.untouchable || foe.state === ST.down) score -= W.untouchablePenalty;
       else if (distance < spec(me).lock) {
         if (!foe.hidden) score += W.inRedLock;
         if (openingOf(w, foe, me.slot)) score += W.hasOpening * skill.punishesOpenings;
@@ -734,7 +726,7 @@ export class Cpu {
       if (mate && isInPlay(mate)) {
         if (foe.slot === mate.cutting) score -= W.beingCutByMatePenalty * skill.playsForTeam;
         if (foe.slot === mate.target) score += mate.order === ORDER.focus ? 9 : W.mateAimsToo * skill.playsForTeam;
-        if (mate.st >= ST.stagger && mate.st <= ST.knock && len2(foe.x - mate.x, foe.z - mate.z) < 50) score += W.attacksMate * skill.playsForTeam;
+        if (mate.state >= ST.stagger && mate.state <= ST.knock && len2(foe.x - mate.x, foe.z - mate.z) < 50) score += W.attacksMate * skill.playsForTeam;
       }
       return score + (foe === current ? savedByCurrent : -savedByCurrent) * skill.playsForTeam;
     };
@@ -759,10 +751,10 @@ export class Cpu {
     const weight = this.likingOf(play);
     if (weight <= 0 || def.evade || scene.bearing > play.gunArc + W.gunArcMargin || !this.hasAmmo(me, play) || (scene.foeIsPulsing && (def.blow || def.dive || def.glide?.toward === "enemy"))) return 0;
     if (play.charged ? !this.isCharged(me, play.btn) : play.weapon === "main" && this.isCharged(me, BTN.shot)) return 0;
-    if (me.act && !linked && !routeOpen(me, play.key) && !burstOpen(me, play.weapon)) return 0;
+    if (me.action && !linked && !routeOpen(me, play.key) && !burstRouteOpen(me, play.weapon)) return 0;
     if (def.cost && me.boost < def.cost * 1.3) return 0;
     const inRange = scene.distance >= play.near && scene.distance <= play.far;
-    const foeIsDown = scene.foe.untouchable === 1 || scene.foe.st === ST.down;
+    const foeIsDown = scene.foe.untouchable === 1 || scene.foe.state === ST.down;
     const standsStill = def.move === "stop" && def.glide?.toward !== "lever";
     const placed = placedDamage(play, scene);
     if ((play.staysOut && scene.own.shotsOut.includes(play.id)) || (play.onlyTriggersPlaced && !placed)) return 0;
@@ -772,10 +764,10 @@ export class Cpu {
       if (!scene.mate || !isInPlay(scene.mate) || len2(scene.mate.x - me.x, scene.mate.z - me.z) > play.escortRange) return 0;
       if (play.aim === "cover") return scene.mateInTrouble ? weight * W.coverMate : 0;
       if (scene.underFire) return 0;
-      if (def.tow) return scene.mate.st >= ST.stagger && scene.mate.st <= ST.knock && !scene.mate.yellow ? weight * 9 * skill.playsForTeam : 0;
+      if (def.tow) return scene.mate.state >= ST.stagger && scene.mate.state <= ST.knock && !scene.mate.yellowLock ? weight * 9 * skill.playsForTeam : 0;
       return scene.mate.boost < SYSTEM.boostMax * 0.45 && !scene.mate.grounded ? weight * 6 * skill.playsForTeam : 0;
     }
-    const staysProtected = def.barrier !== undefined || play.staysOut || (linked && !me.mk);
+    const staysProtected = def.barrier !== undefined || play.staysOut || (linked && !me.meleeKey);
     const falling = play.fallCancels.length > 0 && !me.grounded;
     const exposure = standsStill && scene.watched && !staysProtected ? Math.max(0.05, 1 - (open ? W.standingStillPenaltyAtOpening : falling ? W.standingStillPenaltyWhenFallCancels : W.standingStillPenalty) * skill.avoidsWaste * Math.max(0.6, play.doneAt / 30)) : 1;
     if (play.recallsPlaced && placed) return scene.underFire || foeIsDown || !scene.redLock ? 0 : W.recallPlaced * powerRate(placed) * (open ? W.anyAtOpening : 1);
@@ -792,7 +784,7 @@ export class Cpu {
       return inRange && (scene.foeIsClosing || scene.underFire) && scene.distance < Math.max(30, scene.preferredNear) && !def.mode?.toggle ? weight * W.escapeMove : 0;
     }
     if (play.wornAs === "fog") return scene.watchedFromAfar && !scene.underFire ? weight * W.smokescreen : 0;
-    if (play.wornAs === "pool") return me.st === ST.morph && me.boost < SYSTEM.boostMax * W.poolBelowBoost ? weight : 0;
+    if (play.wornAs === "pool") return me.state === ST.morph && me.boost < SYSTEM.boostMax * W.poolBelowBoost ? weight : 0;
     if (play.tows) return scene.chased && !scene.underFire ? weight * W.decoy : 0;
     if (play.aim === "setup") return !scene.underFire && (inRange || play.staysOut) && (foeIsDown || !open) && (scene.redLock || play.staysOut) ? weight * (foeIsDown ? W.placingWhileFoeIsDown : W.placing) * (scene.watched ? 1 - 0.6 * skill.avoidsWaste : 1) : 0;
     const greenShot = !scene.redLock && play.weapon === "main" && scene.distance >= play.near && scene.distance <= play.far * W.greenLockReach;
@@ -816,7 +808,7 @@ export class Cpu {
     if (play.aim === "punish") return play.charged && mind.chargeKeptFor > W.keepsChargeFor * skill.avoidsWaste ? weight * exposure : 0;
     const whenLastRound = play.weapon === "main" && def.ammo?.mode === "each" && def.ammo.max >= 4 && me.ammo[play.slot]! <= 1 ? W.lastRound : 1;
     const preference = greenShot ? W.mainInGreenLock : play.weapon === "main" ? W.main : !play.charged && this.isCharged(me, BTN.shot) ? W.othersWhileCharged : 1;
-    return weight * preference * whenLastRound * whenTurning * exposure * whenStopped * (scene.foe.st === ST.dash || scene.foe.st === ST.morph ? 1 - W.dashingFoePenalty * skill.playsForTeam : 1);
+    return weight * preference * whenLastRound * whenTurning * exposure * whenStopped * (scene.foe.state === ST.dash || scene.foe.state === ST.morph ? 1 - W.dashingFoePenalty * skill.playsForTeam : 1);
   }
 
   private fittingMode(me: Fighter, d: number): number {
@@ -829,12 +821,12 @@ export class Cpu {
   private meleeChoices(me: Fighter, scene: Scene, open: Opening | null): Weighted<MeleeStart> {
     const skill = this.skill;
     const bag: Weighted<MeleeStart> = [];
-    if (scene.underFire || scene.foeIsPulsing || scene.foe.untouchable || scene.foe.st === ST.down || this.leavesToMate(scene) || !scene.redLock || scene.foeBehindCover || Math.abs(scene.foe.y - me.y) > 24 || this.isCharged(me, BTN.melee) || (me.act && !routeOpen(me, "melee") && !burstOpen(me, "melee"))) return bag;
+    if (scene.underFire || scene.foeIsPulsing || scene.foe.untouchable || scene.foe.state === ST.down || this.leavesToMate(scene) || !scene.redLock || scene.foeBehindCover || Math.abs(scene.foe.y - me.y) > 24 || this.isCharged(me, BTN.melee) || (me.action && !routeOpen(me, "melee") && !burstRouteOpen(me, "melee"))) return bag;
     const W = this.weights.melee;
     const order = scene.mate?.order ?? 0;
     const boldness = spec(me).character.style.melee * (order === ORDER.forward ? 1.5 : order === ORDER.back ? 0.3 : 1) * (me.burstLeft > 0 && me.burstType === 0 ? 1.8 : 1) * (0.7 + skill.aggression * 0.3) * (1 + this.emptinessRefilledBy(me, "melee") * W.moreToRefillAmmo);
-    const dashing = me.st === ST.dash || me.st === ST.dashEnd;
-    const flying = me.st === ST.morph;
+    const dashing = me.state === ST.dash || me.state === ST.dashEnd;
+    const flying = me.state === ST.morph;
     if (flying && scene.bearing > this.weights.flying.meleeArc) return bag;
     for (const start of MELEE_STARTS[me.machine]!) {
       if (flying !== (start.key === "fly")) continue;
@@ -906,15 +898,15 @@ export class Cpu {
     const skill = this.skill;
     const W = this.weights.tempo;
     const mind = this.mind;
-    if (!this.chordIsSettled(me) || me.st === ST.burst) return undefined;
+    if (!this.chordIsSettled(me) || me.state === ST.burst) return undefined;
     const burst = this.burstOrSuper(me, scene, seen);
     if (burst !== undefined) return burst;
-    if (me.st === ST.land) return this.cutsLandingShort(w, me, scene) ? this.fireCharge(me) : undefined;
-    if (me.st === ST.step && me.sf < W.stepBeforeFiring) return undefined;
-    const flying = me.st === ST.morph;
+    if (me.state === ST.land) return this.cutsLandingShort(w, me, scene) ? this.fireCharge(me) : undefined;
+    if (me.state === ST.step && me.stateFrame < W.stepBeforeFiring) return undefined;
+    const flying = me.state === ST.morph;
     if (mind.followUp && !flying) return this.doFollowUp(me, scene);
     const open = this.noticedOpening(scene);
-    if (!open && (mind.nextAttackIn > 0 || mind.thinksIn > 0 || (me.st === ST.dash && me.sf < W.dashBeforeFiring) || (me.loading > 0 && this.decides(`wait for reload ${w.frame >> 6}`, skill.avoidsWaste)))) return undefined;
+    if (!open && (mind.nextAttackIn > 0 || mind.thinksIn > 0 || (me.state === ST.dash && me.stateFrame < W.dashBeforeFiring) || (me.loading > 0 && this.decides(`wait for reload ${w.frame >> 6}`, skill.avoidsWaste)))) return undefined;
     mind.thinksIn = W.thinksEvery + Math.floor(this.random() * W.thinksEverySpread);
     scene.foeBehindCover = isBehindCover(w, me, scene.foe);
     const { shooting, melee } = this.tacticWeights;
@@ -953,14 +945,14 @@ export class Cpu {
     const mind = this.mind;
     if (mind.followUp === "melee") {
       const c = MELEE_STARTS[me.machine]!.find((q) => q.key === (scene.distance > 40 ? "f" : "n"))!;
-      if (me.act && !routeOpen(me, "melee")) return undefined;
+      if (me.action && !routeOpen(me, "melee")) return undefined;
       mind.followUp = "";
       return scene.redLock && !scene.foe.untouchable && scene.distance < c.def.track * 0.9 && !this.isCharged(me, BTN.melee) ? this.startMelee(me, c) : undefined;
     }
     const play = PLAYS.get(mind.followUp)!;
-    if (me.act && !routeOpen(me, play.key)) return undefined;
+    if (me.action && !routeOpen(me, play.key)) return undefined;
     mind.followUp = "";
-    if (!this.hasAmmo(me, play) || (scene.mateInWay && shoots(play)) || !scene.redLock || scene.foe.untouchable || scene.foe.st === ST.down || (scene.foe.st === ST.knock && framesToHit(play, scene) > scene.opening!.to) || scene.distance > play.far * 1.1 || (play.weapon === "main" && this.isCharged(me, BTN.shot))) return undefined;
+    if (!this.hasAmmo(me, play) || (scene.mateInWay && shoots(play)) || !scene.redLock || scene.foe.untouchable || scene.foe.state === ST.down || (scene.foe.state === ST.knock && framesToHit(play, scene) > scene.opening!.to) || scene.distance > play.far * 1.1 || (play.weapon === "main" && this.isCharged(me, BTN.shot))) return undefined;
     return this.perform(me, play);
   }
 
@@ -981,7 +973,7 @@ export class Cpu {
   private burstOrSuper(me: Fighter, scene: Scene, seen: Sight): number | undefined {
     const skill = this.skill;
     const mind = this.mind;
-    if (me.st === ST.act || me.st === ST.land || me.st === ST.morph || !scene.redLock || scene.foe.untouchable) return undefined;
+    if (me.state === ST.act || me.state === ST.land || me.state === ST.morph || !scene.redLock || scene.foe.untouchable) return undefined;
     if (me.burstLeft > 0) {
       if (me.superUsed) return undefined;
       return this.superPaysOff(me, scene, seen) && this.decides(`super ${me.burstLeft >> 6}`, skill.punishesOpenings) ? padOf(0, 0, BTN.burst) : undefined;
@@ -1019,16 +1011,16 @@ export class Cpu {
   private endAction(w: Place, me: Fighter, scene: Scene, seen: Sight): number {
     const skill = this.skill;
     const mind = this.mind;
-    const def = me.act!;
+    const def = me.action!;
     const play = PLAYS.get(def.id);
     const beam = def.spawns?.[0]?.shot.kind === "laser" ? def.spawns[0] : undefined;
-    const beamMissed = beam !== undefined && me.af > beam.at + scene.distance / beam.shot.speed + skill.noticesAfter[1] + (beam.shot.bend ? 26 : 10) && (scene.foe.untouchable > 0 || scene.foe.st < ST.stagger);
-    const beamLever: X = beam?.shot.bend && me.af > beam.at ? this.beamLever(me, scene) : 0;
+    const beamMissed = beam !== undefined && me.moveFrame > beam.at + scene.distance / beam.shot.speed + skill.noticesAfter[1] + (beam.shot.bend ? 26 : 10) && (scene.foe.untouchable > 0 || scene.foe.state < ST.stagger);
+    const beamLever: X = beam?.shot.bend && me.moveFrame > beam.at ? this.beamLever(me, scene) : 0;
     const wait = def.counter && spec(me).counterShot ? (scene.distance > this.weights.dodge.counterKickBeyond ? padOf(0, 1) : padOf(mind.leverX || 1, 0)) : padOf(beamLever, 0);
     if (!play || def.noDash || (def.loop && mind.autofireLeft > 0)) return wait;
     if (!this.chordIsSettled(me) || awaitsPress(me)) return wait;
-    if (def.blow && me.mHits > 0) {
-      if (me.mHits < (def.blow.hits ?? 1) && me.af < def.blow.start + def.blow.active) return wait;
+    if (def.blow && me.hitsLanded > 0) {
+      if (me.hitsLanded < (def.blow.hits ?? 1) && me.moveFrame < def.blow.start + def.blow.active) return wait;
       const more = this.continueCombo(me, scene, seen);
       if (more !== undefined) return more;
     }
@@ -1036,22 +1028,22 @@ export class Cpu {
     if (fork !== undefined) return fork;
     if (mind.followUp && hasMissed(me)) mind.followUp = "";
     if (mind.followUp) return this.doFollowUp(me, scene) ?? wait;
-    if (def.dive && me.af <= def.dive.from + 1) return wait;
-    if (def.dive && me.grounded && me.boost > SYSTEM.boost.step && !scene.opening && this.decides(`step off leap ${w.frame - me.af}`, this.weights.landing.stepsOffLeap)) {
+    if (def.dive && me.moveFrame <= def.dive.from + 1) return wait;
+    if (def.dive && me.grounded && me.boost > SYSTEM.boost.step && !scene.opening && this.decides(`step off leap ${w.frame - me.moveFrame}`, this.weights.landing.stepsOffLeap)) {
       mind.isLanding = true;
       mind.landingTrick = "fall";
       return this.stepAside(me);
     }
     const open = scene.opening && !scene.opening.isLanding ? scene.opening : null;
-    const chainsShots = burstOpen(me, "main");
-    const chainsMelee = burstOpen(me, "melee");
+    const chainsShots = burstRouteOpen(me, "main");
+    const chainsMelee = burstRouteOpen(me, "melee");
     const lowBoost = me.boost < this.boostReserve(me) && !me.grounded;
     const early = open || chainsShots || chainsMelee || lowBoost || this.isCharged(me, BTN.shot) ? 0 : play.cancelsEarlyBy;
-    if (me.af + this.doubleTapFrames(me) <= play.doneAt - early + mind.pauseAfterFiring && !beamMissed) return wait;
+    if (me.moveFrame + this.doubleTapFrames(me) <= play.doneAt - early + mind.pauseAfterFiring && !beamMissed) return wait;
     if (def.dive && me.grounded && !scene.opening && me.boost < SYSTEM.boostMax * this.weights.landing.diverRestsUntilBoost) return wait;
-    if (!this.decides(`cancel ${w.frame - me.af}`, this.weights.tempo.cancelsRecovery + (1 - this.weights.tempo.cancelsRecovery) * skill.avoidsWaste)) return wait;
-    if (me.af <= play.doneAt + mind.pauseAfterFiring && !beamMissed && (open || chainsShots || chainsMelee || lowBoost)) return wait;
-    if (this.isCharged(me, BTN.shot) && this.chargeShotCuts(me) && scene.redLock && !scene.foe.untouchable && !scene.mateInWay && (scene.opening || (spec(me).actions.chargeShot.total < 70 && this.decides(`release charge ${w.frame - me.af}`, 0.4)))) return this.fireCharge(me);
+    if (!this.decides(`cancel ${w.frame - me.moveFrame}`, this.weights.tempo.cancelsRecovery + (1 - this.weights.tempo.cancelsRecovery) * skill.avoidsWaste)) return wait;
+    if (me.moveFrame <= play.doneAt + mind.pauseAfterFiring && !beamMissed && (open || chainsShots || chainsMelee || lowBoost)) return wait;
+    if (this.isCharged(me, BTN.shot) && this.chargeShotCuts(me) && scene.redLock && !scene.foe.untouchable && !scene.mateInWay && (scene.opening || (spec(me).actions.chargeShot.total < 70 && this.decides(`release charge ${w.frame - me.moveFrame}`, 0.4)))) return this.fireCharge(me);
     if (open || chainsShots || chainsMelee) {
       scene.foeBehindCover = isBehindCover(w, me, scene.foe);
       const bag: Weighted<Play | MeleeStart> = chainsMelee ? this.meleeChoices(me, scene, open) : [];
@@ -1081,7 +1073,7 @@ export class Cpu {
   private comboTime(me: Fighter, seen: Sight): number {
     const W = this.weights.combo;
     const other = seen.foes.find((foe) => foe.slot !== aimedAt(me));
-    if (!other || other.untouchable || other.st === ST.dead || (other.st >= ST.stagger && other.st <= ST.getUp)) return W.timeWhenOtherFoeIsOut;
+    if (!other || other.untouchable || other.state === ST.dead || (other.state >= ST.stagger && other.state <= ST.getUp)) return W.timeWhenOtherFoeIsOut;
     const d = len2(other.x - me.x, other.z - me.z);
     if (d > other.lockRange + 20) return W.timeWhenOtherFoeIsFar;
     return (other.target === me.slot ? W.timeWhenOtherFoeAimsAtMe : W.timeWhenOtherFoeLooksAway) + d * W.timePerUnitToOtherFoe;
@@ -1106,8 +1098,8 @@ export class Cpu {
     const skill = this.skill;
     for (const fork of forksNow(me)) {
       const landed = (fork.when ?? "hit") === "hit";
-      if (landed && !me.mHits) continue;
-      const key = `fork ${fork.to.id}.${w.frame - me.af}`;
+      if (landed && !me.hitsLanded) continue;
+      const key = `fork ${fork.to.id}.${w.frame - me.moveFrame}`;
       if (landed) {
         const { foeWound } = this.mind;
         if (!foeWound || !this.decides(key, 0.5 + 0.5 * skill.avoidsWaste)) continue;
@@ -1129,11 +1121,11 @@ export class Cpu {
     const time = this.comboTime(me, seen);
     const valueAfter = (key: string, stage: number, stroke: Stroke, boost: number): number => bestValue(me.machine, me.mode, me.burstLeft > 0, key, stage, afterHits(stroke, foeWound, time), time, boost);
     const bag: Weighted<() => number> = [];
-    const untilFinish = me.mk ? Math.max(0, beat(me).past - me.af) : 0;
+    const untilFinish = me.meleeKey ? Math.max(0, stageTiming(me).past - me.moveFrame) : 0;
     const shotReleasesCharge = this.isCharged(me, BTN.shot);
     const forkButtons = forksNow(me).map((fork) => BUTTONS[fork.press]);
-    for (const next of nextMovesFrom(me.machine, me.mode, me.burstLeft > 0, moveKey(me), me.mStage, me.boost)) if (!shotReleasesCharge || next.fork?.press !== "main") bag.push([() => this.takeNextMove(me, next), valueAfter(next.key, next.stage, next.stroke, next.boost)]);
-    const meleeTurns = meleeTurnsFrom(me.machine, me.mode, moveKey(me), me.mStage);
+    for (const next of nextMovesFrom(me.machine, me.mode, me.burstLeft > 0, moveKey(me), me.meleeStage, me.boost)) if (!shotReleasesCharge || next.fork?.press !== "main") bag.push([() => this.takeNextMove(me, next), valueAfter(next.key, next.stage, next.stroke, next.boost)]);
+    const meleeTurns = meleeTurnsFrom(me.machine, me.mode, moveKey(me), me.meleeStage);
     for (const play of BOOK[me.machine]![me.mode]!) {
       if (!play.charged && (forkButtons.includes(play.btn) || (shotReleasesCharge && play.btn === BTN.shot))) continue;
       if (play.power <= 0 || play.aim === "setup" || !this.hasAmmo(me, play) || scene.distance < play.near * 0.5 || (play.key === "melee.b" && !meleeTurns.includes("b")) || (play.charged ? play.btn !== BTN.shot || !this.isCharged(me, play.btn) || !this.chargeShotCuts(me) : !routeOpen(me, play.key) && (!untilFinish || !routeLive(me, play.key)))) continue;
@@ -1143,7 +1135,7 @@ export class Cpu {
     if (me.burstLeft > 0 && !me.superUsed) bag.push([() => padOf(0, 0, BTN.burst), valueAfter("super", 0, this.superStroke(me, scene), me.boost)]);
     const best = bag.reduce((n, [, v]) => Math.max(n, v), 0);
     const tolerance = this.weights.combo.acceptsDamageBelowBest + 80 * (1 - skill.avoidsWaste);
-    const pick = this.pickWeighted(bag.map(([go, v]): [() => number, number] => [go, Math.max(0, v - best + tolerance)]), untilFinish ? this.rollOf(`combo ${me.mStage}.${me.mk}.${foeWound.taken}`) : undefined);
+    const pick = this.pickWeighted(bag.map(([go, v]): [() => number, number] => [go, Math.max(0, v - best + tolerance)]), untilFinish ? this.rollOf(`combo ${me.meleeStage}.${me.meleeKey}.${foeWound.taken}`) : undefined);
     return best > 0 && pick ? pick() : undefined;
   }
 
@@ -1153,20 +1145,20 @@ export class Cpu {
     const now = stageOf(me);
     if (!now || awaitsPress(me) || fixed(me) || !this.chordIsSettled(me)) return NEUTRAL;
     const { foeWound } = mind;
-    const { link, past } = beat(me);
-    if (!me.mHits || !foeWound) {
-      if (me.af < past + mind.pauseAfterFiring || !this.decides(`whiff ${w.frame - me.af}`, this.weights.combo.dashesOutOfWhiff * skill.avoidsWaste)) return NEUTRAL;
+    const { link, past } = stageTiming(me);
+    if (!me.hitsLanded || !foeWound) {
+      if (me.moveFrame < past + mind.pauseAfterFiring || !this.decides(`whiff ${w.frame - me.moveFrame}`, this.weights.combo.dashesOutOfWhiff * skill.avoidsWaste)) return NEUTRAL;
       const evasiveMove = BOOK[me.machine]![me.mode]!.find((play) => play.aim === "flee" && play.def.glide?.toward === "lever" && !play.lever && this.hasAmmo(me, play) && routeOpen(me, play.key) && me.boost > (play.def.cost ?? 0));
       mind.leverY = evasiveMove ? 0 : -1;
       if (evasiveMove) return this.perform(me, evasiveMove);
       return me.boost < dashCost(me) ? NEUTRAL : this.dash(me);
     }
-    if (me.af < link || (me.mHits < (now.hits ?? 1) && me.af < past)) return NEUTRAL;
+    if (me.moveFrame < link || (me.hitsLanded < (now.hits ?? 1) && me.moveFrame < past)) return NEUTRAL;
     const d = meleeOf(me)!;
-    if (d.auto && me.mStage + 1 < d.stages.length) return NEUTRAL;
+    if (d.auto && me.meleeStage + 1 < d.stages.length) return NEUTRAL;
     const followUp = this.continueCombo(me, scene, seen);
     if (followUp !== undefined) return followUp;
-    if (me.boost < dashCost(me) * 1.2 || !this.decides(`leave combo ${w.frame - me.af}`, 0.4 + 0.6 * skill.avoidsWaste)) return NEUTRAL;
+    if (me.boost < dashCost(me) * 1.2 || !this.decides(`leave combo ${w.frame - me.moveFrame}`, 0.4 + 0.6 * skill.avoidsWaste)) return NEUTRAL;
     mind.leverY = scene.distance < scene.preferredNear ? -1 : 0;
     return routeOpen(me, "jump") && this.random() < this.weights.combo.hopsAwayAfter ? this.hop() : this.dash(me);
   }
@@ -1183,7 +1175,7 @@ export class Cpu {
     const { leadsFoeBy } = this.weights.moving;
     const foeX = scene.foe.x + scene.foe.vx * leadsFoeBy;
     const foeZ = scene.foe.z + scene.foe.vz * leadsFoeBy;
-    const flying = me.st === ST.morph;
+    const flying = me.state === ST.morph;
     const ahead = flying ? this.weights.flying.looksAhead : 46;
     const gun = flying && !scene.underFire ? FLYING_BOOK[me.machine]!.find((play) => play.weapon === "main") : undefined;
     let best = -1e9;
@@ -1219,27 +1211,27 @@ export class Cpu {
   private move(w: Place, me: Fighter, scene: Scene, seen: Sight): number {
     const mind = this.mind;
     const W = this.weights.moving;
-    if (me.st === ST.ground || (me.st === ST.land && me.sd - me.sf <= W.pressBeforeLandingEnds)) return this.leaveGround(w, me, scene, seen);
-    if (me.st === ST.step && me.sf >= mind.cutStepAt && this.chordIsSettled(me) && me.boost > 0) {
+    if (me.state === ST.ground || (me.state === ST.land && me.stateLength - me.stateFrame <= W.pressBeforeLandingEnds)) return this.leaveGround(w, me, scene, seen);
+    if (me.state === ST.step && me.stateFrame >= mind.cutStepAt && this.chordIsSettled(me) && me.boost > 0) {
       const landing = mind.isLanding || me.boost < this.boostReserve(me);
       if (!landing || !me.grounded) return landing || this.random() < W.hopOutOfStep ? this.hopOutOfStep(me, landing) : this.dash(me);
     }
-    if (![ST.dash, ST.rise, ST.fall, ST.dashEnd, ST.stepEnd, ST.slide].some((st) => st === me.st)) return this.leverPad();
+    if (![ST.dash, ST.rise, ST.fall, ST.dashEnd, ST.stepEnd, ST.slide].some((st) => st === me.state)) return this.leverPad();
     if (!mind.isLanding) {
       const outOfBoost = me.boost < this.boostReserve(me);
       const canLandSafely = me.boost < SYSTEM.boostMax * W.landsWhenSafeBelowBoost * this.tacticWeights.landingEarly && this.isSafeToLand(seen, me);
-      const flewEnough = mind.dashesLeft <= 0 && !scene.underFire && (me.st !== ST.dash || mind.headingLeft <= 1);
+      const flewEnough = mind.dashesLeft <= 0 && !scene.underFire && (me.state !== ST.dash || mind.headingLeft <= 1);
       mind.isLanding = outOfBoost || canLandSafely || flewEnough;
     }
     if (mind.isLanding) return this.land(w, me, scene, seen);
-    if (me.act?.loop && mind.autofireLeft > 0) return this.leverPad();
-    const shot = me.act && PLAYS.get(me.act.id);
-    if (shot?.cancelsEarlyBy && me.af + this.doubleTapFrames(me) <= shot.doneAt - shot.cancelsEarlyBy) return this.leverPad();
-    if (me.st === ST.dash) {
+    if (me.action?.loop && mind.autofireLeft > 0) return this.leverPad();
+    const shot = me.action && PLAYS.get(me.action.id);
+    if (shot?.cancelsEarlyBy && me.moveFrame + this.doubleTapFrames(me) <= shot.doneAt - shot.cancelsEarlyBy) return this.leverPad();
+    if (me.state === ST.dash) {
       if (--mind.headingLeft > 0) return this.leverPad();
       this.chooseDirection(w, me, scene, seen);
       if (this.wantsToFly(me, scene)) return this.takeOff(me, scene);
-      if (me.sf < SYSTEM.move.dashMin) return this.dash(me);
+      if (me.stateFrame < SYSTEM.move.dashMin) return this.dash(me);
       const way = this.pickWeighted([["dashAgain", W.dashAgain], ["hop", spec(me).character.style.hop * W.hopOutOfDash * this.tacticWeights.drifting], ["coast", W.coastOutOfDash * this.tacticWeights.drifting], ["step", W.stepOutOfDash]]);
       return way === "hop" ? this.hop() : way === "coast" ? this.coast() : way === "step" ? this.stepAside(me) : this.dash(me);
     }
@@ -1277,7 +1269,7 @@ export class Cpu {
   private wantsToFly(me: Fighter, scene: Scene): boolean {
     const morph = spec(me).morph;
     const W = this.weights.flying;
-    if (!morph || !this.chordIsSettled(me) || (me.act && !routeOpen(me, "morph")) || me.boost < morph.cost + morph.drain * W.needsBoostForFrames) return false;
+    if (!morph || !this.chordIsSettled(me) || (me.action && !routeOpen(me, "morph")) || me.boost < morph.cost + morph.drain * W.needsBoostForFrames) return false;
     return this.random() < (spec(me).character.style.fly ?? 0) * (scene.distance > scene.preferredFar ? W.takesOffWhenFar : scene.distance < scene.preferredNear ? W.takesOffWhenNear : 1) * (scene.underFire ? W.takesOffUnderFire : 1);
   }
 
@@ -1313,7 +1305,7 @@ export class Cpu {
       this.chooseDirection(w, me, scene, seen);
       mind.headingLeft = W.keepsHeadingFor + Math.floor(this.random() * W.keepsHeadingForSpread);
     }
-    if (me.sf > SYSTEM.morph.minFrames && (me.boost < this.boostReserve(me) || (mind.flightLeft <= 0 && !incoming))) {
+    if (me.stateFrame > SYSTEM.morph.minFrames && (me.boost < this.boostReserve(me) || (mind.flightLeft <= 0 && !incoming))) {
       mind.plannedPads = repeat(SYSTEM.morph.exitRest, NEUTRAL);
       return NEUTRAL;
     }
@@ -1322,19 +1314,19 @@ export class Cpu {
 
   private isSafeToLand(seen: Sight, me: Fighter): boolean {
     const idle = this.weights.landing.foeBusyForAtLeast;
-    const harmless = (foe: Foe): boolean => foe.untouchable > 0 || foe.st === ST.down || foe.st === ST.knock || (foe.busyFor > idle && (foe.st === ST.land || (foe.st === ST.act && !foe.swinging))) || (foe.target !== me.slot && !foe.swinging && len2(foe.x - me.x, foe.z - me.z) > 70);
+    const harmless = (foe: Foe): boolean => foe.untouchable > 0 || foe.state === ST.down || foe.state === ST.knock || (foe.busyFor > idle && (foe.state === ST.land || (foe.state === ST.act && !foe.swinging))) || (foe.target !== me.slot && !foe.swinging && len2(foe.x - me.x, foe.z - me.z) > 70);
     return this.skill.avoidsWaste > 0.6 && seen.foes.every(harmless) && !isUnderFire(seen, me.slot, me.x, me.z);
   }
 
   private land(w: Place, me: Fighter, scene: Scene, seen: Sight): number {
     const mind = this.mind;
     const { skip } = spec(me);
-    if (skip && me.skips !== mind.skipsSeen) {
-      mind.skipsSeen = me.skips;
+    if (skip && me.skipsLeft !== mind.skipsSeen) {
+      mind.skipsSeen = me.skipsLeft;
       mind.landingTrick = "";
       this.chooseDirection(w, me, scene, seen);
     }
-    if (skip && scene.underFire && this.chordIsSettled(me) && !me.act) {
+    if (skip && scene.underFire && this.chordIsSettled(me) && !me.action) {
       const play = BOOK[me.machine]![me.mode]!.find((p) => p.aim === "flee" && !p.def.cost && this.hasAmmo(me, p));
       if (play) return this.perform(me, play);
     }
@@ -1344,19 +1336,19 @@ export class Cpu {
       mind.plannedPads = this.planStep(me, mind.leverX || 1, 0);
       return mind.plannedPads.shift()!;
     }
-    if (mind.landingTrick === "hop" && me.st === ST.dash) {
-      if (me.sf < SYSTEM.move.dashMin) return this.leverPad();
+    if (mind.landingTrick === "hop" && me.state === ST.dash) {
+      if (me.stateFrame < SYSTEM.move.dashMin) return this.leverPad();
       mind.landingTrick = "fall";
       return this.hop();
     }
     const play = PLAYS.get(mind.landingTrick);
-    if (play && this.chordIsSettled(me) && !me.act) {
+    if (play && this.chordIsSettled(me) && !me.action) {
       mind.landingTrick = "fall";
       mind.followUp = play.fallCancels.find((id) => this.hasAmmo(me, PLAYS.get(id)!)) ?? "";
       return this.perform(me, play);
     }
     if (skip) return this.keepsSkimming(me, scene, seen) ? this.leverPad() : NEUTRAL;
-    return me.st === ST.dash ? NEUTRAL : this.fall(w, me);
+    return me.state === ST.dash ? NEUTRAL : this.fall(w, me);
   }
 
   private keepsSkimming(me: Fighter, scene: Scene, seen: Sight): boolean {
@@ -1379,7 +1371,7 @@ export class Cpu {
     const pool = skip && book.find((play) => play.wornAs === "pool");
     if (pool && !ownPoolIsOut(scene) && !me.grounded && scene.watched && this.hasAmmo(me, pool)) bag.push([pool.id, W.pool * avoidsWaste]);
     if (me.boost > SYSTEM.boost.step * 1.2) bag.push(["step", W.stepsFirst * avoidsWaste]);
-    if (me.st === ST.dash && me.boost > 900) bag.push(["hop", character.style.hop * W.hopsFirst * avoidsWaste]);
+    if (me.state === ST.dash && me.boost > 900) bag.push(["hop", character.style.hop * W.hopsFirst * avoidsWaste]);
     return this.pickWeighted(bag) ?? "fall";
   }
 
@@ -1391,6 +1383,6 @@ export class Cpu {
   }
 
   private fall(w: Place, me: Fighter): number {
-    return this.decides(`fall straight ${w.frame - me.sf}`, this.weights.moving.fallsWithoutLever) ? NEUTRAL : padOf(this.mind.leverX, 0);
+    return this.decides(`fall straight ${w.frame - me.stateFrame}`, this.weights.moving.fallsWithoutLever) ? NEUTRAL : padOf(this.mind.leverX, 0);
   }
 }

@@ -1,0 +1,2 @@
+export { machine } from "./build.ts";
+export { barnacle, beam, boat, bolt, boomerang, buoy, call, chain, circle, combo, dive, drone, fin, flurry, fog, guard, hook, lamp, lance, laser, launch, lob, mine, missile, needle, net, pass, plunge, pool, pounce, pulse, ram, ray, rules, shell, shift, skim, slide, smash, spear, star, strings, through, thrust, torpedo, tracer, wall, wave, words } from "./vocabulary.ts";

@@ -1,21 +1,20 @@
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import { defineConfig } from "vite-plus";
-import { bakeFollows, bakeRocks } from "./tools/bake.ts";
+import { bakeFollows, bakeRocks } from "#/baking/index.ts";
 
-function markOf(...dirs: string[]): number {
+const SRC = `${import.meta.dirname}/src`;
+function markOf(...parts: string[]): number {
   const code = createHash("sha256");
-  for (const dir of dirs) {
-    const root = `${import.meta.dirname}/src/${dir}`;
-    for (const name of readdirSync(root, { encoding: "utf8", recursive: true }).map((n) => n.replaceAll("\\", "/")).filter((n) => n.endsWith(".ts")).sort()) code.update(name).update(readFileSync(`${root}/${name}`));
-  }
+  const names = readdirSync(SRC, { encoding: "utf8", recursive: true }).map((n) => n.replaceAll("\\", "/"));
+  for (const name of names.filter((n) => /(?<!\.test)\.ts$/.test(n) && parts.includes(n.split("/")[0]!)).sort()) code.update(name).update(readFileSync(`${SRC}/${name}`));
   return code.digest().readUInt32BE();
 }
-const FIGHT = ["ai", "sim", "tuning"];
+const FIGHT = ["ai", "sim", "tuning", "math.ts"];
 const CARD = "card.jpg";
 const ROOM = "__ROOM_REV__";
-const FOLLOWS = "/src/ui/follows.ts";
-const ROCKS = "/src/view/rocks.ts";
+const FOLLOWS = "/src/dossier/follows.ts";
+const ROCKS = "/src/stage/rocks.ts";
 
 export default defineConfig({
   base: "./",
@@ -50,20 +49,21 @@ export default defineConfig({
   }],
   optimizeDeps: { include: ["@trystero-p2p/nostr"] },
   define: { __REV__: markOf(...FIGHT), [ROOM]: markOf(...FIGHT, "net") },
-  test: { include: ["tests/**/*.test.ts"], testTimeout: 60000 },
-  check: { fmt: false },
+  test: { include: ["src/**/*.test.ts"], testTimeout: 60000 },
+  fmt: { ignorePatterns: ["public/**"] },
   lint: {
     options: { typeAware: true, typeCheck: true, denyWarnings: true },
     rules: { "typescript/restrict-template-expressions": ["error", { allowArray: true }] },
     overrides: [{
-      files: ["src/{sim,ai,tuning}/**", "src/tuning.ts"],
+      files: ["src/{sim,ai,tuning}/**", "src/math.ts"],
+      excludeFiles: ["**/*.test.ts"],
       jsPlugins: [{ name: "eslint-js", specifier: "oxlint-plugin-eslint" }],
       rules: {
         "no-restricted-globals": ["error", "Date", "performance"],
         "no-restricted-properties": ["error", {
           object: "Math",
           allowProperties: ["PI", "abs", "ceil", "floor", "imul", "max", "min", "round", "sqrt"],
-          message: "答えがブラウザごとに変わるので、通信対戦の結果が食い違う。src/sim/math.ts を使う",
+          message: "答えがブラウザごとに変わるので、通信対戦の結果が食い違う。src/math.ts を使う",
         }],
         "eslint-js/no-restricted-syntax": [
           "error",

@@ -1,5 +1,5 @@
-import { Box3, Vector3, type Vector3Like } from "three/webgpu";
-import type { MechModel } from "./build.ts";
+import { Box3, Vector3 } from "three/webgpu";
+import type { MechModel, Shell, Shells, Veil } from "./build.ts";
 
 export const CELL = 0.25;
 const PAD = 2;
@@ -13,24 +13,6 @@ const FAR = 1 + CELL;
 const ROUNDS = 2;
 
 type Spot = [x: number, y: number, z: number];
-
-export interface Shell {
-  points: Float32Array;
-  clumps: Float32Array;
-  lo: Vector3Like;
-  size: [number, number, number];
-  sd: Float32Array;
-  dents: Uint8Array;
-  veil: Veil;
-  mid: Vector3Like;
-  radius: number;
-}
-interface Veil {
-  rim: number;
-  size: [number, number, number];
-  dents: Uint8Array;
-}
-export type Shells = Map<string, Shell>;
 
 const long = (x: number, y: number, z: number): number => Math.sqrt(x * x + y * y + z * z);
 

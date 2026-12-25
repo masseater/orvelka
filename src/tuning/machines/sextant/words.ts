@@ -1,4 +1,4 @@
-import { words } from "../vocabulary.ts";
+import { words } from "#/tuning/language/index.ts";
 
 export default words({
   name: "SEXTANT", kana: "セクスタント", role: "狙撃・遠隔兵装",

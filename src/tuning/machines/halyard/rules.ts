@@ -1,4 +1,4 @@
-import { beam, boat, call, fin, lance, laser, rules, shift, slide } from "../vocabulary.ts";
+import { beam, boat, call, fin, lance, laser, rules, shift, slide } from "#/tuning/language/index.ts";
 
 export default rules({
   cost: 3000, kind: "allround", hp: 720, gun: [2.6, 13, 8], charge: { shot: 105, melee: 110 },

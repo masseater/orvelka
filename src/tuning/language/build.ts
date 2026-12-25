@@ -1,10 +1,11 @@
-import { DEG } from "../../sim/math.ts";
-import { type ActionDef, type AssistSpec, type Branch, type Fells, LEVERS, type MachineSpec, type MeleeDef, type MeleeStage, type MoveKey, type Path, type Phase, type Route, SHAPED, type ShotSpec, type Spawn, shapesOf, trunk } from "../moves.ts";
-import { type HitKind, REACTIONS } from "../reactions.ts";
-import { SYSTEM } from "../rules.ts";
+import { DEG } from "#/math.ts";
+import { KIND, type Kind } from "#/tuning/kinds.ts";
+import { LEVERS, SHAPED, shapesOf, trunk, type ActionDef, type AssistSpec, type Branch, type Fells, type MachineSpec, type MeleeDef, type MeleeStage, type MoveKey, type Path, type Phase, type Route, type ShotSpec, type Spawn } from "#/tuning/moves.ts";
+import { REACTIONS, type HitKind } from "#/tuning/reactions.ts";
+import { SYSTEM } from "#/tuning/rules.ts";
 import { movesOf } from "./check.ts";
-import { BLOW, BULLET, EXTRA_BULLET, FORK_BULLET, LEAP_BLOW, RAM_BLOW, MOVING_STAGE, ROUTES_BY_KIND, ROUTES_FOR_ALL, ROUTE_AFTER_ONE_HIT, RUN_IN, SLOT, STAGES_OF, STAGE_SPEED, STANDING_STAGE, STRING_TOTAL, SUPER_HIT, WORD } from "./defaults.ts";
-import { KIND, type Kind } from "./kinds.ts";
+import { BLOW, BULLET, EXTRA_BULLET, FORK_BULLET, LEAP_BLOW, MOVING_STAGE, RAM_BLOW, ROUTES_BY_KIND, ROUTES_FOR_ALL, ROUTE_AFTER_ONE_HIT, RUN_IN, SLOT, STAGES_OF, STAGE_SPEED, STANDING_STAGE, STRING_TOTAL, SUPER_HIT, WORD } from "./defaults.ts";
+import { AIM_KEYS, BULLET_KEYS, VOLLEY_KEYS } from "./keys.ts";
 import type { Rules, Strings, Words } from "./schema.ts";
 
 type V3 = [number, number, number];
@@ -42,14 +43,8 @@ const turned = <T extends { bend?: number }>(o: T | undefined): T | undefined =>
 
 const paced = (legs: Bag): Bag => swapped(legs, ["veer", "turn"], (v: number) => v * DEG);
 
-const AIM = ["at", "from", "away", "yaw", "pitch", "nose", "over", "place"] as const;
-const VOLLEY = ["n", "gap", "ways", "fan", "row", "twin", "swap", "step", "each", "last"] as const;
-const BULLETS = ["look", "kind", "dmg", "corr", "down", "hit", "speed", "home", "radius", "life", "blast", "flinch", "every", "pierce", "delay", "shots", "hp", "relay", "seek", "around", "park", "crawl", "grow", "bend", "mirror", "hops", "hop", "soar", "renew", "slow", "lure", "unblockable", "run", "tall", "cling", "until", "rope", "wary", "phases"] as const;
-export type AimKey = (typeof AIM)[number];
-export type VolleyKey = (typeof VOLLEY)[number];
-export type BulletKey = (typeof BULLETS)[number];
-const SHOT: ReadonlySet<string> = new Set([...BULLETS, "child", "leave"]);
-const FIRED: ReadonlySet<string> = new Set([...AIM, ...VOLLEY, ...SHOT]);
+const SHOT: ReadonlySet<string> = new Set([...BULLET_KEYS, "child", "leave"]);
+const FIRED: ReadonlySet<string> = new Set([...AIM_KEYS, ...VOLLEY_KEYS, ...SHOT]);
 const MUTE = { without: ["every"], delay: 9999 };
 
 const roundOf = (m: Told, { shot, ...o }: Bag): ShotSpec => bulletOf(m, shot, o, true);

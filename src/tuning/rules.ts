@@ -1,4 +1,4 @@
-import { DEG } from "../sim/math.ts";
+import { DEG } from "#/math.ts";
 import type { Cuts } from "./moves.ts";
 import { REACTIONS } from "./reactions.ts";
 import type { SlideKind } from "./slides.ts";

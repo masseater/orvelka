@@ -1,8 +1,7 @@
-import { NEUTRAL } from "../sim/input.ts";
-import type { MatchSetup } from "../sim/state.ts";
+import { NEUTRAL } from "#/sim/index.ts";
 import type { Reader, Writer } from "./bytes.ts";
-import type { BoutResult } from "./table.ts";
-import { type Advance, CPU_PLAYS, SEATS, Timeline } from "./timeline.ts";
+import type { BoutPlan, BoutResult } from "./table.ts";
+import { CPU_PLAYS, SEATS, Timeline, type Advance } from "./timeline.ts";
 import { Track } from "./track.ts";
 
 export const FRAME_MS = 1000 / 60;
@@ -19,15 +18,6 @@ const CLOCK_SOURCE_LOST_AFTER_MS = 1000;
 const CLOCK_SNAPS_WHEN_OFF_BY_MS = 60;
 const CLOCK_EASES_PER_BEAT = { share: 0.1, atMostMs: 0.2 };
 const UNDECIDED = -1;
-
-export interface BoutPlan {
-  id: number;
-  nthBout: number;
-  setup: MatchSetup;
-  seats: (number | null)[];
-  hands: number[];
-  cpuLevels: number[];
-}
 
 export interface Jury {
   witnesses: ReadonlySet<number>;

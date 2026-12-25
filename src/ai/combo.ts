@@ -1,6 +1,5 @@
-import { pile } from "../sim/hit.ts";
-import { LASER_TICK } from "../sim/shots.ts";
-import { CARDS, MACHINES, SYSTEM, finishes, forkAt, forksOf, isMelee, leaveOf, meleeBy, trunk, turnsOf, type ActionDef, type Fells, type Fork, type MeleeDef, type MeleeKey, type MeleeStage, type Spawn } from "../tuning.ts";
+import { LASER_TICK, pile } from "#/sim/index.ts";
+import { CARDS, MACHINES, SYSTEM, finishes, forkAt, forksOf, isMelee, leaveOf, meleeBy, trunk, turnsOf, type ActionDef, type Fells, type Fork, type MeleeDef, type MeleeKey, type MeleeStage, type Spawn } from "#/tuning/index.ts";
 
 export interface Blow {
   at: number;
@@ -32,7 +31,6 @@ export interface NextMove {
   step?: boolean;
 }
 
-const D = SYSTEM.damage;
 const KILL_BONUS = 150;
 const DOWN_BONUS = 25;
 const INTERRUPTED_COST = 90;
@@ -102,17 +100,17 @@ export function afterHits(s: Stroke, v: Wound, time: number): Wound {
   let { corr, down, taken, hp, gain } = v;
   let at = v.at + s.doneAt;
   for (const b of s.blows) {
-    if (down >= D.downLimit || hp <= 0) break;
+    if (down >= SYSTEM.damage.downLimit || hp <= 0) break;
     const chance = time / (time + v.at + b.at);
-    let dmg = b.dmg * Math.max(D.floor, 1 - corr);
-    const room = Math.max(0, D.bigThreshold - taken);
-    if (dmg > room) dmg = room + (dmg - room) * D.bigRate;
+    let dmg = b.dmg * Math.max(SYSTEM.damage.floor, 1 - corr);
+    const room = Math.max(0, SYSTEM.damage.bigThreshold - taken);
+    if (dmg > room) dmg = room + (dmg - room) * SYSTEM.damage.bigRate;
     gain += Math.min(dmg, hp) * chance;
     hp -= dmg;
     taken += dmg;
-    corr = Math.min(1 - D.floor, corr + b.corr);
+    corr = Math.min(1 - SYSTEM.damage.floor, corr + b.corr);
     down = pile(down, b.down, b.fells);
-    if (hp > 0 && down < D.downLimit) continue;
+    if (hp > 0 && down < SYSTEM.damage.downLimit) continue;
     gain += (hp > 0 ? DOWN_BONUS : KILL_BONUS) * chance;
     at = v.at + (s.cannotCancel ? s.doneAt : b.at + 2);
   }
@@ -153,7 +151,7 @@ export function nextMovesFrom(machine: number, mode: number, burst: boolean, key
 
 export function bestValue(machine: number, mode: number, burst: boolean, key: string, stage: number, v: Wound, time: number, boost: number, movesAhead = MOVES_AHEAD): number {
   let best = valueNow(v, time, boost);
-  if (!movesAhead || v.down >= D.downLimit || v.hp <= 0) return best;
+  if (!movesAhead || v.down >= SYSTEM.damage.downLimit || v.hp <= 0) return best;
   for (const next of nextMovesFrom(machine, mode, burst, key, stage, boost)) best = Math.max(best, bestValue(machine, mode, burst, next.key, next.stage, afterHits(next.stroke, v, time), time, next.boost, movesAhead - 1));
   return best;
 }

@@ -1,21 +1,5 @@
-import { type Poly, loft, sym, tube } from "./poly.ts";
-import { EIGHT, block, one, plate, two } from "./figure.ts";
-
-export interface Mass {
-  poly: Poly;
-  color: number;
-  both: boolean;
-}
-export interface Blueprint {
-  id: string;
-  name: string;
-  role: string;
-  idea: string;
-  shape: string;
-  height: number;
-  swatches: [number, string][];
-  masses: Mass[];
-}
+import { EIGHT, block, one, plate, two, type Blueprint } from "./figure.ts";
+import { loft, sym, tube } from "./poly.ts";
 
 const C = {
   bone: 0xe4ddcd, vermilion: 0xc8412b, graphite: 0x33323a, steel: 0x8b8a88,

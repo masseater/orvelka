@@ -1,4 +1,4 @@
-import { fileOf } from "../files.ts";
+import { fileOf } from "#/files.ts";
 import type { SoundName } from "./names.ts";
 
 type Take = [from: number, dur: number, crest?: number];

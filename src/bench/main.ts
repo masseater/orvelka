@@ -1,18 +1,18 @@
-import { model } from "./model.ts";
-import { sheet } from "./sheet.ts";
-import { stage } from "./stage.ts";
-import { duel } from "./duel.ts";
-import { type } from "./type.ts";
-import { strip } from "./strip.ts";
-import { reel } from "./reel.ts";
-import { cue } from "./cue.ts";
 import { arms } from "./arms.ts";
-import { sight } from "./sight.ts";
 import { board } from "./board.ts";
 import { bouts } from "./bouts.ts";
-import { weigh } from "./load.ts";
-import { plant } from "./plant.ts";
+import { cue } from "./cue.ts";
+import { duel } from "./duel.ts";
 import { fall } from "./fall.ts";
+import { weigh } from "./load.ts";
+import { model } from "./model.ts";
+import { plant } from "./plant.ts";
+import { reel } from "./reel.ts";
+import { sheet } from "./sheet.ts";
+import { sight } from "./sight.ts";
+import { stage } from "./stage.ts";
+import { strip } from "./strip.ts";
+import { type } from "./type.ts";
 
 declare global {
   interface Window {

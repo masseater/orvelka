@@ -1,10 +1,8 @@
-import { Color, type Material, Mesh, MeshBasicNodeMaterial, type Object3D } from "three/webgpu";
-import { Cpu } from "../ai/cpu.ts";
-import { NEUTRAL } from "../sim/input.ts";
-import { ST, type World, bySlot, createWorld } from "../sim/state.ts";
-import { stepWorld } from "../sim/world.ts";
-import { Hud } from "../ui/hud.ts";
-import { finishDraws } from "../view/ahead.ts";
+import { Color, MeshBasicNodeMaterial, type Material, type Mesh, type Object3D } from "three/webgpu";
+import { Cpu } from "#/ai/index.ts";
+import { Hud } from "#/hud/index.ts";
+import { finishDraws } from "#/render/index.ts";
+import { NEUTRAL, ST, bySlot, createWorld, stepWorld, type World } from "#/sim/index.ts";
 import { battleView, loadBattle, screen } from "./album.ts";
 import { lists, numbers } from "./query.ts";
 
@@ -202,7 +200,7 @@ export async function sight(q: URLSearchParams): Promise<void> {
     const seen = await masks(-1);
     const ids = Int8Array.from({ length: cw * ch }, (_, i) => idAt(seen, i));
     for (const f of w.fighters) {
-      if (f.slot === 0 || f.st === ST.dead) continue;
+      if (f.slot === 0 || f.state === ST.dead) continue;
       const whole = await masks(f.slot);
       const by = [0, 0, 0, 0, 0];
       let [full, own, top, low] = [0, 0, ch, 0];

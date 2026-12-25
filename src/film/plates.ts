@@ -1,9 +1,7 @@
-import { type ActionDef, CARDS, MACHINES, type MachineSpec, type MoveCard, derived, isMelee } from "../tuning.ts";
-import { Brush } from "../ui/brush.ts";
-import { BODY, GOLD, INK, ROSE, SALT, SEA, alpha } from "../ui/palette.ts";
-import { callOf } from "../ui/plan.ts";
-import { SIGNS, signOf, trace } from "../ui/signs.ts";
-import type { Move } from "./bout.ts";
+import { callOf } from "#/dossier/index.ts";
+import { BODY, Brush, GOLD, INK, ROSE, SALT, SEA, SIGNS, alpha, signOf, trace } from "#/lettering/index.ts";
+import type { Move } from "#/sparring/index.ts";
+import { CARDS, MACHINES, derived, isMelee, type ActionDef, type MachineSpec, type MoveCard } from "#/tuning/index.ts";
 import type { Clip } from "./edit.ts";
 import type { Cut } from "./script.ts";
 
@@ -57,9 +55,13 @@ const clamp = (x: number): number => Math.min(1, Math.max(0, x));
 const out = (x: number): number => 1 - (1 - clamp(x)) ** 3;
 
 export class Plates {
+  private readonly g: CanvasRenderingContext2D;
+  private readonly machine: MachineSpec;
   private readonly b: Brush;
 
-  constructor(private readonly g: CanvasRenderingContext2D, private readonly machine: MachineSpec) {
+  constructor(g: CanvasRenderingContext2D, machine: MachineSpec) {
+    this.g = g;
+    this.machine = machine;
     this.b = new Brush(g);
   }
 

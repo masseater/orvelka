@@ -1,4 +1,4 @@
-import { loadTypeface } from "../ui/typeface.ts";
+import { loadTypeface } from "#/lettering/index.ts";
 
 export async function type(): Promise<void> {
   await loadTypeface();

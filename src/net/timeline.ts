@@ -1,6 +1,5 @@
-import { Cpu } from "../ai/cpu.ts";
-import { type MatchSetup, type SimEvent, type World, createWorld } from "../sim/state.ts";
-import { cloneWorld, hashWorld, stepWorld } from "../sim/world.ts";
+import { Cpu } from "#/ai/index.ts";
+import { cloneWorld, createWorld, hashWorld, stepWorld, type MatchSetup, type SimEvent, type World } from "#/sim/index.ts";
 import { Track } from "./track.ts";
 
 export const CPU_PLAYS = 1 << 20;
