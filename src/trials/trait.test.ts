@@ -72,7 +72,7 @@ describe("帆を張っているあいだ", () => {
     r.play([`${start(r, "halyard.spmelee")} 5*30`]);
     return r;
   };
-  test("帆を張っているあいだに、間切りで何度も滑れる", () => {
+  test("帆を張っているあいだに、切り返しで何度も滑れる", () => {
     const r = solo("halyard", 110);
     r.play(["5*1140 Z 5*30 Z 5*40 Z 5*40 Z 5*40"]);
     expect(r.log.filter((e) => e.t === "charge" && e.s === "halyard.spmelee.sail").length).toBe(3);
@@ -89,7 +89,7 @@ describe("帆を張っているあいだ", () => {
     expect(at(r).mode).toBe(0);
     expect(at(r).action?.id).toBe("halyard.sub");
   });
-  test("帆打ちは横一列に並んで進み、横へ歩く相手も逃がさない", () => {
+  test("横並びフィンは横一列に並んで進み、横へ歩く相手も逃がさない", () => {
     const r = sail();
     r.play(["S 5*14", undefined, "6*15"]);
     const row = r.w.shots.filter((s) => s.source === "halyard.sub.sail");
@@ -260,7 +260,7 @@ describe("守りながら撃つ", () => {
       expect(hurt(r, 0)).toEqual([]);
     }
   });
-  test("支え撃ちは自分の防材を通り、敵の弾は防材で止まる", () => {
+  test("支え撃ちは自分の鋼板バリアを通り、敵の弾は鋼板バリアで止まる", () => {
     const r = solo("bollard", 130);
     r.play([`${press("spMelee")} 5*17 A 5*60`, undefined, "5*24 A 5*40"]);
     expect(hurt(r, 2, "bollard.brace").length).toBe(2);
@@ -336,7 +336,7 @@ describe("置いたあと、どこに居ても働く武装", () => {
       expect([c.id, at(r).reload[slot]! > 50]).toEqual([c.id, true]);
     }
   });
-  test("防材は、どの向きから撃たれても、受けきる量まで射撃を止める。格闘は止めない", () => {
+  test("鋼板バリアは、どの向きから撃たれても、受けきる量まで射撃を止める。格闘は止めない", () => {
     const { hp } = act("bollard.spmelee").spawns![0]!.shot;
     const shield = (x: number, z: number): Rig => {
       const r = solo("bollard", 130);
@@ -365,7 +365,7 @@ describe("置いたあと、どこに居ても働く武装", () => {
     near.play([undefined, undefined, "B 5*40"]);
     expect(hurt(near, 0).length).toBeGreaterThan(0);
   });
-  test("投げ霧が当たった敵は、どこへ逃げても遠くを赤ロックできない。外れた霧は、その場に残る", () => {
+  test("目隠し霧が当たった敵は、どこへ逃げても遠くを赤ロックできない。外れた霧は、その場に残る", () => {
     const throws = (dodge: string): Rig => {
       const r = solo("foghorn", 130);
       r.play([`${press("sub.fore")} 5*90`, undefined, dodge]);

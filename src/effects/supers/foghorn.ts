@@ -1,7 +1,6 @@
 import { Vector3 } from "three/webgpu";
 import { TAU, clamp } from "#/math.ts";
 import { ease, mix } from "#/motion/index.ts";
-import { billow, type Curl } from "#/effects/billow.ts";
 import { GLOW } from "#/effects/glows.ts";
 import { BEHIND, STEAM } from "#/effects/kit.ts";
 import { ARC } from "#/effects/trails.ts";
@@ -15,6 +14,7 @@ import { Ripples } from "./ripples.ts";
 import { POLISHED, box, joined, solid, turned } from "./shapes.ts";
 import { Showpiece, type Backstage, type Round, type Scene } from "./showpiece.ts";
 import { Spouts } from "./spouts.ts";
+import { swell } from "./swell.ts";
 
 const UP = new Vector3(0, 1, 0);
 const LENSES = 9;
@@ -31,12 +31,6 @@ const BREATH = [
 const DRAW = { lines: 22, wide: 19, deep: 15, pace: 0.055, long: 0.42, twist: 2.1 };
 const RING = { swell: 1.14, deep: 0.5, trail: 5, giant: 1.35 };
 const FURROW = { life: 24, most: 26 };
-const CURL: Curl = {
-  ahead: [0.2, 0.75, 1.3],
-  up: [0.6, 1.2, 1.05],
-  sink: 0.5,
-  shade: (v) => 0.5 + 0.9 * Math.min(1, v * 1.4),
-};
 const PLATE: V = lin(0x64798a);
 const COAL: V = lin(0x262d33);
 const AMBER: V = lin(0xe5a71a);
@@ -689,34 +683,7 @@ export class Foghorn extends Showpiece {
     const span = giant ? 9 + 1.7 * t : 5 + 1.1 * t;
     const tall =
       (giant ? 7.5 : 2.6) * ease(t / 4) * Math.min(1, left * 2.4) * Math.min(1, high * 2);
-    const lit = kit.lit(stage, at.x, low + 3, at.z);
-    const crests = Array.from({ length: 15 }, (_, i) => {
-      const q = (i / 14) * 2 - 1;
-      const back = q * q * span * 0.42;
-      const [x, z] = [
-        at.x + way[1] * q * span - way[0] * back,
-        at.z - way[0] * q * span - way[1] * back,
-      ];
-      const y = groundAt(stage, x, z, at.y);
-      return {
-        x,
-        z,
-        way,
-        out: 0,
-        low: y - 0.25,
-        tall:
-          tall *
-          (1 - Math.abs(q) ** 2.4) *
-          (1 + 0.16 * Math.sin(q * 7 + id * 1.7) + 0.1 * Math.sin(q * 15 - id)),
-        flop: 0.5 + 0.5 * (1 - left),
-        lit,
-        run: q * span,
-        worn: Math.min(1, left * 1.4),
-        alpha: Math.min(1, left * 2.4),
-        wet: kit.lapped([x, y, z]),
-      };
-    });
-    billow(kit.arcs, kit.air, crests, CURL, kit.dust, (id * 0.37) % 7);
+    swell(kit, stage, { at, way, span, tall, left, seed: id });
   }
 
   override clear(): void {

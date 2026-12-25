@@ -1,4 +1,4 @@
-import { wrap } from "#/math.ts";
+import { len2, wrap } from "#/math.ts";
 import { rebound } from "#/sim/action/index.ts";
 import { applyHit, braced, suffer, type Hit } from "#/sim/hit/index.ts";
 import { bearing, goalAt, inbound, launch } from "#/sim/shots/index.ts";
@@ -83,7 +83,12 @@ export function resolveHits(w: World, hits: Hit[]): void {
     if (r === "guard" || r === "deflect" || r === "counter") regainAmmo(v, "block");
     if (r !== "hit") continue;
     if (h.shot > a.idsBeforeMove && fired(a) === h.source) a.hitsLanded++;
-    if (!h.melee || h.remote) continue;
+    if (!h.melee) continue;
+    if (h.remote) {
+      if (meleeOf(a)?.id === h.source && len2(v.x - a.x, v.z - a.z) < SYSTEM.react.stop.near)
+        a.hitstop = Math.max(a.hitstop, Math.round((h.stop ?? 0) * SYSTEM.react.stop.afar));
+      continue;
+    }
     if (a.meleeKey && a.hitsLanded === 1 && !blows.some((q) => q.attacker === a))
       regainAmmo(a, moveKey(a) as MoveKey);
     a.hitstop = Math.max(a.hitstop, h.stop ?? 0);

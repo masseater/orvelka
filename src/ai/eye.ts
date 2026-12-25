@@ -57,6 +57,7 @@ export interface Shape {
   climb: Climb;
   evadesFor: number;
   skims: boolean;
+  stands: boolean;
   boostUse: number;
 }
 export interface Foe extends Shape {
@@ -102,6 +103,7 @@ export type Mate = Pick<
 export interface Own {
   gauge: number;
   burstGauge: number;
+  stands: boolean;
   redLock: boolean;
   yaw: number;
   turnsByLever: boolean | undefined;
@@ -356,6 +358,7 @@ function ownOf(w: World, me: Fighter): Own {
   return {
     gauge: w.gauge[me.team as 0 | 1],
     burstGauge: me.ex,
+    stands: me.standLeft > 0,
     redLock: me.moveTarget >= 0 ? me.redLock === 1 : lockState(w, me).red,
     yaw: me.yaw,
     turnsByLever: turnsByLever(me),
@@ -426,6 +429,7 @@ export function look(w: World, me: Fighter): View {
       hidden: hiddenByFog(w, f, me.x, me.y, me.z),
       evadesFor: f.action?.evade?.to ?? 0,
       skims: f.skipsLeft > 0,
+      stands: f.standLeft > 0,
       boostUse: boostUsePerFrame(f) / SYSTEM.boostMax,
     });
     if (swinging)

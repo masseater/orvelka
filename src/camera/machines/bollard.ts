@@ -1,5 +1,5 @@
 import { beyond, lands, stance, under } from "#/camera/board-kit.ts";
-import { beam, burst, cut, finish, HEAVY, RAM, snipe, wide } from "#/camera/cue-kit.ts";
+import { beam, burst, cut, RAM, snipe, wide, worm, bore } from "#/camera/cue-kit.ts";
 import type { MachineCues } from "#/camera/machine-cues.ts";
 
 export const bollard: MachineCues = {
@@ -40,9 +40,9 @@ export const bollard: MachineCues = {
   },
   bouts: {
     n: { each: cut({ rise: -5 }) },
-    f: { last: finish({ orbit: 58, dolly: 0.8, rise: -9 }) },
+    f: { last: bore({ orbit: 84, dolly: 0.7 }) },
     s: { each: cut({ rise: -6 }) },
-    b: HEAVY,
+    b: { last: worm() },
     d: RAM,
   },
 };

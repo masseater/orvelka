@@ -1,5 +1,5 @@
 import { beyond, lands, stance, under } from "#/camera/board-kit.ts";
-import { duet, finish, snipe, wide } from "#/camera/cue-kit.ts";
+import { duet, snipe, wide, bore } from "#/camera/cue-kit.ts";
 import type { MachineCues } from "#/camera/machine-cues.ts";
 
 export const capstan: MachineCues = {
@@ -21,6 +21,6 @@ export const capstan: MachineCues = {
   },
   bouts: {
     f: { last: duet({ hit: false, ease: 14, dolly: 0.88, rise: 3, fov: -2, roll: -3 }) },
-    b: { last: finish({ orbit: 40, dolly: 0.86, rise: -12 }) },
+    s: { last: bore({ orbit: 76, dolly: 0.66 }) },
   },
 };
