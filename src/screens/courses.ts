@@ -5,7 +5,7 @@ import type { Page } from "#/menu/index.ts";
 import { COURSES, type Course } from "#/sortie/index.ts";
 import { words } from "#/words.ts";
 import type { App } from "./app.ts";
-import { figure } from "./names.ts";
+import { figure, strips } from "./names.ts";
 import { setup } from "./setup.ts";
 import "./courses.css";
 
@@ -29,7 +29,11 @@ export const courses = (app: App): Page => ({
       label: c.name,
       act: () => app.menu.open(setup(app, "course", c.id)),
     })),
-    lines: () => [COURSES.map((c) => c.id)],
+    lines: () =>
+      strips(
+        app,
+        COURSES.map((c) => c.id),
+      ),
     view: {
       name: "strips courses",
       solid: true,

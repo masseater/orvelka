@@ -160,6 +160,7 @@ class Stage implements App {
       copy: () => Promise.resolve(true),
       reload: () => undefined,
       slim: false,
+      tall: false,
     };
     this.menu.put([title(this)]);
   }

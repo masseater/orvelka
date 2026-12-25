@@ -42,7 +42,7 @@ const KEY = "orvelka.save.v1";
 const BROAD = '"IPAGothic"';
 const MECH = /\.bin$/;
 const EVERYONE = MACHINES.map((_, i) => i);
-const browser = await launch();
+const browser = await launch(["--font-render-hinting=full"]);
 const fileFrom = async (
   page: Page,
   act: () => Promise<unknown>,
@@ -165,33 +165,36 @@ const auditDrawn = (): string[] => {
     `${e.tagName.toLowerCase()}${e.className && `.${e.className}`}「${e.textContent.trim().slice(0, 18)}」`;
   const outside = (r: DOMRect) =>
     r.left < -1 || r.right > innerWidth + 1 || r.top < -1 || r.bottom > innerHeight + 1;
-  const texts: [Element, DOMRect][] = [];
+  const texts: [Element, Edges][] = [];
   const walker = document.createTreeWalker(screen, NodeFilter.SHOW_TEXT);
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
     const e = n.parentElement!;
     const range = document.createRange();
     range.selectNodeContents(n);
     const r = range.getBoundingClientRect();
-    if (!n.textContent!.trim() || !r.width || e.closest("svg")) continue;
-    if (parseFloat(getComputedStyle(e).fontSize) < 9.5) bad.push(`文字が小さい ${name(e)}`);
+    const { fontSize, visibility } = getComputedStyle(e);
+    if (!n.textContent!.trim() || !r.width || visibility === "hidden" || e.closest("svg")) continue;
+    if (parseFloat(fontSize) < 9.5) bad.push(`文字が小さい ${name(e)}`);
     if (outside(r)) bad.push(`窓の外 ${name(e)}`);
     for (let p = e as HTMLElement; p !== screen; p = p.parentElement!) {
       const { overflowX, clipPath } = getComputedStyle(p);
       const b = p.getBoundingClientRect();
       if (
         (overflowX !== "visible" || clipPath !== "none") &&
-        (r.left < b.left - 2 || r.right > b.right + 2 || p.scrollWidth > p.clientWidth + 2)
+        (r.left < b.left - 2 ||
+          r.right > b.right + 2 ||
+          (p === e && p.scrollWidth > p.clientWidth + 2))
       )
         bad.push(`文字が切れる ${name(e)}`);
     }
-    texts.push([e, r]);
+    const [middle, half] = [(r.top + r.bottom) / 2, parseFloat(fontSize) * 0.45];
+    texts.push([e, { left: r.left, right: r.right, top: middle - half, bottom: middle + half }]);
   }
   texts.forEach(([p, a], i) => {
     for (const [q, b] of texts.slice(i + 1)) {
       const wide = Math.min(a.right, b.right) - Math.max(a.left, b.left);
       const high = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
-      if (p !== q && wide > 3 && high > Math.min(a.height, b.height) * 0.35)
-        bad.push(`文字が重なる ${name(p)} ${name(q)}`);
+      if (p !== q && wide > 3 && high > 1) bad.push(`文字が重なる ${name(p)} ${name(q)}`);
     }
   });
   const { spec } = window.orvelka.shell.menu;
@@ -1918,11 +1921,11 @@ const scenes: Scenes<Opened> = {
 for (const size of SIZES)
   scenes[`layout${size.join("x")}`] = async (opened) => {
     const t = await begin(opened, { size, init: PADS });
-    const all: string[] = [];
+    const found = new Map<string, string[]>();
     let count = 0;
     const look = async (where: string) => {
       count++;
-      all.push(...(await t.faults()).map((b) => where + b));
+      for (const fault of await t.faults()) found.set(fault, [...(found.get(fault) ?? []), where]);
     };
     const walk = async (where: string) => {
       const ids = await t.page.evaluate(() => window.orvelka.sheet!.spec!.rows.map((r) => r.id));
@@ -2018,7 +2021,11 @@ for (const size of SIZES)
     await walk("部屋 満員");
     await t.choose("rules");
     await walk("試合の決まり");
-    must(!all.length, `${all.length}件\n${all.slice(0, 12).join("\n")}`);
+    const told = [...found].map(
+      ([fault, [first, ...more]]) =>
+        `${first}${more.length ? ` ほか${more.length}か所` : ""}${fault}`,
+    );
+    must(!told.length, `${told.length}種類\n${told.slice(0, 60).join("\n")}`);
     return `${count}か所を点検`;
   };
 

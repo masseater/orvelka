@@ -108,6 +108,18 @@ html {
   display: grid;
   place-items: center;
 }
+.screen .b0 {
+  --burst: var(--rush);
+}
+.screen .b1 {
+  --burst: var(--volley);
+}
+.screen .b2 {
+  --burst: var(--current);
+}
+.screen .b3 {
+  --burst: var(--holdfast);
+}
 .strips {
   background: var(--ink);
 }
@@ -181,6 +193,23 @@ html {
   position: absolute;
   left: 0.44rem;
   top: 0.38rem;
+}
+@media (max-aspect-ratio: 1/1) {
+  .strips {
+    --lean: 0;
+  }
+  .strips > ol {
+    flex-direction: column;
+  }
+  .strips .view {
+    width: 100%;
+    height: auto;
+    bottom: 50%;
+    translate: -50% 50%;
+  }
+  .strips .wild {
+    padding: 0 0 0.4rem;
+  }
 }
 
 .list {

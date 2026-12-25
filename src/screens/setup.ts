@@ -397,8 +397,7 @@ export function setup(app: App, asked: Kind, courseId = COURSES[0]!.id, from = -
               c.foe?.machine ?? (part === "machine" && c.seat === active ? Number(who) : f[c.seat]);
             const spot = (v: number): string => {
               const k = BOARD.indexOf(v);
-              const c = k % cols;
-              return `--c:${c};--r:${Math.floor(k / cols)};--d:${c > cols - 3 ? -1 : 1}`;
+              return `--c:${k % cols};--r:${Math.floor(k / cols)}`;
             };
             const sideOf = (c: Chair): string => (sides[0].includes(c) ? "own" : "foe");
             const chips = seats.map((c, i) => {

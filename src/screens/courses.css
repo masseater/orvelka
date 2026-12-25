@@ -40,6 +40,21 @@
 .courses .pips .on {
   background: var(--salt);
 }
+@media (max-aspect-ratio: 1/1) {
+  .courses .cut > :nth-child(2) {
+    left: 58%;
+    bottom: -3.2rem;
+    width: 6.4rem;
+  }
+  .courses .cut > :nth-child(3) {
+    left: 82%;
+    bottom: -2.2rem;
+    width: 5.4rem;
+  }
+  .courses footer {
+    right: 54%;
+  }
+}
 .courses [aria-selected="true"] footer {
   background: var(--gold);
   color: var(--ink);

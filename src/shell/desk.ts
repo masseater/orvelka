@@ -21,6 +21,9 @@ export const desk: Desk = {
   get slim() {
     return innerWidth / innerHeight < 1.5;
   },
+  get tall() {
+    return innerWidth <= innerHeight;
+  },
   get canFull() {
     return document.fullscreenEnabled === true;
   },

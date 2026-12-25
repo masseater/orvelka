@@ -180,15 +180,15 @@
   box-shadow: 0 0 0 0.08rem var(--gold);
 }
 .setup .tile[aria-selected="true"] .cut {
-  clip-path: inset(-0.28rem 0 0);
+  clip-path: inset(-0.12rem 0 0);
 }
 .setup .tile[aria-selected="true"] img {
   width: min(var(--wide) * 2.3, var(--tall) * 2.12);
 }
 .setup .tile[aria-selected="true"] .moves {
   position: absolute;
-  right: -0.08rem;
-  bottom: -0.22rem;
+  right: 0;
+  bottom: 0.34rem;
   display: flex;
   background: var(--ink);
   font-size: 0.18rem;
@@ -213,8 +213,9 @@
 }
 .setup .roster > .cost.up {
   z-index: 3;
-  translate: calc(var(--c) * (var(--wide) + var(--gap)) - 0.06rem)
-    calc(var(--r) * (var(--tall) + var(--line)) - 0.52rem);
+  margin: -0.05rem 0 0 -0.16rem;
+  padding: 0.05rem 0.08rem 0.04rem;
+  background: var(--ink);
 }
 .setup .chip {
   display: grid;
@@ -224,17 +225,15 @@
   color: var(--ink);
 }
 .setup .roster > .chip {
+  --high: 0.16rem;
   z-index: 3;
-  translate: calc(
-      var(--c) * (var(--wide) + var(--gap)) + var(--wide) * 0.5 + var(--d) * var(--n) * 0.56rem
-    )
-    calc(var(--r) * (var(--tall) + var(--line)) - 0.16rem);
+  translate: calc(var(--c) * (var(--wide) + var(--gap)) + var(--wide) - var(--n) * 0.56rem - 100%)
+    calc(var(--r) * (var(--tall) + var(--line)) - var(--high));
   transition: translate var(--focus) var(--glide);
 }
 .setup .roster > .chip.live {
+  --high: 0.3rem;
   z-index: 4;
-  translate: calc(var(--c) * (var(--wide) + var(--gap)) + var(--wide) * 0.56)
-    calc(var(--r) * (var(--tall) + var(--line)) - 0.44rem);
   font-size: 0.42rem;
 }
 
@@ -392,18 +391,6 @@
 .setup .slot[aria-selected="true"] footer i {
   color: var(--ink);
 }
-.setup .b0 {
-  --burst: var(--rush);
-}
-.setup .b1 {
-  --burst: var(--volley);
-}
-.setup .b2 {
-  --burst: var(--current);
-}
-.setup .b3 {
-  --burst: var(--holdfast);
-}
 .setup .burst {
   position: absolute;
   right: -0.3rem;
@@ -423,13 +410,18 @@
   z-index: 2;
   height: 1.62rem;
   display: grid;
-  grid-template-columns: repeat(4, 1.36rem);
-  gap: 0.05rem;
+  grid-template-columns: repeat(4, 1.4rem);
+  background: var(--ink);
+}
+.setup .crews:has(.bursts) .versus,
+.setup .crews:has(.own .bursts) .own:not(.live) > :is(footer, .burst),
+.setup .crews:has(.foe .bursts) .foe:not(.live) > :is(footer, .burst) {
+  visibility: hidden;
 }
 .setup .bursts li {
   animation: grow var(--focus) var(--glide) backwards;
 }
-.setup .foe .bursts {
+.setup :is(.slot.own ~ .slot.own, .slot.foe ~ .slot.foe) .bursts {
   left: auto;
   right: -0.24rem;
 }
@@ -491,11 +483,14 @@
 }
 
 @container (max-width: 2.9rem) {
+  .setup .bursts {
+    grid-template-columns: repeat(4, 1.2rem);
+  }
   .setup .slot .burst {
     bottom: 0.72rem;
   }
   .setup .slot footer b {
-    font-size: min(0.38rem, (100cqw - 0.1rem) / 6.6);
+    font-size: min(0.38rem, (100cqw - 0.1rem) / 7.2);
   }
 }
 @media (max-aspect-ratio: 1/1) {

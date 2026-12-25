@@ -234,7 +234,7 @@ export async function runAll<T extends Opened>(
         ),
       );
       note = [
-        (e instanceof Error ? e.message : String(e)).slice(0, 400),
+        (e instanceof Error ? e.message : String(e)).slice(0, 4000),
         ...at,
         ...opened.flatMap((t) => t.hints ?? []).slice(-4),
       ].join("\n");

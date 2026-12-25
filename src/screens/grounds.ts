@@ -5,7 +5,7 @@ import { ANY } from "#/net/index.ts";
 import { STAGES } from "#/tuning/index.ts";
 import { words } from "#/words.ts";
 import type { App } from "./app.ts";
-import { stageName } from "./names.ts";
+import { stageName, strips } from "./names.ts";
 
 const TITLE = words("ステージ", "STAGE");
 
@@ -24,7 +24,11 @@ export function grounds(app: App, now: number, set: (stage: number) => void): Pa
         },
       })),
       first: `ground:${now}`,
-      lines: () => [list.map((v) => `ground:${v}`)],
+      lines: () =>
+        strips(
+          app,
+          list.map((v) => `ground:${v}`),
+        ),
       view: {
         name: "strips",
         solid: true,
