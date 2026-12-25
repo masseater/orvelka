@@ -1,11 +1,23 @@
 import { PI, TAU, clamp, cos, len2, sin } from "#/math.ts";
-import { gainEx } from "#/sim/hit/index.ts";
-import { SYSTEM } from "#/tuning/index.ts";
+import { breakStand, gainEx, toss } from "#/sim/hit/index.ts";
+import { REACTIONS, SYSTEM } from "#/tuning/index.ts";
 import { dismissAll } from "./assist.ts";
 import { alive, endAction, setState } from "./condition.ts";
 import { loadAmmo } from "./magazine.ts";
 import { groundAt } from "./stage.ts";
 import { ST, allyOf, bySlot, emit, spec, type Fighter, type World } from "./state.ts";
+
+export const holdsOut = (f: Fighter): boolean => spec(f).rally !== undefined && !f.rallied;
+
+export function rally(w: World, f: Fighter): void {
+  const { hp } = spec(f).rally!;
+  f.rallied = 1;
+  f.hp = hp;
+  endAction(f);
+  toss(w, f, "forced", 0, REACTIONS.forced.launch[1], 0);
+  f.yellowLock = 1;
+  emit(w, "rally", f, hp, "", f.lastHitBy);
+}
 
 export function kill(w: World, slot: number): void {
   const f = bySlot(w, slot)!;
@@ -19,6 +31,7 @@ export function kill(w: World, slot: number): void {
   if (!wasBurst) gainEx(w, f, SYSTEM.ex.ownDeath);
   const mate = allyOf(w, f);
   if (mate) gainEx(w, mate, SYSTEM.ex.allyDeath);
+  breakStand(f);
   endAction(f);
   dismissAll(w, slot, "lost");
   setState(f, ST.dead, SYSTEM.react.respawnFrames);

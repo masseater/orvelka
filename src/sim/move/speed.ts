@@ -10,17 +10,21 @@ export function drag(f: Fighter, keep: number): void {
   f.vz *= keep;
 }
 
+const brave = (f: Fighter): number => (f.standLeft > 0 ? SYSTEM.stand.speed : 1);
+const thrift = (f: Fighter): number =>
+  (burstOf(f)?.boostCost ?? 1) * (f.standLeft > 0 ? SYSTEM.stand.boostCost : 1);
 export const speedRate = (f: Fighter): number =>
   (burstOf(f)?.speed ?? 1) *
+  brave(f) *
   spec(f).modes[f.mode]!.speed *
   (f.slowLeft > 0 ? SYSTEM.react.slow : 1);
 export const rushRate = (f: Fighter): number =>
   speedRate(f) * (1 + ((burstOf(f)?.chase ?? 1) - 1) * SYSTEM.melee.rush.chaseShare);
 export const dashCost = (f: Fighter): number =>
-  Math.round((SYSTEM.boostMax / spec(f).modes[f.mode]!.dashes) * (burstOf(f)?.boostCost ?? 1));
+  Math.round((SYSTEM.boostMax / spec(f).modes[f.mode]!.dashes) * thrift(f));
 
 export function spend(f: Fighter, amount: number): void {
-  f.boost = Math.max(0, f.boost - amount * (burstOf(f)?.boostCost ?? 1));
+  f.boost = Math.max(0, f.boost - amount * thrift(f));
 }
 
 export const legs = (f: Fighter): Legs => legsOf(spec(f), f.mode);

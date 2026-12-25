@@ -323,6 +323,7 @@ export interface MeleeDef {
   auto?: boolean;
   noDash?: boolean;
   armor?: true;
+  barrier?: true;
 }
 
 export interface Branch {
@@ -411,7 +412,6 @@ export interface MachineSpec {
   cost: 3000 | 2500 | 2000 | 1500;
   kind: Kind;
   role: string;
-  creed: string;
   character: Character;
   hp: number;
   dashes: number;
@@ -420,6 +420,7 @@ export interface MachineSpec {
   legs: Legs;
   morph?: Morph;
   skip?: Skip;
+  rally?: { hp: number; label: string; text: string };
   modes: Mode[];
   charge: { shot: number; melee: number };
   routes: readonly Route[];

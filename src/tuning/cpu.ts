@@ -163,6 +163,7 @@ const weights = {
     watched: 0.15,
     unwatched: 1,
     intoCounter: 0.05,
+    throughGunfire: 2,
     moreToRefillAmmo: 0.5,
   },
   tempo: {

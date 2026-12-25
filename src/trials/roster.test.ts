@@ -17,6 +17,7 @@ import {
   variantsOf,
   type ActionDef,
   type Branch,
+  type Escape,
   type MoveCard,
   type MoveKey,
 } from "#/tuning/index.ts";
@@ -251,11 +252,19 @@ describe("キャンセル表のとおりに動く", () => {
             (b.lever ?? "") === (k.split(".")[1] ?? "") &&
             (when !== "hit" || (b.when ?? "hit") !== "hit"),
         );
+      const shut = (c: MoveCard, k: MoveKey | Escape): boolean =>
+        m.routes.some(
+          ([key, never, keys]) => key === c.key && never === "never" && keys.includes(k),
+        );
       return froms.flatMap((c) =>
         to
           .filter(
             (k) =>
-              k !== "jump" && k !== c.key && !forked(c, k) && !(c.fly && k.startsWith("melee.")),
+              k !== "jump" &&
+              k !== c.key &&
+              !shut(c, k) &&
+              !forked(c, k) &&
+              !(c.fly && k.startsWith("melee.")),
           )
           .map((k) => [c, when, k, mode ?? Math.max(0, c.mode)] as const),
       );

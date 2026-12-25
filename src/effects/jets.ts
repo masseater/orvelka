@@ -71,6 +71,7 @@ export function jets(kit: Kit, f: Fighter, a: Actor, tint: V): void {
       Math.min(bore, 0.5) * (5 + 17 * k) * flare,
       tint,
       i + a.slot * 7,
+      a.slot,
     );
   });
 }

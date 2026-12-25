@@ -178,7 +178,7 @@ export function pound(kit: Kit, stage: Stage, { x, y, z, spec, team, owner }: Sh
       drag: 0.86,
     });
     kit.skirt([x, g, z], reach * 0.45, { stage, from: 3, tall: 2.4 * k, alpha: 0.6, life: 40 });
-    kit.debris([x, g + 0.4, z], Math.round(14 * k), 1.1, g, { paint: kit.dust, size: 0.5 });
+    kit.debris([x, g + 0.4, z], Math.round(14 * k), 1.1, g, { clod: 1, size: 0.5 });
   }
   kit.quake(x, y, z, 1.8 * k, owner);
 }

@@ -1,4 +1,4 @@
-import { beam, bolt, call, drone, ram, rules, shift } from "#/tuning/language/index.ts";
+import { beam, bolt, call, drone, guard, ram, rules, shift } from "#/tuning/language/index.ts";
 
 export default rules({
   cost: 1500,
@@ -23,7 +23,7 @@ export default rules({
     walk: 0.56,
     turn: 7.2,
   },
-  cpu: { range: [90, 148], melee: 0.34, high: 0.36, hop: 0.55 },
+  cpu: { range: [60, 124], melee: 0.6, high: 0.36, hop: 0.55 },
   modes: { base: { speed: 1, dashes: 7 } },
   main: {
     base: beam({
@@ -133,36 +133,46 @@ export default rules({
       aid: { boost: 0.4, ammo: 2 },
     }),
   }),
-  spMelee: ram({
-    start: 18,
-    total: 62,
-    ammo: { max: 1, reload: 540 },
-    weapon: "special",
-    cost: 700,
-    use: { for: "enter", at: [24, 130], weight: 2.4 },
-    slip: "skid",
-    armor: { from: 4, to: 48 },
-    glide: { from: 12, to: 48, speed: 3.4, toward: "enemy", lift: 0, bend: 2.6 },
-    blow: { active: 30, reach: 14, corr: 0.25, down: 2, dmg: 76, arc: 60 },
-    fire: [
-      {
-        shot: "mine",
-        dmg: 28,
-        n: 5,
-        gap: 7,
-        at: 12,
-        look: "lob",
-        hit: "stagger",
-        corr: 0.1,
-        down: 0.5,
-        place: "toward",
-        from: [0, 2, 28],
-        speed: 0,
-        radius: 0,
-        life: 3,
-        blast: 9,
-      },
-    ],
+  spMelee: guard({
+    start: 5,
+    total: 34,
+    ammo: { max: 3, reload: 600, mode: "each", regain: { melee: 1 } },
+    cost: 500,
+    use: { for: "ward", at: [20, 140], weight: 3 },
+    face: "follow",
+    barrier: { from: 3, to: 20 },
+    glide: { from: 2, to: 20, speed: 4, toward: "lever", lift: 0.08 },
+    fore: ram({
+      start: 18,
+      total: 62,
+      ammo: { max: 1, reload: 540 },
+      weapon: "special",
+      cost: 700,
+      use: { for: "enter", at: [24, 130], weight: 2.4 },
+      slip: "skid",
+      armor: { from: 4, to: 48 },
+      glide: { from: 12, to: 48, speed: 3.4, toward: "enemy", lift: 0, bend: 2.6 },
+      blow: { active: 30, reach: 14, corr: 0.25, down: 2, dmg: 76, arc: 60 },
+      fire: [
+        {
+          shot: "mine",
+          dmg: 28,
+          n: 5,
+          gap: 7,
+          at: 12,
+          look: "lob",
+          hit: "stagger",
+          corr: 0.1,
+          down: 0.5,
+          place: "toward",
+          from: [0, 2, 28],
+          speed: 0,
+          radius: 0,
+          life: 3,
+          blast: 9,
+        },
+      ],
+    }),
   }),
   chargeShot: bolt({
     start: 16,
@@ -212,9 +222,13 @@ export default rules({
     noDash: true,
   }),
   routes: [
-    ["spShot", "fire", ["main"]],
+    ["sub", "fire", ["melee", "spShot", "spMelee"]],
+    ["sub.side", "fire", ["main"]],
+    ["sub.back", "fire", ["main"]],
+    ["spShot", "fire", ["sub", "spMelee"]],
     ["spMelee", "start", ["step"]],
-    ["chargeShot", "fire", ["main"]],
+    ["spMelee", "fire", ["main", "sub", "spShot", "melee"]],
+    ["chargeShot", "fire", ["sub", "spMelee"]],
   ],
   branches: {
     shot: {

@@ -29,7 +29,7 @@ const world = (stage: number, slots: (number | null)[] = [0, 1, 2, 3]): World =>
 
 function finish(w: World, how: "melee" | "time" | "even"): void {
   const [me, , foe] = w.fighters;
-  Object.assign(foe!, { x: 130, z: 180, hp: 1, target: 0 });
+  Object.assign(foe!, { x: 130, z: 180, hp: 1, target: 0, stood: 1 });
   Object.assign(me!, { x: 130, z: 220, yaw: Math.PI, target: 2 });
   w.gauge[1] = how === "even" ? w.gauge[0] : spec(foe!).cost;
   if (how !== "melee") {

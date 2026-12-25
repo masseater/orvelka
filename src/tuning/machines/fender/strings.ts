@@ -63,6 +63,7 @@ export default strings({
     ],
   }),
   f: thrust({
+    barrier: true,
     stages: [
       { start: 10, dmg: 40, lunge: 2.4 },
       {

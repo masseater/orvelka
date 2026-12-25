@@ -1,4 +1,4 @@
-import { beam, drone, lance, laser, pulse, rules } from "#/tuning/language/index.ts";
+import { beam, drone, lance, laser, rules, wall } from "#/tuning/language/index.ts";
 
 export default rules({
   cost: 3000,
@@ -92,18 +92,31 @@ export default rules({
     from: [2.6, 13, 12],
     bend: 0.5,
     use: { for: "punish", at: [60, 260], weight: 2.6 },
+    side: lance({
+      start: 14,
+      total: 46,
+      dmg: 78,
+      ammo: { max: 2, reload: 420, mode: "each" },
+      cost: 400,
+      home: 0.2,
+      radius: 1.2,
+      corr: 0.3,
+      down: 2,
+      hit: "hardStagger",
+      from: [2.6, 13, 10],
+      glide: { from: 2, to: 26, speed: 2.6, toward: "lever", lift: 0.02 },
+      use: { for: "poke", at: [40, 225], weight: 4 },
+    }),
   }),
-  spMelee: pulse({
-    start: 20,
-    total: 52,
-    dmg: 66,
-    ammo: { max: 1, reload: 720 },
-    hit: "float",
-    grow: 2.1,
-    life: 12,
-    from: [0, 9.5, 0],
-    use: { for: "ward", at: [0, 26], weight: 3 },
-    face: "keep",
+  spMelee: wall({
+    start: 10,
+    total: 30,
+    ammo: { max: 1, reload: 1200 },
+    look: "lens",
+    hp: 160,
+    life: 420,
+    cling: "owner",
+    use: { for: "ward", at: [30, 225], weight: 1 },
     side: drone({
       start: 6,
       total: 28,
@@ -133,6 +146,21 @@ export default rules({
     from: [2.6, 13, 10],
     use: { for: "punish", at: [70, 225], weight: 2 },
   }),
+  chargeMelee: lance({
+    start: 13,
+    total: 46,
+    dmg: 44,
+    n: 5,
+    fan: 11,
+    home: 0,
+    radius: 1.1,
+    corr: 0.15,
+    down: 1.2,
+    hit: "hardStagger",
+    from: [0, 13, 9],
+    face: "follow",
+    use: { for: "punish", at: [24, 150], weight: 2 },
+  }),
   super: laser({
     start: 40,
     total: 126,
@@ -148,8 +176,11 @@ export default rules({
     noDash: true,
   }),
   routes: [
-    ["spShot", "never", ["sub", "spMelee"]],
-    ["spMelee", "never", ["main"]],
+    ["sub", "fire", ["main", "spShot", "spMelee"]],
+    ["spShot.side", "fire", ["main", "sub", "spMelee"]],
+    ["spMelee", "fire", ["sub", "spShot"]],
+    ["chargeShot", "fire", ["sub", "spMelee"]],
+    ["chargeMelee", "fire", ["main", "sub"]],
   ],
   branches: {
     shot: {

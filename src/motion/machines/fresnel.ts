@@ -45,7 +45,22 @@ export const fresnel: MachineMotion = {
     }),
   },
   acts: {
-    main: { ready: { ...armL([0.35, 0.4, -0.55]) }, aim: "R", lead: -0.15, kick: 1, legs: "none" },
+    main: {
+      ready: { ...lean(0.14, 0, 0.1), ...armL([-0.35, 0.35, -1.35, -0.2]), sail: 0.12 },
+      fire: {
+        ...lean(-0.14, 0, -0.08),
+        headX: 0.06,
+        ...armL([0.75, 0.95, -0.35]),
+        lg: -0.3,
+        sail: 0.75,
+        sailUp: 0.3,
+      },
+      aim: "R",
+      lead: -0.62,
+      kick: 1.6,
+      legs: "none",
+      shake: 1.2,
+    },
     shot: jab("gun", "R", {
       ready: { ...armL([-0.95, 0.02, -1.05, -0.5]) },
       fire: { ...armL([-0.2, 1.25, -0.2]), lg: -0.3 },
@@ -87,21 +102,27 @@ export const fresnel: MachineMotion = {
       legs: "kneel",
       shake: 1.1,
     },
+    "spshot.side": {
+      ready: { ...SUPPORT, ...lean(-0.08, 0.2, 0.1) },
+      aim: "R",
+      two: true,
+      kick: 1.7,
+      legs: "leap",
+      slip: 1.1,
+    },
     spmelee: {
       ready: {
-        ...lean(0.7, 0.35),
-        headX: 0.2,
-        py: -2.6,
-        ...arms([-0.45, 0.02, -1.7, 0.35], [-0.8, -0.02, -2.1, -0.4]),
+        ...lean(0.3, 0.45),
+        headX: 0.1,
+        ...arms([0.2, 0.3, -1.1], [-0.75, -0.05, -2.0, -0.4]),
       },
       fire: {
-        ...lean(-0.4, -0.1),
-        headX: -0.35,
-        py: -0.6,
-        ...arms([0.45, 1.15, -0.25], [-2.95, 0.12, -0.05]),
-        lg: -0.4,
+        ...lean(-0.2, -0.3),
+        headX: -0.1,
+        ...arms([0.45, 0.95, -0.35], [-1.75, 1.15, -0.05]),
+        lg: -0.35,
       },
-      legs: "wide",
+      legs: "stand",
     },
     "spmelee.side": {
       ready: {
@@ -119,6 +140,13 @@ export const fresnel: MachineMotion = {
       hand: true,
     },
     cs: { ready: { ...SUPPORT }, aim: "R", two: true, kick: 2.3, legs: "brace" },
+    cm: {
+      ready: { ...lean(-0.05), ...armL([-1.5, 0.1, -0.35, -0.3]), lg: -0.35 },
+      aim: "R",
+      lead: 0.35,
+      kick: 2,
+      legs: "wide",
+    },
     super: {
       ready: { ...SUPPORT, ...lean(0.1) },
       aim: "R",

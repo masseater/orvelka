@@ -556,7 +556,7 @@ export function machine(
   id: string,
   rules: Rules,
   s: Strings,
-  { _tag: _w, moves: said, modes: called, morph: craft, ...text }: Words,
+  { _tag: _w, moves: said, modes: called, morph: craft, rally: again, ...text }: Words,
 ): MachineSpec {
   const {
     _tag: _r,
@@ -578,6 +578,7 @@ export function machine(
     morph,
     routes = [],
     branches,
+    rally,
     ...rest
   } = rules;
   const arms = { main, sub, spShot, spMelee };
@@ -726,6 +727,7 @@ export function machine(
       b: moveOf(m, s.b, "b", "b"),
       d: swingOf(m, s.d, "d"),
     },
+    ...(rally ? { rally: { hp: rally, label: again![0], text: again![1] } } : {}),
     ...(morph ? { morph: flown(morph) } : {}),
     ...(counterBack ? { counterBack: made(counterBack, "counterBack", "counter") } : {}),
     ...(counterShot ? { counterShot: made(counterShot, "counterShot", "counter") } : {}),

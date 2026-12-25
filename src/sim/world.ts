@@ -9,7 +9,7 @@ import { clearAssists, stepAssists } from "./assist.ts";
 import { alive, burstReady, endAction } from "./condition.ts";
 import { NEUTRAL, readInput } from "./input.ts";
 import { resolveHits } from "./resolve.ts";
-import { kill, respawn } from "./respawn.ts";
+import { holdsOut, kill, rally, respawn } from "./respawn.ts";
 import { groundAt, pushOut } from "./stage.ts";
 import { ST, bySlot, emit, stageOf, type Fighter, type World } from "./state.ts";
 import { plough } from "./walls.ts";
@@ -148,8 +148,10 @@ export function stepWorld(w: World, inputs: readonly number[]): void {
   clearAssists(w);
 
   for (const f of w.fighters) {
-    if (f.state !== ST.dead && f.hp <= 0) kill(w, f.slot);
-    else if (f.state === ST.dead) {
+    if (f.state !== ST.dead && f.hp <= 0) {
+      if (holdsOut(f)) rally(w, f);
+      else kill(w, f.slot);
+    } else if (f.state === ST.dead) {
       f.stateFrame++;
       if (f.stateFrame >= f.stateLength && !w.over && w.gauge[f.team as 0 | 1] > 0)
         respawn(w, f.slot);

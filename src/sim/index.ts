@@ -2,6 +2,7 @@ export { armOf, leapPace, rebound } from "#/sim/action/index.ts";
 export {
   applyHit,
   armored,
+  barrierOf,
   braced,
   downRate,
   facingError,

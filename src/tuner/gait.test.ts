@@ -72,7 +72,7 @@ describe("機体ごとの動き", () => {
       slow: "limpet/通常",
       small: "semaphore/通常",
       wide: "capstan/緩み",
-      slide: "skipjack/通常",
+      slide: "cutwater/通常",
       sharp: "fender/通常",
       long: "foghorn/通常",
       low: "limpet/通常",

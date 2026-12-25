@@ -249,7 +249,7 @@ function eased(rows: readonly Edge[], fine: number): Edge[] {
   return out;
 }
 
-export const ARC = { slash: 0, wall: 1, surf: 2, sand: 3 } as const;
+export const ARC = { slash: 0, wall: 1, surf: 2, sand: 3, foam: 4 } as const;
 
 export class Arcs {
   readonly mesh: Mesh;
@@ -344,13 +344,24 @@ export class Arcs {
     const deep = f3(tone.xyz.mul(v.mul(0.75).add(0.34)).add(vec3(0.1, 0.13, 0.14).mul(v)));
     const surfC = f3(mix(deep, vec3(1.5, 1.48, 1.42), froth).mul(torn));
     const surfA = f1(torn.mul(mix(float(0.88), float(0.96), froth)));
+    const foam = kind.greaterThan(3.5);
+    const time = f1(clock as never);
     const bed = f1(
-      texture(grainTexture(), vec2(A.w.mul(0.016).add(seed), v.mul(0.3).add(seed.mul(1.3)))).x,
+      texture(
+        grainTexture(),
+        vec2(
+          A.w.mul(either(foam, float(0.1), float(0.016))).add(seed),
+          either(foam, f1(v.mul(0.42).sub(time.mul(0.4))), f1(v.mul(0.3).add(seed.mul(1.3)))),
+        ),
+      ).x,
     );
     const clod = f1(
       texture(
         grainTexture(),
-        vec2(A.w.mul(0.055).add(seed.mul(2.1)), v.mul(0.62).sub(f1(clock as never).mul(0.32))),
+        vec2(
+          A.w.mul(either(foam, float(0.31), float(0.055))).add(seed.mul(2.1)),
+          either(foam, f1(v.mul(1.9).sub(time.mul(1.1))), f1(v.mul(0.62).sub(time.mul(0.32)))),
+        ),
       ).x,
     );
     const thick = f1(bed.mul(0.55).add(clod.mul(0.45)).sub(0.5));
@@ -366,17 +377,25 @@ export class Arcs {
         .mul(mix(float(0.7), float(1.1), smoothstep(0.05, 0.75, v)))
         .mul(sandA),
     );
+    const crest = f1(smoothstep(0.16, 0.62, v.add(thick.mul(1.3))));
+    const spent = f1(v.mul(0.8).add(float(1).sub(u).mul(0.7)).sub(thick.mul(2.4)));
+    const foamA = f1(
+      smoothstep(0.82, 0.68, spent)
+        .mul(smoothstep(0, 0.1, v))
+        .mul(mix(float(0.3), float(0.96), crest)),
+    );
+    const foamC = f3(tone.xyz.mul(mix(float(0.66), float(1.14), crest)).mul(foamA));
     const wall = kind.greaterThan(0.5);
     const surf = kind.greaterThan(1.5);
     const sand = kind.greaterThan(2.5);
     const colour = either3(
       sand,
-      sandC,
+      either3(foam, foamC, sandC),
       either3(surf, surfC, either3(wall, f3(tone.xyz.mul(wallK)), slashC)),
     );
     const cover = either(
       sand,
-      sandA,
+      either(foam, foamA, sandA),
       either(surf, surfA, either(wall, f1(wallK.mul(0.42)), slashA)),
     );
     const k = f1(tone.w.mul(float(1).sub(mist.mul(0.6))));

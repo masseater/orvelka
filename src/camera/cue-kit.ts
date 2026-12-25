@@ -14,6 +14,7 @@ export interface CameraCue {
   slide?: number;
   flank?: boolean;
   hit?: boolean;
+  row?: number;
 }
 
 export type Tweak = Partial<CameraCue>;
@@ -51,6 +52,21 @@ export const beam =
       fov: 6,
       focus: 0.4,
     },
+  ];
+
+export const volley =
+  (shots: number, o: Tweak = {}): Make =>
+  ({ start }) =>
+    Array.from({ length: shots - 1 }, (_, i) => i + 2).flatMap((row) => [
+      { row, from: 1, to: start, ease: 12, back: 26, dolly: 1.02 - 0.05 * row, fov: -row, ...o },
+      { row, from: start, to: start + 16, ease: 4, back: 26, dolly: 1.05, fov: row * 1.5, ...o },
+    ]);
+
+export const stream =
+  (o: Tweak = {}): Make =>
+  ({ start, total }) => [
+    { from: 4, to: start, ease: 12, back: 24, dolly: 0.95, fov: -2, ...o },
+    { from: start, to: total - 3, ease: 5, back: 24, dolly: 1.05, fov: 3.5, ...o },
   ];
 
 export const burst =

@@ -1,13 +1,25 @@
 import { Vector3 } from "three/webgpu";
 import { lin, type V } from "#/render/index.ts";
 import { alive, bySlot, groundAt, type Shot, type World } from "#/sim/index.ts";
-import type { ShotSpec } from "#/tuning/index.ts";
+import type { Look, ShotSpec } from "#/tuning/index.ts";
 import { xyz } from "#/vec.ts";
 import { GLOW } from "./glows.ts";
 import { IRON, type Kit } from "./kit.ts";
 
 const HAZARD: V = lin(0xe0920a);
-const PLATES = { n: 4, far: 8.6, high: 4.6, size: 0.34, spin: 0.036 };
+const GLASS: V = lin(0xd8e6ea);
+const N = 4;
+
+interface Fit {
+  far: number;
+  high: number;
+  size: number;
+  spin: number;
+  chips: V;
+}
+
+const BOOMS: Fit = { far: 8.6, high: 4.6, size: 0.34, spin: 0.036, chips: HAZARD };
+const LENSES: Fit = { far: 9.2, high: 9.4, size: 0.62, spin: 0.052, chips: GLASS };
 const MIST: V = [0.8, 0.85, 0.88];
 const MURK: V = [0.3, 0.28, 0.38];
 const HEED = 34;
@@ -15,6 +27,7 @@ const HEED = 34;
 const unit = (x: number): number => Math.min(1, Math.max(0, x));
 
 export interface Worn {
+  look: Look;
   team: number;
   spec: ShotSpec;
   age: number;
@@ -33,24 +46,38 @@ interface Plate {
 
 const RING = Math.PI * 2;
 
+const fitOf = ({ look }: Pick<Worn, "look">): Fit => (look === "lens" ? LENSES : BOOMS);
+const grown = ({ spec }: Worn, age: number): number =>
+  Math.min(1, age / 12, Math.max(0.01, (spec.life - age) / 14));
+
 export const whole = ({ spec }: Pick<Worn, "spec">, hp: number): number =>
-  Math.max(0, Math.ceil((hp / spec.hp!) * PLATES.n));
+  Math.max(0, Math.ceil((hp / spec.hp!) * N));
 
 function plate(t: Worn, clock: number, age: number, p: Vector3, turn: number): Plate {
-  const k = Math.min(1, age / 12, Math.max(0.01, (t.spec.life - age) / 14));
-  const yaw = clock * PLATES.spin + turn;
+  const fit = fitOf(t);
+  const k = grown(t, age);
+  const yaw = clock * fit.spin + turn;
   const push = t.jolt.k * Math.max(0, Math.cos(yaw - t.jolt.at)) ** 3;
-  const far = PLATES.far * (0.4 + 0.6 * k) - 2.8 * push;
+  const far = fit.far * (0.4 + 0.6 * k) - 2.8 * push;
   return {
     at: new Vector3(
       p.x + Math.sin(yaw) * far,
-      p.y + PLATES.high + 0.5 * Math.sin(age * 0.05 + turn),
+      p.y + fit.high + 0.5 * Math.sin(age * 0.05 + turn),
       p.z + Math.cos(yaw) * far,
     ),
     yaw,
     lean: -0.55 * push,
-    size: PLATES.size * k,
+    size: fit.size * k,
   };
+}
+
+export function halo(kit: Kit, t: Worn, alpha: number, p: Vector3): void {
+  if (t.look !== "lens") return;
+  const k = grown(t, t.age + alpha);
+  const far = LENSES.far * (0.4 + 0.6 * k);
+  const [struck, tone] = [t.jolt.k, kit.sides.tone(t.team, 1.2)];
+  const at: V = [p.x, p.y + LENSES.high, p.z];
+  kit.loop(at, [1, 0, 0], [0, 0, 1], far, 0.3 + 0.7 * struck, tone, k * (0.55 + 0.45 * struck));
 }
 
 export const plates = (t: Worn, clock: number, alpha: number, p: Vector3): Plate[] =>
@@ -69,7 +96,7 @@ function shatter(kit: Kit, w: World, t: Worn, turn: number): void {
     front: 4,
   });
   kit.sparks(xyz(at), 9, 1.7, { way, spread: 0.8, life: 20, size: 0.14 });
-  kit.debris(xyz(at), 6, 0.95, floor, { paint: HAZARD, size: 0.62, way });
+  kit.debris(xyz(at), 6, 0.95, floor, { paint: fitOf(t).chips, size: 0.62, way });
   kit.debris(xyz(at), 5, 0.8, floor, { paint: IRON, size: 0.5, way });
   kit.puffs(xyz(at), 3, { stage: w.stage, size: 1.5, speed: 0.4, alpha: 0.5, life: 26, up: 0.04 });
   kit.quake(at.x, at.y, at.z, 0.35);
@@ -86,7 +113,7 @@ export function guard(
   if (blow) t.jolt = { at: Math.atan2(blow.x - t.now.x, blow.z - t.now.z), k: 1 };
   const n = whole(t, hp);
   if (!t.boards.length && t.age < 3) t.boards = Array.from({ length: n }, (_, i) => (i / n) * RING);
-  const facing = (turn: number): number => Math.cos(w.frame * PLATES.spin + turn - t.jolt.at);
+  const facing = (turn: number): number => Math.cos(w.frame * fitOf(t).spin + turn - t.jolt.at);
   while (t.boards.length > n) {
     const lost = t.boards.reduce((a, b) => (facing(b) > facing(a) ? b : a));
     t.boards = t.boards.filter((q) => q !== lost);
@@ -192,5 +219,5 @@ export function loose(kit: Kit, w: World, s: Shot): void {
   const g = groundAt(w.stage, s.x, s.z, s.y + 3);
   if (s.y - g > 6) return;
   kit.skirt([s.x, g, s.z], 5, { stage: w.stage, tall: 1.6, alpha: 0.7, life: 26 });
-  kit.debris([s.x, g + 0.5, s.z], 4, 0.6, g, { paint: kit.dust, size: 0.36 });
+  kit.debris([s.x, g + 0.5, s.z], 4, 0.6, g, { clod: 1, size: 0.36 });
 }

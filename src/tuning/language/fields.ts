@@ -586,5 +586,6 @@ export const swing = {
   auto: flag("1回押せば、最後の段まで出る"),
   noDash: flag("終わるまで、ほかの動作で消せない"),
   armor: flag("1段目が当たり終わるまで、撃たれてもよろけない"),
+  barrier: flag("1段目が当たり終わるまで、正面の射撃を弾く"),
   without,
 };

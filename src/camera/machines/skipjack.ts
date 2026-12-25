@@ -1,8 +1,9 @@
-import { both, cut, finish, reveal, wide } from "#/camera/cue-kit.ts";
+import { both, cut, finish, reveal, volley, wide } from "#/camera/cue-kit.ts";
 import type { MachineCues } from "#/camera/machine-cues.ts";
 
 export const skipjack: MachineCues = {
   shots: {
+    main: volley(3, { orbit: -7 }),
     sub: wide({ dolly: 1.06, rise: -3 }),
     spshot: wide({ dolly: 1.1, rise: -5 }),
     "spshot.side": wide({ dolly: 1.14, rise: -4 }),

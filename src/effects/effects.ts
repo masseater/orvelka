@@ -1,7 +1,7 @@
 import { Group, type Vector3 } from "three/webgpu";
 import { clamp } from "#/math.ts";
 import { BURST_TINT, type Actor } from "#/motion/index.ts";
-import type { V } from "#/render/index.ts";
+import { hidden, type V } from "#/render/index.ts";
 import {
   ST,
   alive,
@@ -26,16 +26,18 @@ import { Gunfire } from "./gunfire.ts";
 import { clash, fizzle, hurt, parry, strikeWall } from "./hits.ts";
 import { recall, seek } from "./homing.ts";
 import { jets } from "./jets.ts";
-import { Kit, type Shake } from "./kit.ts";
+import { Kit, type Ground, type Shake } from "./kit.ts";
 import { Mantle } from "./mirage.ts";
 import { glint, shift, tow } from "./modes.ts";
 import { part } from "./parting.ts";
 import { Pillars } from "./pillars.ts";
+import { holdOut } from "./rally.ts";
 import { aura, rouse } from "./roused.ts";
 import { Rubble, thud } from "./rubble.ts";
 import { crumble, demise, smolder, wreckage } from "./ruin.ts";
 import { Sand, keel } from "./sand.ts";
 import { HUES, Seams, mark } from "./seams.ts";
+import { brim, drench, erupt, waterline } from "./stand.ts";
 import { gather, telegraph } from "./telegraph.ts";
 import { moor } from "./tethers.ts";
 import { JET, Volleys } from "./volleys.ts";
@@ -56,14 +58,17 @@ export class Effects {
   private readonly echoes: Echoes;
   private readonly mantles: ReadonlyMap<number, Mantle>;
   private readonly seams = new Seams();
+  private readonly field: Arena["field"];
 
   constructor(
-    { scene, lamps, field }: Pick<Arena, "scene" | "lamps" | "field">,
+    { scene, mirror, ...ground }: Ground & Pick<Arena, "scene" | "mirror">,
     look: StageLook,
     actors: readonly Actor[] = [],
   ) {
-    const kit = new Kit(this.group, look, lamps);
+    const { field } = ground;
+    const kit = new Kit(this.group, look, ground);
     this.kit = kit;
+    this.field = field;
     this.sand = new Sand(kit);
     this.rubble = new Rubble(kit, field);
     this.volleys = new Volleys(this.group, kit, actors);
@@ -74,6 +79,7 @@ export class Effects {
     this.wakes = new Wakes(kit);
     this.pillars = new Pillars(kit);
     this.mantles = new Map(actors.map((a) => [a.slot, new Mantle(a.rig)]));
+    mirror.asides.push(hidden(kit.marks.mesh), () => kit.peek.whole());
     scene.add(this.group);
   }
 
@@ -90,6 +96,10 @@ export class Effects {
     this.kit.peek.at(at);
   }
 
+  veil(slot: number, k: number): void {
+    this.kit.peek.veil(slot, k);
+  }
+
   present(run: (at: Vector3, r: number, team: number) => void): void {
     this.volleys.present(run);
   }
@@ -101,12 +111,13 @@ export class Effects {
   graze(at: V, way: V, speed: number): void {
     const k = clamp(speed / 3, 0, 1);
     if (k > 0.25)
-      this.kit.sparks(at, Math.round(8 + 18 * k), 0.5 + 0.8 * k, {
-        color: [2.7, 0.95, 0.35],
-        way,
-        spread: 1.6,
-        size: 0.17,
-        life: 22,
+      this.kit.spume(at, Math.round(5 + 9 * k), {
+        stage: this.field,
+        way: [way[0], 1, way[2]],
+        speed: 0.7 + 0.8 * k,
+        size: 1.5 + 1.3 * k,
+        spread: 0.9,
+        life: 30,
       });
   }
 
@@ -199,6 +210,8 @@ export class Effects {
         return demise(kit, w, [e.x, e.y, e.z], actor?.rig.model.id, f?.team ?? 0);
       case "burst":
         return rouse(kit, w, e, f);
+      case "soak":
+        return drench(kit, w, e);
       case "mode":
         if (f && actor?.motion.winch) return wound(kit, w, f, actor, e.v);
         return shift(kit, e);
@@ -227,6 +240,10 @@ export class Effects {
         return footwork.fall(w, f);
       case "morph":
         return refit(kit, w, f, e.v > 0);
+      case "rally":
+        return holdOut(kit, e, f);
+      case "stand":
+        return erupt(kit, w, e, f);
       case "spawn":
         actor?.snap(f);
         return this.wakes.forget(f.slot);
@@ -269,6 +286,7 @@ export class Effects {
     smolder(kit, w, f, g);
     glint(kit, w, f);
     aura(kit, w, f);
+    brim(kit, w, f);
     this.sand.tick(w.stage, a.slot, keel(f, a, g));
     this.wakes.tick(w, f, a);
   }
@@ -281,6 +299,7 @@ export class Effects {
     this.blades.draw(f, a);
     barriers(kit, w, f, a);
     ails(kit, w, f, a);
+    waterline(kit, w, f, a);
     if (a.motion.winch) coil(kit, w, f, a, a.motion.winch.load);
   }
 }

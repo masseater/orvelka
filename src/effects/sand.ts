@@ -1,7 +1,7 @@
 import { clamp } from "#/math.ts";
 import { share } from "#/mech/index.ts";
 import type { Actor } from "#/motion/index.ts";
-import { ST, groundAt, meleeOf, type Fighter } from "#/sim/index.ts";
+import { ST, groundAt, meleeOf, spec, type Fighter } from "#/sim/index.ts";
 import { SYSTEM, type Stage } from "#/tuning/index.ts";
 import { billow, type Curl } from "./billow.ts";
 import { caught, charging, sliding, soaring } from "./fighters.ts";
@@ -9,6 +9,10 @@ import type { Kit } from "./kit.ts";
 
 const LIFE = 30;
 const FADE = 4;
+const SURF = 0.15;
+const FLECK = 6;
+const GLIDE = { wide: 1.3, tall: 2.9, lead: 5 };
+const PLOUGH = { wide: 2.6, tall: 5.4, lead: 7 };
 const CURL: Curl = { ahead: [0.06, 0.42, 0.7], up: [0.6, 1.16, 1.12], sink: 0.4 };
 
 export interface Keel {
@@ -25,6 +29,7 @@ export interface Keel {
 
 interface Row extends Keel {
   low: [number, number];
+  wet: number;
   run: number;
   age: number;
   lit: number;
@@ -57,12 +62,29 @@ export class Sand {
         keel.y + 3,
       ),
     ) as [number, number];
+    const wet = this.kit.lapped([keel.x, Math.min(...low), keel.z]);
+    const run = (rows.at(-1)?.run ?? slot * 71) + gone;
+    const beat = Math.floor(run / FLECK);
+    if (wet > 0.5 && beat !== Math.floor((run - gone) / FLECK))
+      this.fling(stage, keel, beat % 2 ? 1 : -1);
     rows.push({
       ...keel,
       low,
-      run: (rows.at(-1)?.run ?? slot * 71) + gone,
+      wet,
+      run,
       age: 0,
       lit: this.kit.lit(stage, keel.x, low[0], keel.z),
+    });
+  }
+
+  private fling(stage: Stage, { x, z, dx, dz, wide, tall, deep }: Keel, s: number): void {
+    const k = Math.max(...deep);
+    this.kit.spume([x + dz * s * wide, 0.6, z - dx * s * wide], 1, {
+      stage,
+      way: [dz * s * 0.6 + dx * 0.3, 0.55, dz * 0.3 - dx * s * 0.6],
+      speed: (0.7 + 0.16 * tall) * k,
+      size: (0.7 + 0.22 * tall) * k,
+      life: 26,
     });
   }
 
@@ -83,9 +105,15 @@ export class Sand {
           low: r.low[i]! - 0.3,
           lit: r.lit,
           run: r.run,
+          wet: r.wet,
           worn: 1 - t,
           flop: 0.4 + 0.9 * t,
-          tall: r.tall * deep * (1 - Math.exp(-age / (1.4 + r.tall * 0.4))) * (1 - 0.62 * t * t),
+          tall:
+            r.tall *
+            (1 + SURF * r.wet) *
+            deep *
+            (1 - Math.exp(-age / (1.4 + r.tall * 0.4))) *
+            (1 - 0.62 * t * t),
           out: r.wide + r.tall * 1.7 * deep * (1 - Math.exp(-age / 12)),
           alpha:
             clamp(deep * 2.4, 0, 1) *
@@ -149,13 +177,12 @@ export function keel(f: Fighter, a: Actor, g: number): Keel | null {
   )
     return null;
   const k = clamp(1 - (f.y - g) / 13, 0, 1) * clamp((v - 1.1) / 1.1, 0, 1);
+  const ploughing = f.state === ST.dash && f.grounded === 1 && spec(f).crawler;
   return {
     ...at,
+    ...(ploughing ? PLOUGH : GLIDE),
     dx: f.vx / v,
     dz: f.vz / v,
-    wide: 1.3,
-    tall: 2.9,
-    lead: 5,
     deep: [k * (1 - 0.45 * circling), k * (1 + 0.45 * circling)],
   };
 }

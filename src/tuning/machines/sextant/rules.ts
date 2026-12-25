@@ -128,7 +128,7 @@ export default rules({
       from: [0, 7, 9],
       weapon: "shot",
       cost: 300,
-      use: { for: "ward", at: [0, 24], weight: 3.2 },
+      use: { for: "ward", at: [0, 24], weight: 6 },
       slip: "brake",
       glide: { from: 16, to: 34, speed: 2.5, toward: "lever", lift: 2.6 },
     }),
@@ -163,7 +163,12 @@ export default rules({
     armor: { from: 1, to: 23 },
     noDash: true,
   }),
-  routes: [["spShot", "fire", ["main"]]],
+  routes: [
+    ["sub", "fire", ["main", "spShot", "spMelee"]],
+    ["spShot", "fire", ["main", "sub", "spMelee"]],
+    ["spMelee", "fire", ["main", "sub", "spShot"]],
+    ["chargeShot", "fire", ["sub", "spMelee"]],
+  ],
   branches: {
     shot: {
       press: "main",

@@ -13,7 +13,7 @@ import { Hearing, type Ear } from "./hearing.ts";
 import { Jets, type Body } from "./jets.ts";
 import { Leash } from "./leash.ts";
 import { dash, fall, jump, land, morph, recover, skip, step } from "./legs.ts";
-import { charge, finish, rouse } from "./omens.ts";
+import { charge, erupt, finish, holdOut, rouse } from "./omens.ts";
 import { Placed } from "./placed.ts";
 import { raze } from "./rubble.ts";
 import { Scenes, type StageCue } from "./scenes.ts";
@@ -208,9 +208,18 @@ export class Sound extends Desk {
         return charge(h, it);
       case "burst":
         return rouse(h, it);
+      case "rally":
+        return holdOut(h, it);
+      case "stand":
+        return erupt(h, it);
+      case "soak":
+        if (this.once(`soak${e.a}`, 0.08))
+          h.say("verge", e, deed, { gain: e.v ? 0.9 : 1.4, rate: e.v ? 1 : 0.8 });
+        return;
       case "super":
         return finish(h, it);
       case "burstEnd":
+      case "standEnd":
         h.say("calm", e, act);
         return;
       case "search":

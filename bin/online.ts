@@ -1251,8 +1251,10 @@ const scenes: Scenes<Opened> = {
     await pressEnterRoom(ofOtherVersion);
     await ofOtherVersion.untilStage("refused");
     await ofOtherVersion.untilWarned("ゲームのバージョンが、部屋の人と違う");
+    await ofOtherVersion.page.close();
+    opened.splice(opened.indexOf(ofOtherVersion), 1);
     must(
-      ofOtherVersion.errors.splice(0).every((e) => e.includes("404")),
+      ofOtherVersion.errors.every((e) => e.includes("404")),
       "ほかのエラーがある",
     );
     const withWrongCode = await openPage({ ...room, relays: new LocalRelays() }, "ツバメ", {

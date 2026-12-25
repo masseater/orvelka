@@ -69,7 +69,7 @@ export const SYSTEM = {
     dashLift: 0.16,
     dashLiftFrames: 10,
     hover: { height: 1.4, rise: 0.5 },
-    crawl: { gravity: 0.03, terminal: -0.7 },
+    crawl: { gravity: 0.03, terminal: -0.7, hug: 6 },
     dashEnd: 12,
     dashEndSink: 0.03,
     riseMin: 4,
@@ -250,6 +250,7 @@ export const SYSTEM = {
     superMash: 24,
     quickenEvery: 7,
   },
+  stand: { frames: 600, attack: 1.1, speed: 1.06, boostCost: 0.9, mends: 0.5, shell: 100 },
   charge: {
     drain: 3,
     cuts: {

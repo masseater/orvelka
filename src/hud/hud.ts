@@ -117,6 +117,16 @@ export class Hud implements Billing {
           this.notice("ゲキハ", `${spec(v).kana}  -${e.v}`, this.paint(me.team), 110);
         else if (v !== me) this.notice("アイカタ ダウン", `-${e.v}`, ALERT, 100);
       }
+      if (e.t === "rally") {
+        const v = bySlot(w, e.a)!;
+        if (v === me) this.notice("モチナオシ", `${spec(v).rally!.label}  ${e.v}`, SEA, 110);
+        else if (v.team !== me.team) this.notice("テキ モチナオシ", spec(v).kana, ALERT, 100);
+      }
+      if (e.t === "stand") {
+        const v = bySlot(w, e.a)!;
+        if (v === me) this.notice("ハイスイ", "攻撃と足が上がり、当てるほど耐久が戻る", SEA, 130);
+        else if (v.team !== me.team) this.notice("テキ ハイスイ", spec(v).kana, ALERT, 110);
+      }
       if (e.t === "deflect" && e.a === this.slot) this.notice("ハジイタ", "", SEA, 40);
     }
     if (this.ensign.tick(me))

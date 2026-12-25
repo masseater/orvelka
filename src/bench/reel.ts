@@ -58,6 +58,7 @@ export async function reel(q: URLSearchParams): Promise<void> {
     burst: num("burst", 0) as BurstId,
   });
   if (!q.has("flat")) w.stage = STAGES[num("s", 0)]!;
+  if (q.has("gauge")) w.gauge.fill(num("gauge", 0));
   const [cx, cz] = [num("x", 0), num("z", 0)];
   for (const f of w.fighters) {
     f.x += cx;

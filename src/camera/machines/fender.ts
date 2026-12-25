@@ -6,6 +6,7 @@ export const fender: MachineCues = {
     sub: wide(),
     spshot: wide({ dolly: 1.1 }),
     spmelee: wide({ ease: 10, back: 20, dolly: 0.86, orbit: 14, rise: -5, fov: 0 }),
+    "spmelee.side": wide({ dolly: 1.08 }),
     "spmelee.fore": both(charge(), finish({ orbit: 48 })),
     "spmelee.back": wide({ dolly: 1.25 }),
     cs: wide({ dolly: 1.12 }),

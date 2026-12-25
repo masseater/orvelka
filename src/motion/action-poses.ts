@@ -40,8 +40,10 @@ const KIND: Record<string, Act> = {
   melee: { ready: { ...lean(0.35), pitch: 0.4, headX: -0.3 }, legs: "charge" },
 };
 
-export function actOf(id: string, weapon: string): Act {
-  for (let n = id; n.includes("."); n = n.slice(0, n.lastIndexOf(".")))
-    if (ACTS[n]) return ACTS[n]!;
+export function actOf(id: string, weapon: string, timesInRow = 1): Act {
+  for (let n = id; n.includes("."); n = n.slice(0, n.lastIndexOf("."))) {
+    const act = ACTS[n];
+    if (act) return { ...act, ...act.row?.[Math.min(timesInRow - 2, act.row.length - 1)] };
+  }
   return KIND[weapon === "melee" ? "melee" : "shot"]!;
 }

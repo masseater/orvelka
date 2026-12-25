@@ -53,7 +53,7 @@ export interface Tally {
 export function playMatch(
   setup: MatchSetup,
   level: number | number[],
-  watch?: (w: World) => void,
+  watch?: (w: World, words: readonly number[]) => void,
   weights: readonly (Weights | undefined)[] = [],
 ): Tally {
   const w = createWorld(setup);
@@ -79,10 +79,8 @@ export function playMatch(
       corr: f.correction,
       act: f.meleeKey ? "melee" : (f.action?.id ?? ""),
     }));
-    stepWorld(
-      w,
-      [0, 1, 2, 3].map((s) => minds.find((m) => m.slot === s)?.think(w) ?? 5),
-    );
+    const words = [0, 1, 2, 3].map((s) => minds.find((m) => m.slot === s)?.think(w) ?? 5);
+    stepWorld(w, words);
     for (const e of w.events) {
       const deed = DEEDS[e.t]?.(e.v);
       if (deed) t.deeds[deed] = (t.deeds[deed] ?? 0) + 1;
@@ -98,7 +96,7 @@ export function playMatch(
       r.damage += e.v;
       t.dealt[e.b]! += e.v;
     }
-    watch?.(w);
+    watch?.(w, words);
   }
   t.caught = w.fighters.reduce((n, f) => n + f.caughtOnLanding, 0);
   t.winner = w.winner;

@@ -9,7 +9,7 @@ import { CARDS, isMelee, type Look, type ShotSpec } from "#/tuning/index.ts";
 import { xyz } from "#/vec.ts";
 import { SHAFT } from "./beams.ts";
 import { chain, slack } from "./chains.ts";
-import { eager, guard, loose, plates, shroud, strain } from "./cling.ts";
+import { eager, guard, halo, loose, plates, shroud, strain } from "./cling.ts";
 import { ablaze, bonfire, smoke, smoulder } from "./fire.ts";
 import { GLOW } from "./glows.ts";
 import type { Kit } from "./kit.ts";
@@ -416,15 +416,9 @@ export class Volleys {
       up: 0.12,
       ring: 1,
     });
-    kit.debris(at, 5, 0.42, at[1], { paint: kit.dust, size: 0.34 });
-    kit.marks.add(GLOW.scar, {
-      at: [at[0], at[1] + 0.22, at[2]],
-      size: 3,
-      color: [0.05, 0.04, 0.035],
-      alpha: 0.55,
-      life: 420,
-      spin: 0,
-    });
+    kit.debris(at, 5, 0.42, at[1], { clod: 1, size: 0.34 });
+    if (!kit.wet(at))
+      kit.marks.scar({ at, size: 3, color: [0.05, 0.04, 0.035], alpha: 0.55, life: 420 });
     kit.quake(...at, 0.5);
   }
 
@@ -576,27 +570,25 @@ export class Volleys {
       }
       case "lob":
         if (s.spec.kind !== "drone" || s.age % 40 !== 24) return;
-        glows.add(GLOW.disc, {
-          at: [s.x, groundAt(w.stage, s.x, s.z, s.y + 2) + 0.4, s.z],
+        kit.marks.ring({
+          at: [s.x, groundAt(w.stage, s.x, s.z, s.y + 2), s.z],
           size: 3,
           grow: 0.34,
           color: sides.tone(s.team, 1.1),
           alpha: 0.9,
           life: 26,
-          spin: 0,
           hold: 0.95,
         });
         return;
       case "barnacle":
         if (s.spec.wary && s.age % 48 === 0)
-          glows.add(GLOW.disc, {
-            at: [s.x, groundAt(w.stage, s.x, s.z, s.y + 2) + 0.4, s.z],
+          kit.marks.ring({
+            at: [s.x, groundAt(w.stage, s.x, s.z, s.y + 2), s.z],
             size: 3,
             grow: 0.6,
             color: sides.tone(s.team, 1.1),
             alpha: 0.9,
             life: 30,
-            spin: 0,
             hold: 0.95,
           });
         return;
@@ -802,14 +794,23 @@ export class Volleys {
         way: back,
       });
     const g = groundAt(w.stage, e[0], e[2], e[1] + 3);
-    if (s.age % 5 === 0 && e[1] - g < 4)
-      kit.marks.add(GLOW.scar, {
-        at: [e[0], g + 0.24, e[2]],
+    if (s.age % 5 || e[1] - g >= 4) return;
+    const sod: V = [e[0], g, e[2]];
+    if (kit.wet(sod))
+      kit.spume(sod, 4, {
+        stage: w.stage,
+        way: [back[0] * 0.3, 1, back[2] * 0.3],
+        speed: 1.1,
+        size: 1.6 + r * 0.6,
+        life: 36,
+      });
+    else
+      kit.marks.scar({
+        at: sod,
         size: 2.4 + r * 1.3,
         color: [0.03, 0.024, 0.022],
         alpha: 0.7,
         life: 420,
-        spin: 0,
       });
   }
 
@@ -971,6 +972,7 @@ export class Volleys {
     alpha: number,
     counts: Record<string, number>,
   ): void {
+    halo(this.kit, t, alpha, p);
     for (const { at, yaw, lean, size } of plates(t, w.frame, alpha, p)) {
       this.upright(yaw);
       this.q.multiply(this.turn.setFromAxisAngle(this.s.set(1, 0, 0), lean));

@@ -219,6 +219,17 @@ export const semaphore: MachineMotion = {
     },
     spmelee: {
       ready: {
+        ...lean(0.22),
+        pitch: 0.24,
+        headX: -0.3,
+        ...arms([-1.35, 1.2, -0.05, 0, 1.4], [-1.35, 1.2, -0.05, 0, 1.4]),
+      },
+      legs: "leap",
+      loose: true,
+      spin: 1,
+    },
+    "spmelee.fore": {
+      ready: {
         ...lean(-0.3, -0.5),
         headX: -0.2,
         ...arms([-2.9, 0.25, -0.06, 0, 1.45], [0.5, 1.0, -0.1, 0, 1.4]),

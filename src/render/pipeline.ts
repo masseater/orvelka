@@ -33,9 +33,9 @@ import {
   RenderTarget,
   UnsignedByteType,
   Vector2,
-  type Camera,
   type Node,
   type NodeFrame,
+  type PerspectiveCamera,
   type Scene,
   type TextureNode,
   type WebGPURenderer,
@@ -44,7 +44,8 @@ import { Bloom } from "./bloom.ts";
 import { isMachine, plainNormal, type Marks } from "./contour.ts";
 import { fit } from "./density.ts";
 import type { Insert } from "./inset.ts";
-import { f1, f3, type F1, type F2, type F3 } from "./node.ts";
+import { Reflection, type Mirror } from "./mirror.ts";
+import { f1, f3, f4, type F1, type F2, type F3 } from "./node.ts";
 import { crisp, luma, smooth } from "./smooth.ts";
 
 const GLARE = 6;
@@ -77,31 +78,44 @@ export interface ViewPipeline {
   dispose(): void;
 }
 
+export interface Setting {
+  scene: Scene;
+  mirror?: Mirror;
+}
+
 export function createPipeline(
   renderer: WebGPURenderer,
-  scene: Scene,
-  camera: Camera,
+  { scene, mirror }: Setting,
+  camera: PerspectiveCamera,
   quality: Quality,
   marks: Marks | null = null,
   cut: Insert | null = null,
 ): ViewPipeline {
   const hurt = uniform(0);
   const scenePass = pass(scene, camera, { samples: 0 });
-  const held: { dispose(): void }[] = [scenePass];
   const useAo = quality !== "low";
+  const glass = mirror?.pools.length && useAo ? new Reflection(scene, mirror) : null;
+  const passes = glass ? [scenePass, glass.pass] : [scenePass];
+  const held: { dispose(): void }[] = [...passes];
   if (useAo || marks) {
     const targets = mrt({ output, normal: plainNormal() });
     (targets as unknown as { setBlendMode(n: string, b: unknown): void }).setBlendMode(
       "normal",
       new BlendMode(MaterialBlending),
     );
-    scenePass.setMRT(targets);
-    const t = scenePass.getTexture("normal");
-    t.type = UnsignedByteType;
-    t.minFilter = t.magFilter = NearestFilter;
+    for (const p of passes) {
+      p.setMRT(targets);
+      const t = p.getTexture("normal");
+      t.type = UnsignedByteType;
+      t.minFilter = t.magFilter = NearestFilter;
+    }
   }
   const color = scenePass.getTextureNode("output");
-  let lit: Node<"vec3"> = color.rgb as unknown as Node<"vec3">;
+  const ids = (): TextureNode => scenePass.getTextureNode("normal") as unknown as TextureNode;
+  const mist = f4(
+    marks ? marks.blend(color as unknown as TextureNode, ids()).toVar() : vec4(color.rgb, 0),
+  );
+  let lit = mist.xyz as unknown as Node<"vec3">;
   if (useAo) {
     const facing = scenePass.getTextureNode("normal");
     const gtao = ao(
@@ -118,7 +132,7 @@ export function createPipeline(
     gtao.scale.value = 1.25;
     if (gtao.samples) gtao.samples.value = quality === "high" ? 12 : 8;
     held.push(gtao);
-    const shade = gtao.getTextureNode().r;
+    const shade = max(gtao.getTextureNode().r, mist.w);
     lit = lit.mul(mix(vec3(0.34, 0.29, 0.36), vec3(1, 1, 1), shade)) as unknown as Node<"vec3">;
   }
   const modern = (renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend === true;
@@ -151,11 +165,7 @@ export function createPipeline(
   ) as unknown as Node<"vec3">;
   const figure = c as unknown as F3;
   if (marks)
-    c = marks.draw(
-      c as unknown as F3,
-      scenePass.getTextureNode("normal") as unknown as TextureNode,
-      scenePass.getViewZNode().negate() as unknown as F1,
-    );
+    c = marks.draw(c as unknown as F3, ids(), scenePass.getViewZNode().negate() as unknown as F1);
   const d = screenUV.sub(vec2(0.5, 0.5));
   const v = smoothstep(0.32, 0.86, dot(d, d).mul(2).sqrt());
   const edge = smoothstep(0.62, 1.05, dot(d, d).mul(2).sqrt()).mul(clamp(hurt, 0, 1));
@@ -204,9 +214,7 @@ export function createPipeline(
   let within: Show | null = null;
   if (cut) {
     const seen = texture(still.texture) as unknown as TextureNode;
-    const joined = f3(
-      cut.compose(figure, scenePass.getTextureNode("normal") as unknown as TextureNode, seen).rgb,
-    );
+    const joined = f3(cut.compose(figure, ids(), seen).rgb);
     within = show(joined, (f) =>
       f3(
         mix(
@@ -217,6 +225,10 @@ export function createPipeline(
       ),
     );
   }
+  const reflect = (): void => {
+    if (glass) glass.draw(renderer, camera);
+    else mirror?.still();
+  };
   const lay = ({ rough, even, near, far }: Show): RenderPipeline => {
     fit(camera, renderer.getDrawingBufferSize(size).y);
     rough.draw();
@@ -225,6 +237,7 @@ export function createPipeline(
     return far;
   };
   const hold = (): void => {
+    reflect();
     const end = lay(main);
     onto(still, end);
     end.render();
@@ -242,8 +255,12 @@ export function createPipeline(
     set scale(to: number) {
       lost.value = (1 - to) * RESTORE;
     },
-    render: () => lay(main).render(),
+    render() {
+      reflect();
+      lay(main).render();
+    },
     warm() {
+      glass?.warm(renderer);
       if (within) {
         ready(main, (p) => onto(still, p));
         ready(within);

@@ -164,7 +164,8 @@ export class Pools {
     const cover = f1(float(0.64).add(fresnel.mul(0.4)).add(foam.mul(0.35)).clamp(0, 0.95));
     const lines = f1(web.mul(0.42).add(swirl));
     const shine = f3(
-      f3(air.haze as unknown as F3)
+      air
+        .veil(f3(positionWorld))
         .mul(fresnel)
         .add(tone.mul(0.55).add(white.mul(0.35)).mul(lines))
         .add(white.mul(ripple.mul(0.8).add(foam.mul(0.7)))),
@@ -249,14 +250,13 @@ export function splash(
 ): void {
   const { stage } = w;
   const c = kit.sides.tone(team, 1.3, 0.6);
-  kit.marks.add(GLOW.disc, {
-    at: [x, y + 0.5, z],
+  kit.marks.ring({
+    at: [x, y, z],
     size: 5 * k,
     grow: 1.5 * k,
     color: c,
     alpha: 0.95,
     life: 15,
-    spin: 0,
     hold: 0.95,
   });
   kit.skirt([x, y, z], 15 * k, {

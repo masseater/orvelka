@@ -35,6 +35,7 @@ export interface Act {
   cuff?: number;
   score?: readonly Key[];
   reel?: Reeling;
+  row?: readonly Partial<Act>[];
   trail?: readonly [tool: Tool, pair: Tool];
 }
 

@@ -153,6 +153,7 @@ export const Rules = Schema.TaggedStruct("rules", {
     }),
     "空中で水切りのように跳ねる",
   ),
+  rally: opt(num, "試合で一度だけ、落ちる代わりに持ち直す耐久"),
   main: byMode,
   sub: byMode,
   spShot: shaped,
@@ -184,9 +185,9 @@ export const Words = Schema.TaggedStruct("words", {
   name: text,
   kana: text,
   role: says(text, "役割を一言で"),
-  creed: says(text, "この機体らしさを1文で。紹介動画の終わりに出る"),
   modes: says(Schema.Record(Schema.String, text), "形態の名前"),
   morph: opt(text, "変形した形の名前"),
+  rally: opt(Schema.Tuple([text, text]), "落ちる代わりに持ち直すことの名前と、画面に出る説明"),
   character: Schema.Struct({
     plan: says(text, "戦い方"),
     gait: says(text, "動きの性格を1文で"),

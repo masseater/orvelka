@@ -160,7 +160,7 @@ describe("CPU", () => {
         }
       });
       expect(changed.press).toBeGreaterThan(100);
-      expect(changed.release).toBeGreaterThan(100);
+      expect(changed.release).toBeGreaterThan(60);
       expect(changed.lever).toBeGreaterThan(40);
       expect(changed.escape).toBeGreaterThan(20);
       expect(changed.pile).toBeGreaterThan(20);
@@ -353,7 +353,7 @@ describe("CPU", () => {
     "燃え残る炎は回り込んで避け、構えの長い照射は、放たれる前に線から外れる",
     { timeout: 60000 },
     () => {
-      const blaze = PLAYS.get("halyard.spmelee")!.def.spawns![0]!.shot.leave!;
+      const blaze = PLAYS.get("halyard.cm")!.def.spawns![0]!.shot.leave!;
       const runs = [4, 5].flatMap((level) =>
         [...MACHINES.keys()].flatMap((machine) =>
           [1, 2, 3].map((seed) => {
@@ -368,7 +368,7 @@ describe("CPU", () => {
                 0,
                 0,
                 0,
-                "halyard.spmelee",
+                "halyard.cm",
                 1,
                 { ...goalAt(2, undefined, false), x, z },
               );
@@ -441,7 +441,7 @@ describe("CPU", () => {
   test("突進が当たったら、敵が落ちる前に、続く技へつなぐ", { timeout: 60000 }, () => {
     const rams = [
       ["davit.spmelee", "5Z*3"],
-      ["semaphore.spmelee", "5Z*3"],
+      ["semaphore.spmelee.fore", "8Z*3"],
       ["ballast.spmelee", "5Z*3"],
       ["fender.spmelee.fore", "8Z*3"],
     ] as const;

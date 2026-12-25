@@ -3,7 +3,8 @@ import { fin, flurry, needle, ram, rules, shift, slide, spear } from "#/tuning/l
 export default rules({
   cost: 3000,
   kind: "melee",
-  hp: 750,
+  hp: 690,
+  rally: 100,
   lock: 152,
   gun: [-3, 13, 6],
   charge: { shot: 85, melee: 100 },
@@ -39,16 +40,20 @@ export default rules({
   sub: {
     base: needle({
       start: 14,
-      total: 40,
+      total: 34,
       dmg: 30,
-      ammo: { max: 1, reload: 400 },
+      ammo: { max: 1, reload: 360 },
       home: 0.7,
       radius: 1.3,
       life: 48,
       corr: 0.15,
       down: 0.5,
       hit: "stun",
-      use: { for: "poke", at: [18, 110], weight: 1.4 },
+      use: { for: "poke", at: [18, 110], weight: 4 },
+      move: "free",
+      face: "arc",
+      arc: 125,
+      without: ["slip"],
     }),
   },
   spShot: fin({
@@ -202,11 +207,14 @@ export default rules({
     ],
   }),
   routes: [
+    ["sub", "fire", ["melee", "spMelee"]],
+    ["spShot", "fire", ["sub", "melee", "spMelee"]],
+    ["spShot.back", "fire", ["main"]],
     ["spMelee", "start", ["melee", "step"]],
+    ["spMelee", "fire", ["main", "sub", "spShot"]],
+    ["chargeShot", "fire", ["melee", "spMelee"]],
     ["melee", "start", ["spMelee"]],
     ["melee", "hit", ["jump"]],
-    ["sub", "never", ["main", "spShot"]],
-    ["chargeShot", "never", ["sub"]],
   ],
   branches: {
     shot: {

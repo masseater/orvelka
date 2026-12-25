@@ -91,6 +91,9 @@ function names(s: Sheet): Problem[] {
       .filter((k, i) => made.indexOf(k) !== i)
       .map((k) => bad("rules", ["branches", k], `${k} という名前の技が2つある`)),
     ...(s.rules.morph && !s.words.morph ? [bad("words", ["morph"], "変形した形の名前がない")] : []),
+    ...(s.rules.rally && !s.words.rally
+      ? [bad("words", ["rally"], "持ち直すことの名前がない")]
+      : []),
   ];
 }
 function links(s: Sheet): Problem[] {

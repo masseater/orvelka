@@ -15,7 +15,7 @@ import {
 } from "three/tsl";
 import { TAU } from "#/math.ts";
 import { f1, f2, f3, type F3 } from "#/render/index.ts";
-import { base, bell, tint, type Crust, type Field, type Lay } from "./lay.ts";
+import { SPARKLE, base, bell, tint, type Crust, type Field, type Lay } from "./lay.ts";
 import { KIND, PANS, SITE } from "./site.ts";
 
 export function saltworks(o: Crust, g: Field): Lay {
@@ -85,11 +85,11 @@ export function saltworks(o: Crust, g: Field): Lay {
   const slope = lie.xy.mul(2).sub(1);
   const bank = bell(shore.add(1.5), 1.15).mul(0.42).mul(lane.oneMinus());
   const across = vec2(Math.cos(PANS.turn), -Math.sin(PANS.turn));
-  const gust = smoothstep(0.44, 0.56, wide.w);
-  const waves = fine.xy.mul(2).sub(1).mul(0.16);
+  const gust = f1(smoothstep(0.44, 0.56, wide.w));
+  const ripple = g.ripples(brine, gust);
   const ripples = normalize(cameraPosition.xz.sub(at))
     .mul(mix(float(0.1), float(0.2), gust))
-    .add(waves)
+    .add(ripple.mul(SPARKLE))
     .mul(brine);
   return {
     color: col,
@@ -104,6 +104,7 @@ export function saltworks(o: Crust, g: Field): Lay {
     ),
     mirror: f1(brine.mul(mix(float(0.34), float(0.46), deep))),
     sway: f1(fine.x.sub(0.5).mul(0.5).add(1)),
+    ripple,
     lean: f2(
       slope
         .mul(bank)

@@ -15,7 +15,7 @@ import {
   type Brush,
   type State,
 } from "#/lettering/index.ts";
-import { alive, lockState, segmentHit, type Fighter, type World } from "#/sim/index.ts";
+import { alive, lockState, segmentHit, spec, type Fighter, type World } from "#/sim/index.ts";
 import { beatOf, hueOf, worst, type Threat } from "#/threats/index.ts";
 import { SYSTEM } from "#/tuning/index.ts";
 import { Ahead } from "./ahead.ts";
@@ -40,6 +40,9 @@ const RIM: readonly (readonly [number, number, number])[] = [
 ];
 const EAVE = 160;
 const SPLIT = Math.cos(0.4);
+const LINE = 26;
+const DIGITS = 116;
+const TOTAL = 62;
 const CALLS = {
   safe: "ムテキ",
   decoy: "オトリ",
@@ -68,7 +71,7 @@ export class Sights {
   private lockAge = 0;
   private last = -1;
   private readonly tally = new Tally();
-  private ring = { x: 0, y: 0, left: false };
+  private ring = { x: 0, left: false, roof: 0, above: 0, under: 0 };
   private readonly notch = new Map<number, [number, number]>();
   private readonly ahead: Ahead;
   covered = false;
@@ -122,23 +125,20 @@ export class Sights {
     const bearing = (o: { x: number; z: number }): number =>
       Math.atan2(o.x - me.x, o.z - me.z) - heading;
     const hot = threats.filter((t) => t.kind !== "lock").map(bearing);
-    for (const f of w.fighters) {
+    for (const f of w.fighters.toSorted(
+      (a, z) => Number(z.slot === me.target) - Number(a.slot === me.target),
+    )) {
       if (f === me || !alive(f)) continue;
       const foe = f.team !== me.team;
       const mid = spot(f, SYSTEM.body.center);
+      const sign = [...(foe ? [spec(f).kana] : []), names[f.slot] ?? ""].filter(Boolean);
+      const roof = (x: number, half: number): number =>
+        eaves(x, half, vw, w.fighters.filter((q) => q.team !== me.team).length);
       if (foe && f.slot === me.target && mid.front)
-        this.lock(w, me, f, mid, spot, side(me.team), vw, vh);
+        this.lock(w, me, f, mid, spot, side(me.team), sign, roof, vw, vh);
       else {
         const inside = mid.front && mid.x > 24 && mid.x < vw - 24 && mid.y > 24 && mid.y < vh - 24;
-        if (inside)
-          this.crown(
-            f,
-            spot(f, 21.5),
-            side(f.team),
-            names[f.slot] ?? "",
-            said[f.slot] ?? "",
-            (x, half) => eaves(x, half, vw, w.fighters.filter((q) => q.team !== me.team).length),
-          );
+        if (inside) this.crown(f, spot(f, 21.5), side(f.team), sign, said[f.slot] ?? "", roof);
         else if (!foe || !hot.some((a) => Math.cos(a - bearing(f)) > 0.94))
           this.beyond(f, me, bearing(f), side(f.team), vw, vh);
       }
@@ -153,22 +153,23 @@ export class Sights {
     m: Spot,
     spot: (f: Fighter, up: number) => Spot,
     own: string,
+    sign: readonly string[],
+    roof: (x: number, half: number) => number,
     vw: number,
     vh: number,
   ): void {
     const { b } = this;
     const { g } = b;
     const { red } = lockState(w, me);
-    const tall = Math.abs(spot(f, 0).y - spot(f, 17).y);
+    const height = Math.abs(spot(f, 0).y - spot(f, 17).y);
     const r =
-      Math.min(vh * 0.2, Math.max(42, tall * 0.84)) * (1 + Math.max(0, 1 - this.lockAge / 9) * 0.9);
+      Math.min(vh * 0.2, Math.max(42, height * 0.84)) *
+      (1 + Math.max(0, 1 - this.lockAge / 9) * 0.9);
     const down = f.yellowLock > 0;
     const wall =
       segmentHit(w.stage, me.x, me.y + 11, me.z, f.x, f.y + SYSTEM.body.center, f.z) >= 0;
     const color = down ? GOLD : red ? ALERT : NEAR;
     this.shackle(m.x, m.y, r, red, color, wall);
-    const out = (r + 40) * Math.SQRT1_2;
-    this.notch.set(f.slot, [m.x - out, m.y - out]);
     const mate = w.fighters.find(
       (q) => q.team === me.team && q !== me && alive(q) && q.target === f.slot,
     );
@@ -187,20 +188,24 @@ export class Sights {
         g.fill();
       }
     const mine = spot(me, 9);
-    const flip =
-      m.x + r + 130 > vw ||
-      (mine.x > m.x && mine.x - m.x < r * 2.4 + 60 && Math.abs(mine.y - m.y) < r * 1.8);
     const gap = r + (mate ? 36 : 18);
-    this.ring = { x: flip ? m.x - gap : m.x + gap, y: m.y, left: flip };
-    b.rim(
-      String(f.hp),
-      this.ring.x,
-      m.y + 16,
-      46,
-      down ? GOLD : vigour(f.hp / f.hpMax),
-      flip ? "right" : "left",
-      9,
-    );
+    const long = Math.max(DIGITS, ...sign.map((s, i) => this.long(s, i)));
+    const flip =
+      m.x + gap + long + 14 > vw ||
+      (m.x - gap - long > 14 &&
+        mine.x > m.x &&
+        mine.x - m.x < r * 2.4 + 60 &&
+        Math.abs(mine.y - m.y) < r * 1.8);
+    const x = flip ? m.x - gap : m.x + gap;
+    const tall = sign.length * LINE;
+    const top = roof(flip ? x - long / 2 : x + long / 2, long / 2);
+    const y = Math.max(m.y, top + tall + 34);
+    this.ring = { x, left: flip, roof: top, above: y - 26 - tall, under: y + 24 + TOTAL };
+    const out = (r + 40) * Math.SQRT1_2;
+    this.notch.set(f.slot, [flip ? Math.min(vw - 36, m.x + out) : m.x - out, m.y - out]);
+    const align = flip ? "right" : "left";
+    b.rim(String(f.hp), x, y + 16, 46, down ? GOLD : vigour(f.hp / f.hpMax), align, 9);
+    this.called(sign, x, y - 29, align);
     const free = down || f.invincibleLeft > 0;
     const decoy = w.shots.some((s) => s.spec.lure && !s.dead && s.owner === f.slot);
     const tag: keyof typeof CALLS | null = free
@@ -216,6 +221,16 @@ export class Sights {
     const under = m.y + r * 1.2 + 34;
     if (tag) this.label(CALLS[tag], m.x, above ? m.y - r - 20 : under, free ? GOLD : SALT, tag);
     if (this.dry) this.spent(m.x, tag && !above ? under + 36 : under);
+  }
+
+  private long(s: string, line: number): number {
+    return this.b.wide(s, line ? 19 : 23, BODY);
+  }
+
+  private called(sign: readonly string[], x: number, foot: number, align: CanvasTextAlign): void {
+    sign.forEach((s, i) =>
+      this.b.rim(s, x, foot - (sign.length - 1 - i) * LINE, i ? 19 : 23, SALT, align, 6, BODY),
+    );
   }
 
   private spent(x: number, y: number): void {
@@ -275,15 +290,17 @@ export class Sights {
     f: Fighter,
     p: Spot,
     color: string,
-    name: string,
+    sign: readonly string[],
     word: string,
     roof: (x: number, half: number) => number,
   ): void {
     const { b } = this;
     const { g } = b;
-    const y = Math.max(roof(p.x, 40) + (word ? 102 : 50) + (name ? 28 : 0), p.y);
+    const tall = sign.length * LINE;
+    const half = Math.max(40, ...sign.map((s, i) => this.long(s, i) / 2));
+    const y = Math.max(roof(p.x, half) + (word ? 102 : 50) + tall, p.y);
     if (word) {
-      const top = y - (name ? 122 : 94);
+      const top = y - 94 - tall;
       const wide = b.wide(word, 28) + 28;
       b.area(
         [
@@ -317,8 +334,8 @@ export class Sights {
     g.fillRect(p.x - w / 2 - 3, y - 42, w + 6, 13);
     g.fillStyle = vigour(k);
     g.fillRect(p.x - w / 2, y - 39, w * k, 7);
-    if (name) this.label(name, p.x, y - 52, SALT);
-    const high = y - (name ? 112 : 82);
+    this.called(sign, p.x, y - 51, "center");
+    const high = y - 82 - tall;
     this.notch.set(f.slot, high - 36 > roof(p.x, 36) ? [p.x, high] : [p.x + w / 2 + 42, y - 30]);
   }
 
@@ -440,13 +457,11 @@ export class Sights {
     if (!c) return;
     g.globalAlpha = Math.min(1, (LINGER - c.age) / 12);
     const pop = Math.max(0, 1 - c.age / 7);
-    const size = 62 + pop * 12;
-    const y = Math.min(vh * 0.7, Math.max(230, this.ring.y - 26));
+    const size = TOTAL + pop * 12;
+    const { left, roof, above, under } = this.ring;
+    const y = Math.min(vh * 0.7, above - TOTAL > roof ? above : under);
     const long = b.wide(String(c.dmg), size) + (c.hits > 1 ? 66 : 0);
-    const x = Math.min(
-      vw - long - 60,
-      Math.max(60, this.ring.left ? this.ring.x - long : this.ring.x),
-    );
+    const x = Math.min(vw - long - 60, Math.max(60, left ? this.ring.x - long : this.ring.x));
     b.rim(String(c.dmg), x, y, size, pop > 0.5 ? SALT : GOLD, "left", 11);
     if (c.hits > 1)
       b.rim(`×${c.hits}`, x + b.wide(String(c.dmg), size) + 12, y, 32, SALT, "left", 8);
