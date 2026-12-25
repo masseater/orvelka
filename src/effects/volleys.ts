@@ -104,7 +104,11 @@ interface Track {
   boards: number[];
   keen: number;
   on: number;
+  staged: boolean;
 }
+export type Flight = Readonly<
+  Pick<Track, "id" | "prev" | "now" | "off" | "dir" | "v" | "age" | "live" | "team">
+>;
 
 interface Gear {
   name: "swim" | "wait" | "rush";
@@ -205,6 +209,12 @@ export class Volleys {
     this.tracks.set(s.id, this.track(s, off));
   }
 
+  stage(id: number, staged: boolean): Flight | undefined {
+    const t = this.tracks.get(id);
+    if (t) t.staged = staged;
+    return t;
+  }
+
   hold(id: number, off: Vector3): void {
     this.tracks.get(id)?.off.copy(off);
   }
@@ -245,6 +255,7 @@ export class Volleys {
       boards: [],
       keen: 0,
       on: s.bearer,
+      staged: false,
     };
   }
 
@@ -312,7 +323,7 @@ export class Volleys {
       t.pts.push({ x: s.x + t.off.x, y: s.y + t.off.y, z: s.z + t.off.z });
       while (t.pts.length > (gear?.name === "rush" ? RUSH.keep : (KEEP[t.look] ?? 11)))
         t.pts.shift();
-      this.shed(w, s, t);
+      if (!t.staged) this.shed(w, s, t);
     }
     for (const [id, t] of this.tracks) {
       if (live.has(id)) continue;
@@ -818,7 +829,8 @@ export class Volleys {
     const counts: Record<string, number> = {};
     this.pools.frame(w.frame + alpha);
     this.shells.begin();
-    for (const t of this.tracks.values()) this.draw(w, actors, t, alpha, eye, counts);
+    for (const t of this.tracks.values())
+      if (!t.staged) this.draw(w, actors, t, alpha, eye, counts);
     for (const { name, at, q, size } of this.props) this.put(counts, name, at, q, size);
     this.props.length = 0;
     this.shells.end();

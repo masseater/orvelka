@@ -145,7 +145,7 @@ export default strings({
       {
         way: "through",
         start: 14,
-        via: [[-6, -36, -46, 3]],
+        via: [[-6, -36, -44, 3]],
         spot: [-48, -8, 1],
         leave: 11,
         exit: [-48, 42, 3],

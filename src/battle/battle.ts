@@ -13,6 +13,7 @@ import {
   Cutin,
   Follow,
   STUDIO,
+  Setpiece,
   Staging,
   crestOf,
   deckOf,
@@ -41,6 +42,7 @@ export interface Viewer {
   slot: number;
   target: CanvasTarget | null;
   follow: Follow;
+  setpiece: Setpiece;
   marks: Marks;
   pipe: ViewPipeline;
   hurt: number;
@@ -177,6 +179,7 @@ export class BattleView {
         slot,
         target,
         follow,
+        setpiece: new Setpiece(),
         marks,
         insert,
         pipe: createPipeline(renderer, this.arena, follow.camera, quality, marks, insert),
@@ -284,12 +287,16 @@ export class BattleView {
       const {
         rig: { model },
         motion,
+        at: own,
       } = this.actors.find((q) => q.slot === v.slot)!;
       v.follow.crest = crestOf(model);
       v.follow.deck = deckOf(model);
       v.follow.lay = motion.p.sink;
       if (enters) v.follow.reset();
       const at = staging.focus(i);
+      if (at || !v.follow.superCam) v.setpiece.reset();
+      else v.setpiece.tick(w.stage, f, bySlot(w, f.moveTarget));
+      const subject = v.setpiece.subject(own);
       if (at) v.follow.rattle(this.effects.shakes, at, -9);
       else
         v.follow.tick(
@@ -297,14 +304,11 @@ export class BattleView {
           f,
           bySlot(w, f.target),
           this.effects.shakes,
-          staging.cue,
+          staging.cue === undefined ? v.setpiece.cue : staging.cue,
           bySlot(w, f.grippedBy),
+          subject,
         );
-      this.arena.glass.tick(
-        i,
-        v.follow.camera.position,
-        at ? null : this.actors.find((q) => q.slot === v.slot)!.at,
-      );
+      this.arena.glass.tick(i, v.follow.camera.position, at ? null : subject);
       for (const e of w.events)
         if (e.t === "hit" && e.a === v.slot)
           v.hurt = Math.min(1, v.hurt + (isStray(w, e) ? 0.06 : 0.3) + e.v / 220);
@@ -359,7 +363,8 @@ export class BattleView {
     this.viewers.forEach((v, i) => {
       if (!open(i)) return;
       const a = this.actors.find((q) => q.slot === v.slot)!;
-      const take = staging.take(i, real, aspect(i));
+      const shot = staging.take(i, real, aspect(i));
+      const take = shot ?? v.setpiece.take(real, a.at, w.stage, aspect(i));
       v.follow.frame(real, a.at, w.stage, aspect(i), take);
       const own = this.home ?? bySlot(w, v.slot)!.team;
       this.face(own);
@@ -414,7 +419,7 @@ export class BattleView {
         guest(this.p, BULK, side, k);
       });
       if (!staged) this.effects.present(guest);
-      this.arena.focus(i, camera.position, staged ? null : a.at);
+      this.arena.focus(i, camera.position, shot || staging.holds ? null : v.setpiece.subject(a.at));
       if (staged)
         this.arena.tighten(
           Math.round((take?.look ?? a.at).x),

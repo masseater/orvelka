@@ -38,6 +38,7 @@ import { crumble, demise, smolder, wreckage } from "./ruin.ts";
 import { Sand, keel } from "./sand.ts";
 import { HUES, Seams, mark } from "./seams.ts";
 import { brim, drench, erupt, waterline } from "./stand.ts";
+import { Supers } from "./supers/index.ts";
 import { gather, telegraph } from "./telegraph.ts";
 import { moor } from "./tethers.ts";
 import { JET, Volleys } from "./volleys.ts";
@@ -49,6 +50,7 @@ export class Effects {
   readonly kit: Kit;
   private readonly volleys: Volleys;
   private readonly gunfire: Gunfire;
+  private readonly supers: Supers;
   private readonly footwork: Footwork;
   private readonly blades: Blades;
   private readonly wakes: Wakes;
@@ -73,6 +75,7 @@ export class Effects {
     this.rubble = new Rubble(kit, field);
     this.volleys = new Volleys(this.group, kit, actors);
     this.gunfire = new Gunfire(kit, this.volleys);
+    this.supers = new Supers({ group: this.group, kit, volleys: this.volleys }, actors);
     this.echoes = new Echoes(this.group, kit.sides, actors);
     this.footwork = new Footwork(kit, this.echoes);
     this.blades = new Blades(kit);
@@ -124,6 +127,7 @@ export class Effects {
   clear(): void {
     this.kit.clear();
     this.volleys.clear();
+    this.supers.clear();
     this.footwork.clear();
     this.blades.clear();
     this.wakes.clear();
@@ -142,12 +146,14 @@ export class Effects {
         this.rubble.struck(w, e);
         continue;
       }
-      this.hear(w, e, actors);
+      if (!this.supers.shows(w, e, actors)) this.hear(w, e, actors);
+      this.supers.hear(w, e, actors);
       this.join(w, e);
     }
     this.rubble.landed(w, thuds);
     this.seams.tick(w);
     this.volleys.tick(w);
+    this.supers.tick(w, actors);
     this.gunfire.holdBeams(w, actors);
     this.echoes.tick();
     this.pillars.tick();
@@ -158,6 +164,7 @@ export class Effects {
     const { kit } = this;
     kit.open(alpha);
     for (const a of actors) moor(kit, this.volleys, bySlot(w, a.slot)!, a, actors, alpha);
+    this.supers.draw(w, actors, alpha, eye);
     this.volleys.frame(w, actors, alpha, eye);
     for (const a of actors) {
       const f = bySlot(w, a.slot)!;
