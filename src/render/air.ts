@@ -1,7 +1,7 @@
 import {
   cameraPosition,
   exp,
-  float,
+  max,
   min,
   mix,
   output,
@@ -38,7 +38,7 @@ export const lin = (hex: number): V => {
 
 const vec = (v: V): Vector3 => new Vector3(...v);
 const HALF = Math.sqrt(Math.LN2);
-const DEEPEST = 0.8;
+const VEIL = { least: 0.62, more: 0.3, from: 600, over: 900 };
 
 export class Air {
   readonly dir: V;
@@ -68,8 +68,10 @@ export class Air {
   }
 
   fade(at: F3): F1 {
-    const d = f1(cameraPosition.distance(at)).mul(this.thick);
-    return f1(min(float(1).sub(exp(d.mul(d).negate())), DEEPEST));
+    const far = f1(cameraPosition.distance(at));
+    const d = f1(far.mul(this.thick));
+    const beyond = exp(max(far.sub(VEIL.from), 0).div(-VEIL.over)).oneMinus();
+    return f1(min(d.mul(d).negate().exp().oneMinus(), beyond.mul(VEIL.more).add(VEIL.least)));
   }
 
   tones(c: V): { dim: V; sun: V } {
@@ -97,7 +99,7 @@ export class Air {
 }
 
 export const HAZY = 0.4;
-export function pierce(m: NodeMaterial, share: number): void {
+export function pierce(m: NodeMaterial, share: number | F1): void {
   const thick = m.setupFog.bind(m) as (b: NodeBuilder, out: Node) => Node;
   m.setupFog = ((b: NodeBuilder, out: Node) =>
     mix(out as F4, thick(b, out) as F4, share)) as unknown as typeof m.setupFog;

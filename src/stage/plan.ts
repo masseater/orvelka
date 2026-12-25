@@ -12,10 +12,12 @@ export interface Around {
   iron: number;
   hill: number;
   gap: number;
+  pile: number;
 }
 
 export interface Plan {
   ways: readonly (readonly V2[])[];
+  piles?: readonly (readonly V2[])[];
   wind?: V2;
   spot(x: number, z: number, o: Around): Spot;
 }

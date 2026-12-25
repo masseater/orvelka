@@ -1,5 +1,6 @@
 import type { Solid, Stage } from "#/tuning/index.ts";
 import type { V2 } from "#/vec.ts";
+import { footings } from "./banks.ts";
 import { berth } from "./berth.ts";
 import { chance, curved, ease, roll, type Plan } from "./plan.ts";
 import { tideway } from "./tideway.ts";
@@ -61,6 +62,29 @@ function pressPath(out: Float32Array, path: readonly V2[]): void {
       lower(out),
     );
   });
+}
+
+function pressArea(out: Float32Array, area: readonly V2[]): void {
+  const [xs, zs] = [area.map((p) => p[0]), area.map((p) => p[1])];
+  press(
+    Math.min(...xs),
+    Math.min(...zs),
+    Math.max(...xs),
+    Math.max(...zs),
+    (x, z) => {
+      let [near, within] = [Infinity, false];
+      area.forEach(([ax, az], i) => {
+        const [bx, bz] = area[(i + 1) % area.length]!;
+        const [dx, dz] = [bx - ax, bz - az];
+        const long = dx * dx + dz * dz || 1;
+        const t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / long));
+        near = Math.min(near, (x - ax - dx * t) ** 2 + (z - az - dz * t) ** 2);
+        if (az > z !== bz > z && x < ax + (dx * (z - az)) / dz) within = !within;
+      });
+      return Math.sqrt(near) * (within ? -1 : 1);
+    },
+    lower(out),
+  );
 }
 
 type Standing = Exclude<Solid, { t: "hill" }>;
@@ -172,7 +196,9 @@ export function rakedBeds(): V2[] {
   return out.filter(([x, z]) => Math.max(Math.abs(x), Math.abs(z)) < EDGE - 40);
 }
 
-const saltworks = (): Plan => {
+const COLLAR = { wide: 2.8, rough: 1.8 };
+
+const saltworks = (stage: Stage): Plan => {
   const walled = (v: number, long: number): number => {
     const at = v / long - Math.floor(v / long);
     return Math.min(at, 1 - at) * long;
@@ -180,6 +206,7 @@ const saltworks = (): Plan => {
   const known = new Map<number, Pan>();
   return {
     ways: HAUL,
+    piles: footings(stage),
     spot(x, z, o) {
       const [px, pz] = [
         x + roll(x, z, 74, 1) * 5 + roll(x, z, 17, 2) * 1.6,
@@ -194,8 +221,9 @@ const saltworks = (): Plan => {
       const wall = Math.min(u - left, right - u, walled(v + from, long)) - PANS.bank;
       const bed =
         Math.min(walled(u - left, PANS.bed[0]!), walled(v + from, PANS.bed[1]!)) - PANS.wall;
+      const collar = o.pile - COLLAR.wide - COLLAR.rough * roll(x, z, 12, 7);
       return {
-        shore: Math.min(use === "raked" ? Math.min(wall, bed) : wall, o.way - 11, o.hill),
+        shore: Math.min(use === "raked" ? Math.min(wall, bed) : wall, o.way - 11, o.hill, collar),
         kind: use === "wet" ? KIND.fresh + (KIND.briny - KIND.fresh) * salted : KIND[use],
         way: o.way + roll(x, z, 23, 5) * 1.2,
         stain: Math.exp(-Math.max(0, o.iron + roll(x, z, 9, 6) * 3) / 7),
@@ -204,7 +232,7 @@ const saltworks = (): Plan => {
   };
 };
 
-const PLANS: Record<string, () => Plan> = {
+const PLANS: Record<string, (stage: Stage) => Plan> = {
   saltpan: saltworks,
   drydock: berth,
   whalefall: tideway,
@@ -234,11 +262,13 @@ const OVERRUN = 6;
 const decked = (s: Standing): Standing => (s.t === "ramp" ? { ...s, hz: s.hz + OVERRUN } : s);
 
 export function survey(stage: Stage, hues: readonly number[]): Uint8Array {
-  const plan = PLANS[stage.id]?.();
+  const plan = PLANS[stage.id]?.(stage);
   const [ways, hills, solids, irons, shores] = [field(), field(), field(), field(), field()];
+  const piles = field();
   const [decks, perches] = [field(), field()];
   const stood = new Float32Array(cells * cells);
   for (const path of plan?.ways ?? []) pressPath(ways, path);
+  for (const area of plan?.piles ?? []) pressArea(piles, area);
   const [tops, hue] = [new Float32Array(cells * cells), new Uint32Array(cells * cells)];
   stage.solids.forEach((s, own) => {
     if (s.t === "hill")
@@ -281,6 +311,7 @@ export function survey(stage: Stage, hues: readonly number[]): Uint8Array {
         iron: irons[i]!,
         hill: hills[i]!,
         gap: solids[i]!,
+        pile: piles[i]!,
       }) ?? { shore: -reach, kind: 0, way: FAR, stain: 0 };
       const shore = Math.min(
         reach,
