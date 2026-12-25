@@ -1,12 +1,14 @@
-import { isMelee, type ActionDef, type Look, type MeleeDef } from "#/tuning/index.ts";
+import type { ActionDef, Look } from "#/tuning/index.ts";
 import type { Brush } from "./brush.ts";
-import { MARKS, pathsOf, strokesSvg, type Mark, type Stroke } from "./marks.ts";
+import { MARKS, type Mark, type Stroke } from "./marks.ts";
 import { INK, alpha } from "./palette.ts";
 
 export type Sign =
   | Look
   | "assist"
   | "swap"
+  | "wind"
+  | "unwind"
   | "shield"
   | "counter"
   | "aid"
@@ -92,6 +94,8 @@ export const SIGNS: Record<Sign, readonly Stroke[]> = {
   ],
   assist: [line("M-10 14V-13", 3.4), solid("M-8 -13L14 -8L-8 0Z"), line("M-3 9H11M4 2V14", 3.4)],
   swap: [line("M-12 -5H8M12 6H-8", 3.8), solid("M6 -13L15 -5L6 2Z"), solid("M-6 -2L-15 6L-6 13Z")],
+  wind: [line("M-13 9Q0 17 13 9M-13 1Q0 9 13 1", 3.8), solid("M0 -17L10 -5H-10Z")],
+  unwind: [line("M-13 -9Q0 -17 13 -9M-13 -1Q0 -9 13 -1", 3.8), solid("M0 17L-10 5H10Z")],
   shield: [line("M0 -13L11 -9V1Q10 10 0 14Q-10 10 -11 1V-9Z", 3.8)],
   counter: [line("M0 -13L11 -9V1Q10 10 0 14Q-10 10 -11 1V-9Z", 3.2), solid("M-5 -5L6 0L-5 6Z")],
   aid: [line("M0 -12V12M-12 0H12", 6.4)],
@@ -111,6 +115,11 @@ export const JET: readonly Stroke[] = [
   solid("M-11 3H11L5 9L7 14L0 21L-7 14L-5 9Z"),
 ];
 
+export const RELOAD: readonly Stroke[] = [
+  line("M11.6 -5.4A12.8 12.8 0 1 0 12.4 3.2", 4.6),
+  solid("M2.6 -8.2L16.4 -14.6L15.4 0.4Z"),
+];
+
 export type State =
   | "safe"
   | "mired"
@@ -123,7 +132,7 @@ export type State =
   | "hidden";
 
 export const STATES: Record<State, readonly Stroke[]> = {
-  spare: [solid("M-5 -15H5V-5H15V5H5V15H-5V5H-15V-5H-5Z")],
+  spare: RELOAD,
   safe: SIGNS.star,
   mired: SIGNS.hook,
   might: SIGNS.blade,
@@ -145,22 +154,13 @@ export function signOf(a: ActionDef): Sign {
   if (a.tow) return "tow";
   if (a.barrier && !a.spawns) return "shield";
   if (a.spawns?.length) return a.spawns[0]!.shot.look;
-  if (a.mode) return "swap";
+  if (a.mode) return a.mode.wind ? "wind" : a.mode.release ? "unwind" : "swap";
   if (a.blow) return a.glide || a.armor ? "ram" : "slash";
   if (a.evade) return "dodge";
   return a.glide ? "leap" : "beam";
 }
 
 export const SKIP: readonly Stroke[] = [solid("M-15 -12L0 0L-15 12Z"), solid("M1 -12L16 0L1 12Z")];
-export const RELOAD: readonly Stroke[] = [
-  line("M11.6 -5.4A12.8 12.8 0 1 0 12.4 3.2", 4.6),
-  solid("M2.6 -8.2L16.4 -14.6L15.4 0.4Z"),
-];
-
-export const strokesFor = (d: ActionDef | MeleeDef): readonly Stroke[] =>
-  SIGNS[isMelee(d) ? "slash" : signOf(d)];
-export const signSvg = (d: ActionDef | MeleeDef): string => strokesSvg("sign", strokesFor(d));
-export const signPaths = (d: ActionDef | MeleeDef): string => pathsOf(strokesFor(d));
 
 const PATHS = new Map<string, Path2D>();
 export function trace(
@@ -177,27 +177,38 @@ export function trace(
   g.translate(x, y);
   g.rotate(turn);
   g.scale(k, k);
-  const paths = list.map((s) => {
-    let path = PATHS.get(s.d);
-    if (!path) PATHS.set(s.d, (path = new Path2D(s.d)));
-    return { ...s, path };
-  });
+  const each = (run: (path: Path2D, s: Stroke) => void): void => {
+    for (const s of list) {
+      let path = PATHS.get(s.d);
+      if (!path) PATHS.set(s.d, (path = new Path2D(s.d)));
+      if (!s.at) {
+        run(path, s);
+        continue;
+      }
+      const [dx, dy, size] = s.at;
+      g.save();
+      g.translate(dx, dy);
+      g.scale(size, size);
+      run(path, s);
+      g.restore();
+    }
+  };
   if (bare) {
     g.lineJoin = "round";
     g.strokeStyle = alpha(INK, 0.86);
-    for (const { path, line: w } of paths) {
-      g.lineWidth = w + 7;
+    each((path, s) => {
+      g.lineWidth = s.line + 7;
       g.stroke(path);
-    }
+    });
     g.lineJoin = "miter";
   }
   g.fillStyle = color;
   g.strokeStyle = color;
-  for (const { path, line: w, fill } of paths) {
-    if (fill) g.fill(path);
-    g.lineWidth = w;
-    if (w) g.stroke(path);
-  }
+  each((path, s) => {
+    if (s.fill) g.fill(path);
+    g.lineWidth = s.line;
+    if (s.line) g.stroke(path);
+  });
   g.restore();
 }
 

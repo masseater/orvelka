@@ -83,7 +83,7 @@ export interface Spec {
   rows: Row[];
   top?: string;
   body?: string;
-  kind?: "title" | "wide" | "result" | "room";
+  kind?: "title" | "wide" | "room";
   fine?: boolean;
   panel?: () => Panel | null;
   back?: (() => void) | null;

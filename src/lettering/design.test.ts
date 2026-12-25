@@ -37,7 +37,7 @@ const tokens = [
   `  own: "${SIDE[0]}"`,
   `  foe: "${SIDE[1]}"`,
   `  recover: "${SEA}"`,
-  `  in-reach: "${NEAR}"`,
+  `  far: "${NEAR}"`,
   "  burst:",
   ...bursts.map((name, i) => `    ${name}: "${BURST[i]}"`),
   "typography:",

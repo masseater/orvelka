@@ -104,7 +104,7 @@ const scenes: Scenes<Awaited<ReturnType<typeof boot>>> = {
     await t.choose("see");
     await t.inMatch("replay");
     await t.fight(false);
-    const odd = await t.page.evaluate(() => document.querySelector(".body .warn")?.textContent);
+    const odd = await t.page.evaluate(() => document.querySelector(".strayed")?.textContent);
     if (odd) throw new Error(odd);
     await t.choose("list");
     await t.expect("replays", "一覧へ戻る");
@@ -121,20 +121,28 @@ const scenes: Scenes<Awaited<ReturnType<typeof boot>>> = {
     const a = await t.fight(true);
     const v = (await t.title())!;
     await t.shot("tag-result");
-    const scene = await t.page.evaluate(
-      () => window.orvelka.sheet!.spec!.rows.find((r) => r.id.startsWith("scene"))?.id ?? null,
-    );
-    if (scene) {
-      await t.choose(scene);
+    const find = (id: string) =>
+      t.page.evaluate(
+        (to) => window.orvelka.sheet!.spec!.rows.find((r) => r.id.startsWith(to))?.id ?? null,
+        id,
+      );
+    const looked = await find("review");
+    if (looked) {
+      await t.choose(looked);
+      await t.expect("review", "振り返り");
+      await t.shot("tag-review");
+      await t.choose((await find("scene")) ?? (await find("best"))!);
       await t.inMatch("replay");
       await t.fight(false, 4000);
-      await t.expect("result", "場面を見て結果へ戻る");
+      await t.expect("review", "場面を見て振り返りへ戻る");
+      await t.press("Escape");
+      await t.expect("result", "振り返りから結果へ戻る");
     }
     await t.choose("setup");
     await t.arrive("setup");
     for (let k = 0; k < 4 && (await t.on()) === "setup"; k++) await t.press("Escape");
     await t.expect("home", "戻る");
-    return `${v}(${a.frames}F)、${scene ?? "被弾なし"}、編成へ戻る`;
+    return `${v}(${a.frames}F)、${looked ? "場面を見る" : "被弾なし"}、編成へ戻る`;
   },
   async pair(opened) {
     const t = await boot(opened);

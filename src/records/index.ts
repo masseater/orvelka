@@ -1,4 +1,4 @@
-export { CAUSE, Ledger, clock, lessonOf, type Cause, type Wound } from "./ledger.ts";
+export { CAUSE, Ledger, clock, lessonOf, type Cause, type Lesson, type Wound } from "./ledger.ts";
 export { Logbook, type LogEntry, type Turn } from "./logbook.ts";
 export { played } from "./logs.ts";
 export { Recount } from "./recount.ts";
@@ -14,4 +14,3 @@ export {
   type Bout,
   type Series,
 } from "./series.ts";
-export { fallsHtml, spread, whyHtml } from "./why.ts";

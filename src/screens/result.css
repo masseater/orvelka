@@ -1,0 +1,133 @@
+.result .site {
+  position: absolute;
+  right: 0;
+  top: 0;
+  height: 2.5rem;
+  display: grid;
+  align-content: end;
+  justify-items: end;
+  gap: 0.14rem;
+  font-size: 0.38rem;
+  line-height: 1;
+}
+.result .site .fig {
+  font-size: 0.74rem;
+}
+.result .strayed {
+  position: absolute;
+  right: 0;
+  top: 0.4rem;
+  display: flex;
+  align-items: center;
+  gap: 0.1rem;
+  font-size: 0.24rem;
+  white-space: nowrap;
+}
+.result .strayed .icon {
+  color: var(--gold);
+}
+.result .board {
+  position: absolute;
+  inset: 2.7rem 0 0.92rem;
+  display: grid;
+  grid-template-rows: 0.3rem;
+  grid-auto-rows: minmax(0, 1.8rem);
+  align-content: center;
+  gap: 0.08rem;
+}
+.result .board li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1.8rem 2.5rem 1fr 1.44rem 1rem 1.24rem;
+  align-items: center;
+  animation: from-left var(--enter) var(--glide) backwards;
+  animation-delay: calc(var(--i) * 24ms);
+}
+.result .board li > :is(.fig, b) {
+  justify-self: end;
+}
+.result .board li > :is(.deaths, b:last-child) {
+  margin-right: 0.24rem;
+}
+.result .heads {
+  color: color-mix(in srgb, var(--salt) 66%, transparent);
+  font-size: 0.2rem;
+  white-space: nowrap;
+}
+.result .heads > :first-child {
+  grid-column: 3;
+}
+.result .board :is(.own, .foe) {
+  background: color-mix(in srgb, var(--side) 24%, var(--ink));
+}
+.result .board .mine {
+  background: color-mix(in srgb, var(--side) 46%, var(--ink));
+}
+.result .board .foe:not(.foe ~ .foe) {
+  margin-top: 0.12rem;
+}
+.result .board .cut {
+  position: relative;
+  inset: auto;
+  height: 100%;
+}
+.result .board .cut img {
+  width: calc(100% + 0.5rem);
+  max-width: none;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 26%;
+}
+.result .who {
+  display: grid;
+  justify-items: start;
+  gap: 0.08rem;
+  padding-left: 0.24rem;
+  font-size: 0.28rem;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.result .who > span {
+  display: flex;
+  align-items: center;
+  gap: 0.1rem;
+}
+.result .chip {
+  padding: 0.05rem 0.1rem 0.04rem;
+  background: var(--side);
+  color: var(--ink);
+  font-size: 0.34rem;
+}
+.result .who small {
+  font-size: 0.2rem;
+}
+.result .board .fig:is(.dealt, .combo, .kills, .deaths) {
+  color: color-mix(in srgb, var(--salt) 62%, transparent);
+  font-size: 0.52rem;
+}
+.result .board .fig.dealt {
+  font-size: 0.74rem;
+}
+.result .board .fig.best {
+  color: var(--salt);
+}
+.result .sweep {
+  position: absolute;
+  left: 1.8rem;
+  bottom: 0;
+  width: calc((100% - 1.8rem) * var(--v));
+  height: 0.08rem;
+  background: var(--side);
+}
+.result .ahead {
+  display: flex;
+  gap: 0.08rem;
+}
+.result .ahead li {
+  position: relative;
+  width: 1.6rem;
+  height: 1.5rem;
+}
+.result .ahead img {
+  width: 2.4rem;
+}

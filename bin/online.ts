@@ -813,7 +813,7 @@ const scenes: Scenes<Opened> = {
     await a.untilFighting();
     await a.letPilotPlay();
     const result = await mustSeeSameResult([a, b]);
-    await b.until(() => document.querySelector(".lead")!.textContent.includes("席を空けた"));
+    await b.until(() => document.querySelector(".said")!.textContent.includes("席を空けた"));
     await a.until(
       () =>
         window.orvelka.shell.party!.room!.table!.seats.filter((seat) => seat.no !== null).length ===

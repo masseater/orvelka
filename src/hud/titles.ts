@@ -12,6 +12,7 @@ import {
   trace,
   type Brush,
 } from "#/lettering/index.ts";
+import { nameOf, placeOf } from "#/names.ts";
 import { bySlot, spec, type Fighter, type World } from "#/sim/index.ts";
 import { TOLD } from "./told.ts";
 
@@ -37,12 +38,12 @@ const clamp = (x: number): number => Math.min(1, Math.max(0, x));
 function caption(b: Brush, w: World, u: number, heading: Heading | null, vh: number): void {
   const come = eased((u - 12) / 13);
   if (come > 0) {
-    const wide = b.sayLong(w.stage.kana, 66) + 150;
+    const wide = b.sayLong(placeOf(w.setup.stage), 66) + 150;
     const y = vh - 190;
     const x = -120 - (1 - come) * (wide + 80);
     b.slab(x, y, wide + 120, 104, alpha(INK, 0.92));
     b.slab(x + wide + 128, y, 16, 104, SALT);
-    b.say(w.stage.kana, x + 192, y + 76, 66, SALT, { lean: true });
+    b.say(placeOf(w.setup.stage), x + 192, y + 76, 66, SALT, { lean: true });
   }
   const led = eased((u - 4) / 12);
   if (!heading || led <= 0) return;
@@ -65,14 +66,14 @@ interface Card {
 const tagOf = (f: Fighter, who: Billing): string => who.names[f.slot] || who.squads?.[f.team] || "";
 
 const spanOf = (b: Brush, f: Fighter): number =>
-  Math.max(PLATE.least, b.sayLong(spec(f).kana, 48) + PLATE.chip + 74);
+  Math.max(PLATE.least, b.sayLong(nameOf(f.machine), 48) + PLATE.chip + 74);
 
 function plate(b: Brush, f: Fighter, who: Billing, x: number, y: number, wide: number): void {
   const { tall, chip } = PLATE;
   b.slab(x, y, wide, tall, alpha(INK, 0.92));
   b.slab(x, y, chip, tall, f.slot === who.slot ? SALT : SIDE[who.side(f.team)]);
   b.figure(String(spec(f).cost), x + chip / 2 + 8, y + 67, 74, INK, { align: "center" });
-  b.say(spec(f).kana, x + chip + 38, y + 60, 48, SALT, { lean: true });
+  b.say(nameOf(f.machine), x + chip + 38, y + 60, 48, SALT, { lean: true });
 }
 
 function label(b: Brush, f: Fighter, who: Billing, x: number, y: number): void {

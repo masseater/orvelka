@@ -7,7 +7,7 @@ import { ROSTER } from "#/mech/index.ts";
 import { Menu, armsPanel, type Frame, type Row } from "#/menu/index.ts";
 import { ANY } from "#/net/index.ts";
 import { Party } from "#/online/index.ts";
-import { Ledger, lessonOf, spread } from "#/records/index.ts";
+import { Ledger, lessonOf } from "#/records/index.ts";
 import { REV, packWords, trim, type SavedReplay } from "#/replay/index.ts";
 import { saveOf, type SaveData } from "#/save/index.ts";
 import { ST, createWorld, hashWorld, stepWorld, type Slot } from "#/sim/index.ts";
@@ -33,6 +33,7 @@ import { replayId, replays, toReplay } from "./replays.ts";
 import { result, type Outcome } from "./result.ts";
 import { settings } from "./settings.ts";
 import { setup } from "./setup.ts";
+import { spread, stretches } from "./tide.ts";
 
 function fight(cfg: MatchConfig, frames = 700): Outcome {
   const w = createWorld({ ...cfg.setup, frames });
@@ -60,9 +61,6 @@ function fight(cfg: MatchConfig, frames = 700): Outcome {
   };
   return {
     cfg,
-    seats: cfg.humans.length
-      ? cfg.humans.map((h) => h.slot)
-      : [cfg.setup.slots.findIndex((s) => s)],
     ledger,
     world: w,
     ended: {
@@ -342,8 +340,7 @@ beforeAll(() => {
 });
 const shows = (cfg: MatchConfig): Outcome => {
   const o = outcomes[cfg.setup.slots[1] ? cfg.setup.seed % 2 : 2]!;
-  const seats = cfg.humans.length ? cfg.humans.map((h) => h.slot) : [0];
-  return { ...o, seats, ended: { ...o.ended, winner: cfg.setup.seed % 3 } };
+  return { ...o, ended: { ...o.ended, winner: cfg.setup.seed % 3 } };
 };
 
 function sound(s: Stage): void {
@@ -470,6 +467,7 @@ describe("全ての画面", () => {
       "replay",
       "replays",
       "result",
+      "review",
       "room",
       "rules",
       "settings",
@@ -620,17 +618,68 @@ describe("次に直すこと", () => {
 });
 
 describe("戦力の移り変わりの図", () => {
-  it("近い時刻どうしの文字も、離して図の中に収める", () => {
-    for (const at of [[], [5], [100, 104, 109], [398, 400, 419], [0, 1, 2], [20, 200, 380]]) {
-      const x = spread(at);
+  it("近い時刻の撃墜も、絵が重ならないように離して図の中に収める", () => {
+    for (const at of [[], [5], [40, 41, 42], [97, 99, 100], [0, 0.1, 0.2], [5, 50, 90]]) {
+      const x = spread(at, 6, 94);
       expect(x.length).toBe(at.length);
       for (const [i, v] of x.entries()) {
-        expect(v).toBeGreaterThanOrEqual(20);
-        expect(v).toBeLessThanOrEqual(400);
-        if (i) expect(v - x[i - 1]!).toBeGreaterThanOrEqual(50);
+        expect(v).toBeGreaterThanOrEqual(0);
+        expect(v).toBeLessThanOrEqual(94);
+        if (i) expect(v - x[i - 1]!).toBeGreaterThanOrEqual(6 - 1e-9);
       }
     }
-    expect(spread([20, 200, 380])).toEqual([20, 200, 380]);
+    expect(spread([5, 50, 90], 6, 94)).toEqual([5, 50, 90]);
+  });
+
+  it("同じ戦力が続く間は1つの面にまとめる", () => {
+    expect(stretches([6000, 6000, 4000, 4000, 4000, 0])).toEqual([
+      { from: 0, to: 2, force: 6000 },
+      { from: 2, to: 5, force: 4000 },
+      { from: 5, to: 6, force: 0 },
+    ]);
+  });
+});
+
+describe("試合の結果", () => {
+  const over = (): Stage => {
+    const s = new Stage(shows, () => 0.5);
+    s.menu.put([result(s, outcomes[0]!)]);
+    return s;
+  };
+
+  it("4機の成績を並べ、列ごとの一番と自分の行を目立たせる。被撃墜の多さは目立たせない", () => {
+    const rows = [
+      ...over()
+        .menu.spec!.view!.html()
+        .matchAll(/<li class="(?:own|foe).*?<\/li>/g),
+    ];
+    const cells = (k: string) =>
+      rows.map(([r]) => {
+        const [, best, n] = r.match(new RegExp(`${k}( best)?">(\\d+)<`))!;
+        return { best: !!best, n: Number(n) };
+      });
+    for (const k of ["dealt", "combo", "kills"]) {
+      const all = cells(k);
+      const most = Math.max(1, ...all.map((c) => c.n));
+      expect(all.map((c) => c.best)).toEqual(all.map((c) => c.n === most));
+    }
+    expect(cells("deaths").some((c) => c.best)).toBe(false);
+    expect(cells("dealt").map((c) => c.n)).toEqual(outcomes[0]!.ended.fighters.map((f) => f.dealt));
+    expect(rows.map(([r]) => r.includes(" mine"))).toEqual([true, false, false, false]);
+  });
+
+  it("振り返りで場面を選ぶと、当たる前から自分の側で見せ、終わると振り返りへ戻る", () => {
+    const s = over();
+    const { ledger, world } = outcomes[0]!;
+    const [worst] = lessonOf(ledger, world, 0).scenes;
+    s.menu.to("result", "review");
+    press(s, "ok", "ok");
+    const { from, until, slot } = s.bouts.at(-1)!.clip!;
+    expect(from).toBeLessThan(worst!.frame);
+    expect(until).toBeGreaterThan(worst!.last);
+    expect([slot, s.menu.page]).toEqual([0, "review"]);
+    press(s, "back");
+    expect([s.menu.page, s.menu.row!.id]).toEqual(["result", "review"]);
   });
 });
 
@@ -894,10 +943,8 @@ describe("ランダムの席", () => {
     const s = opened("watch");
     press(s, "start");
     const { spec } = s.menu;
-    expect(spec!.top).toMatch(/[12]クミ ノ カチ|ヒキワケ/);
-    const said = `${spec!.body}${spec!.panel!()!.html}`;
-    expect(said).toContain("1組");
-    expect(said).not.toMatch(/自分|相方|自軍|敵/);
+    expect(spec!.title).toMatch(/^(WIN|DRAW)$/);
+    expect(spec!.view!.html()).not.toMatch(/1P| mine|自分|相方|敵/);
     const rows = pause(s, {
       cfg: s.bouts[0]!,
       training: null,
@@ -953,7 +1000,7 @@ describe("部屋で待つ時間", () => {
         s.tick([]);
       }
       const { rows, top } = s.menu.spec!;
-      return [rows.find((r) => r.go)?.label, ...(top!.match(/あと\d+秒/) ?? [])].join(" ");
+      return [rows.find((r) => r.go)?.label, ...(top?.match(/あと\d+秒/) ?? [])].join(" ");
     };
     expect(await go(20)).toBe("シュツゲキ");
     const z = new Player(s.network, "z", { getsReady: false });
@@ -1239,7 +1286,6 @@ describe("止めない試合", () => {
     s.menu.to("replays", replayId(r));
     for (const name of said) expect(s.menu.row!.panel!()!.html).toContain(name);
     s.menu.put([result(s, { ...o, cfg: toReplay(r) })]);
-    for (const name of said) expect(s.menu.spec!.body).toContain(name);
-    expect(s.menu.spec!.body).not.toContain("自分");
+    for (const name of said) expect(s.menu.spec!.view!.html()).toContain(name);
   });
 });

@@ -1,5 +1,6 @@
 export { keyOf, many, type App, type Desk, type Pose } from "./app.ts";
 export { measured } from "./bench.ts";
+export { clearing } from "./closing.ts";
 export { drilled } from "./drills.ts";
 export { Filming, type Order, type Studio } from "./filming.ts";
 export { firstRow, home, title } from "./home.ts";

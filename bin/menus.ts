@@ -163,8 +163,21 @@ const auditDrawn = (): string[] => {
   const screen = document.querySelector<HTMLElement>(".screen:not(.veil)")!;
   const name = (e: Element) =>
     `${e.tagName.toLowerCase()}${e.className && `.${e.className}`}「${e.textContent.trim().slice(0, 18)}」`;
-  const outside = (r: DOMRect) =>
+  const outside = (r: Edges) =>
     r.left < -1 || r.right > innerWidth + 1 || r.top < -1 || r.bottom > innerHeight + 1;
+  const pen = document.createElement("canvas").getContext("2d")!;
+  const inkOf = (e: Element, text: string, r: Edges): Edges => {
+    const style = getComputedStyle(e);
+    pen.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    const m = pen.measureText(style.textTransform === "uppercase" ? text.toUpperCase() : text);
+    const line = r.top + m.fontBoundingBoxAscent;
+    return {
+      left: r.left,
+      right: r.right,
+      top: line - m.actualBoundingBoxAscent,
+      bottom: line + m.actualBoundingBoxDescent,
+    };
+  };
   const texts: [Element, Edges][] = [];
   const walker = document.createTreeWalker(screen, NodeFilter.SHOW_TEXT);
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
@@ -174,8 +187,9 @@ const auditDrawn = (): string[] => {
     const r = range.getBoundingClientRect();
     const { fontSize, visibility } = getComputedStyle(e);
     if (!n.textContent!.trim() || !r.width || visibility === "hidden" || e.closest("svg")) continue;
+    const lines = [...range.getClientRects()].map((q) => inkOf(e, n!.textContent!.trim(), q));
     if (parseFloat(fontSize) < 9.5) bad.push(`文字が小さい ${name(e)}`);
-    if (outside(r)) bad.push(`窓の外 ${name(e)}`);
+    if (lines.some(outside)) bad.push(`窓の外 ${name(e)}`);
     for (let p = e as HTMLElement; p !== screen; p = p.parentElement!) {
       const { overflowX, clipPath } = getComputedStyle(p);
       const b = p.getBoundingClientRect();
@@ -187,8 +201,7 @@ const auditDrawn = (): string[] => {
       )
         bad.push(`文字が切れる ${name(e)}`);
     }
-    const [middle, half] = [(r.top + r.bottom) / 2, parseFloat(fontSize) * 0.45];
-    texts.push([e, { left: r.left, right: r.right, top: middle - half, bottom: middle + half }]);
+    texts.push(...lines.map((q): [Element, Edges] => [e, q]));
   }
   texts.forEach(([p, a], i) => {
     for (const [q, b] of texts.slice(i + 1)) {
@@ -1032,7 +1045,7 @@ const scenes: Scenes<Opened> = {
       await t.expect("result", "試合が終わる");
       return (await t.row())!.value;
     };
-    must(/^あと\d+秒$/.test(await over()), "次の試合までの秒が出ない");
+    must(/^\d+$/.test(await over()), "次の試合までの秒が出ない");
     const { crew } = await seen();
     await t.drive(740);
     await t.inMatch("battle");

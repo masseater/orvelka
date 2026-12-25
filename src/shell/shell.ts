@@ -28,6 +28,7 @@ import {
   Filming,
   LOGO,
   SPEEDS,
+  clearing,
   drilled,
   firstRow,
   handsOf,
@@ -795,7 +796,8 @@ export class Shell implements App {
       page = drilled(this, cfg.drill);
     } else {
       if (!m.aside) this.save.replays = trim([r.replay, ...this.save.replays]);
-      page = result(this, { cfg, ended: r, seats: m.huds.map((h) => h.slot), ...m.account });
+      m.view.staging.vacant = clearing;
+      page = result(this, { ...m.account, cfg, ended: r });
     }
     this.keep();
     this.sound.quiet();
@@ -910,12 +912,13 @@ export class Shell implements App {
     else if (devices.struck) this.start();
     devices.settle();
     if (this.loading || this.studio.busy) return;
+    const solid = !!menu.spec?.view?.solid;
     const m = this.match;
     if (m?.cfg.live && !m.ended) {
       m.frame(now, mute);
       if (m.ended) this.finish(m);
-    } else if (m) m.idle(now, mute);
-    else if (this.room && !mute && !menu.spec?.view?.solid) {
+    } else if (m) m.idle(now, mute || solid);
+    else if (this.room && !mute && !solid) {
       this.room.edge = this.sheet.edge;
       this.room.frame(now);
     }

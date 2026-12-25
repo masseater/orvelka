@@ -1,14 +1,7 @@
-import { BURSTS, MACHINES, STAGES } from "#/tuning/index.ts";
+import { BURSTS } from "#/tuning/index.ts";
 import { spell, words } from "#/words.ts";
 
-export const UPRIGHT = "人型";
-
-spell([
-  UPRIGHT,
-  BURSTS.map((q) => q.name),
-  STAGES.map((q) => q.kana),
-  MACHINES.map((m) => [m.kana, m.morph?.name, m.modes.map((q) => q.name)]),
-]);
+spell(BURSTS.map((q) => q.name));
 
 const CALLED = {
   down: "DOWN",
@@ -19,6 +12,7 @@ const CALLED = {
   go: "GO!",
   finish: "FINISH",
   over: "TIME UP",
+  lost: "LOST",
 };
 
 export const TOLD = {
@@ -26,7 +20,6 @@ export const TOLD = {
   ...words(
     {
       killed: "撃破",
-      lost: "被撃破",
       deflected: "弾いた",
       again: "再出撃",
       stand: "背水",
@@ -34,7 +27,6 @@ export const TOLD = {
     },
     {
       killed: "DESTROYED",
-      lost: "LOST",
       deflected: "DEFLECTED",
       again: "RELAUNCH",
       stand: "LAST STAND",

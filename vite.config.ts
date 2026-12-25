@@ -70,7 +70,7 @@ export default defineConfig({
     },
   ],
   optimizeDeps: { include: ["@trystero-p2p/nostr"] },
-  define: { __REV__: markOf(...FIGHT), [ROOM]: markOf(...FIGHT, "net"), __SCREEN__: `""` },
+  define: { __REV__: markOf(...FIGHT), [ROOM]: markOf(...FIGHT, "net") },
   test: { include: ["src/**/*.test.ts"], testTimeout: 60000 },
   fmt: { ignorePatterns: ["public/**"] },
   staged: { "*": "vp fmt --no-error-on-unmatched-pattern" },
