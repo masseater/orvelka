@@ -5,6 +5,7 @@ import { extname, join, normalize } from "node:path";
 import type { BrowserType, Page } from "playwright-core";
 import { tellBins } from "./bins.ts";
 import { tellFrames } from "./frames.ts";
+import { tellLate } from "./late.ts";
 import { tellCosts } from "./costs.ts";
 import { tellStalls } from "./stalls.ts";
 
@@ -181,6 +182,7 @@ const CATEGORIES: Record<string, string[]> = {
     "disabled-by-default-gpu.graphite.dawn",
     "devtools.timeline",
   ],
+  late: ["blink.user_timing", "gpu.dawn"],
 };
 
 async function begin(p: Page, k: number): Promise<void> {
@@ -191,7 +193,16 @@ async function begin(p: Page, k: number): Promise<void> {
 }
 
 for (let k = 0; k < Number(loads); k++) {
-  if (mode in CATEGORIES) {
+  if (mode === "late") {
+    await browser.startTracing(page, {
+      path: `${out}/trace${k}.json`,
+      categories: CATEGORIES[mode]!,
+    });
+    await begin(page, k);
+    await page.waitForTimeout(Number(each) * 1000);
+    await browser.stopTracing();
+    tellLate(`${out}/trace${k}.json`);
+  } else if (mode in CATEGORIES) {
     const starting = begin(page, k);
     await page.waitForFunction(() => document.querySelector(".load"), null, { polling: 50 });
     await starting;
