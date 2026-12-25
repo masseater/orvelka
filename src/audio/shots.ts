@@ -14,6 +14,7 @@ const HUGE: Partial<Record<Look, { from: number; rate: number }>> = {
   bolt: { from: 2, rate: 0.84 },
   wave: { from: 5, rate: 0.74 },
 };
+const VAST = { from: 16, rate: 0.76 };
 const TURN = { frames: 22, least: 0.75, most: 1.35, launch: 0.7 };
 const LANDING: Partial<Record<Look, SoundName>> = { hook: "moor" };
 const HEAVY: ReadonlySet<string> = new Set<Look>(["lob", "claw"]);
@@ -74,7 +75,10 @@ export function blast(h: Hearing, { e }: Told): void {
       .filter((s) => s.owner === e.b && !s.age && s.spec.kind === "drone")
       .map((s) => LANDING[s.spec.look])[0];
   if (heap) h.say(heap, e, "near", { gain: 1.2 });
-  h.say(e.v >= 9 ? "boom" : "blast", e, "near", { gain: clamp(0.7 + e.v / 24, 0.7, 1.2) });
+  h.say(e.v >= 9 ? "boom" : "blast", e, "near", {
+    gain: clamp(0.7 + e.v / 24, 0.7, 1.2),
+    rate: e.v >= VAST.from ? VAST.rate : 1,
+  });
 }
 
 export function strikeWall(h: Hearing, { e }: Told): void {
