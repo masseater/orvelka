@@ -196,7 +196,7 @@ export class Effects {
         return hurt(kit, w, e, actors);
       case "guard":
       case "deflect":
-        return parry(kit, e, this.volleys.clad(e.a), actor);
+        return parry(kit, e, f?.team ?? 0, this.volleys.clad(e.a), actor);
       case "counter":
       case "clash":
         return clash(kit, e);
@@ -213,7 +213,7 @@ export class Effects {
       case "burst":
         return rouse(kit, w, e, f);
       case "soak":
-        return drench(kit, w, e);
+        return drench(kit, w, e, f?.team ?? 0);
       case "mode":
         if (f && actor?.motion.winch) return wound(kit, w, f, actor, e.v);
         return shift(kit, e);

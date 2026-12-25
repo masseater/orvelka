@@ -17,7 +17,7 @@ import { CARDS, bladed, isMelee } from "#/tuning/index.ts";
 import { gain } from "#/vec.ts";
 import { bite } from "./bite.ts";
 import { GLOW } from "./glows.ts";
-import { ASH, BEHIND, SEA, SPARK, type Kit } from "./kit.ts";
+import { ASH, BEHIND, SPARK, type Kit } from "./kit.ts";
 import { PAINT } from "./ruin.ts";
 import { skim } from "./skim.ts";
 
@@ -262,7 +262,7 @@ export function flash(kit: Kit, at: V, { vx, vy, vz, team }: Fighter): void {
   line(21, 0.3, [7, 6.6, 5.8], 9, 0.6);
 }
 
-export function parry(kit: Kit, e: SimEvent, clad: boolean, actor?: Actor): void {
+export function parry(kit: Kit, e: SimEvent, team: number, clad: boolean, actor?: Actor): void {
   const at: V = [e.x, e.y, e.z];
   if (clad) {
     kit.glows.add(GLOW.star, {
@@ -282,13 +282,13 @@ export function parry(kit: Kit, e: SimEvent, clad: boolean, actor?: Actor): void
     at,
     size: 2.4,
     grow: 1.1,
-    color: gain(SEA, 5),
+    color: kit.sides.tone(team, 2.6, 0.2),
     life: 11,
     spin: 0,
   });
-  kit.glows.add(GLOW.star, { at, size: 5, color: [4, 7, 6], life: 6 });
-  kit.sparks(at, 16, 1.9, { color: [3, 7, 5.8], size: 0.13, life: 18 });
-  kit.lamps.flash(at, [0.5, 1, 0.85], 700, 8);
+  kit.glows.add(GLOW.star, { at, size: 5, color: kit.sides.tone(team, 5, 0.6), life: 6 });
+  kit.sparks(at, 16, 1.9, { color: kit.sides.tone(team, 4, 0.4), size: 0.13, life: 18 });
+  kit.lamps.flash(at, kit.sides.rgb(team), 700, 8);
   kit.quake(e.x, e.y, e.z, 0.5, e.a);
   actor?.motion.kick("pz", -13);
   actor?.motion.kick("chestX", -4);
