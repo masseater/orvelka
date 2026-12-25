@@ -7,6 +7,7 @@ import { Capstan } from "./capstan.ts";
 import { Davit } from "./davit.ts";
 import { Fender } from "./fender.ts";
 import { Foghorn } from "./foghorn.ts";
+import { Outrigger } from "./outrigger.ts";
 import { Semaphore } from "./semaphore.ts";
 import { Sextant } from "./sextant.ts";
 import { Skipjack } from "./skipjack.ts";
@@ -18,6 +19,7 @@ const CASTS: Readonly<Record<string, new (b: Backstage, tag: string) => Showpiec
   davit: Davit,
   fender: Fender,
   foghorn: Foghorn,
+  outrigger: Outrigger,
   semaphore: Semaphore,
   sextant: Sextant,
   skipjack: Skipjack,
