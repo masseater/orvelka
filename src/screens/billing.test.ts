@@ -56,12 +56,12 @@ describe("試合を読み込む間に並ぶ顔ぶれ", () => {
     expect(chips(bout({ setup: { ...setup, slots } }))).toEqual([["1P"], [BOT]]);
   });
 
-  it("機体の名前と、試合に出る全員の絵が出る", () => {
+  it("機体の名前と、試合に出る全員の絵が出る。敵は左を向いた絵を使う", () => {
     const html = versus(bout({ names: { 2: "<b>" } }));
-    for (const { kana, id } of MACHINES.slice(0, 4)) {
+    MACHINES.slice(0, 4).forEach(({ kana, id }, slot) => {
       expect(html).toContain(kana);
-      expect(html).toContain(`${id}.webp`);
-    }
+      expect(html).toContain(`${id}${slot > 1 ? ".turned" : ""}.webp`);
+    });
     expect(html).toContain("&lt;b&gt;");
   });
 });

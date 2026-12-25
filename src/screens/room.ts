@@ -22,6 +22,7 @@ import { keyOf, type App } from "./app.ts";
 import {
   burstRows,
   burstsHtml,
+  halvesHtml,
   hovered,
   plateHtml,
   roster,
@@ -34,7 +35,7 @@ import {
   type Mark,
 } from "./board.ts";
 import { guide } from "./guide.ts";
-import { cameo, labelHtml, strengthHtml } from "./names.ts";
+import { cameo, labelHtml, strengthHtml, userHtml } from "./names.ts";
 import { settings } from "./settings.ts";
 import { noticeHtml, troubleHtml, waiting } from "./waiting.ts";
 import "./room.css";
@@ -417,10 +418,9 @@ export function room(app: App): Page {
           own >= 0 && me.hands.length > 1
             ? `<b class="chip"><span class="fig flat">${own + 1}P</span></b>`
             : "";
-        return `${chip}<div class="person"><b class="user">${labelHtml(nameOf(m))}</b><p>${line || ""}${score}</p></div>`;
+        return `${chip}<div class="person">${userHtml(nameOf(m))}<p>${line || ""}${score}</p></div>`;
       };
-      const slotHtml = (n: number, column: number, foe: boolean): string => {
-        const [part, no, nth] = (menu.row?.id ?? "").split(":");
+      const crewOf = (n: number, foe: boolean) => {
         const q = t.seats[n]!;
         const own = q.no === r.no;
         const m = q.no === null ? undefined : r.member(q.no);
@@ -429,8 +429,12 @@ export function room(app: App): Page {
           ? picked[q.hand]!.machine
           : (plan?.setup.slots[n]?.machine ??
             (m ? m.hands[q.hand]!.machine : t.rule.cpuMachines[n]!));
-        const v = edited ? (hovered(app) ?? seated) : seated;
         const veiled = !!m && !own && foe && !plan;
+        return { q, own, m, edited, veiled, v: edited ? (hovered(app) ?? seated) : seated };
+      };
+      const slotHtml = (n: number, column: number, foe: boolean): string => {
+        const [part, no, nth] = (menu.row?.id ?? "").split(":");
+        const { q, own, m, edited, veiled, v } = crewOf(n, foe);
         const opened = own && part === "burst" && Number(no) === q.hand;
         const seal = own
           ? sealHtml(f[`${HANDS[q.hand]!}Burst`], String(q.hand))
@@ -502,6 +506,12 @@ export function room(app: App): Page {
           solid: true,
           html: () => {
             const n = sides[0].length;
+            const crews = sides.map((list, k) =>
+              list.map((at) => {
+                const { v, veiled } = crewOf(at, k > 0);
+                return veiled ? ANY : v;
+              }),
+            );
             const left = party.secondsUntilReady;
             const count = left >= 0 ? `${left}` : "VS";
             const at = menu.row?.id;
@@ -514,7 +524,7 @@ export function room(app: App): Page {
                 : "";
             return `<header class="bar"><kbd data-on="back" data-key="back"></kbd><b class="tool lean" data-id="quit"><span class="flat">${icon(armed ? "warn" : "exit")}<b>${armed ? exit.sure : exit.label}</b></span></b><h1 class="fig">${party.code}</h1><b class="tool invite lean${copied() ? " done" : ""}" data-id="copy"><span class="flat">${icon(copied() ? "done" : "invite")}<b>${invite.label}</b></span></b><div class="rules${locked ? " locked" : ""}">${locked && !plan ? `<p>${icon("lock")}<b>${esc(chief)}</b></p>` : ""}${segmentHtml("duel", SAYS.duel, Number(t.rule.duel))}<div class="segment lean" data-id="shuffle">${tabHtml(SAYS.shuffle, t.rule.shuffle)}</div></div>${siteHtml(t.rule.stage)}</header>${news}
 ${board.html(marks())}
-<div class="crews" style="--n:${n}"><i class="half own lean"></i><i class="half foe lean"></i>${sides
+<div class="crews" style="--n:${n}">${halvesHtml(crews)}${sides
               .map((list, k) =>
                 list.map((at, i) => slotHtml(at, k * (n + 1) + i + 1, k > 0)).join(""),
               )

@@ -25,6 +25,7 @@ import { CARDS, MACHINES, STAGES } from "#/tuning/index.ts";
 import { techOf } from "#/techniques.ts";
 import type { App, Desk } from "./app.ts";
 import { measured } from "./bench.ts";
+import { fallsOf } from "./board.ts";
 import { commandsHtml } from "./commands.ts";
 import { drilled } from "./drills.ts";
 import { guidePages } from "./guide-pages.ts";
@@ -769,6 +770,15 @@ const opened = (kind: Kind, form: Partial<Form> = {}): Stage => {
   return s;
 };
 const crew = (cfg: MatchConfig): number[] => cfg.setup.slots.flatMap((x) => (x ? [x.machine] : []));
+
+describe("戦力の帯", () => {
+  it("2機が交互に落ちたとき、何回目で戦力が尽きるかと、最後に足りない分を出す", () => {
+    const told = (...costs: number[]) => fallsOf(costs).map((f) => (f.whole ? f.paid : -f.paid));
+    expect(told(3000, 2500)).toEqual([3000, 2500, -500]);
+    expect(told(1500, 3000)).toEqual([1500, 3000, 1500]);
+    expect(told(2000)).toEqual([2000, 2000, 2000]);
+  });
+});
 
 describe("編成を選ぶ画面", () => {
   const four = { me: 0, mate: 1, foeA: 2, foeB: 3 };

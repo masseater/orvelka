@@ -2,7 +2,6 @@ export {
   ACTIONS,
   ACTION_NAME,
   DEVICES,
-  DEVICE_NAME,
   Devices,
   assign,
   barred,

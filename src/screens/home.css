@@ -157,6 +157,8 @@
   padding: 0.12rem 0.22rem;
   background: var(--ink);
   font-size: 0.22rem;
+  word-break: auto-phrase;
+  text-wrap: balance;
 }
 .home .notes .icon {
   color: var(--gold);

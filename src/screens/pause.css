@@ -75,11 +75,10 @@
   margin-bottom: -0.22rem;
   overflow: hidden;
 }
-.pause .drill img {
-  bottom: auto;
-  left: 68%;
-  top: -0.36rem;
-  width: 3.4rem;
+.pause .drill [style*="--grown"] {
+  --axis: 66%;
+  --eyes: 56%;
+  --stature: 5rem;
 }
 .pause .drill p > b {
   position: absolute;

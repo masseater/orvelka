@@ -350,6 +350,18 @@ describe("パッド", () => {
   });
 });
 
+describe("機器の呼び名", () => {
+  it("キーボードは、移動と攻撃に割り当てたキーで呼ぶ。割り当てを変えると名前も変わる", () => {
+    expect([d.called("keysA"), d.called("keysB")]).toEqual(["WASD", "矢印とテンキー"]);
+    assign(d.bindings.keysA, "up", "KeyE");
+    expect(d.called("keysA")).toBe("EASD");
+    assign(d.bindings.keysA, "up", "CapsLock");
+    expect(d.called("keysA")).toBe("キーボード 1");
+    assign(d.bindings.keysB, "melee", "KeyM");
+    expect(d.called("keysB")).toBe("矢印");
+  });
+});
+
 describe("試合へ渡す入力", () => {
   it("一人のときは、どの機器でも動く。左右のキーボードで同じキーなら左の割り当てが勝つ", () => {
     desk.plug(1);

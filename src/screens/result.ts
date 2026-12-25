@@ -81,7 +81,7 @@ function boardHtml(sides: readonly (readonly Scored[])[]): string {
   const most = (k: (typeof COLUMNS)[number]): number => Math.max(1, ...all.map((o) => o[k]));
   const best = { dealt: most("dealt"), combo: most("combo"), kills: most("kills"), deaths: -1 };
   const row = (o: Scored, foe: boolean): string =>
-    `<li class="${foe ? "foe" : "own"}${o.chip && o.chip !== BOT ? " mine" : ""}" style="--tint:${tintOf(o.machine)};--v:${(o.dealt / best.dealt).toFixed(3)};--i:${all.indexOf(o) + 1}"><span class="cut">${portrait(o.machine, false)}</span><div class="who"><span>${o.chip ? `<i class="chip fig"><b class="flat">${o.chip}</b></i>` : ""}${o.user ? `<small class="flat">${esc(o.user)}</small>` : ""}</span><b class="flat">${esc(machineName(o.machine))}</b></div>${COLUMNS.map((k) => `<i class="fig flat ${k}${o[k] === best[k] ? " best" : ""}">${o[k]}</i>`).join("")}<i class="sweep"></i></li>`;
+    `<li class="${foe ? "foe" : "own"}${o.chip && o.chip !== BOT ? " mine" : ""}" style="--tint:${tintOf(o.machine)};--v:${(o.dealt / best.dealt).toFixed(3)};--i:${all.indexOf(o) + 1}"><span class="cut">${portrait(o.machine)}</span><div class="who"><span>${o.chip ? `<i class="chip fig"><b class="flat">${o.chip}</b></i>` : ""}${o.user ? `<small class="flat">${esc(o.user)}</small>` : ""}</span><b class="flat">${esc(machineName(o.machine))}</b></div>${COLUMNS.map((k) => `<i class="fig flat ${k}${o[k] === best[k] ? " best" : ""}">${o[k]}</i>`).join("")}<i class="sweep"></i></li>`;
   return `<ol class="board"><li class="heads">${COLUMNS.map((k) => `<b class="flat">${SAYS[k]}</b>`).join("")}</li>${sides.flatMap((side, k) => side.map((o) => row(o, k > 0))).join("")}</ol>`;
 }
 
@@ -203,7 +203,7 @@ export function result(app: App, outcome: Outcome): Page {
       ? `<p class="strayed flat">${icon("warn")}${SAYS.strayed}</p>`
       : "";
   const ahead = next
-    ? `<ol class="ahead">${next.foes.map((m) => `<li style="--tint:${tintOf(m)}"><span class="cut">${portrait(m, false)}</span></li>`).join("")}</ol>`
+    ? `<ol class="ahead">${next.foes.map((m) => `<li style="--tint:${tintOf(m)}"><span class="cut">${portrait(m)}</span></li>`).join("")}</ol>`
     : "";
   return {
     id: "result",

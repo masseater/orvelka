@@ -8,7 +8,7 @@ import { SAVED, UNRECORDED, many, type App } from "./app.ts";
 import { billing, type Billed } from "./billing.ts";
 import { plateHtml, sealHtml, tint, viewHtml } from "./board.ts";
 import { film } from "./film.ts";
-import { cameo, labelHtml, portrait, stageName, titleHtml } from "./names.ts";
+import { cameo, labelHtml, portrait, stageName, titleHtml, userHtml } from "./names.ts";
 import "./replays.css";
 
 const SAYS = words(
@@ -139,11 +139,11 @@ function tileHtml(r: SavedReplay, i: number, on: boolean, lights: number): strin
   const verdict = verdictOf(r);
   const at = new Date(r.at);
   const today = at.toDateString() === new Date().toDateString();
-  return `<li class="tile${on ? " on" : ""}${playable(r) ? "" : " old"}" data-id="${replayId(r)}"${lights ? ` data-now="${lights}"` : ""} style="--i:${i};${tint(leader(r))}"><span class="cut">${portrait(leader(r), false)}</span><b class="name"><span class="flat">${today ? timeOf(at) : dayOf(at)}</span></b><b class="verdict ${verdict}"><span class="fig flat">${verdict}</span></b>${r.kept ? `<span class="kept flat">${icon("pin")}</span>` : ""}<span class="moves" data-on="more"><kbd data-key="more"></kbd>${icon("pin")}</span></li>`;
+  return `<li class="tile${on ? " on" : ""}${playable(r) ? "" : " old"}" data-id="${replayId(r)}"${lights ? ` data-now="${lights}"` : ""} style="--i:${i};${tint(leader(r))}"><span class="cut">${portrait(leader(r))}</span><b class="name"><span class="flat">${today ? timeOf(at) : dayOf(at)}</span></b><b class="verdict ${verdict}"><span class="fig flat">${verdict}</span></b>${r.kept ? `<span class="kept flat">${icon("pin")}</span>` : ""}<span class="moves" data-on="more"><kbd data-key="more"></kbd>${icon("pin")}</span></li>`;
 }
 
 const slotHtml = (o: Billed, column: number, foe: boolean): string =>
-  `<div class="slot lean ${foe ? "foe" : "own"}" style="--at:${column};${tint(o.machine)}"><span class="cut">${cameo(o.machine, foe)}</span><header>${o.chip ? `<b class="chip"><span class="fig flat">${o.chip}</span></b>` : ""}${o.user ? `<b class="user">${labelHtml(o.user)}</b>` : ""}</header>${plateHtml(o.machine)}${sealHtml(o.burst)}</div>`;
+  `<div class="slot lean ${foe ? "foe" : "own"}" style="--at:${column};${tint(o.machine)}"><span class="cut">${cameo(o.machine, foe)}</span><header>${o.chip ? `<b class="chip"><span class="fig flat">${o.chip}</span></b>` : ""}${o.user ? userHtml(o.user) : ""}</header>${plateHtml(o.machine)}${sealHtml(o.burst)}</div>`;
 
 function boutHtml(r: SavedReplay, dock: string): string {
   const sides = billing(toReplay(r));

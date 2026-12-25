@@ -64,7 +64,7 @@ export function tideHtml({
       .join("")}${falls
       .map((o, i) => {
         const m = machineOf(o.slot);
-        return `<span class="fallen${o === now ? " now" : ""}" style="left:${at[i]!.toFixed(2)}%;--tint:${tintOf(m)}"><span class="cut">${portrait(m, false)}</span></span>`;
+        return `<span class="fallen${o === now ? " now" : ""}" style="left:${at[i]!.toFixed(2)}%;--tint:${tintOf(m)}"><span class="cut">${portrait(m)}</span></span>`;
       })
       .join("")}<b class="fig flat">${force.at(-1) ?? 0}</b></div>`;
   };

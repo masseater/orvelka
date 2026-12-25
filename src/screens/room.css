@@ -136,15 +136,16 @@
 .room .helm ul {
   display: grid;
   gap: 0.02rem;
+  width: 0;
   height: 1.02rem;
   align-content: start;
-  font-size: 0.19rem;
+  font-size: 0.18rem;
 }
 .room .helm li {
   display: flex;
   align-items: center;
   gap: 0.08rem;
-  overflow: hidden;
+  width: max-content;
   white-space: nowrap;
 }
 .room .helm li .icon {

@@ -1,6 +1,6 @@
 import type { CanvasTarget, WebGPURenderer } from "three/webgpu";
 import { Sound, type Mood } from "#/audio/index.ts";
-import { DEVICE_NAME, Devices } from "#/controls/index.ts";
+import { Devices } from "#/controls/index.ts";
 import { PICTURES } from "#/faces/index.ts";
 import { fatal } from "#/fatal.ts";
 import { Fit, Stopwatch } from "#/frames/index.ts";
@@ -984,7 +984,7 @@ export class Shell implements App {
         (h) => h.devices.includes(id) && (h.devices.length === 1 || devices.lastKind === "pad"),
       ),
     );
-    if (lost) return this.halt(SAYS.unplugged(DEVICE_NAME[lost]));
+    if (lost) return this.halt(SAYS.unplugged(devices.called(lost)));
     if (devices.hit("pause")) return this.halt();
     for (const h of m.huds)
       h.hints = m.cfg.live && !m.aside && this.autopilot?.isFlying ? [{ text: SAYS.flown }] : [];

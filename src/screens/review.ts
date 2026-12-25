@@ -157,7 +157,7 @@ ${tideHtml({
 })}<div class="lower">${lesson ? causesHtml(lesson) : "<i></i>"}<ol class="moments lean">${moments
               .map(
                 ({ id, wound, who, label }, i) =>
-                  `<li class="${wound.by >> 1 === slot >> 1 ? "own" : "foe"}" data-id="${id}" style="--tint:${tintOf(machineOf(who))};--i:${i}"><span class="cut">${portrait(machineOf(who), false)}</span><header><b class="chip"><span class="fig flat"><i class="turn more"></i>${clock(wound.frame)}</span></b>${wound.dead ? '<b class="chip"><span class="fig flat">DOWN</span></b>' : ""}</header><footer><i class="fig flat">${wound.damage}</i><b class="flat">${esc(label)}</b></footer></li>`,
+                  `<li class="${wound.by >> 1 === slot >> 1 ? "own" : "foe"}" data-id="${id}" style="--tint:${tintOf(machineOf(who))};--i:${i}"><span class="cut">${portrait(machineOf(who))}</span><header><b class="chip"><span class="fig flat"><i class="turn more"></i>${clock(wound.frame)}</span></b>${wound.dead ? '<b class="chip"><span class="fig flat">DOWN</span></b>' : ""}</header><footer><i class="fig flat">${wound.damage}</i><b class="flat">${esc(label)}</b></footer></li>`,
               )
               .join("")}</ol></div>`;
           },

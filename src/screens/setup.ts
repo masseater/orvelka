@@ -1,4 +1,4 @@
-import { DEVICES, DEVICE_NAME, isPad, type Intent } from "#/controls/index.ts";
+import { DEVICES, isPad, type Intent } from "#/controls/index.ts";
 import { esc } from "#/html.ts";
 import type { KeyOf, Page, Row } from "#/menu/index.ts";
 import { ANY } from "#/net/index.ts";
@@ -18,6 +18,7 @@ import { UNRECORDED, keyOf, type App } from "./app.ts";
 import {
   burstRows,
   burstsHtml,
+  halvesHtml,
   hovered,
   plateHtml,
   roster,
@@ -171,7 +172,7 @@ export function setup(app: App, asked: Kind, courseId = COURSES[0]!.id, from = -
         kind === "endless" && app.logbook.blocked
           ? UNRECORDED
           : missing
-            ? `${DEVICE_NAME[DEVICES[f[missing.hand!]]!]} ${SAYS.unplugged}`
+            ? `${app.devices.called(DEVICES[f[missing.hand!]]!)} ${SAYS.unplugged}`
             : "";
       const put = (k: keyof Form, v: number): void => {
         f[k] = v;
@@ -334,7 +335,7 @@ export function setup(app: App, asked: Kind, courseId = COURSES[0]!.id, from = -
           return [
             {
               id: `hand:${c.seat}`,
-              label: DEVICE_NAME[DEVICES[f[k]]!],
+              label: app.devices.called(DEVICES[f[k]]!),
               change: (d) => {
                 hand(f, k, (f[k] + d + DEVICES.length) % DEVICES.length);
                 app.keep();
@@ -397,6 +398,7 @@ export function setup(app: App, asked: Kind, courseId = COURSES[0]!.id, from = -
             const over = hovered(app);
             const shown = (c: Chair): number =>
               c.foe?.machine ?? (c.seat === active ? (over ?? f[c.seat]) : f[c.seat]);
+            const crews = sides.map((side) => (kind === "training" ? [ANY] : side.map(shown)));
             const marks = seats.map((c) => ({
               text: c.chip,
               side: sides[0].includes(c) ? ("own" as const) : ("foe" as const),
@@ -405,7 +407,7 @@ export function setup(app: App, asked: Kind, courseId = COURSES[0]!.id, from = -
             }));
             return `<header class="bar">${headHtml(title, heads, { at: f[site], leg: leg.at, legs: course.legs.length, done: progress, stage: to.stage })}</header>
 ${board.html(marks)}
-<div class="crews" style="--n:${sides[0].length}"><i class="half own lean"></i><i class="half foe lean"></i>${sides
+<div class="crews" style="--n:${sides[0].length}">${halvesHtml(crews)}${sides
               .map((side, k) =>
                 side
                   .map((c, i) =>
@@ -462,7 +464,7 @@ function slotHtml(
       ? strengthHtml(level, `level:${c.seat}`, true)
       : "";
   const pad = c.hand
-    ? `<div class="pad${app.devices.ready(DEVICES[f[c.hand]]!) ? "" : " off"}" data-id="hand:${c.seat}"><i class="turn less"></i><b class="flat">${esc(DEVICE_NAME[DEVICES[f[c.hand]]!])}</b><i class="turn more"></i></div>`
+    ? `<div class="pad${app.devices.ready(DEVICES[f[c.hand]]!) ? "" : " off"}" data-id="hand:${c.seat}"><i class="turn less"></i><b class="flat">${esc(app.devices.called(DEVICES[f[c.hand]]!))}</b><i class="turn more"></i></div>`
     : "";
   const foot =
     burst >= 0

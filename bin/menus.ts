@@ -1314,15 +1314,15 @@ const scenes: Scenes<Opened> = {
       await t.pick("go");
       return t.row();
     };
-    must((await hands()) === "キーボード 左、キーボード 右", `初めの割り当てが ${await hands()}`);
+    must((await hands()) === "WASD、矢印とテンキー", `初めの割り当てが ${await hands()}`);
     await t.pick("hand:mate");
     await t.press("ArrowLeft");
     must(
-      (await hands()) === "キーボード 右、キーボード 左",
+      (await hands()) === "矢印とテンキー、WASD",
       `同じものを選んでも入れ替わらず ${await hands()}`,
     );
     await t.press("ArrowLeft");
-    must((await hands()) === "キーボード 右、パッド 2", `一周せず ${await hands()}`);
+    must((await hands()) === "矢印とテンキー、パッド 2", `一周せず ${await hands()}`);
     must((await page.locator(".pad.off").count()) === 1, "つながっていないことが見えない");
     must((await go())!.off.includes("パッド 2"), "つながっていないパッドで始められる");
     await t.press("Enter");
@@ -1332,7 +1332,7 @@ const scenes: Scenes<Opened> = {
     await t.tap(0, 5);
     await t.tap(1, 5);
     must(
-      (await hands()) === "キーボード 右、パッド 2" && !(await go())!.off,
+      (await hands()) === "矢印とテンキー、パッド 2" && !(await go())!.off,
       `つないでも始められない ${await hands()}`,
     );
     await page.evaluate(() => window.padOff(1));

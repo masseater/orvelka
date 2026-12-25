@@ -3,7 +3,6 @@ import {
   ACTIONS,
   ACTION_NAME,
   DEVICES,
-  DEVICE_NAME,
   SAMPLE,
   assign,
   defaultBindings,
@@ -225,7 +224,7 @@ export function settings(app: App): Page {
     hands: () => [
       ...DEVICES.map((d) => ({
         id: d,
-        label: DEVICE_NAME[d],
+        label: app.devices.called(d),
         value: () => (isPad(d) ? app.devices.padName(d) : ""),
         act: () => app.menu.open(binds(app, d)),
       })),
@@ -404,7 +403,7 @@ export function binds(app: App, id: DeviceId): Page {
       });
       const deep = Math.ceil(rows.length / ACROSS);
       return {
-        title: DEVICE_NAME[id],
+        title: devices.called(id),
         rows,
         lines: () =>
           Array.from({ length: deep }, (_, y) =>
@@ -415,7 +414,7 @@ export function binds(app: App, id: DeviceId): Page {
         view: {
           name: "binds",
           html: () =>
-            `<i class="wall"></i>${titleHtml(DEVICE_NAME[id])}${diagram(app, id, ACTIONS.find((a) => a === menu.row?.id) ?? null)}<ul class="list lean" style="--deep:${deep}">${rows
+            `<i class="wall"></i>${titleHtml(devices.called(id))}${diagram(app, id, ACTIONS.find((a) => a === menu.row?.id) ?? null)}<ul class="list lean" style="--deep:${deep}">${rows
               .map((r) => {
                 const a = r.id as Action;
                 const key = r.value?.() ?? "";

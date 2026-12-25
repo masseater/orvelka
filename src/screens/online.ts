@@ -1,4 +1,4 @@
-import { DEVICES, DEVICE_NAME } from "#/controls/index.ts";
+import { DEVICES } from "#/controls/index.ts";
 import { esc } from "#/html.ts";
 import { icon } from "#/lettering/index.ts";
 import { rowHtml, type Page, type Row } from "#/menu/index.ts";
@@ -125,7 +125,8 @@ export function online(app: App, invited = ""): Page {
           return {
             id: k,
             label: `${i + 1}P`,
-            value: () => `${DEVICE_NAME[id]}${app.devices.ready(id) ? "" : ` ${SAYS.unplugged}`}`,
+            value: () =>
+              `${app.devices.called(id)}${app.devices.ready(id) ? "" : ` ${SAYS.unplugged}`}`,
             change: (d) => {
               hand(app.form, k, (app.form[k] + d + DEVICES.length) % DEVICES.length);
               app.keep();

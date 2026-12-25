@@ -13,6 +13,17 @@ const PLAIN: Sheet = { size: 4, spots: [] };
 const made = new WeakMap<Sheet, Texture>();
 let blank: Texture | null = null;
 
+const pen = (c: OffscreenCanvas): OffscreenCanvasRenderingContext2D =>
+  c.getContext("2d", { willReadFrequently: true })!;
+
+export function turnLetters(sheet: Sheet, turned: boolean): void {
+  const t = decalTexture(sheet) as CanvasTexture<OffscreenCanvas>;
+  const g = pen(t.image);
+  g.clearRect(0, 0, sheet.size, sheet.size);
+  draw(sheet, g, turned);
+  t.needsUpdate = true;
+}
+
 export function decalTexture(wanted: Sheet | null): Texture {
   if (typeof OffscreenCanvas === "undefined") {
     if (!blank) {
@@ -25,7 +36,7 @@ export function decalTexture(wanted: Sheet | null): Texture {
   let t = made.get(sheet);
   if (!t) {
     const c = new OffscreenCanvas(sheet.size, sheet.size);
-    draw(sheet, c.getContext("2d", { willReadFrequently: true })!);
+    draw(sheet, pen(c));
     t = new CanvasTexture(c);
     t.flipY = false;
     t.premultiplyAlpha = true;

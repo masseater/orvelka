@@ -137,7 +137,7 @@ export function home(app: App): Page {
 ${doors
   .map(
     (r, i) =>
-      `<section class="door" data-id="${r.id}" style="--tint:${tintOf(leads[i]!)}"><span class="cut">${portrait(leads[i]!, false)}</span><footer>${labelHtml(r.label)}${r.sub ? `<i class="fig flat">${r.sub}</i>` : ""}</footer></section>`,
+      `<section class="door" data-id="${r.id}" style="--tint:${tintOf(leads[i]!)}"><span class="cut">${portrait(leads[i]!)}</span><footer>${labelHtml(r.label)}${r.sub ? `<i class="fig flat">${r.sub}</i>` : ""}</footer></section>`,
   )
   .join("")}
 <nav>${tabs.map((r) => `<span data-id="${r.id}">${labelHtml(r.label)}</span>`).join("")}</nav>

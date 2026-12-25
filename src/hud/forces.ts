@@ -16,6 +16,7 @@ import { BURSTS, SYSTEM } from "#/tuning/index.ts";
 import { BOT } from "#/words.ts";
 import { ROUND } from "./chart.ts";
 import { ORDERS } from "./pictures.ts";
+import { SEAT, isSeat, seat } from "./seat.ts";
 import type { Box } from "./slate.ts";
 import { TOLD } from "./told.ts";
 import { Wound, vigour } from "./vigour.ts";
@@ -46,9 +47,10 @@ export function porch(vw: number, foes: number): { half: number; drop: number } 
   return half < TIGHT ? { half: 300, drop: cardsUntil(foes) - CARD.top + 4 } : { half, drop: 0 };
 }
 
-export function roster(vw: number, foes: number): Box {
+export function roster(vw: number, foes: number, seated: boolean): Box {
   const edge = vw / 2 + edgeOf(vw);
-  return [edge - CARD.wide - TILE - 20, CARD.top, edge + 12, cardsUntil(foes)];
+  const aside = CARD.wide + TILE + (seated ? SEAT + CARD.gap : 0);
+  return [edge - aside - 20, CARD.top, edge + 12, cardsUntil(foes)];
 }
 
 export function berth(vw: number): { x: number; y: number } {
@@ -166,8 +168,10 @@ export class Forces {
         crew.forEach((f, row) => {
           const y = CARD.top + row * PITCH;
           const left = mid + BAR.core + long - CARD.wide - row * 13;
-          this.card(w, f, me, side(team), names[f.slot] ?? "", left, y);
-          if (alive(f)) this.burst(f, left - TILE - 5, y, false);
+          const name = names[f.slot] ?? "";
+          this.card(w, f, me, side(team), name, left, y);
+          const aside = isSeat(name) ? SEAT + CARD.gap : 0;
+          if (alive(f)) this.burst(f, left - TILE - 5 - aside, y, false);
         });
     });
     this.clock(w, mid);
@@ -269,15 +273,17 @@ export class Forces {
     y: number,
   ): void {
     const { b } = this;
-    const { wide, tall, chip } = CARD;
+    const { wide, tall, chip, gap } = CARD;
     const { cost } = spec(f);
     const own = f.team === me.team;
+    const seated = isSeat(name);
     const live = alive(f);
     const locked = live && f.slot === me.target;
     const wound = this.wounds.get(f.slot);
     const last = live && pays(w, f);
     const blink = last && this.frames % BLINK < BLINK / 2;
     const [paper, ink] = locked ? [color, INK] : [alpha(INK, live ? 0.82 : 0.58), SALT];
+    if (seated) seat(b, name, x - SEAT - gap, y, tall);
     b.slab(x, y, wide, tall, paper);
     b.slab(x, y, chip, tall, locked || blink ? INK : alpha(color, live ? 1 : 0.45));
     b.figure(String(cost), x + chip / 2 + 6, y + 39, 34, locked || blink ? color : INK, {
@@ -288,7 +294,9 @@ export class Forces {
     const faint = alpha(ink, live ? 1 : 0.6);
     const lying = own && (f.state === ST.down || f.state === ST.knock);
     const under =
-      f.standLeft > 0 ? TOLD.stand : name || (lying ? TOLD.down : last ? TOLD.last : "");
+      f.standLeft > 0
+        ? TOLD.stand
+        : (!seated && name) || (lying ? TOLD.down : last ? TOLD.last : "");
     const spare = live && holdsOut(w, f);
     const lead = spare ? TOKEN : 0;
     if (spare) token(b, left - 3, y + (under ? 5 : 14));

@@ -32,6 +32,7 @@ import { MATE, eaves, porch, roster, token } from "./forces.ts";
 import { FOOT } from "./hull.ts";
 import { arcade, cap, type Caps } from "./keys.ts";
 import { RACK } from "./rack.ts";
+import { SEAT, isSeat, seat } from "./seat.ts";
 import type { Box } from "./slate.ts";
 import { LINGER, Tally } from "./tally.ts";
 import { vigour } from "./vigour.ts";
@@ -53,7 +54,7 @@ const RIM: readonly (readonly [number, number, number])[] = [
 ];
 const EAVE = 160;
 const SPLIT = Math.cos(0.4);
-const NAME = { size: 24, line: 28 } as const;
+const NAME = { size: 24, line: 28, seat: 36, rise: 9 } as const;
 const PLAYER = 18;
 const LIFE = { wide: 124, tall: 8 } as const;
 const TOTAL = 46;
@@ -62,6 +63,11 @@ const COLUMN = 96;
 const LEAD = 28;
 const PORCH = { wide: 216, top: 60, foot: 146 } as const;
 const RING = { thin: [12, 6], bold: [18, 11] } as const;
+
+interface Sign {
+  seat: string;
+  lines: readonly string[];
+}
 
 type Hold = "red" | "far" | "free";
 const HOLDS: Record<Hold, { color: string; half: number; turns: readonly number[] }> = {
@@ -150,7 +156,11 @@ export class Sights {
     this.signs.splice(
       0,
       Infinity,
-      roster(vw, foes.length),
+      roster(
+        vw,
+        foes.length,
+        foes.some((f) => isSeat(names[f.slot] ?? "")),
+      ),
       [vw / 2 - PORCH.wide, stage.drop + PORCH.top, vw / 2 + PORCH.wide, stage.drop + PORCH.foot],
       ...this.told,
     );
@@ -164,7 +174,10 @@ export class Sights {
       if (f === me || !alive(f)) continue;
       const foe = f.team !== me.team;
       const mid = spot(f, SYSTEM.body.center);
-      const sign = [...(foe ? [nameOf(f.machine)] : []), names[f.slot] ?? ""].filter(Boolean);
+      const tag = names[f.slot] ?? "";
+      const seated = isSeat(tag);
+      const lines = [foe ? nameOf(f.machine) : "", seated ? "" : tag].filter(Boolean);
+      const sign: Sign = { seat: seated ? tag : "", lines };
       const roof = (x: number, half: number): number => eaves(x, half, vw, foes.length);
       if (foe && f.slot === me.target && mid.front)
         this.lock(w, me, f, mid, spot, side(me.team), sign, roof, bearing, vw, vh);
@@ -186,7 +199,7 @@ export class Sights {
     m: Spot,
     spot: (f: Fighter, up: number) => Spot,
     own: string,
-    sign: readonly string[],
+    sign: Sign,
     roof: (x: number, half: number) => number,
     bearing: (o: Fighter) => number,
     vw: number,
@@ -220,7 +233,7 @@ export class Sights {
     const gap = r + (mate ? 34 : 22);
     const spare = holdsOut(w, f);
     const lead = spare ? LEAD : 0;
-    const long = Math.max(LIFE.wide, ...sign.map((s, i) => this.long(s, i) + (i ? 0 : lead)));
+    const long = Math.max(LIFE.wide, this.long(sign, lead));
     const plates = w.fighters
       .filter((q) => q !== me && q !== f && alive(q))
       .map((q) => spot(q, 21.5));
@@ -241,14 +254,15 @@ export class Sights {
     };
     const flip = cost(true) < cost(false);
     const x = flip ? m.x - gap : m.x + gap;
-    const tall = sign.length * NAME.line;
+    const tall = this.high(sign);
     const top = roof(flip ? x - long / 2 : x + long / 2, long / 2);
     const y = Math.min(vh - COLUMN - 60, Math.max(m.y + 14, top + tall + 56));
     this.column = { x, y, left: flip, top: y - 56 - tall, own };
     const align = flip ? "right" : "left";
     const k = f.hp / f.hpMax;
     this.called(sign, flip ? x : x + lead, y - 54, align);
-    if (spare) token(b, flip ? x - this.long(sign[0]!, 0) - LEAD : x, y - 48 - tall);
+    if (spare)
+      token(b, flip ? x - this.first(sign) - LEAD : x, y - 48 - sign.lines.length * NAME.line);
     b.figure(String(f.hp), x, y, 74, SALT, { align, bare: true });
     this.signs.push([flip ? x - long : x, y - 56 - tall, flip ? x : x + long, y + 24]);
     const out = (r + 40) * Math.SQRT1_2 * (flip ? 1 : -1);
@@ -291,17 +305,37 @@ export class Sights {
     }
   }
 
-  private long(s: string, line: number): number {
-    return this.b.sayLong(s, line ? PLAYER : NAME.size);
+  private first({ seat: tag, lines: [name = ""] }: Sign): number {
+    return (tag ? SEAT + 10 : 0) + this.b.sayLong(name, NAME.size);
   }
 
-  private called(sign: readonly string[], x: number, foot: number, align: CanvasTextAlign): void {
-    sign.forEach((s, i) =>
-      this.b.say(s, x, foot - (sign.length - 1 - i) * NAME.line, i ? PLAYER : NAME.size, SALT, {
-        align,
-        bare: true,
-      }),
+  private long(sign: Sign, lead = 0): number {
+    return Math.max(
+      this.first(sign) + lead,
+      ...sign.lines.slice(1).map((s) => this.b.sayLong(s, PLAYER)),
     );
+  }
+
+  private high({ seat: tag, lines }: Sign): number {
+    return Math.max(lines.length * NAME.line, tag ? NAME.seat + NAME.rise : 0);
+  }
+
+  private called(sign: Sign, x: number, foot: number, align: CanvasTextAlign): void {
+    const { b } = this;
+    const { seat: tag, lines } = sign;
+    const bare = true;
+    lines
+      .slice(1)
+      .forEach((s, i) =>
+        b.say(s, x, foot - (lines.length - 2 - i) * NAME.line, PLAYER, SALT, { align, bare }),
+      );
+    const y = foot - Math.max(0, lines.length - 1) * NAME.line;
+    const [name = ""] = lines;
+    if (!tag) return void b.say(name, x, y, NAME.size, SALT, { align, bare });
+    const wide = this.first(sign);
+    const left = x - (align === "center" ? wide / 2 : align === "right" ? wide : 0);
+    seat(b, tag, left, y - NAME.seat, NAME.seat);
+    b.say(name, left + SEAT + 10, y - NAME.rise, NAME.size, SALT, { bare });
   }
 
   private tile(sign: (typeof STATES)[State], x: number, y: number): void {
@@ -348,15 +382,15 @@ export class Sights {
     p: Spot,
     color: string,
     foe: boolean,
-    sign: readonly string[],
+    sign: Sign,
     roof: (x: number, half: number) => number,
     rack: number,
     vw: number,
     vh: number,
   ): void {
     const { b } = this;
-    const tall = sign.length * NAME.line;
-    const half = Math.max(44, ...sign.map((s, i) => this.long(s, i) / 2));
+    const tall = this.high(sign);
+    const half = Math.max(44, this.long(sign) / 2);
     const x = Math.min(vw - half - 24, Math.max(half + 24, p.x));
     const floor =
       x - half < MATE.x + MATE.wide

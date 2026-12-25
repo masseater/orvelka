@@ -11,7 +11,7 @@ import { UNRECORDED, type App } from "./app.ts";
 import { commandsHtml } from "./commands.ts";
 import { dossier } from "./dossier.ts";
 import { guide } from "./guide.ts";
-import { machineName, portrait } from "./names.ts";
+import { cameo, machineName } from "./names.ts";
 import { log } from "./replays.ts";
 import { settings } from "./settings.ts";
 import "./pause.css";
@@ -245,7 +245,7 @@ export function pause(app: App, m: Bout, why = ""): Page {
           name: "pause",
           html: () => {
             const side = t
-              ? `<section class="drill lean"><p style="--tint:${tintOf(foe)}"><span class="cut">${portrait(foe, true)}</span><b class="flat">${esc(machineName(foe))}</b></p><ol>${kinds.map(chip).join("")}</ol><ol>${flags.map(chip).join("")}</ol></section>`
+              ? `<section class="drill lean"><p style="--tint:${tintOf(foe)}"><span class="cut">${cameo(foe, true)}</span><b class="flat">${esc(machineName(foe))}</b></p><ol>${kinds.map(chip).join("")}</ol><ol>${flags.map(chip).join("")}</ol></section>`
               : endless
                 ? scoresHtml(endless.score, endless.load)
                 : seen
