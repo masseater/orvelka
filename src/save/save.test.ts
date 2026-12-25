@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { ACTIONS, DEVICES, defaultBindings } from "#/controls/index.ts";
 import { SIDES } from "#/lettering/index.ts";
 import { ROSTER } from "#/mech/index.ts";
@@ -310,6 +310,16 @@ describe("編成から試合を作る", () => {
     expect(c.levels[1]).toBe(4);
     expect(c.levels[3]).toBe(1);
     expect(c.humans.map((h) => h.slot)).toEqual([0, 2]);
+  });
+
+  it("動きを減らす設定の人には、揺れを消し、光を半分にして始める。自分で選んだ値はそのまま使う", () => {
+    vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("reduce") }));
+    const { shake, flash } = saveOf(null).settings;
+    const chosen = saveOf({ settings: { shake: 1, flash: 1 } }).settings;
+    vi.unstubAllGlobals();
+    expect([shake, flash]).toEqual([0, 0.5]);
+    expect([chosen.shake, chosen.flash]).toEqual([1, 1]);
+    expect(saveOf(null).settings).toMatchObject({ shake: 1, flash: 1 });
   });
 
   it("二人の機器は重ならない。同じものを選ぶと入れ替わる", () => {

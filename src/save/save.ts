@@ -73,13 +73,16 @@ const KEY = "orvelka.save.v1";
 
 export const DELAYS = 6;
 
+const calm = (): boolean =>
+  globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+
 export const freshSettings = (): Settings => ({
   quality: "mid",
   scale: FITTED,
   size: 1,
   sides: 0,
-  shake: 1,
-  flash: 1,
+  shake: calm() ? 0 : 1,
+  flash: calm() ? 0.5 : 1,
   reach: 1,
   rumble: 1,
   sfx: 0.8,

@@ -12,6 +12,7 @@ import { Effects, plumes } from "#/effects/index.ts";
 import type { Fit } from "#/frames/index.ts";
 import { Hud } from "#/hud/index.ts";
 import { Actor, Helpers } from "#/motion/index.ts";
+import { pane } from "#/pane.ts";
 import { createPipeline, type Quality, type ViewPipeline } from "#/render/index.ts";
 import type { SaveData } from "#/save/index.ts";
 import {
@@ -227,7 +228,7 @@ export class Showroom {
       this.raze();
       const place = (this.place = this.raise(stage));
       this.put(this.make());
-      this.fill(innerWidth, innerHeight);
+      this.fill(...pane());
       await reveal(this.renderer, place.arena.scene, place.pipe);
       this.drop();
       void plumes(this.renderer);
@@ -471,8 +472,7 @@ export class Showroom {
 
   frame(now: number): void {
     if (!this.lit || !this.place) return;
-    const w = innerWidth;
-    const h = innerHeight;
+    const [w, h] = pane();
     this.fill(w, h);
     const { shift, rise, near } = this.framing(w, h);
     const key = `${w}x${h}x${shift}x${rise}`;

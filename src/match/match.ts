@@ -7,6 +7,7 @@ import { FrameLog, type Fit, type Part } from "#/frames/index.ts";
 import { Hud } from "#/hud/index.ts";
 import { CPU_PLAYS, SEATS, framesDue, type Bout, type Timeline } from "#/net/index.ts";
 import { Ledger, Recount, restart, type LogEntry, type Turn } from "#/records/index.ts";
+import { pane } from "#/pane.ts";
 import { HitBoxes } from "#/render/index.ts";
 import { REV, packWords, unpackWords, type SavedReplay } from "#/replay/index.ts";
 import type { SaveData, Settings } from "#/save/index.ts";
@@ -239,17 +240,19 @@ export class Match {
   }
 
   private wide(i: number): number {
-    return this.solo === i ? innerWidth : Math.floor(innerWidth / 2) - 2;
+    const [wide] = pane();
+    const half = Math.floor(wide / 2) - 2;
+    return this.solo === i ? wide : i ? wide - half - 4 : half;
   }
 
   private lay(): void {
-    const H = innerHeight;
+    const [W, H] = pane();
     const bench = this.cfg.mode === "bench";
     const { solo } = this;
     const most = Math.min(devicePixelRatio, Math.max(1, 1440 / H));
     const wide = this.huds.reduce((n, _, i) => n + (solo < 0 || solo === i ? this.wide(i) : 0), 0);
     const scale = bench ? 1 : this.save.settings.scale || this.fit.scale(wide * H * most * most);
-    const key = `${innerWidth}x${H}x${most * scale}x${solo}`;
+    const key = `${W}x${H}x${most * scale}x${solo}`;
     if (key === this.size) return;
     this.size = key;
     this.view.viewers.forEach((v, i) => {
@@ -265,7 +268,7 @@ export class Match {
       v.pipe.scale = scale;
       const c = v.target!.domElement as HTMLCanvasElement;
       c.className = "world";
-      const css = `left:${solo < 0 ? i * (w + 4) : 0}px;width:${w}px;height:${H}px${solo < 0 || solo === i ? "" : ";display:none"}`;
+      const css = `left:${solo < 0 ? i * (W - w) : 0}px;width:${w}px;height:${H}px${solo < 0 || solo === i ? "" : ";display:none"}`;
       c.style.cssText = css;
       const hud = this.huds[i]!.canvas;
       const r = Math.min(devicePixelRatio, 2);
@@ -625,7 +628,7 @@ export class Match {
       this.boxes.update(this.world, this.training?.options.boxes ?? false);
       this.view.frame(
         s.holds ? part : Math.min(1, this.flow + s.pace * part),
-        (i) => (this.cfg.mode === "bench" ? 16 / 9 : this.wide(i) / innerHeight),
+        (i) => (this.cfg.mode === "bench" ? 16 / 9 : this.wide(i) / pane()[1]),
         part,
         (i) => solo < 0 || solo === i,
       );

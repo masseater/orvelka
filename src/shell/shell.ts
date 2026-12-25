@@ -1,6 +1,6 @@
 import type { CanvasTarget, WebGPURenderer } from "three/webgpu";
 import { Sound, type Mood } from "#/audio/index.ts";
-import { Devices } from "#/controls/index.ts";
+import { Devices, keysAtHand } from "#/controls/index.ts";
 import { PICTURES } from "#/faces/index.ts";
 import { fatal } from "#/fatal.ts";
 import { Fit, Stopwatch } from "#/frames/index.ts";
@@ -170,7 +170,7 @@ export class Shell implements App {
   readonly form: Form;
   readonly lots: Lots;
   readonly devices: Devices;
-  readonly sound = new Sound();
+  readonly sound = new Sound(true, keysAtHand());
   readonly menu: Menu;
   readonly desk: Desk = desk;
   readonly studio: Filming;

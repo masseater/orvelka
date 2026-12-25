@@ -19,4 +19,5 @@ export {
   type Way,
 } from "./devices.ts";
 export { SHORT, keyboardSvg, padSvg } from "./diagram.ts";
+export { keysAtHand } from "./hands.ts";
 export { Rumble, SAMPLE } from "./rumble.ts";
