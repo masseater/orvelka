@@ -205,9 +205,10 @@ const weights = {
   combo: {
     timeWhenOtherFoeIsOut: 700,
     timeWhenOtherFoeIsFar: 400,
-    timeWhenOtherFoeAimsAtMe: 60,
+    timeBeforeCut: 20,
     timeWhenOtherFoeLooksAway: 150,
-    timePerUnitToOtherFoe: 0.54,
+    timePerUnitToOtherFoe: 0.2,
+    leavingTakes: 12,
     dashesOutOfWhiff: 0.91,
     acceptsDamageBelowBest: 12,
     hopsAwayAfter: 0.45,
