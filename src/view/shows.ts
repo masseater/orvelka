@@ -36,6 +36,8 @@ const hold = (h: Hold["h"], d: Hold["d"], e: Hold["e"] = [0, -1, 0]): Hold => ({
 const mirror = (o: Hold): Hold => ({ h: [-o.h[0], o.h[1], o.h[2]], d: [-o.d[0], o.d[1], o.d[2]], e: [-o.e[0], o.e[1], o.e[2]] });
 const both = (x: number, z: number, e: number, y = 0): Part => ({ ...armR([x, z, e, y]), ...armL([x, z, e, -y]) });
 const FISTS: Part = { rg: 1.15, lg: 1.15 };
+const SHOULDERED: Part = { headY: -0.12, ...feet(0.55, -0.7, 0.65, 1.1, 0.7, 0.02), ...armR([-1, 0.34, -2.1]), ...armL([0.68, 0.3, -1.45]), lt: -1.1, lg: 0.9 };
+const BOW: Part = { py: -1.2, yaw: 0.1, pitch: 0.3, waistX: 0.3, chestX: 0.34, headX: 0.3, ...feet(0.6, 1.9, 0.7, -2, 0.1, 0.6), ...armR([0.45, 0.95, -0.25]), ...armL([-0.7, 0.04, -1.75]), lt: -0.7, lg: 0 };
 const HIP: Part = { ...armL([0.3, 0.95, -1.65]), lt: -1.25, lg: 1.1 };
 const FLEX = both(-1.55, 1.4, -1.75);
 
@@ -262,15 +264,15 @@ const SHOWS: Record<string, Set> = {
     enter: {
       keys: [
         at(0, p.land), at(14, { py: -0.8, yaw: 0.3, chestX: 0.02, headX: -0.1, ...feet(0.6, -0.8, 0.7, 1.2, 0.6, 0.05), ...armR([-0.7, 0.3, -1.5]), ...armL([0.4, 0.4, -1]) }),
-        at(28, { py: -0.1, yaw: 0.4, chestX: -0.16, chestY: -0.14, headX: 0, headY: -0.12, ...feet(0.55, -0.7, 0.65, 1.1, 0.7, 0.02), ...armR([-1.02, 0.36, -2.12]), ...armL([0.7, 0.3, -1.45]), lt: -1.1, lg: 0.9 }),
-        at(44, { py: -0.25, yaw: 0.4, chestX: -0.12, chestY: -0.14, headX: 0, headY: -0.12, ...feet(0.55, -0.7, 0.65, 1.1, 0.7, 0.02), ...armR([-1, 0.34, -2.1]), ...armL([0.68, 0.3, -1.45]), lt: -1.1, lg: 0.9 }),
+        at(28, SHOULDERED, { py: -0.1, yaw: 0.4, chestX: -0.16, chestY: -0.14, headX: 0, ...armR([-1.02, 0.36, -2.12]), ...armL([0.7, 0.3, -1.45]) }),
+        at(44, SHOULDERED, { py: -0.25, yaw: 0.4, chestX: -0.12, chestY: -0.14, headX: 0 }),
       ],
     },
     win: {
       keys: [
         at(0, { py: -0.4, yaw: 0.1, ...feet(0.55, 0.8, 0.6, -0.6, 0.1, 0.5), ...armR([-1.08, 0.14, -2.16]), ...armL([0.7, 0.3, -1.45]), lt: -1.1 }), at(8, { py: -0.1, yaw: 0.1, chestX: -0.12, headX: -0.1, ...feet(0.55, 0.8, 0.6, -0.6, 0.1, 0.5), ...armR([-1.2, 0.3, -1.9]), ...armL([0.2, 0.8, -0.9]), lt: 0 }),
-        at(26, { py: -1.2, yaw: 0.1, pitch: 0.3, waistX: 0.3, chestX: 0.34, headX: 0.3, ...feet(0.6, 1.9, 0.7, -2, 0.1, 0.6), ...armR([0.45, 0.95, -0.25]), ...armL([-0.7, 0.04, -1.75]), lt: -0.7, lg: 0 }), at(52, { py: -1.15, yaw: 0.1, pitch: 0.28, waistX: 0.3, chestX: 0.34, headX: 0.28, ...feet(0.6, 1.9, 0.7, -2, 0.1, 0.6), ...armR([0.45, 0.95, -0.25]), ...armL([-0.7, 0.04, -1.75]), lt: -0.7, lg: 0 }),
-        at(74, { py: -0.2, yaw: 0.36, pitch: 0, waistX: 0, chestX: -0.14, chestY: -0.12, headX: -0.02, headY: -0.12, ...feet(0.55, -0.7, 0.65, 1.1, 0.7, 0.02), ...armR([-1, 0.34, -2.1]), ...armL([0.68, 0.3, -1.45]), lt: -1.1, lg: 0.9 }),
+        at(26, BOW), at(52, BOW, { py: -1.15, pitch: 0.28, headX: 0.28 }),
+        at(74, SHOULDERED, { py: -0.2, yaw: 0.36, pitch: 0, waistX: 0, chestX: -0.14, chestY: -0.12, headX: -0.02 }),
       ],
     },
     lose: {

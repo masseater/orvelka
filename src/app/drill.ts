@@ -29,6 +29,8 @@ const pad = (x: -1 | 0 | 1, y: -1 | 0 | 1, btn = 0): number => packPad({ x, y, b
 const good = (note = ""): Verdict => ({ ok: true, note });
 const bad = (note: string): Verdict => ({ ok: false, note });
 const mine = (w: World, t: string, slot = 0) => w.events.find((e) => e.t === t && e.a === slot);
+const fired = (w: World, weapon: string): boolean => w.events.some((e) => e.t === "shoot" && e.a === 0 && e.s.startsWith(`halyard.${weapon}`));
+const dropped = (w: World, me: Fighter, since: number | undefined, within: number, slip: string): Verdict => (fired(w, "main") && w.frame - (since ?? -99) < within ? (me.grounded ? bad(slip) : good("落下")) : null);
 const landed = (w: World, by = 0) => w.events.find((e) => e.t === "hit" && e.b === by);
 const blade = (w: World): string => /^[a-z]+\.([a-z]+)$/.exec(landed(w)?.s.split("|")[0] ?? "")?.[1] ?? "";
 const stray = (w: World, me: Fighter): Verdict => {
@@ -169,9 +171,8 @@ export const DRILLS: readonly DrillSpec[] = [
     id: "drop", name: "落ちながら撃つ", why: "着地をずらす", need: 3, slots: [0, null, 1, null], at: [HERE, null, FAR, null], hands: [null, null, idle, null],
     goal: (k) => `空中で ${k("sub")}、すぐに ${k("shot")}`,
     judge: (d, w, me) => {
-      if (w.events.some((e) => e.t === "shoot" && e.a === 0 && e.s.startsWith("halyard.sub"))) d.memo.sub = w.frame;
-      const main = w.events.some((e) => e.t === "shoot" && e.a === 0 && e.s.startsWith("halyard.main"));
-      return main && w.frame - (d.memo.sub ?? -99) < 30 ? (me.grounded ? bad("跳んでから撃つ") : good("落下")) : null;
+      if (fired(w, "sub")) d.memo.sub = w.frame;
+      return dropped(w, me, d.memo.sub, 30, "跳んでから撃つ");
     },
   },
   {
@@ -179,8 +180,7 @@ export const DRILLS: readonly DrillSpec[] = [
     goal: (k) => `空中でレバーを横に入れて ${k("spShot")}、すぐに ${k("shot")}`,
     judge: (d, w, me) => {
       if (mine(w, "call")) d.memo.call = w.frame;
-      const main = w.events.some((e) => e.t === "shoot" && e.a === 0 && e.s.startsWith("halyard.main"));
-      return main && w.frame - (d.memo.call ?? -99) < 34 ? (me.grounded ? bad("跳んでから呼ぶ") : good("落下")) : null;
+      return dropped(w, me, d.memo.call, 34, "跳んでから呼ぶ");
     },
   },
   {

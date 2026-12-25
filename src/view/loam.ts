@@ -15,9 +15,13 @@ const seedOf = (p: F2, n: number, salt: number): F1 => {
 };
 const spot = (p: F2, n: number, salt: number): F2 => f2(vec2(hash(seedOf(p, n, salt)), hash(seedOf(p, n, salt + 1))));
 
-const wave = (at: F2, n: number, salt: number): F1 => {
+const cell = (at: F2, n: number): readonly [index: F2, inside: F2] => {
   const p = f2(at.mul(n));
-  const i = f2(floor(p)), f = f2(fract(p));
+  return [f2(floor(p)), f2(fract(p))];
+};
+
+const wave = (at: F2, n: number, salt: number): F1 => {
+  const [i, f] = cell(at, n);
   const u = f2(f.mul(f).mul(f).mul(f.mul(f.mul(6).sub(15)).add(10)));
   const corner = (x: number, y: number): F1 => {
     const a = hash(seedOf(f2(i.add(vec2(x, y))), n, salt)).mul(TAU);
@@ -41,13 +45,13 @@ const AROUND = [-1, 0, 1].flatMap((y) => [-1, 0, 1].map((x) => [x, y] as const))
 const WIDE = [-2, -1, 0, 1, 2].flatMap((y) => [-2, -1, 0, 1, 2].map((x) => [x, y] as const)).filter(([x, y]) => Math.abs(x) + Math.abs(y) < 4);
 
 const plates = (at: F2, n: number, salt: number): F1 => {
-  const p = f2(at.mul(n));
-  const i = f2(floor(p)), f = f2(fract(p));
+  const [i, f] = cell(at, n);
+  const heart = (o: F2) => o.add(spot(f2(i.add(o)), n, salt).mul(0.86).add(0.07)).sub(f).toVar();
   const best = vec3(9, 0, 0).toVar();
   const home = vec2(0, 0).toVar();
   for (const [x, y] of AROUND) {
     const o = vec2(x, y);
-    const r = o.add(spot(f2(i.add(o)), n, salt).mul(0.86).add(0.07)).sub(f).toVar();
+    const r = heart(f2(o));
     const d = dot(r, r);
     const near = d.lessThan(best.x).toVar();
     home.assign(near.select(o, home));
@@ -55,8 +59,7 @@ const plates = (at: F2, n: number, salt: number): F1 => {
   }
   const edge = float(9).toVar();
   for (const [x, y] of WIDE) {
-    const o = home.add(vec2(x, y));
-    const r = o.add(spot(f2(i.add(o)), n, salt).mul(0.86).add(0.07)).sub(f).toVar();
+    const r = heart(f2(home.add(vec2(x, y))));
     const way = r.sub(best.yz).toVar();
     const l = dot(way, way).toVar();
     edge.assign(min(edge, l.greaterThan(0.0001).select(dot(best.yz.add(r).mul(0.5), way.div(sqrt(max(l, 0.0001)))), float(9))));

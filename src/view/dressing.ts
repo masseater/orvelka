@@ -3,7 +3,7 @@ import { grille, merge, rod } from "../mech/kit.ts";
 import { type Poly, type V2, type V3, hull, lathe, loft, slab, tube } from "../mech/poly.ts";
 import { type Stage, surfaceAt } from "../sim/stage.ts";
 import { dice } from "./dice.ts";
-import { HAUL, PANS, rakedBeds } from "./site.ts";
+import { HAUL, PANS, rakedBeds, roomAt } from "./site.ts";
 import type { StageBuilder } from "./stagebuild.ts";
 
 const { main, second, accent, frame, steel, rubber, trim, mark, deep, eye } = MAT;
@@ -139,7 +139,7 @@ export function dress(b: StageBuilder, stage: Stage): void {
   reseed(401 + stage.id.length * 77);
   const k = stage.half / 230;
   const wide = (pts: V2[]): V2[] => pts.map(([x, z]) => [x * k, z * k]);
-  const free = (x: number, z: number, r: number): boolean => stage.solids.every((s) => (s.t === "hill" ? true : Math.hypot(x - s.x, z - s.z) > r + ("r" in s ? s.r : Math.hypot(s.hx, s.hz)))) && stage.spawns.every((q) => Math.hypot(x - q[0], z - q[1]) > r + 7);
+  const free = (x: number, z: number, r: number): boolean => roomAt(stage, x, z, r) && stage.spawns.every((q) => Math.hypot(x - q[0], z - q[1]) > r + 7);
   const put = (list: Poly[], x: number, z: number, yaw = span(0, 6.28), bevel = 0.025): void => {
     const y = surfaceAt(stage, x, z);
     for (const p of list) b.place(p, [x, y, z], yaw, { bevel });

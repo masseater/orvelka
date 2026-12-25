@@ -9,6 +9,7 @@ import { type AddOptions, Builder, MAT, type Palette, type PartInfo } from "../m
 import { bolts, merge, rod } from "../mech/kit.ts";
 import { type Poly, type V2, type V3, hull, lathe, loft, slab, tube } from "../mech/poly.ts";
 import { type Solid, type Stage, hillHeight, surfaceAt } from "../sim/stage.ts";
+import { roomAt } from "./site.ts";
 import { wreck } from "./wrecks.ts";
 
 const { main, second, accent, frame, steel, rubber, trim, brass, mark, deep } = MAT;
@@ -304,13 +305,12 @@ function skull(b: StageBuilder, s: Extract<Solid, { t: "box" }>): void {
 }
 
 function litter(b: StageBuilder, stage: Stage): void {
-  const free = (x: number, z: number, r: number): boolean => stage.solids.every((s) => (s.t === "hill" ? true : Math.hypot(x - s.x, z - s.z) > r + ("r" in s ? s.r : Math.hypot(s.hx, s.hz) * 0.9)));
   const bone = stage.id === "whalefall";
   const list: Poly[] = [];
   for (let i = 0; i < 340; i++) {
     const x = span(-stage.half, stage.half);
     const z = span(-stage.half, stage.half);
-    if (!free(x, z, 4)) continue;
+    if (!roomAt(stage, x, z, 4, 0.9)) continue;
     const y = surfaceAt(stage, x, z);
     const k = 0.2 + 1.3 * rnd() ** 2.4;
     const t = rnd();

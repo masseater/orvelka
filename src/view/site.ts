@@ -216,3 +216,5 @@ export function survey(stage: Stage, hues: readonly number[]): Uint8Array {
   }
   return out;
 }
+
+export const roomAt = (stage: Stage, x: number, z: number, r: number, corner = 1): boolean => stage.solids.every((s) => s.t === "hill" || Math.hypot(x - s.x, z - s.z) > r + ("r" in s ? s.r : Math.hypot(s.hx, s.hz) * corner));

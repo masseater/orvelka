@@ -36,30 +36,33 @@ export class LegReach {
   }
 
   solve(at: Vector3, turn: Quaternion, ankle: Vector3, foot: Quaternion, out: number, to: LegPose): void {
-    q.copy(turn).invert();
-    v.copy(ankle).sub(at).applyQuaternion(q);
-    const d = clamp(v.length(), this.near, this.far);
+    v.copy(ankle).sub(at).applyQuaternion(q.copy(turn).invert());
+    a.copy(this.bent(v.length(), to)).normalize();
     v.normalize();
-    const { thigh, shin } = this;
-    to.knee = Math.PI - Math.acos(clamp((thigh * thigh + shin * shin - d * d) / (2 * thigh * shin), -1, 1));
-    e.copy(this.ankleAt).applyQuaternion(q2.setFromAxisAngle(X, to.knee)).add(this.kneeAt);
-    a.copy(e).normalize();
     b.set(0, 0, 1).addScaledVector(a, -a.z).normalize();
     m.makeBasis(a, b, c.crossVectors(a, b));
     h.set(Math.cos(out), 0, -Math.sin(out));
     b.crossVectors(v, h).normalize();
     m2.makeBasis(v, b, c.crossVectors(v, b));
     to.hip.setFromRotationMatrix(m2.multiply(m.transpose()));
-    to.foot.copy(turn).multiply(to.hip).multiply(q2).invert().multiply(foot);
+    this.settle(turn, foot, to);
   }
 
   shift(at: Vector3, turn: Quaternion, ankle: Vector3, foot: Quaternion, to: LegPose): void {
     v.copy(ankle).sub(at).applyQuaternion(q.copy(turn).invert());
-    const d = clamp(v.length(), this.near, this.far);
+    const now = this.bent(v.length(), to).applyQuaternion(to.hip);
+    to.hip.premultiply(q.setFromUnitVectors(now.normalize(), v.normalize()));
+    this.settle(turn, foot, to);
+  }
+
+  private bent(far: number, to: LegPose): Vector3 {
     const { thigh, shin } = this;
+    const d = clamp(far, this.near, this.far);
     to.knee = Math.PI - Math.acos(clamp((thigh * thigh + shin * shin - d * d) / (2 * thigh * shin), -1, 1));
-    e.copy(this.ankleAt).applyQuaternion(q2.setFromAxisAngle(X, to.knee)).add(this.kneeAt).applyQuaternion(to.hip);
-    to.hip.premultiply(q.setFromUnitVectors(e.normalize(), v.normalize()));
+    return e.copy(this.ankleAt).applyQuaternion(q2.setFromAxisAngle(X, to.knee)).add(this.kneeAt);
+  }
+
+  private settle(turn: Quaternion, foot: Quaternion, to: LegPose): void {
     to.foot.copy(turn).multiply(to.hip).multiply(q2).invert().multiply(foot);
   }
 }

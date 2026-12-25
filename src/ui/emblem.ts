@@ -1,12 +1,12 @@
+import { linesOf } from "./strokes.ts";
+
 type Line = readonly (readonly [number, number])[];
 interface Emblem {
   thick: number;
   lines: readonly Line[];
 }
 
-const read = (thick: number, s: string): Emblem => ({
-  thick, lines: s.split("/").map((q) => q.trim().split(" ").map((p) => p.split(",").map(Number) as [number, number])),
-});
+const read = (thick: number, s: string): Emblem => ({ thick, lines: linesOf(s) });
 
 const EMBLEM: Record<string, Emblem> = {
   襲: read(5.4, `26,1 26,9 / 4,10 49,10 / 15,14 17,22 / 37,14 35,22 / 2,25 51,25 / 10,63 10,33 42,33 42,63 36,63 / 10,43 42,43 / 10,53 42,53

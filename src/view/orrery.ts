@@ -1,4 +1,5 @@
 import type { Vector3 } from "three/webgpu";
+import { cross, unit } from "../mech/vec.ts";
 import type { Shot } from "../sim/state.ts";
 import type { V } from "./air.ts";
 import { GLOW } from "./glows.ts";
@@ -7,12 +8,6 @@ import type { Kit } from "./kit.ts";
 const BRASS: V = [1.75, 1.12, 0.26];
 const RINGS = [[1.12, 0.36, 0.11, 0.42], [0.92, 0.28, -0.15, 1.24], [0.74, 0.22, 0.2, 2.2]] as const;
 const RAYS = [[2.1, 0.46], [1.25, 0.32]] as const;
-
-const cross = (a: V, b: V): V => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const unit = (a: V): V => {
-  const l = Math.hypot(...a) || 1;
-  return [a[0] / l, a[1] / l, a[2] / l];
-};
 
 export function orrery(kit: Kit, team: number, p: Vector3, r: number, k: number, t: number, eye: Vector3, fresh: boolean): void {
   const at: V = [p.x, p.y, p.z];

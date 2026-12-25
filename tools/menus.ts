@@ -48,6 +48,12 @@ const PADS = `(() => {
   navigator.getGamepads = () => list.slice();
 })()`;
 
+const holding = (page: Page) => page.evaluate(() => window.gpuHeld?.() ?? ([0, 0] as [number, number]));
+const levelled = (laps: readonly (readonly [number, number])[], doing: string): string => {
+  must(laps[1]![0] === laps[2]![0] && Math.abs(laps[1]![1] - laps[2]![1]) < 8, `${doing}たびに GPU の持ち物が増える ${JSON.stringify(laps)}`);
+  return laps.map((h) => h.join("/")).join("、");
+};
+
 const COUNT = `(() => {
   if (!window.GPUDevice) return;
   const textures = new Set(), buffers = new Set();
@@ -971,10 +977,9 @@ const scenes: Scenes<Opened> = {
         await t.choose("やめてメニューへ");
         await t.arrive("メニュー");
         await t.until(() => window.orvelka.shell.room?.stocked);
-        held.push(await page.evaluate(() => window.gpuHeld?.() ?? [0, 0]));
+        held.push(await holding(page));
       }
-      must(held[1]![0] === held[2]![0] && Math.abs(held[1]![1] - held[2]![1]) < 8, `${kind}の試合のたびに GPU の持ち物が増える ${JSON.stringify(held)}`);
-      told.push(`${kind} ${held.map((h) => h.join("/")).join("、")}`);
+      told.push(`${kind} ${levelled(held, `${kind}の試合の`)}`);
     }
     return `3往復ずつして画像とバッファが ${told.join("、")}`;
   },
@@ -1006,9 +1011,9 @@ const scenes: Scenes<Opened> = {
       await move(1);
       await t.until(() => window.orvelka.shell.room?.stocked);
       await page.evaluate(() => window.orvelka.drive(2));
-      held.push(await page.evaluate(() => window.gpuHeld?.() ?? [0, 0]));
+      held.push(await holding(page));
     }
-    must(held[1]![0] === held[2]![0] && Math.abs(held[1]![1] - held[2]![1]) < 8, `背景を替えるたびに GPU の持ち物が増える ${JSON.stringify(held)}`);
+    const kept = levelled(held, "背景を替える");
     for (const list of spent.slice(1)) must(list[0]! < list.at(-1)! * 4, `初めてのステージに替えると、画面を動かす側の計算が ${list.map((v) => v.toFixed(2)).join("、")}秒かかる`);
     await t.press("ArrowRight", "ArrowRight", "ArrowRight", "ArrowRight", "ArrowRight");
     await reach(2);
@@ -1020,7 +1025,7 @@ const scenes: Scenes<Opened> = {
     await t.choose("やめてメニューへ");
     await t.arrive("メニュー");
     await reach(2);
-    return `替えるときの計算は ${spent.map((l) => l.map((v) => v.toFixed(1)).join("、")).join(" / ")}秒、3周しても画像とバッファは ${held.map((h) => h.join("/")).join("、")}`;
+    return `替えるときの計算は ${spent.map((l) => l.map((v) => v.toFixed(1)).join("、")).join(" / ")}秒、3周しても画像とバッファは ${kept}`;
   },
 
   async live(opened) {

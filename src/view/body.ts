@@ -410,13 +410,24 @@ export class Body {
     b[`shoulder${side}`]!.quaternion.premultiply(new Quaternion().slerp(turn, k));
   }
 
+  private toward(side: Side, goal: Vector3): Vector3 {
+    const chest = chain(this.rig.bones["chest"]!, new Matrix4());
+    return goal.clone().sub(this.rig.bones[`shoulder${side}`]!.position.clone().applyMatrix4(chest)).applyQuaternion(new Quaternion().setFromRotationMatrix(chest).invert());
+  }
+
+  private aim(side: Side, hand: Vector3, way: Vector3, out: Vector3 | null): void {
+    const { position: e, quaternion: fold } = this.rig.bones[`elbow${side}`]!;
+    const turn = this.rig.bones[`shoulder${side}`]!.quaternion.setFromUnitVectors(hand.clone().applyQuaternion(fold).add(e).normalize(), way);
+    const elbow = e.clone().applyQuaternion(turn);
+    elbow.addScaledVector(way, -elbow.dot(way));
+    if (out && elbow.lengthSq() > 1e-4) turn.premultiply(new Quaternion().setFromUnitVectors(elbow.normalize(), out.normalize()));
+  }
+
   private bend(side: Side, goal: Vector3, pole?: Vector3): void {
     const b = this.rig.bones;
-    const chest = chain(b["chest"]!, new Matrix4());
-    const sh = b[`shoulder${side}`]!;
     const e = b[`elbow${side}`]!.position;
     const w = b[`wrist${side}`]!.position;
-    const way = goal.clone().sub(sh.position.clone().applyMatrix4(chest)).applyQuaternion(new Quaternion().setFromRotationMatrix(chest).invert());
+    const way = this.toward(side, goal);
     const A = e.length();
     const B = w.length();
     const shut = Math.sqrt(A * A + B * B + 2 * A * B * Math.cos(this.style.fold ?? FOLD));
@@ -424,13 +435,10 @@ export class Body {
     const d = clamp(way.length(), near, A + B - 0.06);
     if (way.length() < near) way.addScaledVector(ELBOW[SIDE[side]].way, (near - way.length()) * 1.15);
     way.normalize();
-    const fold = b[`elbow${side}`]!.quaternion.setFromAxisAngle(X, Math.acos(clamp((A * A + B * B - d * d) / (2 * A * B), -1, 1)) - Math.PI);
-    const turn = sh.quaternion.setFromUnitVectors(w.clone().applyQuaternion(fold).add(e).normalize(), way);
-    const elbow = e.clone().applyQuaternion(turn);
-    elbow.addScaledVector(way, -elbow.dot(way));
+    b[`elbow${side}`]!.quaternion.setFromAxisAngle(X, Math.acos(clamp((A * A + B * B - d * d) / (2 * A * B), -1, 1)) - Math.PI);
     const out = pole ? pole.addScaledVector(way, -pole.dot(way)) : new Vector3();
     out.addScaledVector(elbowOf(way, SIDE[side]), 0.5 * (1 - ease(out.length() / 0.8)));
-    if (elbow.lengthSq() > 1e-4) turn.premultiply(new Quaternion().setFromUnitVectors(elbow.normalize(), out.normalize()));
+    this.aim(side, w, way, out);
   }
 
   sprawl(floor: number, k: number, armed: Record<Side, boolean>, thick = 0): void {
@@ -477,22 +485,17 @@ export class Body {
 
   ram(side: Side, tip: Vector3, goal: Vector3, k: number): void {
     const b = this.rig.bones;
-    const sh = b[`shoulder${side}`]!;
     const e = b[`elbow${side}`]!.position;
-    const pole = e.clone().applyQuaternion(sh.quaternion);
+    const pole = e.clone().applyQuaternion(b[`shoulder${side}`]!.quaternion);
     this.blendArm(side, k, () => {
-      const chest = chain(b["chest"]!, new Matrix4());
-      const way = goal.clone().sub(sh.position.clone().applyMatrix4(chest)).applyQuaternion(new Quaternion().setFromRotationMatrix(chest).invert());
+      const way = this.toward(side, goal);
       const far = way.length();
       const flat = Math.hypot(tip.y, tip.z);
       const swing = (far * far - e.lengthSq() - tip.lengthSq() - 2 * e.x * tip.x) / (2 * Math.hypot(e.y, e.z) * flat);
-      const fold = b[`elbow${side}`]!.quaternion.setFromAxisAngle(X, clamp(-Math.acos(clamp(swing, -1, 1)) - Math.atan2(-tip.z, -tip.y), -(this.style.fold ?? FOLD), 0));
+      b[`elbow${side}`]!.quaternion.setFromAxisAngle(X, clamp(-Math.acos(clamp(swing, -1, 1)) - Math.atan2(-tip.z, -tip.y), -(this.style.fold ?? FOLD), 0));
       way.normalize();
-      const turn = sh.quaternion.setFromUnitVectors(tip.clone().applyQuaternion(fold).add(e).normalize(), way);
-      const elbow = e.clone().applyQuaternion(turn);
-      elbow.addScaledVector(way, -elbow.dot(way));
       pole.addScaledVector(way, -pole.dot(way));
-      if (elbow.lengthSq() > 1e-4 && pole.lengthSq() > 0.02) turn.premultiply(new Quaternion().setFromUnitVectors(elbow.normalize(), pole.normalize()));
+      this.aim(side, tip, way, pole.lengthSq() > 0.02 ? pole : null);
     });
   }
 

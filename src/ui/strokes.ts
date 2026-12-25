@@ -110,14 +110,15 @@ export interface Glyph {
   thin: number;
 }
 
+export const linesOf = (s: string): [number, number][][] => s.split("/").map((q) => q.trim().split(" ").map((p) => p.split(",").map(Number) as [number, number]));
+
 export function glyphs(): Glyph[] {
-  const read = (s: string): [number, number][][] => s.split("/").map((q) => q.trim().split(" ").map((p) => p.split(",").map(Number) as [number, number]));
   const out: Glyph[] = [];
   const kana = (c: string): boolean => c > "゠" && c <= "ヿ" && c !== "ー" && c !== "・";
   const base = (c: string): { w: number; s: [number, number][][] } => {
     const [w, s] = STROKES[c]!;
-    if (!kana(c)) return { w, s: read(s) };
-    return { w: w * 0.94, s: read(s).map((l) => l.map(([x, y]) => [x * 0.94, y * 0.94 + 0.1])) };
+    if (!kana(c)) return { w, s: linesOf(s) };
+    return { w: w * 0.94, s: linesOf(s).map((l) => l.map(([x, y]) => [x * 0.94, y * 0.94 + 0.1])) };
   };
   for (const c of Object.keys(STROKES)) {
     const b = base(c);
