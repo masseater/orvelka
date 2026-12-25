@@ -90,6 +90,53 @@ const SPLAYED: Part = {
   sailUp: 0.5,
 };
 
+const DOUBLED: Part = {
+  py: -3.2,
+  pz: -2.4,
+  waistX: 0.58,
+  chestX: 0.64,
+  headX: 0.45,
+  ...armR([-1.45, 0.3, -0.25]),
+  ...armL([-1.3, 0.4, -0.35]),
+  ...legs([1.25, 1.35, 0.4, 0.2, 0.1], [0.8, 1.45, 0.75, 0.26, 0.12]),
+  sail: 0.4,
+  sailUp: 0.5,
+  sailBack: -0.6,
+};
+const ARCHED: Part = {
+  py: -2.6,
+  pz: 2.4,
+  waistX: -0.4,
+  chestX: -0.52,
+  headX: -0.7,
+  ...armR([1.0, 0.6, -0.3]),
+  ...armL([0.9, 0.75, -0.35]),
+  ...legs([0.25, 1.4, 0.75, 0.22, 0.1], [-0.15, 1.3, 0.95, 0.28, 0.12]),
+  sail: 0.8,
+  sailUp: 0.2,
+  sailBack: 0.6,
+};
+const CRUSHED: Part = {
+  py: -3.4,
+  waistX: 0.5,
+  chestX: 0.58,
+  headX: 0.6,
+  ...armR([-0.2, 0.75, -0.6]),
+  ...armL([-0.1, 0.85, -0.7]),
+  ...legs([1.15, 1.7, 0.5, 0.42, 0.2], [0.95, 1.8, 0.8, 0.46, 0.2]),
+  sail: 0.9,
+  sailUp: 0.8,
+};
+const CAUGHT: Partial<Record<Fate, { bends: number; fore: Part; aft: Part }>> = {
+  blown: { bends: 0.32, fore: DOUBLED, aft: ARCHED },
+  afloat: { bends: 0.32, fore: DOUBLED, aft: ARCHED },
+  wheel: { bends: 0.32, fore: DOUBLED, aft: ARCHED },
+  drill: { bends: 0.32, fore: DOUBLED, aft: ARCHED },
+  spike: { bends: 0.2, fore: CRUSHED, aft: CRUSHED },
+};
+const STANDS = 0.9;
+const BEHIND = 0.25;
+
 export const fateOf = (f: Fighter, blow: Blow): Fate => {
   if (!helpless(f)) return FALLS[f.reaction] ?? "blown";
   if (f.vy < -1.5 && f.vy < -1.2 * Math.hypot(f.vx, f.vz)) return "spike";
@@ -107,7 +154,7 @@ export function airtime(f: Fighter, drop: number): number {
   return n;
 }
 
-const facing = ({ blow, from }: Ctx): 1 | -1 => (from.sunk || blow.ahead > 0.25 ? -1 : 1);
+const facing = ({ blow, from }: Ctx): 1 | -1 => (from.sunk || blow.ahead > BEHIND ? -1 : 1);
 
 function whole(rate: number, air: number, first: number): number {
   const gap = first < -0.25 ? first + TAU : first;
@@ -275,6 +322,28 @@ function blown(p: Pose, c: Ctx, fate: Loose, n: number, near: number): void {
   p.heat = awake ? Math.max(0.42 + 0.16 * Math.sin(awake * 0.9), 1.1 - awake / 16) : 0;
 }
 
+function snagged(p: Pose, c: Ctx): void {
+  const { from, snag, blow } = c;
+  const caught = CAUGHT[from.fate];
+  if (!caught || !snag) return;
+  const behind = blow.ahead > BEHIND && caught.aft !== caught.fore;
+  const stands = Math.abs(from.tumble) < STANDS;
+  put(
+    p,
+    {
+      tumble: stands ? (behind ? caught.bends : -caught.bends) : from.tumble,
+      spin: from.spin,
+      screw: from.screw,
+      cart: 0,
+      ...(behind ? caught.aft : caught.fore),
+      chestY: -0.35 * blow.across,
+      chestZ: -0.3 * blow.across,
+      waistZ: -0.2 * blow.across,
+    },
+    snag,
+  );
+}
+
 export function fling(p: Pose, c: Ctx): Plan {
   const n = Math.max(0, c.stateFrame - c.from.at);
   const near = ease(1 - c.air / 13);
@@ -283,6 +352,7 @@ export function fling(p: Pose, c: Ctx): Plan {
   put(p, { pitch: 0, roll: 0, yaw: 0, py: 0, heat: 0 });
   if (loose) blown(p, c, fate, n, near);
   else spun(p, c, n, near);
+  snagged(p, c);
   p.sink = near;
   const k = loose ? ease(c.awake / 5) : 0;
   return {

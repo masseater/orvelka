@@ -257,6 +257,7 @@ export class Motion extends Frames {
       bound: felt.bound,
       air,
       awake: felt.awake,
+      snag: felt.snag,
     };
     const sight = this.gaze.sight(w, f, living, yaw);
     if (!f.meleeKey || !f.hitsLanded || (flight.riding && f.moveFrame < (stageOf(f)?.start ?? 0)))
