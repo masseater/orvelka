@@ -1,5 +1,17 @@
 import type { BattleView } from "#/battle/index.ts";
-import { GOLD, INK, SALT, SIDE, SKIP, alpha, eased, trace, type Brush } from "#/lettering/index.ts";
+import {
+  GOLD,
+  INK,
+  LEAN,
+  SALT,
+  SIDE,
+  SKIP,
+  SPACE,
+  alpha,
+  eased,
+  trace,
+  type Brush,
+} from "#/lettering/index.ts";
 import { bySlot, spec, type Fighter, type World } from "#/sim/index.ts";
 import { TOLD } from "./told.ts";
 
@@ -47,8 +59,27 @@ interface Card {
   f: Fighter;
   x: number;
   wide: number;
-  tag: string;
   from: number;
+}
+
+const tagOf = (f: Fighter, who: Billing): string => who.names[f.slot] || who.squads?.[f.team] || "";
+
+const spanOf = (b: Brush, f: Fighter): number =>
+  Math.max(PLATE.least, b.sayLong(spec(f).kana, 48) + PLATE.chip + 74);
+
+function plate(b: Brush, f: Fighter, who: Billing, x: number, y: number, wide: number): void {
+  const { tall, chip } = PLATE;
+  b.slab(x, y, wide, tall, alpha(INK, 0.92));
+  b.slab(x, y, chip, tall, f.slot === who.slot ? SALT : SIDE[who.side(f.team)]);
+  b.figure(String(spec(f).cost), x + chip / 2 + 8, y + 67, 74, INK, { align: "center" });
+  b.say(spec(f).kana, x + chip + 38, y + 60, 48, SALT, { lean: true });
+}
+
+function label(b: Brush, f: Fighter, who: Billing, x: number, y: number): void {
+  const tag = tagOf(f, who);
+  if (!tag) return;
+  b.slab(x, y, b.sayLong(tag, 24) + 46, 42, SIDE[who.side(f.team)]);
+  b.say(tag, x + 26, y + 30, 24, INK);
 }
 
 function names(b: Brush, w: World, view: BattleView, who: Billing, vw: number, vh: number): void {
@@ -63,9 +94,8 @@ function names(b: Brush, w: World, view: BattleView, who: Billing, vw: number, v
       const p = view.project(who.index, a.x, a.y, a.z);
       return {
         f,
-        tag: who.names[f.slot] || who.squads?.[f.team] || "",
         x: (p.x * 0.5 + 0.5) * vw,
-        wide: Math.max(PLATE.least, b.sayLong(spec(f).kana, 48) + PLATE.chip + 74),
+        wide: spanOf(b, f),
         from: (f.slot === s.lead(f.team) ? down[0] : down[1]) + 12,
       };
     })
@@ -84,19 +114,32 @@ function names(b: Brush, w: World, view: BattleView, who: Billing, vw: number, v
     const half = c.wide / 2;
     const x = Math.min(vw - half - 60, Math.max(half + 40, c.x)) - half - (1 - come) * 220;
     const y = vh * 0.79;
-    const color = SIDE[who.side(c.f.team)];
-    const { tall, chip } = PLATE;
     b.g.globalAlpha = come;
-    b.slab(x, y, c.wide, tall, alpha(INK, 0.92));
-    b.slab(x, y, chip, tall, c.f.slot === who.slot ? SALT : color);
-    b.figure(String(spec(c.f).cost), x + chip / 2 + 8, y + 67, 74, INK, { align: "center" });
-    b.say(spec(c.f).kana, x + chip + 38, y + 60, 48, SALT, { lean: true });
-    if (c.tag) {
-      const wide = b.sayLong(c.tag, 24) + 46;
-      b.slab(x - 11, y + tall + 7, wide, 42, color);
-      b.say(c.tag, x + 15, y + tall + 37, 24, INK);
-    }
+    plate(b, c.f, who, x, y, c.wide);
+    label(b, c.f, who, x - 11, y + PLATE.tall + 7);
     b.g.globalAlpha = 1;
+  }
+}
+
+function versus(b: Brush, w: World, view: BattleView, who: Billing, vw: number, vh: number): void {
+  const s = view.staging;
+  const own = bySlot(w, who.slot)!.team;
+  const step = PLATE.tall + SPACE.gap;
+  for (const f of w.fighters) {
+    const row = f.slot === s.lead(f.team) ? 0 : 1;
+    const come = eased((s.scene.u - 6 - row * 4) / 9);
+    if (come <= 0) continue;
+    const wide = spanOf(b, f);
+    const away = (1 - come) * (wide + SPACE.edge * 2);
+    const y = vh - SPACE.edge - step * (2 - row);
+    const slant = (1 - row) * step * LEAN;
+    const left = f.team === own;
+    const x = left
+      ? SPACE.edge + slant - away
+      : vw - SPACE.edge - (step + PLATE.tall) * LEAN + slant - wide + away;
+    plate(b, f, who, x, y, wide);
+    const long = b.sayLong(tagOf(f, who), 24) + 46;
+    label(b, f, who, left ? x + wide + SPACE.gap : x - long - SPACE.gap, y + PLATE.tall - 42);
   }
 }
 
@@ -155,6 +198,7 @@ export function titles(
   if (s.phase === "open") {
     const { cast, u } = s.scene;
     if (cast === "title") caption(b, w, u, who.heading, vh);
+    else if (cast === "duel") versus(b, w, view, who, vw, vh);
     else if (cast !== "front") names(b, w, view, who, vw, vh);
     ready(b, s.t - s.span + 60, 60, vw, vh);
   } else if (s.phase === "play") {

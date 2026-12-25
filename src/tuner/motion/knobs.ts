@@ -12,7 +12,7 @@ import {
   type Span,
   type Source,
   type Way,
-} from "./sheet.ts";
+} from "../sheet.ts";
 
 const { step, inertia, move, boost, landing, lift } = SYSTEM;
 
@@ -715,7 +715,7 @@ export const GROUPS: readonly Group[] = [
 export const SHEET = sheet(
   GROUPS,
   RIDERS.map((q) => q.id),
-  (r) => riderOf(RIDERS[r]!.machine),
+  { borrows: (r) => riderOf(RIDERS[r]!.machine) },
 );
 export const { live: LIVE, knobOf, shown, write } = SHEET;
 const plain = (o: object): object => JSON.parse(JSON.stringify(o)) as object;

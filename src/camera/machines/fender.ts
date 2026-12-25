@@ -29,7 +29,7 @@ export const fender: MachineCues = {
     }),
   },
   bouts: {
-    n: { each: cut({ dolly: 0.88 }), last: crush({ orbit: 36, dolly: 0.62, rise: -12 }) },
+    n: { each: cut({ dolly: 0.88 }), last: crush({ orbit: 52, dolly: 0.64, rise: -12 }) },
     s: { last: crush({ orbit: 56, dolly: 0.86, rise: -9 }) },
     b: HEAVY,
     slam: HEAVY,

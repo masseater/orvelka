@@ -212,13 +212,13 @@ export const pass =
       from: 0,
       to: total - 4,
       hit: true,
-      ease: 12,
+      ease: 7,
       back: 30,
-      orbit: 34,
-      dolly: 1.06,
+      orbit: 66,
+      dolly: 1,
       rise: -7,
-      fov: 5,
-      focus: 0.3,
+      fov: 2,
+      focus: 0.4,
       ...o,
     },
   ];
@@ -229,7 +229,6 @@ export const crush =
     {
       from: 0,
       to: start - 3,
-      hit: true,
       ease: start * 0.8,
       orbit: 54,
       dolly: 0.7,
@@ -260,7 +259,6 @@ export const sever =
     {
       from: 0,
       to: start - 4,
-      hit: true,
       ease: start * 0.7,
       orbit: 58,
       dolly: 0.74,
@@ -318,6 +316,7 @@ export const RAM: Bout = { last: finish({ orbit: 48, dolly: 0.84, fov: 4 }) };
 export const DASH = { ease: 6, back: 18, dolly: 0.94, rise: -2, fov: 6 };
 export const KIT = { ease: 6, back: 18, dolly: 0.84, rise: -5, fov: 0 };
 export const BLAST = { ease: 8, orbit: 54, dolly: 0.96, rise: -13, fov: 5 };
+export const ABOVE = { dolly: 1.08, rise: 0 };
 export const CHOP = finish({ orbit: 40, dolly: 0.92, rise: -9, hang: 0.5 });
 
 export interface Bout {

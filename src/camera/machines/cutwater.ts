@@ -22,6 +22,6 @@ export const cutwater: MachineCues = {
       last: crush({ orbit: 52, dolly: 0.8, rise: -7 }),
     },
     s: { last: crush({ orbit: 60, dolly: 0.8, rise: -10, roll: 5 }) },
-    fell: { last: crush({ orbit: 30, dolly: 0.58, rise: -20, fov: -9, roll: 7 }) },
+    fell: { last: crush({ orbit: 52, dolly: 0.62, rise: -18, fov: -9, roll: 7 }) },
   },
 };

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "vite-plus/test";
 import { NEUTRAL } from "#/sim/index.ts";
 import { MACHINES } from "#/tuning/index.ts";
-import type { Study } from "../panel.ts";
+import type { Study } from "../screen.ts";
 import { unmoved } from "../unmoved.testing.ts";
 import { ARMED } from "./guns.ts";
 import { SHEET } from "./knobs.ts";
@@ -50,12 +50,12 @@ describe("メインの弾速の調整画面", () => {
     }
   });
 
-  test.each(SCENES.filter((s) => s.id !== "hand").map((s) => [s.name, s.id] as const))(
+  test.each(SCENES.map((s) => [s.name, s.id] as const))(
     "「%s」を選ぶと、どの機体でも撃った結果が出る。止まった敵には必ず当たる",
     (_, scene) => {
       for (const i of ARMED) {
         const range = new Range(i);
-        range.play(scene);
+        range.play(scene, "main");
         for (let f = 0; f < 400 && range.meter().length < 2; f++) range.tick(NEUTRAL);
         const result = range.meter()[1]?.[2];
         expect(result, MACHINES[i]!.name).toBeDefined();

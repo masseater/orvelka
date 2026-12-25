@@ -13,6 +13,7 @@ import {
 } from "#/sim/index.ts";
 import { actionsOf, type Look, type ShotSpec } from "#/tuning/index.ts";
 import { center, gain, xyz } from "#/vec.ts";
+import { blare, blares } from "./blare.ts";
 import { GLOW } from "./glows.ts";
 import { ASH, STEAM, type Kit } from "./kit.ts";
 import { breeches, holed, muzzlesOf } from "./muzzles.ts";
@@ -152,6 +153,14 @@ export class Gunfire {
     if (look === "pool" && shot)
       splash(kit, w, shot.x, shot.z, shot.y, shot.spec.radius / 16, team);
     if (QUIET.has(look)) return;
+    if (blares(source) && f && actor && shot)
+      return blare(
+        kit,
+        f,
+        actor,
+        xyz(pos),
+        xyz(new Vector3(shot.vx, shot.vy, shot.vz).normalize()),
+      );
     const volley = w.events.filter((q) => q.t === "shoot" && q.a === e.a && q.v === 0);
     const big =
       ((BORE[look] ?? 1) *

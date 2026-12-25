@@ -47,7 +47,7 @@ export interface Track {
   staged: boolean;
 }
 export type Course = Readonly<
-  Pick<Track, "id" | "prev" | "now" | "off" | "dir" | "v" | "age" | "live" | "team">
+  Pick<Track, "id" | "spec" | "prev" | "now" | "off" | "dir" | "v" | "age" | "live" | "team">
 >;
 
 export function gearOf({ phases }: ShotSpec, age: number): Gear | null {

@@ -1,0 +1,971 @@
+:root {
+  color-scheme: dark;
+  --ink: #0c0d12;
+  --deep: #171922;
+  --salt: #ffffff;
+  --dim: #aab0bf;
+  --line: #3a3f4e;
+  --veil: #0c0d12db;
+  --gold: #ffd21f;
+  --sea: #1fc7ff;
+  --rose: #ff5a70;
+  --leaf: #62cfa8;
+}
+* {
+  box-sizing: border-box;
+  min-width: 0;
+  margin: 0;
+}
+[hidden] {
+  display: none !important;
+}
+html,
+body {
+  height: 100%;
+}
+body {
+  background: var(--ink);
+  color: var(--salt);
+  font:
+    500 15px/1.5 "M PLUS 1 Variable",
+    "Hiragino Sans",
+    "Hiragino Kaku Gothic ProN",
+    "Yu Gothic UI",
+    "Noto Sans JP",
+    sans-serif;
+  overflow: hidden;
+  scrollbar-color: var(--line) transparent;
+}
+main {
+  height: 100dvh;
+  display: grid;
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) clamp(360px, 38vw, 490px);
+  grid-template-areas: "view side" "desk side";
+}
+.shelved main {
+  grid-template-columns: minmax(0, 1fr) clamp(330px, 30vw, 430px);
+}
+button,
+select,
+input {
+  font: inherit;
+  color: inherit;
+}
+button {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  background: transparent;
+  cursor: pointer;
+}
+button:hover {
+  border-color: var(--salt);
+}
+button[aria-pressed="true"] {
+  background: var(--salt);
+  color: var(--ink);
+  border-color: var(--salt);
+}
+select {
+  min-height: 44px;
+  padding: 0 10px;
+  background: var(--deep);
+  border: 1px solid var(--line);
+}
+textarea {
+  width: 100%;
+  height: 84px;
+  margin-top: 6px;
+  background: var(--deep);
+  color: var(--salt);
+  border: 1px solid var(--line);
+  font: 13px/1.4 monospace;
+}
+:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+nav {
+  max-width: 760px;
+  height: 100%;
+  margin: 0 auto;
+  padding: 24px 20px;
+  display: grid;
+  align-content: center;
+  gap: 6px;
+  overflow-y: auto;
+}
+nav a {
+  padding: 16px 20px;
+  display: grid;
+  gap: 4px;
+  background: var(--deep);
+  color: inherit;
+  text-decoration: none;
+}
+nav a:is(:hover, :focus-visible) {
+  background: var(--salt);
+  color: var(--ink);
+}
+nav b {
+  font-size: 20px;
+}
+
+#view {
+  grid-area: view;
+  position: relative;
+  overflow: hidden;
+  background: #cfc7b4;
+  outline: none;
+  touch-action: manipulation;
+}
+#view canvas {
+  position: absolute;
+  inset: 0;
+  width: 100% !important;
+  height: 100% !important;
+  display: block;
+}
+#boot {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  place-content: center;
+  background: var(--ink);
+  font-weight: 700;
+}
+#meter,
+#tags {
+  position: absolute;
+  top: 16px;
+  padding: 10px 16px;
+  background: var(--veil);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+#meter {
+  left: 20px;
+  line-height: 1.35;
+}
+#meter:empty {
+  display: none;
+}
+#meter b {
+  font-size: 34px;
+  line-height: 1.1;
+  color: var(--gold);
+}
+#meter b.drift {
+  color: var(--sea);
+}
+#tags {
+  right: 20px;
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 2px 14px;
+}
+#tags b {
+  color: var(--gold);
+}
+#deck {
+  position: absolute;
+  inset: auto 0 0 0;
+  padding: 14px 16px 16px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+#deck button {
+  background: var(--veil);
+  border-color: transparent;
+}
+#deck button[aria-pressed="true"],
+#deck :is(#pad, #keep) button:active {
+  background: var(--salt);
+}
+#deck :is(#pad, #keep) button:active {
+  color: var(--ink);
+}
+#scenes {
+  margin: 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: center;
+}
+#pad,
+#keep {
+  flex: none;
+  display: grid;
+  gap: 3px;
+}
+#pad {
+  grid-template: "a b c" 44px "d e f" 44px / 44px 44px 44px;
+}
+#keep {
+  grid-template-columns: auto auto;
+}
+#pad button,
+#keep button {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#pad button {
+  padding: 0;
+}
+#pad [data-go="8"] {
+  grid-area: b;
+}
+#pad [data-go="4"] {
+  grid-area: d;
+}
+#pad [data-go="2"] {
+  grid-area: e;
+}
+#pad [data-go="6"] {
+  grid-area: f;
+}
+
+#desk {
+  grid-area: desk;
+  max-height: 56dvh;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  border-top: 1px solid var(--line);
+}
+#reel {
+  padding: 6px 16px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+#reel button {
+  min-height: 36px;
+  padding: 0 12px;
+  font-size: 14px;
+}
+#reel .apart {
+  margin-left: 14px;
+}
+#roll {
+  overflow-x: auto;
+  overflow-y: hidden;
+  background: var(--deep);
+  scrollbar-width: thin;
+}
+#axis {
+  display: block;
+  min-width: 100%;
+  touch-action: pan-x;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.tick,
+.beat {
+  stroke: var(--line);
+  opacity: 0.35;
+}
+.beat {
+  opacity: 1;
+}
+.time {
+  fill: var(--dim);
+  font-size: 12px;
+  text-anchor: middle;
+}
+.part {
+  fill: transparent;
+  cursor: pointer;
+}
+.part:hover {
+  fill: #ffffff0a;
+}
+.part[aria-current="true"] {
+  fill: #ffffff14;
+}
+.run {
+  fill: var(--dim);
+}
+.wind {
+  fill: var(--sea);
+  opacity: 0.75;
+}
+.stop {
+  fill: var(--gold);
+}
+.hold {
+  fill: none;
+  stroke: var(--gold);
+  stroke-width: 1.5;
+}
+.wake {
+  fill: var(--leaf);
+  opacity: 0.6;
+}
+.tail {
+  stroke: var(--rose);
+  stroke-width: 3;
+}
+.mine,
+.game,
+.gap,
+.held {
+  pointer-events: none;
+}
+.game {
+  opacity: 0.45;
+}
+.game :is(.wind, .stop, .wake) {
+  fill: var(--dim);
+}
+.game :is(.hold, .tail) {
+  stroke: var(--dim);
+}
+.gap text,
+.held {
+  text-anchor: middle;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.gap text {
+  fill: var(--salt);
+}
+.gap path {
+  fill: none;
+  stroke: var(--dim);
+}
+.gap.cut text {
+  fill: var(--rose);
+  font-weight: 700;
+}
+.gap.cut path {
+  stroke: var(--rose);
+}
+.held {
+  fill: var(--gold);
+  font-weight: 700;
+}
+.peg {
+  cursor: ew-resize;
+  touch-action: none;
+  color: var(--salt);
+}
+.peg.wind {
+  color: var(--sea);
+  opacity: 1;
+}
+.peg:is(.stop, .hold) {
+  color: var(--gold);
+}
+.peg.wake {
+  color: var(--leaf);
+  opacity: 1;
+}
+.peg.tail {
+  color: var(--rose);
+}
+.peg rect {
+  fill: transparent;
+  stroke: none;
+}
+.peg path {
+  stroke: currentColor;
+  stroke-width: 2;
+}
+.peg circle {
+  fill: var(--deep);
+  stroke: currentColor;
+  stroke-width: 2.5;
+}
+.peg.hold circle {
+  stroke-dasharray: 3 2;
+}
+.peg:hover circle {
+  fill: currentColor;
+}
+#now {
+  stroke: var(--salt);
+  stroke-width: 2;
+  pointer-events: none;
+}
+#now.off {
+  opacity: 0.25;
+}
+
+aside {
+  grid-area: side;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  border-left: 1px solid var(--line);
+}
+header {
+  padding: 14px 20px 0;
+  display: grid;
+  grid-template: "title who" auto "tabs tabs" auto / minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 16px;
+  border-bottom: 1px solid var(--line);
+}
+h1 {
+  grid-area: title;
+  font-size: 17px;
+}
+#who {
+  grid-area: who;
+}
+#machine {
+  max-width: 100%;
+}
+#tabs {
+  grid-area: tabs;
+  display: flex;
+  gap: 18px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+#tabs button {
+  flex: none;
+  border: 0;
+  padding: 0 4px;
+  color: var(--dim);
+  border-bottom: 3px solid transparent;
+}
+#tabs button[aria-selected="true"] {
+  color: var(--salt);
+  border-color: var(--salt);
+  font-weight: 700;
+}
+#shelf .moved span::after,
+#tabs .moved::after {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin: 0 0 6px 4px;
+  background: var(--gold);
+}
+#shelf {
+  display: none;
+}
+#body {
+  overflow-y: auto;
+  padding: 14px 20px 20px;
+  display: grid;
+  gap: 16px;
+  align-content: start;
+  scrollbar-width: thin;
+}
+#versus {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+#versus button {
+  min-height: 38px;
+  padding: 0 9px;
+  font-size: 14px;
+}
+#versus .versus {
+  margin-left: auto;
+}
+#versus .versus[aria-pressed="true"] {
+  background: var(--rose);
+  border-color: var(--rose);
+}
+
+.shelved header {
+  padding-bottom: 12px;
+}
+.shelved #shelf {
+  display: block;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+#shelf h2 {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 8px 18px 4px;
+  background: var(--ink);
+  font-size: 13px;
+  color: var(--dim);
+}
+#shelf button {
+  width: 100%;
+  min-height: 44px;
+  padding: 4px 18px;
+  display: grid;
+  grid-template-columns: 8.2em minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  border: 0;
+  text-align: left;
+  overflow: hidden;
+}
+#shelf button:hover {
+  background: #ffffff0d;
+}
+#shelf button[aria-current="true"] {
+  background: #ffffff24;
+  font-weight: 700;
+}
+#shelf span {
+  font-size: 14px;
+  line-height: 1.25;
+}
+#shelf svg {
+  display: block;
+}
+#desk #tabs {
+  padding: 0 16px;
+}
+#desk #body {
+  padding: 10px 16px 14px;
+  gap: 10px;
+}
+#desk #versus .versus {
+  margin-left: 14px;
+}
+#desk #knobs section {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+}
+#desk #knobs h2,
+#desk .knob :is(input[type="range"], p) {
+  display: none;
+}
+#desk .knob {
+  display: flex;
+  gap: 8px;
+}
+#desk #facts {
+  display: none;
+}
+
+figure {
+  margin: 0;
+}
+#curve,
+#field {
+  width: 100%;
+  display: block;
+  background: var(--deep);
+  touch-action: none;
+}
+#curve {
+  height: 176px;
+}
+#field {
+  height: 216px;
+  cursor: pointer;
+}
+:is(#curve, #field) text {
+  fill: var(--dim);
+  font-size: 13px;
+}
+:is(#curve, #field) .grid {
+  fill: none;
+  stroke: var(--line);
+  opacity: 0.55;
+}
+#curve .line {
+  fill: none;
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+#curve .line.main {
+  stroke: var(--gold);
+}
+#curve .line.drift {
+  stroke: var(--sea);
+}
+#curve .line.back {
+  stroke: var(--rose);
+  stroke-width: 2;
+}
+#curve .line.dash {
+  stroke-dasharray: 7 5;
+}
+#curve .line.was {
+  stroke: var(--salt);
+  stroke-width: 1.5;
+  opacity: 0.5;
+}
+#curve .line.was.dash {
+  stroke-dasharray: 3 4;
+}
+#curve .line.mark {
+  stroke: var(--leaf);
+  stroke-width: 1.5;
+  opacity: 0.75;
+}
+:is(#curve, #field) text:is(.mark, .name, .me),
+#curve .grip text {
+  paint-order: stroke;
+  stroke: var(--deep);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+:is(#curve, #field) text.mark {
+  fill: var(--leaf);
+  font-weight: 600;
+}
+#curve .fill {
+  opacity: 0.18;
+}
+#curve .fill.main {
+  fill: var(--gold);
+}
+#curve .fill.drift {
+  fill: var(--sea);
+}
+#curve circle {
+  fill: var(--ink);
+  stroke: var(--salt);
+  stroke-width: 3;
+}
+#curve .grip:hover circle,
+#curve .held circle {
+  fill: var(--gold);
+}
+#curve .grip text {
+  fill: var(--salt);
+}
+#curve .x {
+  cursor: ew-resize;
+}
+#curve .y {
+  cursor: ns-resize;
+}
+#field path.mark {
+  fill: var(--leaf);
+}
+#field .dot {
+  fill: var(--dim);
+}
+#field circle.me {
+  fill: var(--gold);
+  stroke: var(--ink);
+  stroke-width: 2;
+  cursor: grab;
+}
+#field :is(circle, path).was {
+  fill: none;
+  stroke: var(--salt);
+  stroke-width: 1.5;
+  opacity: 0.5;
+}
+#field text.me {
+  fill: var(--gold);
+  font-weight: 700;
+}
+#field text.axis {
+  fill: var(--salt);
+  font-size: 12px;
+  opacity: 0.8;
+}
+figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--dim);
+}
+
+#knobs {
+  container-type: inline-size;
+}
+#knobs section,
+#knobs details > div {
+  display: grid;
+  gap: 10px;
+}
+#knobs h2 {
+  font-size: 15px;
+  padding: 8px 0 4px;
+  border-bottom: 1px solid var(--line);
+}
+.knob {
+  display: grid;
+  grid-template: "name bar num" auto "help bar num" auto / minmax(9.4em, 11.4em) minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 12px;
+}
+.knob label {
+  grid-area: name;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.knob:not(:has(p)) label {
+  grid-row: 1 / -1;
+}
+.knob p {
+  grid-area: help;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--dim);
+}
+.num {
+  grid-area: num;
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+}
+.num input {
+  width: 3.4em;
+  height: 38px;
+  padding: 0 6px;
+  text-align: right;
+  background: var(--deep);
+  border: 1px solid transparent;
+  font-size: 17px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+.num input::-webkit-inner-spin-button {
+  appearance: none;
+}
+.num i {
+  width: 2.7em;
+  font-style: normal;
+  font-size: 13px;
+  color: var(--dim);
+}
+.moved .num input {
+  color: var(--gold);
+}
+@container (max-width: 350px) {
+  .knob {
+    grid-template: "name num" auto "help num" auto "bar bar" auto / minmax(0, 1fr) auto;
+  }
+}
+input[type="range"] {
+  grid-area: bar;
+  width: 100%;
+  height: 36px;
+  margin: 0;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 6px;
+  background:
+    linear-gradient(var(--salt), var(--salt)) var(--was) 50% / 2px 100% no-repeat,
+    linear-gradient(to right, var(--gold) var(--at), var(--line) var(--at));
+}
+input[type="range"]::-moz-range-track {
+  height: 6px;
+  background: linear-gradient(to right, var(--gold) var(--at), var(--line) var(--at));
+}
+input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 26px;
+  margin-top: -10px;
+  background: var(--salt);
+}
+input[type="range"]::-moz-range-thumb {
+  width: 14px;
+  height: 26px;
+  background: var(--salt);
+  border: 0;
+  border-radius: 0;
+}
+.other #knobs {
+  opacity: 0.55;
+}
+summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  color: var(--dim);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+th,
+td {
+  text-align: right;
+  padding: 6px 0 6px 10px;
+  border-bottom: 1px solid var(--line);
+  font-weight: 500;
+}
+tbody th {
+  text-align: left;
+  padding-left: 0;
+}
+thead th {
+  color: var(--dim);
+  font-size: 13px;
+}
+tbody td {
+  font-weight: 700;
+  white-space: nowrap;
+}
+td i {
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--dim);
+}
+td:nth-child(3) {
+  color: var(--dim);
+  font-weight: 500;
+}
+tr.moved td:nth-child(2) {
+  color: var(--gold);
+}
+td.rank {
+  width: 104px;
+}
+.rank div {
+  position: relative;
+  height: 14px;
+  margin: 0 6px;
+  background: linear-gradient(var(--line), var(--line)) 0 50% / 100% 1px no-repeat;
+}
+.rank span {
+  position: absolute;
+  top: 1px;
+  width: 4px;
+  height: 12px;
+  margin-left: -2px;
+  background: var(--dim);
+  opacity: 0.55;
+}
+.rank .me {
+  top: -1px;
+  height: 16px;
+  background: var(--gold);
+  opacity: 1;
+}
+
+footer {
+  padding: 12px 20px 16px;
+  border-top: 1px solid var(--line);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px;
+}
+#common,
+#said {
+  grid-column: 1 / -1;
+}
+#common:empty,
+#said:empty {
+  display: none;
+}
+#said {
+  font-size: 14px;
+  color: var(--leaf);
+}
+#fix {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+@media (max-width: 1240px) or (max-height: 760px) {
+  #curve {
+    height: 160px;
+  }
+  #field {
+    height: 200px;
+  }
+  #knobs section,
+  #knobs details > div {
+    gap: 6px;
+  }
+  #body {
+    gap: 12px;
+  }
+}
+@media (max-width: 860px) {
+  body {
+    overflow: auto;
+  }
+  main,
+  .shelved main {
+    height: auto;
+    grid-template: 46dvh auto auto / minmax(0, 1fr);
+    grid-template-areas: "view" "desk" "side";
+  }
+  #view {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+  }
+  #desk {
+    max-height: none;
+    border-top: 0;
+  }
+  aside {
+    display: block;
+    border-left: 0;
+  }
+  header {
+    padding: 8px 16px 0;
+  }
+  #body {
+    padding: 12px 16px 16px;
+  }
+  #shelf {
+    max-height: 60dvh;
+  }
+  #meter {
+    left: 10px;
+    top: 10px;
+    padding: 6px 12px;
+    font-size: 13px;
+  }
+  #meter b {
+    font-size: 24px;
+  }
+  #tags {
+    display: none;
+  }
+  #deck {
+    padding: 8px;
+    flex-wrap: wrap;
+  }
+  #scenes {
+    order: 1;
+    width: 100%;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  #scenes button {
+    flex: none;
+    min-height: 40px;
+    font-size: 14px;
+  }
+  #reel {
+    padding: 6px 10px;
+  }
+  #reel .apart,
+  #versus .versus,
+  #desk #versus .versus {
+    margin-left: 0;
+  }
+  td.rank {
+    width: 72px;
+  }
+}

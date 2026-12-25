@@ -7,6 +7,8 @@ export class Theatre {
   readonly renderer: WebGPURenderer;
   readonly holder: HTMLElement;
   pace = 1;
+  still = false;
+  private owed = 0;
   private ratio = 0;
   private slow = 0;
   private last = 0;
@@ -34,15 +36,21 @@ export class Theatre {
     this.renderer.setSize(w, h, false);
   }
 
-  run(on: { poll?(now: number): void; tick(): void; show(alpha: number): void }): void {
+  nudge(): void {
+    this.still = true;
+    this.owed++;
+  }
+
+  run(on: { poll(now: number): void; tick(): void; show(alpha: number): void }): void {
     const beat = (now: number): void => {
       requestAnimationFrame(beat);
       const gap = Math.min(80, now - this.last || FRAME);
       this.last = now;
-      on.poll?.(now);
-      const even = this.pace === 1 && Math.abs(gap - FRAME) < 2.5;
+      on.poll(now);
+      const even = this.still || (this.pace === 1 && Math.abs(gap - FRAME) < 2.5);
       if (even) {
-        on.tick();
+        if (!this.still || this.owed) on.tick();
+        this.owed = Math.max(0, this.owed - 1);
         this.bank = 0;
       } else {
         this.bank += gap * this.pace;

@@ -1,7 +1,6 @@
 import type { Actor } from "#/motion/index.ts";
 import { ST, barrierOf, type Fighter, type World } from "#/sim/index.ts";
-import { gain } from "#/vec.ts";
-import { SEA, type Kit } from "./kit.ts";
+import type { Kit } from "./kit.ts";
 import { ARC, type Edge } from "./trails.ts";
 
 function ward(kit: Kit, w: World, f: Fighter, a: Actor, round: boolean): void {
@@ -30,11 +29,11 @@ function ward(kit: Kit, w: World, f: Fighter, a: Actor, round: boolean): void {
         b: [a.at.x + s * fz + k * sx * 0.3, y, a.at.z + k * fz - s * sx * 0.3],
       };
     });
-    arcs.add(rows, gain(SEA, 3.4), ARC.wall, 0.2 + side * 0.1, () => 0.9);
+    arcs.add(rows, sides.tone(f.team, 1.9, 0.1), ARC.wall, 0.2 + side * 0.1, () => 0.9);
   }
 }
 
-function shield(kit: Kit, a: Actor, hot: number): void {
+function shield({ arcs, sides }: Kit, { team }: Fighter, a: Actor, struck: boolean): void {
   const [s, k] = [Math.sin(a.yaw), Math.cos(a.yaw)];
   const rows = Array.from({ length: 13 }, (_, i): Edge => {
     const u = (i / 12) * 2 - 1;
@@ -43,12 +42,12 @@ function shield(kit: Kit, a: Actor, hot: number): void {
     const [x, q] = [a.at.x + s * z + k * o, a.at.z + k * z - s * o];
     return { a: [x, a.at.y + 1.6, q], b: [x, a.at.y + 17.5, q] };
   });
-  kit.arcs.add(rows, gain(SEA, 2.6 * hot), ARC.wall, 0.6, () => 0.9);
+  const tone = struck ? sides.tone(team, 3.4, 0.4) : sides.tone(team, 1.5, 0.1);
+  arcs.add(rows, tone, ARC.wall, 0.6, () => 0.9);
 }
 
 export function barriers(kit: Kit, w: World, f: Fighter, a: Actor): void {
   const guard = barrierOf(f);
   if (guard) ward(kit, w, f, a, guard.around === true);
-  if (f.state === ST.guard || f.state === ST.guardHit)
-    shield(kit, a, f.state === ST.guardHit ? 2.4 : 1);
+  if (f.state === ST.guard || f.state === ST.guardHit) shield(kit, f, a, f.state === ST.guardHit);
 }
