@@ -35,6 +35,7 @@ import {
   f3,
   grainTexture,
   lin,
+  luma,
   power,
   shining,
   type Air,
@@ -197,6 +198,15 @@ const sheet = (stage: Stage): BufferGeometry =>
 export const sunlit = (air: Air, c: F3): F3 =>
   f3(c.mul(f3(air.light).mul(0.72).add(f3(air.sky).mul(0.85))));
 
+const evenly = (air: Air, c: F3): F3 =>
+  f3(
+    c.mul(
+      luma(f3(air.light))
+        .mul(0.72)
+        .add(luma(f3(air.sky)).mul(0.85)),
+    ),
+  );
+
 export function water(stage: Stage, tide: Tide, air: Air): Mesh {
   const m = shining();
   const edge = attribute("edge", "vec4") as unknown as F4;
@@ -303,10 +313,11 @@ export function water(stage: Stage, tide: Tide, air: Air): Mesh {
   const cover = f1(
     either(loose, foam.mul(0.92), mix(mix(thin, float(0.8), line), float(0.95), foam)),
   );
-  const paint = f3(mix(mix(body, white, line), white, foam));
+  const lit = sunlit(air, white);
+  const paint = f3(mix(mix(evenly(air, body), lit, line), lit, foam));
   const here = f1(smoothstep(0.3, 3, high).mul(smoothstep(8, 24, far)));
   const alpha = f1(cover.mul(here));
-  const seen = f3(mix(sunlit(air, paint), air.veil(at), air.fade(at).mul(0.45)));
+  const seen = f3(mix(paint, air.veil(at), air.fade(at).mul(0.45)));
   m.outputNode = vec4(seen.mul(alpha), alpha) as unknown as F4;
   const mesh = new Mesh(sheet(stage), m);
   mesh.frustumCulled = false;
