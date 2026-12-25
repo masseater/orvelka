@@ -1476,6 +1476,7 @@ const scenes: Scenes<Opened> = {
         const { drive, match } = window.orvelka;
         window.blank = true;
         for (let i = 0; i < 400 && !match!.ended; i++) {
+          for (const { pipe } of match!.view.viewers) pipe.scale = i % 40 < 20 ? 1 : 0.7;
           drive(8);
           if (i % 10 === 9) await new Promise((r) => setTimeout(r));
         }
