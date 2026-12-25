@@ -76,7 +76,7 @@ describe("機体ごとの動き", () => {
       sharp: "fender/通常",
       long: "foghorn/通常",
       low: "limpet/通常",
-      high: "ballast/空船",
+      high: "ballast/空荷",
       hang: "sextant/通常",
       sink: "ballast/前積み",
       leap: "fid/通常",
