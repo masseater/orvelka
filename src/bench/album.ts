@@ -5,7 +5,7 @@ import { loadTypeface } from "#/lettering/index.ts";
 import { crew, refine, stock } from "#/mech/index.ts";
 import { finishDraws, type Quality } from "#/render/index.ts";
 import type { World } from "#/sim/index.ts";
-import { STUDIO, createRenderer, environment } from "#/stage/index.ts";
+import { STUDIO, createRenderer, environment, quarry } from "#/stage/index.ts";
 import { rig } from "#/trials/index.ts";
 import { MACHINES, STAGES, type BurstId } from "#/tuning/index.ts";
 import { numbers } from "./query.ts";
@@ -66,6 +66,7 @@ export async function loadBattle(renderer: WebGPURenderer, w: World): Promise<vo
     loadTypeface(),
     stock(),
     plumes(renderer),
+    quarry(w.stage),
     ...crew(w.fighters.map((f) => f.machine)).map((i) => refine(MACHINES[i]!.id)),
   ]);
 }

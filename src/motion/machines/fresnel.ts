@@ -45,7 +45,22 @@ export const fresnel: MachineMotion = {
     }),
   },
   acts: {
-    main: { ready: { ...armL([0.35, 0.4, -0.55]) }, aim: "R", lead: -0.15, kick: 1, legs: "none" },
+    main: {
+      ready: { ...lean(0.14, 0, 0.1), ...armL([-0.35, 0.35, -1.35, -0.2]), sail: 0.12 },
+      fire: {
+        ...lean(-0.14, 0, -0.08),
+        headX: 0.06,
+        ...armL([0.75, 0.95, -0.35]),
+        lg: -0.3,
+        sail: 0.75,
+        sailUp: 0.3,
+      },
+      aim: "R",
+      lead: -0.62,
+      kick: 1.6,
+      legs: "none",
+      shake: 1.2,
+    },
     shot: jab("gun", "R", {
       ready: { ...armL([-0.95, 0.02, -1.05, -0.5]) },
       fire: { ...armL([-0.2, 1.25, -0.2]), lg: -0.3 },

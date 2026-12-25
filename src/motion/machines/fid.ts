@@ -64,6 +64,7 @@ export const fid: MachineMotion = {
     hover: false,
     gunBody: false,
     aimWrist: -1.35,
+    astride: [1.8, 1.2],
     grasp: -1.6,
     wield: {
       reach: 6.1,

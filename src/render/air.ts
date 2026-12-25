@@ -13,6 +13,7 @@ import {
 } from "three/tsl";
 import { Color, Vector3, type Node, type NodeBuilder, type NodeMaterial } from "three/webgpu";
 import { clamp } from "#/math.ts";
+import { gain } from "#/vec.ts";
 import { either3, f1, f3, type F1, type F3, type F4 } from "./node.ts";
 
 export interface SkyLook {
@@ -25,7 +26,7 @@ export interface SkyLook {
   sunDir: [number, number, number];
   ambient: number;
   half: number;
-  cloud: number;
+  clouds?: { lit: number; shade: number; under: number };
 }
 
 export type V = [number, number, number];
@@ -38,7 +39,6 @@ export const lin = (hex: number): V => {
 const vec = (v: V): Vector3 => new Vector3(...v);
 const HALF = Math.sqrt(Math.LN2);
 const DEEPEST = 0.8;
-const gain = (v: V, k: number): V => [v[0] * k, v[1] * k, v[2] * k];
 
 export class Air {
   readonly dir: V;

@@ -3,7 +3,7 @@ import { COATS, MAT, coatsOf, type Palette } from "#/mech/index.ts";
 import type { SkyLook } from "#/render/index.ts";
 import type { Stage } from "#/tuning/index.ts";
 import { accent, brass, deep, frame, main, mark, rubber, second, steel, trim } from "./props.ts";
-import type { SoilLook } from "./soil.ts";
+import type { SoilLook } from "./lay.ts";
 
 export interface StageLook {
   sky: SkyLook;
@@ -43,7 +43,7 @@ export const LOOKS: Record<string, StageLook> = {
       sunDir: [-0.62, 0.55, 0.5],
       ambient: 0.4,
       half: 480,
-      cloud: 0.55,
+      clouds: { lit: 0xfff6e6, shade: 0xacccd6, under: 0x6b8fb2 },
     },
     soil: {
       kind: "crust",
@@ -82,16 +82,22 @@ export const LOOKS: Record<string, StageLook> = {
       sunDir: [0.72, 0.5, 0.38],
       ambient: 0.6,
       half: 480,
-      cloud: 0.7,
+      clouds: { lit: 0xffecd4, shade: 0xbab0c6, under: 0x8f87ac },
     },
     soil: {
       kind: "slab",
-      low: 0xa3a5a4,
-      high: 0xc3c4c0,
-      patch: 0xa99e90,
-      pool: 0x68777a,
+      low: 0x878d94,
+      high: 0xb4b9be,
+      patch: 0x978d84,
+      hull: 0x9a4a34,
+      older: 0x3f7273,
+      sand: 0xcfbfa4,
+      algae: 0x8b9378,
+      water: 0x7d9498,
+      line: 0xe0b045,
+      walk: 0x5f8f88,
+      rust: 0xb0664a,
       relief: 0.6,
-      plots: 0.06,
     },
     shade: [0.36, 0.4, 0.5],
     dust: 0xc9bfb0,
@@ -115,15 +121,28 @@ export const LOOKS: Record<string, StageLook> = {
       sunDir: [-0.55, 0.48, -0.5],
       ambient: 0.42,
       half: 480,
-      cloud: 0.9,
+      clouds: { lit: 0xfff5e0, shade: 0xa3c6c4, under: 0x6b8f9b },
     },
     soil: {
       kind: "silt",
-      low: 0x7f8c84,
-      high: 0xa9b0a3,
-      patch: 0x9c8873,
-      pool: 0x4f6f6a,
-      relief: 0.75,
+      low: 0x7f8482,
+      high: 0xb3b4ad,
+      clay: 0x7b7468,
+      beds: [
+        [2.6, 0.7, 0x5c6460],
+        [5.2, 0.35, 0xc9c0aa],
+        [7.6, 1.2, 0x99826d],
+        [10.8, 0.4, 0x5c6460],
+        [13.4, 1.3, 0x93897a],
+        [16.6, 0.8, 0x99826d],
+        [19.4, 0.4, 0xc9c0aa],
+      ],
+      drift: 0xbdb9a4,
+      foul: 0x3a3b36,
+      mould: 0xd9d8c6,
+      creek: 0x5a6660,
+      pool: 0x5f8583,
+      relief: 0.6,
     },
     shade: [0.34, 0.42, 0.46],
     dust: 0xdcd3bd,

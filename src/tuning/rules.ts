@@ -230,11 +230,14 @@ export const SYSTEM = {
     },
   } as { attack: [number, number][]; guard: Record<number, [number, number][]> },
   ex: {
-    hurtPerPercent: { 3000: 0.64, 2500: 0.61, 2000: 0.59, 1500: 0.65 } as Record<number, number>,
-    dealtPer100: 2.3,
-    ownDeath: { 3000: 18, 2500: 20, 2000: 18, 1500: 10 } as Record<number, number>,
-    allyDeath: { 3000: 9, 2500: 10, 2000: 9, 1500: 5 } as Record<number, number>,
+    hurtPerPercent: 0.6,
+    dealtPer100: 4,
+    ownDeath: 30,
+    allyDeath: 9,
     guard: 2.5,
+    lastStandRate: 1.5,
+    fullMends: 50,
+    escapeBoost: 0.5,
     escapeTimeRate: 0.7,
     downRate: 0.9,
     landingRate: 0.85,
@@ -399,7 +402,6 @@ export interface BurstType {
   half: number;
   full: number;
   boostHalf: number;
-  boostFull: number;
   shot: number;
   melee: number;
   guard: number;
@@ -423,8 +425,7 @@ export const BURSTS: readonly BurstType[] = [
     reading: "RUSH",
     half: 420,
     full: 1050,
-    boostHalf: 0.4,
-    boostFull: 0.7,
+    boostHalf: 0.5,
     shot: 1,
     melee: 1.12,
     guard: 0.85,
@@ -446,8 +447,7 @@ export const BURSTS: readonly BurstType[] = [
     reading: "VOLLEY",
     half: 420,
     full: 1050,
-    boostHalf: 0.2,
-    boostFull: 0.5,
+    boostHalf: 0.3,
     shot: 1.1,
     melee: 1,
     guard: 0.92,
@@ -469,8 +469,7 @@ export const BURSTS: readonly BurstType[] = [
     reading: "CURRENT",
     half: 390,
     full: 990,
-    boostHalf: 0.3,
-    boostFull: 0.6,
+    boostHalf: 0.4,
     shot: 1.04,
     melee: 1.04,
     guard: 1,
@@ -492,8 +491,7 @@ export const BURSTS: readonly BurstType[] = [
     reading: "HOLDFAST",
     half: 390,
     full: 990,
-    boostHalf: 0.3,
-    boostFull: 0.6,
+    boostHalf: 0.4,
     shot: 1,
     melee: 1,
     guard: 0.8,

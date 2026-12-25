@@ -32,6 +32,7 @@ export const capstan: MachineMotion = {
     hover: false,
     gunBody: false,
     aimWrist: 0,
+    astride: [1.1, 0.6],
     swap: true,
     stoop: 0.6,
     grasp: -1.6,

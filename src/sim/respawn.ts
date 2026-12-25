@@ -16,9 +16,9 @@ export function kill(w: World, slot: number): void {
   if (by && by !== f) by.kills++;
   f.deaths++;
   f.burstLeft = 0;
-  if (!wasBurst) gainEx(f, SYSTEM.ex.ownDeath[m.cost]!);
+  if (!wasBurst) gainEx(w, f, SYSTEM.ex.ownDeath);
   const mate = allyOf(w, f);
-  if (mate) gainEx(mate, SYSTEM.ex.allyDeath[m.cost]!);
+  if (mate) gainEx(w, mate, SYSTEM.ex.allyDeath);
   endAction(f);
   dismissAll(w, slot, "lost");
   setState(f, ST.dead, SYSTEM.react.respawnFrames);

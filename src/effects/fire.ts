@@ -134,24 +134,72 @@ export function ablaze(
 
 export function scorched(
   kit: Kit,
-  points: readonly Vector3[],
+  limbs: readonly Vector3[],
+  back: Vector3,
   t: number,
   seed: number,
   k: number,
 ): void {
-  points.forEach((p, i) => {
-    const h = 4.2 * flicker(t, i + seed) * k;
-    const sway = 0.24 * h * Math.sin(t * 0.13 + i * 1.9);
+  const lick = (p: Vector3, i: number, tall: number, out: number): void => {
+    const h = tall * flicker(t, i + seed) * k;
+    const a = i * TURN + t * 0.05;
+    const sway = 0.2 * h * Math.sin(t * 0.17 + i * 1.9);
+    const [x, z] = [p.x + Math.cos(a) * out, p.z + Math.sin(a) * out];
     kit.beams.put(
-      [p.x, p.y - 0.8, p.z],
-      [p.x + sway, p.y + h, p.z - sway],
-      (0.62 + 0.12 * h) * k,
+      [x, p.y - 1, z],
+      [x + sway, p.y + h, z - sway],
+      (0.7 + 0.15 * h) * k,
       FLAME,
       SHAFT.fire,
       1,
       (seed + i) * 0.173,
     );
-  });
+  };
+  limbs.forEach((p, i) => lick(p, i, 4.6 - 0.25 * i, 0.5));
+  for (let i = 0; i < 5; i++) lick(back, i + limbs.length, 8 - 0.9 * i, 1.1 + 0.4 * i);
+}
+
+export function singe(
+  kit: Kit,
+  stage: Stage,
+  [x, y, z]: V,
+  floor: number,
+  t: number,
+  k: number,
+): void {
+  if (t % 3 === 0)
+    kit.clouds.add({
+      at: [x + kit.r(1.4), y + 7 + kit.r(1.5), z + kit.r(1.4)],
+      vel: [kit.r(0.06), 0.34, kit.r(0.06)],
+      size: 2.1,
+      grow: 0.12,
+      life: 46,
+      tint: t % 2 ? SOOT : ASH,
+      alpha: 0.7 * k,
+      lift: 0.002,
+      drag: 0.97,
+      from: 5,
+      tilt: 3,
+    });
+  if (t % 2 === 0)
+    kit.sparks([x + kit.r(2), y + kit.r(4, -4), z + kit.r(2)], 2, 0.7, {
+      way: [0, 1, 0],
+      spread: 0.7,
+      life: 32,
+      size: 0.16,
+      color: [7, 3.2, 0.9],
+      fall: -0.005,
+    });
+  if (t === 6 && y - floor < 14)
+    kit.marks.add(GLOW.scar, {
+      at: [x, groundAt(stage, x, z, y) + 0.24, z],
+      size: 6,
+      color: [0.03, 0.024, 0.022],
+      alpha: 0.6,
+      life: 260,
+      spin: 0,
+    });
+  kit.lamps.flash([x, y + 2, z], [1, 0.52, 0.2], (700 + 160 * Math.sin(t * 0.9)) * k, 2);
 }
 
 export function smoke(kit: Kit, s: Shot, dir: Vector3, size: number): void {

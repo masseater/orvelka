@@ -126,6 +126,10 @@ export async function open(
   };
   const until = waitOn(page, patience);
   const arrive = (name: string) => until((n) => window.orvelka.sheet?.spec?.title === n, name);
+  const reload = async () => {
+    await page.reload({ waitUntil: "commit", timeout: patience });
+    await until(() => window.orvelka);
+  };
   const setHidden = (hidden: boolean) =>
     page.evaluate((value) => {
       Object.defineProperty(document, "hidden", { configurable: true, value });
@@ -162,6 +166,7 @@ export async function open(
     expect,
     until,
     arrive,
+    reload,
     setHidden,
     inMatch,
   };

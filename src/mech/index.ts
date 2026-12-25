@@ -12,6 +12,7 @@ export {
 export {
   COATS,
   CRATE_COATS,
+  DOCK,
   REEF,
   YARD,
   coat,

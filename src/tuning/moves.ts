@@ -411,7 +411,6 @@ export interface MachineSpec {
   cost: 3000 | 2500 | 2000 | 1500;
   kind: Kind;
   role: string;
-  creed: string;
   character: Character;
   hp: number;
   dashes: number;

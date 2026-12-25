@@ -4,7 +4,6 @@ export default words({
   name: "FID",
   kana: "フィッド",
   role: "格闘・高機動",
-  creed: "ほどけない結び目は、まだ見つかっていない",
   modes: { base: "通常" },
   character: {
     plan: "抜け綱で向きを変えながら懐へ入り、格闘の途中でも抜けて相手の迎撃を空振りさせる",

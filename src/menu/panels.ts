@@ -166,8 +166,9 @@ export function burstPanel(at: number): Panel {
       [
         ["半分で続く秒数", each((x) => (x.half / SYSTEM.hz).toFixed(1))],
         ["満タンで続く秒数", each((x) => (x.full / SYSTEM.hz).toFixed(1))],
-        ["半分の回復量", each((x) => pct(x.boostHalf))],
-        ["満タンの回復量", each((x) => pct(x.boostFull))],
+        ["半分で戻るブースト", each((x) => pct(x.boostHalf))],
+        ["満タンで戻るブースト", each(() => pct(1))],
+        ["満タンで戻る耐久", each(() => `${SYSTEM.ex.fullMends}`)],
         ["射撃の威力", each((x) => gain(x.shot))],
         ["格闘の威力", each((x) => gain(x.melee))],
         ["受ける威力", each((x) => gain(x.guard))],

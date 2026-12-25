@@ -9,7 +9,16 @@ import {
   type Light,
   type WebGPURenderer,
 } from "three/webgpu";
-import { Cutin, Follow, STUDIO, Staging, crestOf, deckOf } from "#/camera/index.ts";
+import {
+  Cutin,
+  Follow,
+  STUDIO,
+  Staging,
+  crestOf,
+  deckOf,
+  veilOf,
+  type Figure,
+} from "#/camera/index.ts";
 import { Effects, plumes } from "#/effects/index.ts";
 import { Actor, Helpers, isClose, isSeen, type Heed } from "#/motion/index.ts";
 import {
@@ -82,6 +91,8 @@ const PENS: readonly [
 ];
 const BULK = 15;
 const CLINCH = 46;
+
+const figureOf = ({ at, rig }: Actor): Figure => ({ at, tall: crestOf(rig.model) });
 
 const SHADOW: Record<Quality, number> = { low: 2048, mid: 4096, high: 4096 };
 
@@ -311,6 +322,7 @@ export class BattleView {
     for (const a of this.actors) a.place(w, bySlot(w, a.slot)!, alpha);
     this.helpers.frame(w, alpha);
     this.arena.ruins.frame(alpha);
+    this.arena.drift((w.frame + alpha) / 60);
     this.verge.frame(alpha);
     this.actors.forEach((a, i) => {
       const f = bySlot(w, a.slot)!;
@@ -352,33 +364,42 @@ export class BattleView {
       v.into.copy(camera.matrixWorldInverse);
       v.onto.copy(camera.projectionMatrix);
       v.marks.begin(v.slot);
+      const veil = (q: Actor): number => {
+        const k = staged || q === a ? 0 : veilOf(camera, figureOf(a), figureOf(q));
+        q.rig.veil(k);
+        return k;
+      };
       for (const q of this.actors) {
         const f = bySlot(w, q.slot)!;
         const target = q.slot === mark?.slot && !!seen && !staged;
         q.rig.mesh.renderOrder = target ? 4 : 2;
         q.rig.ghost.visible = target;
         q.rig.ghost.renderOrder = q.at.distanceTo(a.at) > CLINCH ? 3 : 1;
+        const k = veil(q);
+        this.effects.veil(q.slot, k);
         if (staged || q === a || f.state === ST.dead) continue;
         this.p.copy(q.at);
         this.p.y += 9;
         const pen = PENS[f.team === own ? 0 : 1];
-        v.marks.put(q.slot + 1, target ? pen.mark : pen.near, this.p, BULK, camera);
+        v.marks.put(q.slot + 1, target ? pen.mark : pen.near, this.p, BULK, camera, k);
         if (target) v.marks.put(HIDDEN, pen.veil, this.p, BULK, camera);
       }
       this.effects.peek(staged ? null : seen);
-      const guest = (at: Vector3, r: number, side: number): void =>
+      const guest = (at: Vector3, r: number, side: number, k = 0): void =>
         v.marks.put(
           GUEST + 1 + (side === own ? 0 : 1),
           PENS[side === own ? 0 : 1].near,
           at,
           r,
           camera,
+          k,
         );
-      if (!staged) {
+      if (staged) this.helpers.each((q) => q.rig.veil(0));
+      else {
         this.helpers.present((q, side) => {
           this.p.copy(q.at);
           this.p.y += 9;
-          guest(this.p, BULK, side);
+          guest(this.p, BULK, side, veil(q));
         });
         this.effects.present(guest);
       }

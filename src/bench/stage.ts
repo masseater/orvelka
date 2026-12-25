@@ -3,7 +3,7 @@ import { load, mechOf } from "#/mech/index.ts";
 import { Motion, createRig } from "#/motion/index.ts";
 import { createPipeline, finishDraws, type Quality } from "#/render/index.ts";
 import { groundAt, stepWorld } from "#/sim/index.ts";
-import { LOOKS, createArena, sign, type Mount } from "#/stage/index.ts";
+import { LOOKS, createArena, quarry, sign, type Mount } from "#/stage/index.ts";
 import { parse, rig } from "#/trials/index.ts";
 import { MACHINES, STAGES } from "#/tuning/index.ts";
 import { screen } from "./album.ts";
@@ -14,6 +14,7 @@ export async function stage(q: URLSearchParams): Promise<void> {
   const renderer = await screen(q);
   document.body.append(renderer.domElement);
   const s = STAGES[num("s", 0)]!;
+  await quarry(s);
   const t0 = performance.now();
   const arena = createArena(renderer, s);
   await finishDraws(renderer);

@@ -4,7 +4,6 @@ export default words({
   name: "FENDER",
   kana: "フェンダー",
   role: "防御・返し技",
-  creed: "ぶつかるために、やわらかくできている",
   modes: { base: "通常" },
   character: {
     plan: "大きく遅い浮輪で道をふさぎ、撃たれた弾の勢いで弾んで懐へ入る",

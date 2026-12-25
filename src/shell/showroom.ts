@@ -332,6 +332,7 @@ export class Showroom {
     const { model } = this;
     const gap = Math.min(80, this.last ? now - this.last : 16);
     this.last = now;
+    this.place.arena.drift(now / 1000);
     this.bank += gap;
     while (this.bank >= 1000 / 60) {
       this.bank -= 1000 / 60;

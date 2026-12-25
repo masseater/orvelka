@@ -1,7 +1,10 @@
 import { clamp } from "#/math.ts";
-import { groundAt } from "#/sim/index.ts";
-import type { Stage } from "#/tuning/index.ts";
+import { share } from "#/mech/index.ts";
+import type { Actor } from "#/motion/index.ts";
+import { ST, groundAt, meleeOf, type Fighter } from "#/sim/index.ts";
+import { SYSTEM, type Stage } from "#/tuning/index.ts";
 import { billow, type Curl } from "./billow.ts";
+import { caught, charging, sliding, soaring } from "./fighters.ts";
 import type { Kit } from "./kit.ts";
 
 const LIFE = 30;
@@ -97,4 +100,62 @@ export class Sand {
   clear(): void {
     this.beds.clear();
   }
+}
+
+export function keel(f: Fighter, a: Actor, g: number): Keel | null {
+  const v = Math.hypot(f.vx, f.vz);
+  const at = { x: f.x, y: f.y, z: f.z };
+  if (f.state === ST.morph) {
+    const k =
+      clamp(1 - (f.y - g) / 15, 0, 1) ** 0.8 * share(f.fold / SYSTEM.morph.foldFrames, [0.4, 1]);
+    const { helm } = a.motion;
+    const lean = clamp(helm?.lean ?? 0, -1, 1);
+    return {
+      ...at,
+      dx: Math.sin(f.yaw),
+      dz: Math.cos(f.yaw),
+      wide: (helm?.hull.wide ?? 4) * 0.42,
+      tall: 5,
+      lead: 0,
+      deep: [k * (1 + 0.7 * Math.max(0, -lean)), k * (1 + 0.7 * Math.max(0, lean))],
+    };
+  }
+  if (caught(f) && v > 0.45)
+    return {
+      ...at,
+      dx: f.vx / v,
+      dz: f.vz / v,
+      wide: 1.6,
+      tall: 3.6,
+      lead: 2.5,
+      deep: [clamp(v / 1.5, 0, 1), clamp(v / 1.5, 0, 1)],
+    };
+  if (a.motion.scrape > 0.35 && f.grounded && v > 0.12 && v < 1.3) {
+    const k = clamp(v / 0.7, 0, 1);
+    return {
+      ...at,
+      dx: f.vx / v,
+      dz: f.vz / v,
+      wide: 1.2,
+      tall: 1 + 1.4 * k,
+      lead: 2.2,
+      deep: [k, k],
+    };
+  }
+  const circling = charging(f) && meleeOf(f)!.around[0] ? f.meleeSide : 0;
+  if (
+    v < 1.2 ||
+    !((f.state === ST.dash && f.stateFrame > 2) || soaring(f) || charging(f) || sliding(f))
+  )
+    return null;
+  const k = clamp(1 - (f.y - g) / 13, 0, 1) * clamp((v - 1.1) / 1.1, 0, 1);
+  return {
+    ...at,
+    dx: f.vx / v,
+    dz: f.vz / v,
+    wide: 1.3,
+    tall: 2.9,
+    lead: 5,
+    deep: [k * (1 - 0.45 * circling), k * (1 + 0.45 * circling)],
+  };
 }

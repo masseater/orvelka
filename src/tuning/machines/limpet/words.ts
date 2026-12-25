@@ -4,7 +4,6 @@ export default words({
   name: "LIMPET",
   kana: "リンペット",
   role: "設置・籠城",
-  creed: "ここと決めたら、波のほうが退く",
   modes: { base: "通常" },
   character: {
     plan: "砲台と這い貝で場所を作り、来た相手の弾を殻で弾きながら追い返す",

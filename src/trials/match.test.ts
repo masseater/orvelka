@@ -12,7 +12,10 @@ import {
   goalAt,
   isReacting,
   launch,
+  packPad,
   stepWorld,
+  unpackPad,
+  type Pad,
   type SimEvent,
   type World,
 } from "#/sim/index.ts";
@@ -27,6 +30,10 @@ import {
 import { parse, rig, setupOf, type Rig } from "./drive.ts";
 import { Masher } from "./masher.ts";
 
+const mirrored = (word: number): number => {
+  const pad = unpackPad(word);
+  return packPad({ ...pad, x: -pad.x as Pad["x"], y: -pad.y as Pad["y"] });
+};
 const FACES = BTN.shot | BTN.melee | BTN.jump | BTN.sub | BTN.spShot | BTN.spMelee | BTN.burst;
 
 describe("CPU", () => {
@@ -34,7 +41,7 @@ describe("CPU", () => {
     "海神のほかは、押したものが相手の動きに出てから、反応の速さの分だけ遅れて気づく",
     { timeout: 240000 },
     () => {
-      const changed = { press: 0, escape: 0, pile: 0 };
+      const changed = { press: 0, release: 0, lever: 0, escape: 0, pile: 0 };
       const body = (w: World, slot: number): string => {
         const { x, y, z, state, stateFrame, boost, hp, hitsLanded, hitstop } = bySlot(w, slot)!;
         return JSON.stringify([x, y, z, state, stateFrame, boost, hp, hitsLanded, hitstop]);
@@ -77,23 +84,40 @@ describe("CPU", () => {
       CPU.levels.forEach((skill, level) => {
         if (skill.dodgesFramesBeforeHit) return;
         const quick = Math.min(skill.noticesAfter[0], skill.seesFramesAgo);
-        for (const seed of [3, 4, 5, 6]) {
-          const w = createWorld(setupOf(seed));
+        for (const [seed, played] of [
+          [3, "skipjack"],
+          [4, "fresnel"],
+          [5, "sextant"],
+          [6, "halyard"],
+        ] as const) {
+          const setup = setupOf(seed);
+          setup.slots[0]!.machine = machineIndex(played);
+          const w = createWorld(setup);
           const hand = new Masher(seed * 31 + level);
           const words = Array.from({ length: 1500 }, () => hand.next());
           const minds = [1, 2, 3].map((slot) => new Cpu(slot, level, seed));
           for (let i = 0; i < 1400 && !w.over; i++) {
             const note = `${skill.name} ${seed} ${i}`;
-            if (words[i]! & ~words[Math.max(0, i - 1)]! & (FACES << 4))
-              changed.press += differ(
+            const [was, now] = [words[Math.max(0, i - 1)]!, words[i]!];
+            const otherwise = (others: readonly number[], how: string): number =>
+              differ(
                 cloneWorld(w),
                 cloneWorld(w),
                 minds,
                 words.slice(i),
-                [],
+                others,
                 quick,
-                note,
+                `${note} ${how}`,
               );
+            if (now & ~was & (FACES << 4)) changed.press += otherwise([], "押す");
+            const released = was & ~now & (FACES << 4);
+            if (released)
+              changed.release += otherwise(
+                words.slice(i).map((word, k) => (k < 30 ? word | released : word)),
+                "離す",
+              );
+            if ((now & 15) !== (was & 15))
+              changed.lever += otherwise(words.slice(i).map(mirrored), "倒す");
             const v = bySlot(w, 0)!;
             if (i % 4 === 0 && isReacting(v) && !v.yellowLock) {
               const caught = cloneWorld(w);
@@ -136,6 +160,8 @@ describe("CPU", () => {
         }
       });
       expect(changed.press).toBeGreaterThan(100);
+      expect(changed.release).toBeGreaterThan(100);
+      expect(changed.lever).toBeGreaterThan(40);
       expect(changed.escape).toBeGreaterThan(20);
       expect(changed.pile).toBeGreaterThan(20);
     },

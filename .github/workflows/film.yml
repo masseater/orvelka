@@ -37,8 +37,6 @@ jobs:
       matrix:
         group: ${{ fromJSON(needs.list.outputs.groups) }}
     name: ${{ join(matrix.group, ' ') }}
-    permissions:
-      contents: write
     runs-on: ${{ contains(fromJSON('["2","4","6"]'), github.run_attempt) && 'macos-26' || 'macos-15' }}
     timeout-minutes: 20
     steps:
@@ -90,6 +88,3 @@ jobs:
           uses: actions/upload-artifact@v7,
           with: { path: "film/${{ matrix.group[2] }}.jpg", archive: false },
         }
-      - run: gh release create "film-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" film/* --draft --title "film $GITHUB_RUN_ID" --notes "" --repo "$GITHUB_REPOSITORY"
-        env:
-          GH_TOKEN: ${{ github.token }}

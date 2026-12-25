@@ -189,6 +189,7 @@ export interface Style {
   aimWrist: number;
   gait: Gait;
   knee?: number;
+  astride?: readonly [fore: number, aft: number];
   fold?: number;
   swap?: boolean;
   twin?: boolean;

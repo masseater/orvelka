@@ -110,6 +110,9 @@ function clearance(host: F1, { focus, melt, states }: Opening): { owned: F1; gon
   };
 }
 
+export const unmelted = (open: Opening): Node<"bool"> =>
+  clearance(f1(attribute("aHost", "float")), open).gone.lessThan(TRACE) as unknown as Node<"bool">;
+
 export function propMaterial(
   dust: V,
   shade: V,

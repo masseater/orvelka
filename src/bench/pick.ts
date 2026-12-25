@@ -115,6 +115,6 @@ export function strike(w: World, me: Fighter, how: string | null, by = 2): void 
     dz,
     false,
     y,
-    { push, lift, down },
+    { push, lift, down, dmg: 70 },
   );
 }

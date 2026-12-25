@@ -10,7 +10,7 @@ import {
   type Camera,
 } from "three/webgpu";
 import { refine, type MechModel } from "#/mech/index.ts";
-import { HAZY, density, ghostMaterial, pierce, stamped, type F1 } from "#/render/index.ts";
+import { HAZY, density, ghostMaterial, pierce, sift, stamped, type F1 } from "#/render/index.ts";
 import { Jointed, Joints, joint, reachOf } from "./joint.ts";
 import { mechMaterial, prismatic, type MechUniforms } from "./material.ts";
 
@@ -22,6 +22,7 @@ export interface MechRig {
   code: { value: number };
   ghost: Jointed;
   sight: Sight;
+  veil(k: number): void;
 }
 
 interface Watched {
@@ -51,11 +52,13 @@ export function isSeen(camera: Camera, at: Vector3): boolean {
 export class Sight extends LOD {
   private rank = RANKS - 1;
   private readonly mesh: Jointed;
+  private readonly thin: Jointed;
   readonly shapes: BufferGeometry[];
 
-  constructor(mesh: Jointed, shapes: BufferGeometry[]) {
+  constructor(mesh: Jointed, thin: Jointed, shapes: BufferGeometry[]) {
     super();
     this.mesh = mesh;
+    this.thin = thin;
     this.shapes = shapes;
   }
 
@@ -66,8 +69,11 @@ export class Sight extends LOD {
   }
 
   hold(): () => void {
-    const { rank } = this;
+    const { rank, thin } = this;
+    const { visible } = thin;
+    thin.visible = true;
     return () => {
+      thin.visible = visible;
       this.pin(rank);
       this.autoUpdate = true;
     };
@@ -87,7 +93,7 @@ export class Sight extends LOD {
 
   private swap(): void {
     const g = this.shapes[Math.max(0, this.shapes.length - 1 - this.rank)]!;
-    if (this.mesh.geometry !== g) this.mesh.geometry = g;
+    for (const body of [this.mesh, this.thin]) if (body.geometry !== g) body.geometry = g;
   }
 }
 
@@ -122,13 +128,32 @@ export function createRig(model: MechModel): MechRig {
   caster.castShadow = true;
   caster.layers.set(CAST);
   const ghost = new Jointed(far, joint(ghostMaterial()), joints);
-  caster.boundingSphere = ghost.boundingSphere = mesh.boundingSphere;
-  mesh.add(caster, ghost);
-  ghost.visible = false;
-  mesh.renderOrder = 2;
+  const sheer = joint(material.clone());
+  pierce(sheer, HAZY);
+  const veil = sift(sheer, code as unknown as F1);
+  const thin = new Jointed(far, sheer, joints);
+  thin.receiveShadow = true;
+  caster.boundingSphere = ghost.boundingSphere = thin.boundingSphere = mesh.boundingSphere;
+  mesh.add(caster, ghost, thin);
+  ghost.visible = thin.visible = false;
+  mesh.renderOrder = thin.renderOrder = 2;
   ghost.renderOrder = 3;
-  const sight = new Sight(mesh, model.levels);
+  const sight = new Sight(mesh, thin, model.levels);
   mesh.add(sight);
   if (!import.meta.env.SSR) refine(model.id).catch((e: unknown) => console.warn(e));
-  return { model, mesh, bones, uniforms, code: code as unknown as { value: number }, ghost, sight };
+  return {
+    model,
+    mesh,
+    bones,
+    uniforms,
+    code: code as unknown as { value: number },
+    ghost,
+    sight,
+    veil(k) {
+      veil.value = k;
+      thin.visible = k > 0;
+      if (k > 0) mesh.layers.disable(0);
+      else mesh.layers.enable(0);
+    },
+  };
 }

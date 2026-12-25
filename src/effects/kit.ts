@@ -16,9 +16,11 @@ export const RUST: V = lin(0x7a3b22);
 export const IRON: V = lin(0x4a4340);
 export const SOOT: V = [0.075, 0.066, 0.062];
 export const ASH: V = [0.3, 0.27, 0.25];
+export const STEAM: V = [0.95, 0.92, 0.88];
 export const EMBER: V = [7.5, 2.9, 0.62];
 export const SPUME: V = [0.9, 0.93, 0.94];
 export const SPARK: V = [8, 5.4, 2.4];
+export const SEA: V = lin(0x63c7a6);
 export const BEHIND = 7;
 const CROWD = 16;
 const SPACED = 12;
@@ -69,7 +71,7 @@ export class Kit {
     this.trails = new Trails(9000, this.air, this.sides, 4);
     this.clouds = new Clouds(760, this.air, this.peek, 5);
     this.glows = new Glows(900, this.air, this.sides, 6);
-    this.beams = new Beams(420, this.air, this.sides, 7);
+    this.beams = new Beams(420, this.air, this.sides, this.peek, 7);
     this.arcs = new Arcs(9000, this.air, this.sides, 6, this.beams.clock);
     group.add(
       this.marks.mesh,

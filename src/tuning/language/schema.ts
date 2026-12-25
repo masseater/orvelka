@@ -184,7 +184,6 @@ export const Words = Schema.TaggedStruct("words", {
   name: text,
   kana: text,
   role: says(text, "役割を一言で"),
-  creed: says(text, "この機体らしさを1文で。紹介動画の終わりに出る"),
   modes: says(Schema.Record(Schema.String, text), "形態の名前"),
   morph: opt(text, "変形した形の名前"),
   character: Schema.Struct({

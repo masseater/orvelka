@@ -17,10 +17,11 @@ import {
 import { hillHeight, surfaceAt } from "#/sim/index.ts";
 import type { Solid, Stage } from "#/tuning/index.ts";
 import type { V2, V3 } from "#/vec.ts";
+import { aged, skull, strew, vertebra } from "./carcass.ts";
 import { dress } from "./dressing.ts";
 import { hostsOf } from "./glass.ts";
 import { rib } from "./growth.ts";
-import { hulk, shed, vertebra } from "./hulk.ts";
+import { hulk, shed } from "./hulk.ts";
 import { LOOKS } from "./looks.ts";
 import {
   accent,
@@ -29,16 +30,14 @@ import {
   gantry,
   main,
   mark,
-  quay,
   reseed,
   rnd,
   second,
-  skull,
   span,
   steel,
   trim,
-  wedge,
 } from "./props.ts";
+import { quay, wedge } from "./quay.ts";
 import type { Span } from "./quilt.ts";
 import { roomAt } from "./site.ts";
 import { StageBuilder } from "./stage-builder.ts";
@@ -110,7 +109,6 @@ function drift(b: StageBuilder, stage: Stage, s: Solid, tall: number): void {
 }
 
 function litter(b: StageBuilder, stage: Stage): void {
-  const bone = stage.id === "whalefall";
   const list: Poly[] = [];
   for (let i = 0; i < 340; i++) {
     const x = span(-stage.half, stage.half);
@@ -128,7 +126,7 @@ function litter(b: StageBuilder, stage: Stage): void {
           [k * 0.4, k * 0.62],
         ],
         7,
-        bone ? second : main,
+        main,
         "y",
       ).scale(1, 0.8, span(0.7, 1.6));
     else if (t < 0.7)
@@ -140,7 +138,7 @@ function litter(b: StageBuilder, stage: Stage): void {
           [-k * 1.1, k * 1.7],
         ],
         0.25,
-        bone ? main : frame,
+        frame,
         { inset: 0.08 },
       ).turn(span(-0.6, 0.6), 0, span(0.7, 1.4));
     else if (t < 0.88)
@@ -151,7 +149,7 @@ function litter(b: StageBuilder, stage: Stage): void {
           [k * 2, 0.1, 0.8],
         ],
         0.16 * k,
-        bone ? main : steel,
+        steel,
         7,
       );
     else
@@ -164,7 +162,7 @@ function litter(b: StageBuilder, stage: Stage): void {
       );
     list.push(p.turn(0, span(0, 6.28), 0).move(x, y, z));
   }
-  b.place(merge(...list), [0, 0, 0], 0, { bevel: bone ? 0.04 : 0 });
+  b.place(merge(...list), [0, 0, 0], 0, { bevel: 0 });
 }
 
 function horizon(b: StageBuilder, stage: Stage): void {
@@ -360,7 +358,7 @@ export function buildStage(stage: Stage): {
       }
     }),
   );
-  for (const s of stage.solids)
+  for (const s of stage.id === "saltpan" ? stage.solids : [])
     if (s.tag !== "beam" && s.tag !== "ship.house")
       drift(
         b,
@@ -375,10 +373,44 @@ export function buildStage(stage: Stage): {
               : 2.4,
       );
   dress(b, stage);
-  litter(b, stage);
+  if (stage.id === "whalefall") strew(b, stage);
+  else litter(b, stage);
   const distant = new StageBuilder(`${stage.id}-far`, look.palette, 6);
   horizon(distant, stage);
-  return { near: b.geometry(), far: distant.geometry(), hosts: b.spans };
+  return { near: aged(b.geometry(), stage), far: distant.geometry(), hosts: b.spans };
+}
+
+export const COPING = 2;
+const KERB = 0.9;
+const LAID = 0.05;
+
+export function buildDecks(stage: Stage): BufferGeometry | null {
+  const [pos, host, idx]: [number[], number[], number[]] = [[], [], []];
+  stage.solids.forEach((s, i) => {
+    if (s.tag !== "quay" && s.t !== "ramp") return;
+    if (s.t === "hill" || s.t === "cyl") return;
+    const [low, high] = s.t === "ramp" ? [s.h0, s.h1] : [s.y1, s.y1];
+    const [hx, hz] = s.t === "ramp" ? [s.hx - KERB, s.hz] : [s.hx - COPING, s.hz - COPING];
+    const [c, n] = [Math.cos(s.yaw), Math.sin(s.yaw)];
+    const from = pos.length / 3;
+    for (const [x, z] of [
+      [-hx, -hz],
+      [-hx, hz],
+      [hx, hz],
+      [hx, -hz],
+    ] as V2[]) {
+      pos.push(s.x + x * c + z * n, (z < 0 ? low : high) + LAID, s.z - x * n + z * c);
+      host.push(i + 1);
+    }
+    idx.push(from, from + 1, from + 2, from, from + 2, from + 3);
+  });
+  if (!idx.length) return null;
+  const g = new BufferGeometry();
+  g.setAttribute("position", new BufferAttribute(new Float32Array(pos), 3));
+  g.setAttribute("aHost", new BufferAttribute(new Float32Array(host), 1));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
 }
 
 export function buildGround(stage: Stage): BufferGeometry {

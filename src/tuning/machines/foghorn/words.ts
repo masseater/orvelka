@@ -4,7 +4,6 @@ export default words({
   name: "FOGHORN",
   kana: "フォグホーン",
   role: "範囲・妨害",
-  creed: "見えないときほど、よく聞こえる",
   modes: { base: "通常" },
   character: {
     plan: "霧で相方を隠し、広がる音の輪で逃げ道をふさぐ",
