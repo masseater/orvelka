@@ -5,8 +5,9 @@ import { HARD, M, aim, hand, hose, hub, piston } from "../kit.ts";
 import { booster, crownPlates, forearm, forkedToe, handle, heelPlates, instep, ridgedRump, scoped, shinPlates, skirtPin, thighPlates, triggerGuard, upperArm, visor } from "../limbs.ts";
 import { type Solid, type V2, type V3, add, cyl, extrude, fine, flip, move, paint, poly, sym, tube } from "../sdf.ts";
 import { abdomen, flanks, hinge, skeleton } from "../skeleton.ts";
-import { TAU, held, turnX, turned } from "../turnery.ts";
+import { held, turnX, turned } from "../turnery.ts";
 import { cross, unit } from "../../../src/mech/vec.ts";
+import { TAU } from "../../../src/sim/math.ts";
 
 const { main, second: coal, accent: orange, frame, rubber, eye, trim, gun, lamp } = M;
 

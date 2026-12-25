@@ -6,7 +6,8 @@ import { tracer } from "../joinery.ts";
 import { HARD, M, aim, hand, hose, hub, piston } from "../kit.ts";
 import { type Solid, type V2, type V3, add, around, cyl, move, paint, sym, turn } from "../sdf.ts";
 import { abdomen, flanks, hinge, skeleton } from "../skeleton.ts";
-import { TAU, alongZ, step, turnZ, turned } from "../turnery.ts";
+import { alongZ, step, turnZ, turned } from "../turnery.ts";
+import { TAU } from "../../../src/sim/math.ts";
 
 const { main, second: coal, accent: pink, frame, steel, rubber, eye, trim, gun, more: sand } = M;
 

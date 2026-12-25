@@ -1,4 +1,5 @@
 import { Vector3 } from "three/webgpu";
+import { TAU } from "../sim/math.ts";
 import type { V } from "./air.ts";
 import type { Lash } from "./deed.ts";
 import { mix } from "./keys.ts";
@@ -10,7 +11,6 @@ interface Link {
   z: number;
 }
 
-const TAU = Math.PI * 2;
 const ROPE: V = [0.1, 0.07, 0.09];
 const STEEL: V = [1.1, 0.95, 0.7];
 const GLINT: V = [4.6, 4.3, 3.9];

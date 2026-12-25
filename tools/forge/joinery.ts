@@ -1,7 +1,8 @@
 import { cross } from "../../src/mech/vec.ts";
+import { TAU } from "../../src/sim/math.ts";
 import { M } from "./kit.ts";
 import { type Solid, type Stop, type V3, add, box, extrude, fine, move, ngon, paint, patch, pose, rect, turn } from "./sdf.ts";
-import { TAU, mix, turned } from "./turnery.ts";
+import { mix, turned } from "./turnery.ts";
 
 const { steel, dark, gun } = M;
 

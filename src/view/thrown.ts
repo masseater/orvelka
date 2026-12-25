@@ -1,12 +1,11 @@
 import { helpless, plunge, rouseIn } from "../sim/rouse.ts";
 import type { Fighter } from "../sim/state.ts";
-import { wrap } from "../sim/math.ts";
+import { TAU, wrap } from "../sim/math.ts";
 import { ARCH, OPEN, TUCK, WHEEL } from "./downed.ts";
 import { clamp, ease, mix } from "./keys.ts";
 import { type Blow, type Ctx, type Fate, type Plan, add, blend, put } from "./parts.ts";
 import { type Part, type Pose, armL, armR, legs } from "./pose.ts";
 
-const TAU = Math.PI * 2;
 const LAID = 1.54;
 const PACE = { wheel: 0.25, disc: 0.27, drill: 0.36 } as const;
 

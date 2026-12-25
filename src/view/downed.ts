@@ -1,11 +1,11 @@
 import { SYSTEM } from "../tuning.ts";
 import { UKEMI } from "../sim/state.ts";
+import { TAU } from "../sim/math.ts";
 import { type Key, ease, mix, play } from "./keys.ts";
 import type { Side } from "./limb.ts";
 import { type Ctx, type Palm, type Plan, type Way, add, drift, over, put, skid } from "./parts.ts";
 import { type Part, type Pose, armL, armR, feet, legs } from "./pose.ts";
 
-const TAU = Math.PI * 2;
 const { popUp } = SYSTEM.react;
 
 const LYING: Part = { pitch: 0, roll: 0, yaw: 0, py: 0, waistX: 0.02, chestX: 0.06, headX: -0.12, headY: 0.35, headZ: 0.1, ...armR([-0.25, 0.95, -0.45]), ...armL([-0.15, 1.15, -0.35]), ...legs([0.35, 0.55, 0.45, 0.24, 0.2], [0.06, 0.16, 0.5, 0.2, 0.25]), sail: 0.9, sailUp: 0.2 };

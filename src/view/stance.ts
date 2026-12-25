@@ -1,12 +1,12 @@
 import { ST, stepTime } from "../sim/state.ts";
 import type { Grip } from "../tuning.ts";
+import { TAU } from "../sim/math.ts";
 import { flat, recover, rise, settled } from "./downed.ts";
 import { type Key, clamp, ease, mix, play } from "./keys.ts";
 import { type Ctx, type Plan, type Way, add, blend, drift, over, put, skid } from "./parts.ts";
 import { type Channel, type Part, type Pose, type Style, armL, armR, feet, flipped, legs } from "./pose.ts";
 import { fling } from "./thrown.ts";
 
-const TAU = Math.PI * 2;
 const FEET: readonly Channel[] = ["Lx", "Lz", "Lp", "Lk", "Rx", "Rz", "Rp", "Rk"];
 const LEG: readonly Channel[] = ["Lh", "Lb", "La", "Ls", "Lt", "Rh", "Rb", "Ra", "Rs", "Rt"];
 

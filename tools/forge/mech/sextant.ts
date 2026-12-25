@@ -5,7 +5,8 @@ import { HARD, M, hand, hose, hub, piston } from "../kit.ts";
 import { skirtPin, triggerGuard } from "../limbs.ts";
 import { type Solid, type V2, type V3, add, cyl, fine, move, paint, sym, turn } from "../sdf.ts";
 import { abdomen, flanks, hinge, skeleton } from "../skeleton.ts";
-import { TAU, alongZ, held, onArc } from "../turnery.ts";
+import { alongZ, held, onArc } from "../turnery.ts";
+import { TAU } from "../../../src/sim/math.ts";
 
 const { main, second: coal, accent: gold, frame, steel, rubber, eye, trim, gun } = M;
 

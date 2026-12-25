@@ -1,5 +1,6 @@
 import { DataArrayTexture, LinearFilter, LinearMipmapNearestFilter, NodeMaterial, type Texture } from "three/webgpu";
 import { Break, Fn, If, Loop, abs, cameraPosition, cos, dot, exp, float, floor, fract, fwidth, length, max, min, mix, normalWorldGeometry, normalize, positionWorld, sin, smoothstep, step, texture, vec2, vec3, vec4 } from "three/tsl";
+import { TAU } from "../sim/math.ts";
 import { lin } from "./air.ts";
 import type { Daylight } from "./daylight.ts";
 import { worn } from "./ground.ts";
@@ -53,7 +54,6 @@ interface Lay {
 
 const TURN = [0.8, 0.6] as const;
 const FINER = 7.3;
-const TAU = Math.PI * 2;
 const tint = (hex: number): F3 => f3(vec3(...lin(hex)));
 const bell = (d: unknown, wide: number): F1 => f1(exp(f1(d).div(wide).mul(f1(d).div(wide)).negate()));
 

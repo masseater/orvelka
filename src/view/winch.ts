@@ -1,5 +1,5 @@
 import { type Bone, Euler, Matrix4, Quaternion, Vector3 } from "three/webgpu";
-import { wrap } from "../sim/math.ts";
+import { TAU, wrap } from "../sim/math.ts";
 import { type Fighter, ST, type World } from "../sim/state.ts";
 import type { Base, Body } from "./body.ts";
 import { clamp, ease, mix, sample, settle } from "./keys.ts";
@@ -14,7 +14,6 @@ export interface Reel {
 const BARS = ["barFL", "barFR", "barBL", "barBR"] as const;
 export type Bar = (typeof BARS)[number];
 
-const TAU = Math.PI * 2;
 const DT = 1 / 60;
 const UP = new Vector3(0, 1, 0);
 const NIL = 0.0001;

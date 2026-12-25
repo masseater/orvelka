@@ -2,7 +2,6 @@ import { aim } from "./kit.ts";
 import { type Solid, type Stop, type V2, type V3, lathe, move, paint, poly, turn } from "./sdf.ts";
 
 export type Dot = [number, number, number?, number?];
-export const TAU = Math.PI * 2;
 export const step = (p: V3, d: V3, t: number): V3 => [p[0] + d[0] * t, p[1] + d[1] * t, p[2] + d[2] * t];
 export const turned = (points: readonly (Dot | V2)[], mat: number): Solid => paint(lathe(poly(points), "y"), mat);
 export const onArc = (s: Solid, a: number): Solid => turn(s, 0, 0, -a);

@@ -1,5 +1,6 @@
 import { DataTexture, FloatType, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, NearestFilter, type Node, RGFormat, RenderTarget, RepeatWrapping, type Texture, UnsignedByteType, type WebGPURenderer } from "three/webgpu";
 import { Fn, abs, cos, dot, exp, float, floor, hash, int, inverseSqrt, ivec2, length, max, min, mix, screenCoordinate, select, sin, smoothstep, texture, textureLoad, uint, vec2, vec3, vec4 } from "three/tsl";
+import { TAU } from "../sim/math.ts";
 import { bake } from "./bake.ts";
 import { type F1, type F2, type F4, f1, f2, f4 } from "./node.ts";
 
@@ -9,7 +10,6 @@ const SIZE = 2048;
 const CALM = 1024;
 export const TILE: Record<Soil, number> = { crust: 512, slab: 504, silt: 512 };
 
-const TAU = Math.PI * 2;
 const JITTER = { least: 0.07, span: 0.86 };
 
 type Cell = Node<"ivec2">;

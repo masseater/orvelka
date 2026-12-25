@@ -3,6 +3,7 @@ import { beat } from "../sim/cancel.ts";
 import { legOf, spotAt } from "../sim/course.ts";
 import { type Fighter, type World, alive, bySlot, meleeOf, stageOf } from "../sim/state.ts";
 import { type PathKind, leaveOf } from "../tuning.ts";
+import { TAU } from "../sim/math.ts";
 import { clamp, ease, mix } from "./keys.ts";
 import { put, skid } from "./parts.ts";
 import { type Channel, type Part, type Pose, type Style, armL, armR, flipped, legs } from "./pose.ts";
@@ -10,7 +11,6 @@ import { type Channel, type Part, type Pose, type Style, armL, armR, flipped, le
 export type Trick = "somersault" | "backflip" | "corkscrew" | "barrel" | "spin";
 export const TRICKS: Partial<Record<PathKind, Trick>> = { over: "somersault", rise: "corkscrew" };
 
-const TAU = Math.PI * 2;
 const ONWARD: ReadonlySet<PathKind> = new Set<PathKind>(["through", "over", "carry"]);
 const AHEAD = [1, 4] as const;
 const SOON = 3;
