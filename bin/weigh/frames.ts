@@ -53,7 +53,7 @@ export async function tellFrames(text: string): Promise<void> {
     console.log(lines.slice(0, 40).join("\n"));
   }
   console.log("\n### まとめ");
-  for (const [key, s] of [...sum].sort())
+  for (const [key, s] of [...sum].sort(([a], [b]) => a.localeCompare(b, "ja", { numeric: true })))
     console.log(
       `${key}: ${(s.time / 60000).toFixed(2)}分 25ms超え ${s.late}回 1分に${((s.late * 60000) / s.time).toFixed(1)}回 最大${s.worst.toFixed(0)}ms`,
     );

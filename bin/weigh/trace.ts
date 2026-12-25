@@ -18,7 +18,7 @@ interface Node {
 }
 
 const SKIP =
-  /^(RunTask|ThreadControllerImpl|RunMicrotasks|FireAnimationFrame|FunctionCall|v8\.callFunction|V8\.Execute|Layerize|PrePaint|Commit)$/;
+  /^(RunTask|ThreadControllerImpl.*|Scheduler::RunTask|RunMicrotasks|FireAnimationFrame|FunctionCall|v8\.callFunction|V8\.Execute|Layerize|PrePaint|Commit|GpuChannel::.*|GpuChannelHost::.*|CommandBuffer.*|ImplementationBase::.*)$/;
 
 export function tellTrace(path: string): void {
   const { traceEvents: all } = JSON.parse(readFileSync(path, "utf8")) as { traceEvents: Event[] };

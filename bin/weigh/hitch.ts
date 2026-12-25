@@ -1,4 +1,3 @@
-import { spawn } from "node:child_process";
 import { createReadStream, mkdirSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
@@ -125,15 +124,15 @@ await page.addInitScript(() => {
     (d: GPUTextureDescriptor) => `${d.label ?? ""} ${JSON.stringify(d.size)} ${d.format}`,
   );
   wrap(device, "createBuffer", (d: GPUBufferDescriptor) => `${d.label ?? ""} ${d.size}`);
-  const { decodeAudioData } = BaseAudioContext.prototype;
+  const decode: (this: BaseAudioContext, bytes: ArrayBuffer) => Promise<AudioBuffer> =
+    Object.getOwnPropertyDescriptor(BaseAudioContext.prototype, "decodeAudioData")!.value;
   BaseAudioContext.prototype.decodeAudioData = function (
     this: BaseAudioContext,
-    b: ArrayBuffer,
-    ...r: []
+    bytes: ArrayBuffer,
   ) {
     const at = performance.now();
-    const size = `${b.byteLength}`;
-    const got = decodeAudioData.call(this, b, ...r);
+    const size = `${bytes.byteLength}`;
+    const got = decode.call(this, bytes);
     void got.then(() => {
       if (w.armed)
         w.made.push({ at, ms: performance.now() - at, what: "decodeAudioData", size, from: "" });

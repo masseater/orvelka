@@ -3,7 +3,7 @@ name: weigh
 on:
   push:
     branches: [claude/project-thread-wn2dd2]
-    paths: [.github/workflows/weigh.yml, "weigh/**"]
+    paths: [.github/workflows/weigh.yml, "bin/weigh/**"]
 
 permissions: {}
 
@@ -36,7 +36,7 @@ jobs:
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
       - run: node_modules/.bin/vp build --minify false
-      - run: node weigh/hitch.ts dist out $RUN
+      - run: node bin/weigh/hitch.ts dist out $RUN
         env:
           CHANNEL: chrome
           RUN: ${{ matrix.run }}
