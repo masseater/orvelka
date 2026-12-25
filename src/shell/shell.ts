@@ -71,7 +71,6 @@ const POSE: Record<Pose, Vantage> = {
   title: { shift: 0.26, near: 42, rise: -0.06 },
   home: { shift: 0.21, near: 62, rise: 0 },
   setup: { shift: 0.04, near: 68, rise: 0.085 },
-  room: { shift: 0.1, near: 74, rise: 0.085 },
   dossier: { shift: 0.21, near: 62, rise: 0, far: 88 },
 };
 const SIGN: Record<News["what"], Icon> = {
@@ -943,8 +942,6 @@ export class Shell implements App {
     const { devices, menu } = this;
     if (this.due && (devices.cues.length || devices.struck || menu.at)) this.due = 0;
     else if (this.due && now >= this.due) return menu.row!.act!();
-    const beat = this.lots.tick(now);
-    if (beat) this.blip(beat === "land" ? "ok" : "move");
     if (menu.page !== "title") menu.feed(devices.cues, now);
     else if (devices.struck) this.start();
     devices.settle();

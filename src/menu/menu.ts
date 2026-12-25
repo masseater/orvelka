@@ -242,9 +242,15 @@ export class Menu {
     const f = this.stack.at(-1);
     if (!f) return;
     f.at = at ?? f.at;
+    const was = this.spec?.rows ?? [];
     this.spec = f.page.make();
-    const i = this.spec.rows.findIndex((r) => r.id === f.at);
-    this.at = i >= 0 ? i : Math.max(0, Math.min(this.at, this.spec.rows.length - 1));
+    const { rows, first } = this.spec;
+    const seek = (id?: string): number => rows.findIndex((r) => r.id === id);
+    const i = seek(f.at);
+    const near = was.some((r) => seek(r.id) >= 0)
+      ? Math.min(this.at, rows.length - 1)
+      : seek(first);
+    this.at = i >= 0 ? i : Math.max(0, near);
     if (i < 0) {
       this.cell = null;
       this.typing = null;

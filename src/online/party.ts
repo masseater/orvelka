@@ -12,9 +12,21 @@ import {
   type Request,
 } from "#/net/index.ts";
 import type { Slot } from "#/sim/index.ts";
-import { BOT } from "#/words.ts";
+import { BOT, words } from "#/words.ts";
 import type { MemberSignal } from "./panel.ts";
 
+const SAYS = words(
+  {
+    guest: (no: number) => `ゲスト${no}`,
+    left: (seconds: number) => `あと${seconds}秒`,
+    crowd: (n: number) => `${n}人`,
+  },
+  {
+    guest: (no) => `GUEST ${no}`,
+    left: (seconds) => `${seconds}s left`,
+    crowd: (n) => `${n} in room`,
+  },
+);
 const RELAYS_SILENT_AFTER_MS = 6000;
 const NOBODY_FOUND_AFTER_MS = 12000;
 const START_MARGIN_MS = 900;
@@ -49,7 +61,7 @@ export interface News {
 type Whereabouts = "here" | "lost" | "left";
 
 export const nameOf = (m: Member, hand = -1): string =>
-  `${m.name || `ゲスト${m.no}`}${hand >= 0 && m.hands.length > 1 ? ` ${hand + 1}P` : ""}`;
+  `${m.name || SAYS.guest(m.no)}${hand >= 0 && m.hands.length > 1 ? ` ${hand + 1}P` : ""}`;
 
 const framesAway = (room: Room, no: number): number => {
   const link = room.link(no);
@@ -224,12 +236,12 @@ export class Party {
   }
 
   get countdown(): string {
-    return this.secondsUntilReady >= 0 ? `あと${this.secondsUntilReady}秒` : "";
+    return this.secondsUntilReady >= 0 ? SAYS.left(this.secondsUntilReady) : "";
   }
 
   get tabTitle(): string {
     if (this.stage !== "in") return "";
-    return (!this.isReady && this.countdown) || `${this.room!.table!.members.length}人`;
+    return (!this.isReady && this.countdown) || SAYS.crowd(this.room!.table!.members.length);
   }
 
   bars(no: number): number {

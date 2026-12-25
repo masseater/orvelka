@@ -1,6 +1,7 @@
 .setup {
   --edge: 0.6rem;
   --head: 0.96rem;
+  --news: 0rem;
   --crews: 4.04rem;
   background: color-mix(in srgb, var(--salt) 4%, var(--ink));
 }
@@ -120,13 +121,14 @@
   --line: 0.3rem;
   --tall: min(
     var(--most),
-    (100vh - var(--head) - 0.36rem - var(--crews) - 0.24rem) / var(--rows) - var(--line)
+    (100vh - var(--head) - var(--news) - 0.36rem - var(--crews) - 0.24rem) / var(--rows) -
+      var(--line)
   );
   --shift: calc((var(--rows) * (var(--tall) + var(--line)) - var(--line)) * var(--lean));
   --wide: min(2.5rem, (100vw - 2 * var(--edge) - var(--shift)) / var(--cols) - var(--gap));
   position: absolute;
   left: calc(50% - (var(--cols) * (var(--wide) + var(--gap)) - var(--gap) + var(--shift)) / 2);
-  top: calc(var(--head) + 0.36rem);
+  top: calc(var(--head) + var(--news) + 0.36rem);
   display: grid;
   grid-template-columns: repeat(var(--cols), var(--wide));
   grid-auto-rows: var(--tall);

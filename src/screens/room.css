@@ -1,0 +1,272 @@
+.room .bar {
+  gap: 0.2rem;
+  white-space: nowrap;
+}
+.room h1 {
+  margin: 0 0.1rem;
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+}
+.room .tool {
+  height: 0.56rem;
+  padding: 0 0.2rem;
+  background: color-mix(in srgb, var(--salt) 14%, transparent);
+}
+.room .tool span {
+  display: flex;
+  align-items: center;
+  gap: 0.12rem;
+  height: 100%;
+}
+.room .tool .icon {
+  width: 0.32rem;
+  height: 0.32rem;
+}
+.room .invite {
+  background: var(--salt);
+  color: var(--ink);
+}
+.room .tool[aria-selected="true"] {
+  background: var(--gold);
+  color: var(--ink);
+}
+.room .invite.done {
+  background: var(--volley);
+}
+.room .rules {
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+  margin-left: 0.2rem;
+}
+.room .rules .segment {
+  flex: none;
+  margin: 0;
+}
+.room .rules p {
+  display: flex;
+  align-items: center;
+  gap: 0.1rem;
+}
+.room .rules.locked .segment .on {
+  background: color-mix(in srgb, var(--salt) 46%, var(--ink));
+  color: var(--ink);
+}
+.room .rules.locked + .site .turn {
+  visibility: hidden;
+}
+.room:has(.notice) {
+  --news: 0.56rem;
+}
+.room .notice {
+  position: absolute;
+  inset: var(--head) 0 auto;
+  height: var(--news);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 0.44rem;
+  background: var(--ink);
+  white-space: nowrap;
+}
+.room .notice ul {
+  display: flex;
+  gap: 0.36rem;
+  font-size: 0.2rem;
+}
+
+.room .slot header {
+  align-items: stretch;
+}
+.room .person {
+  display: grid;
+  justify-items: start;
+}
+.room .user {
+  max-width: calc(100cqw - 0.1rem);
+  padding: 0.06rem 0.16rem;
+  overflow: hidden;
+  background: var(--side);
+  color: var(--ink);
+  font-size: 0.28rem;
+  white-space: nowrap;
+}
+.room .user b {
+  display: block;
+}
+.room .person p {
+  display: flex;
+  align-items: center;
+  gap: 0.16rem;
+  height: 0.34rem;
+  padding: 0 0.16rem;
+  background: var(--ink);
+  font-size: 0.2rem;
+  white-space: nowrap;
+}
+.room .person .antenna {
+  display: block;
+}
+.room .state {
+  position: absolute;
+  inset: auto -0.08rem 0.84rem -0.06rem;
+  display: grid;
+  place-items: center;
+  height: 0.48rem;
+  background: var(--salt);
+  color: var(--ink);
+  font-size: 0.32rem;
+}
+.room .state.done {
+  background: var(--volley);
+}
+.room .slot .any .icon {
+  width: 1.2rem;
+  height: 1.2rem;
+}
+.room .slot .moves {
+  display: none;
+}
+.room .slot[aria-selected="true"] .moves {
+  position: absolute;
+  right: 0;
+  bottom: 0.84rem;
+  display: flex;
+  background: var(--ink);
+  font-size: 0.2rem;
+}
+.room .slot .moves kbd {
+  transform: none;
+}
+.room .slot .moves b {
+  padding: 0.04rem 0.12rem;
+}
+
+.room .helm {
+  z-index: 2;
+  grid-area: 1 / -2;
+  display: grid;
+  gap: 0.08rem;
+  margin: 0 0.6rem 1.4rem 0.4rem;
+  transform-origin: 0 100%;
+}
+.room .helm nav {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.08rem;
+}
+.room .helm b {
+  display: grid;
+  align-items: center;
+}
+.room .helm :is(nav > b, .aloof) {
+  height: 0.48rem;
+  background: var(--ink);
+}
+.room .helm nav > b {
+  justify-items: center;
+}
+.room .helm nav .fig {
+  font-size: 0.36rem;
+}
+.room .helm .icon {
+  display: block;
+  width: 0.3rem;
+  height: 0.3rem;
+}
+.room .helm em {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  padding: 0.08rem 0.2rem;
+  background: var(--gold);
+  color: var(--ink);
+  font-style: normal;
+  white-space: nowrap;
+}
+.room .helm .aloof {
+  padding: 0 0.14rem;
+}
+.room .aloof span {
+  display: flex;
+  align-items: center;
+  gap: 0.12rem;
+}
+.room .aloof.on {
+  background: var(--salt);
+  color: var(--ink);
+}
+.room .helm [aria-selected="true"] {
+  background: var(--gold);
+  color: var(--ink);
+}
+.room .helm ul {
+  display: grid;
+  gap: 0.02rem;
+  height: 1.02rem;
+  align-content: start;
+  font-size: 0.19rem;
+}
+.room .helm li {
+  display: flex;
+  align-items: center;
+  gap: 0.08rem;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.room .helm li .icon {
+  flex: none;
+  width: 0.2rem;
+  height: 0.2rem;
+}
+.room .go {
+  align-self: end;
+  height: 1.2rem;
+  margin-top: 0;
+}
+.room .versus {
+  animation: grow var(--focus) var(--glide);
+}
+@container (max-width: 2.9rem) {
+  .room .state:has(~ .burst) {
+    right: 0.82rem;
+  }
+}
+@media (max-aspect-ratio: 3/2) {
+  .room .bar {
+    gap: 0.16rem;
+    padding: 0 0.16rem 0 0.3rem;
+  }
+  .room .notice {
+    gap: 0.3rem;
+    padding: 0 0.3rem;
+  }
+  .room .notice ul {
+    gap: 0.22rem;
+  }
+  .room h1 {
+    margin: 0;
+    font-size: 0.66rem;
+  }
+  .room .tool:not([aria-selected="true"]) b {
+    display: none;
+  }
+  .room .tool {
+    padding: 0 0.13rem;
+  }
+  .room .rules {
+    gap: 0.14rem;
+    margin-left: 0;
+  }
+  .room .rules p b {
+    display: none;
+  }
+  .room .site {
+    gap: 0.16rem;
+    padding: 0 0.2rem;
+  }
+  .room .site .view {
+    display: none;
+  }
+}

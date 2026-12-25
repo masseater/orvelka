@@ -2,7 +2,7 @@ import { browOf, bustOf, faceOf } from "#/faces/index.ts";
 import { esc } from "#/html.ts";
 import { nameOf, placeOf } from "#/names.ts";
 import { ANY } from "#/net/index.ts";
-import { CPU } from "#/tuning/index.ts";
+import { CPU, MACHINES } from "#/tuning/index.ts";
 import { words } from "#/words.ts";
 import type { App } from "./app.ts";
 
@@ -15,11 +15,16 @@ export const labelHtml = (text: string): string => `<b class="flat">${esc(text)}
 export const titleHtml = (title: string): string =>
   `<kbd data-on="back" data-key="back"></kbd><h1 class="big">${esc(title)}</h1>`;
 
+export const nameplateHtml = (v: number): string =>
+  v === ANY
+    ? ""
+    : `<p class="nameplate lean"><span class="flat"><i class="fig">${MACHINES[v]!.cost}</i><b>${esc(nameOf(v))}</b></span></p>`;
+
 export const strips = ({ desk }: App, ids: readonly string[]): readonly (readonly string[])[] =>
   desk.tall ? ids.map((id) => [id]) : [ids];
 
-export const strengthHtml = (level: number, seat = ""): string =>
-  `<div class="pips"${seat ? ` data-id="level:${seat}"` : ""}><i class="fig flat">${level + 1}</i><ol data-gauge>${CPU.levels.map((_, i) => `<li${i <= level ? ' class="on"' : ""}></li>`).join("")}</ol>${seat ? '<kbd data-on="more" data-key="more"></kbd>' : ""}</div>`;
+export const strengthHtml = (level: number, id = "", key = false): string =>
+  `<div class="pips"${id ? ` data-id="${id}"` : ""}><i class="fig flat">${level + 1}</i><ol data-gauge>${CPU.levels.map((_, i) => `<li${i <= level ? ' class="on"' : ""}></li>`).join("")}</ol>${key ? '<kbd data-on="more" data-key="more"></kbd>' : ""}</div>`;
 
 const picture =
   (srcOf: (machine: number) => string, lookOf: (machine: number) => string = () => "") =>

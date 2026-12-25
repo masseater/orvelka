@@ -2,7 +2,7 @@ import { tintOf } from "#/faces/index.ts";
 import { esc } from "#/html.ts";
 import { icon, type Icon } from "#/lettering/index.ts";
 import type { Page, Row } from "#/menu/index.ts";
-import { ANY, codeFromHash } from "#/net/index.ts";
+import { codeFromHash } from "#/net/index.ts";
 import { COURSES, SPREADS } from "#/sortie/index.ts";
 import { DRILLS } from "#/training/index.ts";
 import { MACHINES } from "#/tuning/index.ts";
@@ -11,7 +11,7 @@ import type { App } from "./app.ts";
 import { courses } from "./courses.ts";
 import { drills, nextDrill } from "./drills.ts";
 import { guide } from "./guide.ts";
-import { cameo, labelHtml, machineName, portrait } from "./names.ts";
+import { cameo, labelHtml, nameplateHtml, portrait } from "./names.ts";
 import { online } from "./online.ts";
 import { newest, replays } from "./replays.ts";
 import { settings } from "./settings.ts";
@@ -141,7 +141,7 @@ ${doors
   )
   .join("")}
 <nav>${tabs.map((r) => `<span data-id="${r.id}">${labelHtml(r.label)}</span>`).join("")}</nav>
-</div>${f.me === ANY ? "" : `<p class="plate lean"><span class="flat"><i class="fig">${MACHINES[f.me]!.cost}</i><b>${esc(machineName(f.me))}</b></span></p>`}
+</div>${nameplateHtml(f.me)}
 <ul class="notes">${note(app.emulated, "warn", SAYS.emulated)}${note(app.blocked, "warn", SAYS.blocked)}${note(app.silent, "mute", SAYS.silent)}</ul>`;
           },
         },

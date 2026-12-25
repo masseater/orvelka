@@ -141,27 +141,6 @@
 .home .door[aria-selected="true"] {
   scale: 1.04;
 }
-.home .plate {
-  position: absolute;
-  right: -0.4rem;
-  bottom: 0.44rem;
-  height: 0.76rem;
-  padding: 0 1rem 0 0.4rem;
-  display: grid;
-  align-items: center;
-  background: var(--ink);
-  animation: from-right var(--enter) var(--glide) backwards;
-}
-.home .plate span {
-  display: flex;
-  align-items: center;
-  gap: 0.3rem;
-  font-size: 0.36rem;
-}
-.home .plate i {
-  color: var(--own);
-  font-size: 0.54rem;
-}
 .home .notes {
   position: absolute;
   right: 0.44rem;
@@ -197,7 +176,7 @@
     top: auto;
     bottom: 0.66rem;
   }
-  .home .plate {
+  .home .nameplate {
     top: calc(var(--low) - 0.98rem);
     bottom: auto;
   }

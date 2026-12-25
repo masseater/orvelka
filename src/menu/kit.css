@@ -385,6 +385,27 @@ html {
 .list .bars > .on {
   background: currentcolor;
 }
+.screen .nameplate {
+  position: absolute;
+  right: -0.4rem;
+  bottom: 0.44rem;
+  height: 0.76rem;
+  padding: 0 1rem 0 0.4rem;
+  display: grid;
+  align-items: center;
+  background: var(--ink);
+  animation: from-right var(--enter) var(--glide) backwards;
+}
+.screen .nameplate span {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.36rem;
+}
+.screen .nameplate i {
+  color: var(--own);
+  font-size: 0.54rem;
+}
 
 @keyframes from-left {
   from {

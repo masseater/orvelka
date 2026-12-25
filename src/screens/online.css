@@ -1,0 +1,193 @@
+.online .wall {
+  position: absolute;
+  inset: 0 auto 0 -4rem;
+  width: 14.4rem;
+  background: color-mix(in srgb, var(--ink) 84%, transparent);
+}
+.online > kbd {
+  position: absolute;
+  left: 0.44rem;
+  top: 0.72rem;
+}
+.online h1 {
+  position: absolute;
+  left: 1.5rem;
+  top: 0.6rem;
+  font-size: 0.56rem;
+}
+.online .desk {
+  position: absolute;
+  left: 0.44rem;
+  bottom: 0.44rem;
+  width: 9rem;
+  height: 8.5rem;
+  display: grid;
+  align-content: start;
+  gap: 0.22rem;
+  transform-origin: 0 100%;
+}
+.online .desk > * {
+  animation: from-left var(--enter) var(--glide) backwards;
+}
+.online .dial {
+  display: grid;
+  grid-template-columns: 1fr 2.2rem;
+  gap: 0.12rem;
+}
+.online .code {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 0.08rem;
+  height: 1.9rem;
+}
+.online .code li {
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--salt) 14%, var(--ink));
+  font-size: 1.28rem;
+}
+.online .code .full {
+  background: var(--salt);
+  color: var(--ink);
+}
+.online .code .on {
+  background: var(--gold);
+  color: var(--ink);
+}
+.online .code[aria-selected="true"] {
+  box-shadow: 0 0 0 0.1rem var(--gold);
+}
+.online :is(.join, .make) {
+  display: grid;
+  align-items: center;
+  padding: 0 0.36rem;
+  background: var(--salt);
+  color: var(--ink);
+  font-size: 0.56rem;
+  line-height: 1;
+  white-space: nowrap;
+}
+.online .join[aria-disabled] {
+  background: color-mix(in srgb, var(--salt) 14%, var(--ink));
+  color: color-mix(in srgb, var(--salt) 46%, var(--ink));
+}
+.online .make {
+  height: 1.3rem;
+  background: color-mix(in srgb, var(--salt) 15%, var(--ink));
+  color: var(--salt);
+}
+.online .make .icon {
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-right: 0.22rem;
+  vertical-align: -0.06rem;
+}
+.online :is(.join, .make)[aria-selected="true"] {
+  background: var(--gold);
+  color: var(--ink);
+}
+.online .desk > .list {
+  grid-auto-rows: 0.72rem;
+  gap: 0.1rem;
+}
+.online [data-id="delay"] .seg {
+  width: 5.4rem;
+}
+.online .field {
+  width: 3.4rem;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: right;
+}
+.online .field.none {
+  color: color-mix(in srgb, currentcolor 60%, transparent);
+}
+.online input.field {
+  border-bottom: 0.04rem solid;
+}
+.online .seen {
+  display: flex;
+  align-items: center;
+  gap: 0.14rem;
+  font-size: max(9.5px, 0.24rem);
+}
+
+.seeking .told {
+  display: grid;
+  gap: 0.4rem;
+  padding: 0.4rem 0 0.3rem;
+}
+.seeking .seek {
+  display: flex;
+  align-items: center;
+  gap: 0.36rem;
+  font-size: 0.56rem;
+}
+.seeking .seek .antenna {
+  font-size: 0.72rem;
+}
+.seeking .seek .cut {
+  display: none;
+}
+.seeking .seek path {
+  animation: seek 1.5s steps(1) infinite;
+}
+.seeking .seek path:nth-child(2) {
+  animation-delay: 0.3s;
+}
+.seeking .seek path:nth-child(3) {
+  animation-delay: 0.6s;
+}
+@keyframes seek {
+  0%,
+  60% {
+    fill: currentcolor;
+  }
+}
+.notice :is(p, li) {
+  display: flex;
+  align-items: center;
+  gap: 0.14rem;
+}
+.notice p .icon {
+  color: var(--foe);
+}
+.seeking .notice {
+  display: grid;
+  gap: 0.26rem;
+  font-size: 0.38rem;
+}
+.seeking .notice ul {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: start;
+  gap: 0.16rem 0.6rem;
+  font-size: 0.28rem;
+}
+.seeking .desk > .list {
+  width: 5.4rem;
+  grid-auto-rows: 0.88rem;
+}
+@media (max-aspect-ratio: 1/1) {
+  .online {
+    --low: calc(100vh - 10.6rem);
+  }
+  .online .wall {
+    inset: var(--low) -4rem 0;
+    width: auto;
+  }
+  .online > kbd {
+    top: calc(var(--low) + 0.72rem);
+  }
+  .online h1 {
+    top: calc(var(--low) + 0.6rem);
+  }
+  .online .nameplate {
+    top: calc(var(--low) - 0.98rem);
+    bottom: auto;
+  }
+}
