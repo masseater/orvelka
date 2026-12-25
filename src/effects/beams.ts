@@ -39,6 +39,7 @@ import {
   type Sides,
   type V,
 } from "#/render/index.ts";
+import { CREW, type Peek } from "./peek.ts";
 
 export const SHAFT = { bolt: 0, blade: 1, pillar: 2, flame: 3, fire: 4 } as const;
 const HALO = 1.7;
@@ -49,7 +50,7 @@ export class Beams {
   readonly clock = uniform(0);
   private readonly batch: Batch;
 
-  constructor(limit: number, air: Air, sides: Sides, order: number) {
+  constructor(limit: number, air: Air, sides: Sides, peek: Peek, order: number) {
     const position: number[] = [];
     const index: number[] = [];
     for (let row = 0; row < 4; row++) {
@@ -256,7 +257,15 @@ export class Beams {
         either(isFlame, 0.86, 1),
       ),
     );
-    const force = f1(life.mul(B.w).mul(float(1).sub(mist.mul(0.45))));
+    const kept = f1(
+      varying(either(kind.equal(SHAFT.flame), peek.kept(f1(seed.mul(CREW))), 1), "vShaftKept"),
+    );
+    const force = f1(
+      life
+        .mul(B.w)
+        .mul(float(1).sub(mist.mul(0.45)))
+        .mul(kept),
+    );
     m.outputNode = vec4(lit.mul(force), hold.mul(min(force, 1))) as unknown as F4;
     this.batch = b;
     this.mesh = b.mesh;
@@ -275,7 +284,7 @@ export class Beams {
     );
   }
 
-  jet(at: Vector3, dir: Vector3, r: number, long: number, color: V, seed: number): void {
+  jet(at: Vector3, dir: Vector3, r: number, long: number, color: V, seed: number, slot = -1): void {
     if (long < 0.05) return;
     this.put(
       [at.x, at.y, at.z],
@@ -284,7 +293,7 @@ export class Beams {
       color,
       SHAFT.flame,
       1,
-      seed * 0.37,
+      (slot + 1.1 + 0.8 * (Math.abs(seed * 0.37) % 1)) / CREW,
     );
   }
 

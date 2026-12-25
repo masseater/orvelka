@@ -183,7 +183,11 @@ export function cueOf(f: Fighter): CameraCue | null {
   return (
     (a &&
       cuesOf(a)[part]?.findLast(
-        (c) => f.moveFrame >= c.from && f.moveFrame < c.to && (!c.hit || f.hitsLanded > 0),
+        (c) =>
+          f.moveFrame >= c.from &&
+          f.moveFrame < c.to &&
+          (!c.hit || f.hitsLanded > 0) &&
+          (!c.row || f.timesInRow === c.row),
       )) ??
     null
   );

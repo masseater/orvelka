@@ -766,12 +766,13 @@ function arm(p: Pose, hands: Hands, A: Act, t: number, a: ActionDef, o: Setting,
   const last = Math.max(muzzleTime(a), a.glide ? a.glide.to : 0, a.barrier ? a.barrier.to : 0);
   const long = shots.find((x) => x.shot.kind === "laser");
   const free = a.move === "free" && !f.turnedAround;
+  const again = f.timesInRow > 1;
   const tail = !long
     ? last + 8
     : last + (free ? long.shot.life : Math.min(40, a.total - last - 14));
   const end = Math.max(start + 4, a.total - 1);
-  const release = clamp(tail, start + 5, Math.max(start + 5.5, end - 9));
-  const on = ease(t / (start * 0.75)) * (1 - ease((t - release) / (end - release)));
+  const release = clamp(tail, start + 5, Math.max(start + 5.5, end - (long && free ? 4 : 9)));
+  const on = (again ? 1 : ease(t / (start * 0.75))) * (1 - ease((t - release) / (end - release)));
   const brace = BRACES[free ? "none" : A.legs === "none" ? "stand" : A.legs];
   const load = A.jab ? 1 - ease((t - start * 0.42) / (start * 0.44)) : 0;
   const spent = A.jab ? ease((t - last - 1.5) / 5) : 0;
@@ -785,6 +786,7 @@ function arm(p: Pose, hands: Hands, A: Act, t: number, a: ActionDef, o: Setting,
   const shot = A.fire && (turned ? flipped(A.fire) : A.fire);
   const fire = shot ? { ...ready, ...shot } : ready;
   const kick = (A.jab ? last : start) + (A.late ?? 0);
+  const from = again ? ready : {};
   const keys: readonly Key[] = A.score
     ? A.score
     : A.wind && shot
@@ -801,7 +803,7 @@ function arm(p: Pose, hands: Hands, A: Act, t: number, a: ActionDef, o: Setting,
         ]
       : shot
         ? [
-            [0, {}],
+            [0, from],
             [start * 0.62, over(ready, 1.06)],
             [Math.max(start * 0.66, kick - (A.jab ? 2.6 : 3.8)), over(ready, 1.1)],
             [kick + (A.jab ? 3.5 : 1), over(fire, 1.1, ready)],
@@ -810,7 +812,7 @@ function arm(p: Pose, hands: Hands, A: Act, t: number, a: ActionDef, o: Setting,
             [end, {}],
           ]
         : [
-            [0, {}],
+            [0, from],
             [start * 0.62, over(ready, 1.05)],
             [start, ready],
             [release, ready],
@@ -853,32 +855,35 @@ function arm(p: Pose, hands: Hands, A: Act, t: number, a: ActionDef, o: Setting,
       bend += A.pump * paced(every) * Math.sin((((t - start) % every) / every) * Math.PI);
     }
     const cock = A.jab ? 0.16 * load : 0;
-    if (aim === "R" || aim === "both")
+    const straight = t > release ? on * on : on;
+    if (aim === "R" || aim === "both") {
       put(
         p,
         {
           rx: -1.54 + lift + bend,
           ry: rest,
           rz: 0.02 + cock,
-          re: -0.05 - bend,
           rw: aim === "both" ? 0 : s.aimWrist,
           rwy: 0,
         },
         on,
       );
-    if (aim === "L" || aim === "both")
+      put(p, { re: -0.05 - bend }, straight);
+    }
+    if (aim === "L" || aim === "both") {
       put(
         p,
         {
           lx: -1.54 + lift + bend,
           ly: rest,
           lz: 0.02 + cock,
-          le: -0.05 - bend,
           lw: A.cuff ?? (s.twin ? 0 : -1.35),
           lg: s.twin || A.cuff !== undefined ? 1 : -0.3,
         },
         on,
       );
+      put(p, { le: -0.05 - bend }, straight);
+    }
     p.aimP = o.aimP * on;
     if (A.two) p.hold = on;
     out.aim = aim;
@@ -1075,7 +1080,7 @@ export function perform(p: Pose, hands: Hands, o: Setting): Deed | null {
   if (!a) return f.loading ? refill(p, f, out) : null;
   const might = MIGHT[a.id];
   const heavy = HEAVY[a.id];
-  out.key = a.id;
+  out.key = `${a.id}*${f.timesInRow}`;
   if (might) {
     const start = heavy?.start ?? a.start;
     const active = heavy?.active ?? 6;
@@ -1132,7 +1137,7 @@ export function perform(p: Pose, hands: Hands, o: Setting): Deed | null {
     }
     return out;
   }
-  arm(p, hands, actOf(a.id, a.weapon), o.t, a, o, out);
+  arm(p, hands, actOf(a.id, a.weapon, f.timesInRow), o.t, a, o, out);
   return out;
 }
 

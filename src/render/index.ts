@@ -2,7 +2,7 @@ export { drawAhead, finishDraws, sketch } from "./ahead.ts";
 export { Air, HAZY, Sides, flame, lin, pierce, type SkyLook, type V } from "./air.ts";
 export { bake } from "./bake.ts";
 export { Batch, billboard, elapse, shining, silent } from "./batch.ts";
-export { GUEST, HIDDEN, Marks, ghostMaterial, stamped, type Pen } from "./contour.ts";
+export { GUEST, HIDDEN, Marks, ghostMaterial, sift, stamped, type Pen } from "./contour.ts";
 export { density, fit } from "./density.ts";
 export { grainTexture } from "./grain.ts";
 export { HitBoxes } from "./hitboxes.ts";

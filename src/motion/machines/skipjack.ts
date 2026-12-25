@@ -145,12 +145,43 @@ export const skipjack: MachineMotion = {
   },
   acts: {
     main: {
-      ready: { ...lean(0.08), rx: 0.5, rz: 0.4, re: -0.7 },
+      ready: { ...lean(0.1), rx: 0.5, rz: 0.4, re: -0.7, sail: 0.2 },
+      fire: { ...lean(-0.06, 0, -0.06), rx: 0.65, rz: 0.6, re: -0.5, sail: 0.5, sailUp: 0.15 },
       aim: "L",
       lead: -0.5,
       cuff: 0.2,
-      kick: 0.8,
+      kick: 1,
       legs: "none",
+      row: [
+        {
+          ready: { ...lean(0.16, 0, 0.16), rx: -0.25, rz: 0.9, re: -0.9, sail: 0.35 },
+          fire: {
+            ...lean(-0.1, 0, 0.2),
+            rx: -0.1,
+            rz: 1.25,
+            re: -0.5,
+            sail: 0.85,
+            sailUp: 0.35,
+          },
+          lead: -0.1,
+          kick: 1.3,
+        },
+        {
+          ready: { ...lean(0.3, 0, -0.12), pitch: 0.1, rx: 0.9, rz: 0.5, re: -1.2, sail: 0.12 },
+          fire: {
+            ...lean(-0.22, 0, -0.1),
+            headX: 0.1,
+            rx: 1,
+            rz: 1.1,
+            re: -0.25,
+            sail: 1.25,
+            sailUp: 0.55,
+            sailBack: 0.35,
+          },
+          lead: -0.95,
+          kick: 2,
+        },
+      ],
     },
     shot: jab("lamp", "L", {
       cuff: 0.2,

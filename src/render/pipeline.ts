@@ -44,7 +44,7 @@ import { Bloom } from "./bloom.ts";
 import { isMachine, plainNormal, type Marks } from "./contour.ts";
 import { fit } from "./density.ts";
 import type { Insert } from "./inset.ts";
-import { f1, f3, type F1, type F2, type F3 } from "./node.ts";
+import { f1, f3, f4, type F1, type F2, type F3 } from "./node.ts";
 import { crisp, luma, smooth } from "./smooth.ts";
 
 const GLARE = 6;
@@ -101,7 +101,11 @@ export function createPipeline(
     t.minFilter = t.magFilter = NearestFilter;
   }
   const color = scenePass.getTextureNode("output");
-  let lit: Node<"vec3"> = color.rgb as unknown as Node<"vec3">;
+  const ids = (): TextureNode => scenePass.getTextureNode("normal") as unknown as TextureNode;
+  const mist = f4(
+    marks ? marks.blend(color as unknown as TextureNode, ids()).toVar() : vec4(color.rgb, 0),
+  );
+  let lit = mist.xyz as unknown as Node<"vec3">;
   if (useAo) {
     const facing = scenePass.getTextureNode("normal");
     const gtao = ao(
@@ -118,7 +122,7 @@ export function createPipeline(
     gtao.scale.value = 1.25;
     if (gtao.samples) gtao.samples.value = quality === "high" ? 12 : 8;
     held.push(gtao);
-    const shade = gtao.getTextureNode().r;
+    const shade = max(gtao.getTextureNode().r, mist.w);
     lit = lit.mul(mix(vec3(0.34, 0.29, 0.36), vec3(1, 1, 1), shade)) as unknown as Node<"vec3">;
   }
   const modern = (renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend === true;
@@ -151,11 +155,7 @@ export function createPipeline(
   ) as unknown as Node<"vec3">;
   const figure = c as unknown as F3;
   if (marks)
-    c = marks.draw(
-      c as unknown as F3,
-      scenePass.getTextureNode("normal") as unknown as TextureNode,
-      scenePass.getViewZNode().negate() as unknown as F1,
-    );
+    c = marks.draw(c as unknown as F3, ids(), scenePass.getViewZNode().negate() as unknown as F1);
   const d = screenUV.sub(vec2(0.5, 0.5));
   const v = smoothstep(0.32, 0.86, dot(d, d).mul(2).sqrt());
   const edge = smoothstep(0.62, 1.05, dot(d, d).mul(2).sqrt()).mul(clamp(hurt, 0, 1));
@@ -204,9 +204,7 @@ export function createPipeline(
   let within: Show | null = null;
   if (cut) {
     const seen = texture(still.texture) as unknown as TextureNode;
-    const joined = f3(
-      cut.compose(figure, scenePass.getTextureNode("normal") as unknown as TextureNode, seen).rgb,
-    );
+    const joined = f3(cut.compose(figure, ids(), seen).rgb);
     within = show(joined, (f) =>
       f3(
         mix(

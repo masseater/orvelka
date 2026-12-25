@@ -92,6 +92,10 @@ export class Effects {
     this.kit.peek.at(at);
   }
 
+  veil(slot: number, k: number): void {
+    this.kit.peek.veil(slot, k);
+  }
+
   present(run: (at: Vector3, r: number, team: number) => void): void {
     this.volleys.present(run);
   }

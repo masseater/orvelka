@@ -71,7 +71,7 @@ export class Kit {
     this.trails = new Trails(9000, this.air, this.sides, 4);
     this.clouds = new Clouds(760, this.air, this.peek, 5);
     this.glows = new Glows(900, this.air, this.sides, 6);
-    this.beams = new Beams(420, this.air, this.sides, 7);
+    this.beams = new Beams(420, this.air, this.sides, this.peek, 7);
     this.arcs = new Arcs(9000, this.air, this.sides, 6, this.beams.clock);
     group.add(
       this.marks.mesh,
