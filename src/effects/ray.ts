@@ -12,14 +12,14 @@ import {
 import type { ShotSpec, Stage } from "#/tuning/index.ts";
 import { GLOW } from "./glows.ts";
 import type { Kit } from "./kit.ts";
+import { LINE } from "./strokes.ts";
 import { frameOf } from "./torrent.ts";
+import type { Spot } from "./weave.ts";
 
-const LINGER = 15;
+const LINGER = 22;
+const FADES = 24;
 const NEAR = 4;
 const ENDS: ReadonlySet<string> = new Set(["hit", "wall", "deflect"]);
-const HOT: V = [4.8, 4.5, 4.1];
-const HOOPS = [3, 11, 24, 44, 72, 108, 154];
-const HOOPED = 12;
 const CORD = 18;
 const SIGHTED = 460;
 
@@ -83,36 +83,41 @@ function cord(
 
 export function thread(kit: Kit, t: Ray, p: Vector3, eye: Vector3, fresh: boolean): void {
   const { speed } = t.spec;
-  const k = 1 - t.dying / LINGER;
   const way: V = [t.dir.x, t.dir.y, t.dir.z];
   const tip: V = [p.x, p.y, p.z];
   const run = t.age * speed;
   const root = along(tip, way, -run);
-  const { sides, glows } = kit;
-  cord(kit, eye, root, way, run, 1.4, 0.008, sides.tone(t.team, 1.1), () => 0.26 * k ** 2);
-  cord(kit, eye, root, way, run, 0.18 + 0.34 * k, 0.0038, sides.tone(t.team, 1.3), () => k ** 0.8);
-  if (t.dying < 7) cord(kit, eye, root, way, run, 0.22, 0.0018, HOT, () => 1 - t.dying / 7);
-  const [side, up] = frameOf(way);
-  for (const far of HOOPS) {
-    const age = t.age + t.dying - far / speed;
-    if (far > run || age < 0 || age > HOOPED) continue;
-    const at = along(root, way, far + 1.6 * (1 - Math.exp(-age / 3)));
-    const u = age / HOOPED;
-    kit.loop(
-      at,
-      side,
-      up,
-      0.5 + 2.3 * (1 - Math.exp(-age / 4)),
-      Math.max(0.5 * (1 - 0.5 * u), apart(at, eye) * 0.003),
-      sides.tone(t.team, 1.3, 0.12),
-      0.7 * (1 - u) ** 1.5,
-    );
-  }
+  const pts = Array.from({ length: CORD }, (_, i) => {
+    const far = run * (i / (CORD - 1)) ** 1.7;
+    const [x, y, z] = along(root, way, far);
+    return { x, y, z, run: far };
+  });
+  const old = (far: number): number => t.age + t.dying - far / speed;
+  const seen = (k: Spot): number => apart([k.x, k.y, k.z], eye);
+  const near = (k: Spot): number => clamp((seen(k) - 6) / 14, 0, 1);
+  kit.strokes.line(
+    LINE.rule,
+    0.2,
+    pts,
+    kit.sides.tone(t.team, 1.3),
+    (_, k) => Math.min(2.6, seen(k) * 0.026),
+    (_, k) => clamp(1 - old(k.run) / FADES, 0, 1) ** 0.7 * near(k),
+    (_, k) => clamp(1.3 - old(k.run) / 9, 0, 1),
+  );
+  kit.strokes.line(
+    LINE.ray,
+    0.3,
+    pts,
+    kit.sides.tone(t.team, 1.2),
+    (_, k) => Math.max(0.5, seen(k) * 0.0048),
+    (_, k) => clamp(1 - old(k.run) / 7, 0, 1) * near(k),
+    () => 1,
+  );
   if (fresh && !t.dying)
-    glows.add(GLOW.star, {
+    kit.glows.add(GLOW.star, {
       at: tip,
       size: 4.2,
-      color: sides.tone(t.team, 4, 0.6),
+      color: kit.sides.tone(t.team, 4, 0.6),
       life: 2,
       hold: 0.6,
       front: 2,

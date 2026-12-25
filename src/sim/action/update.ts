@@ -204,7 +204,7 @@ export function updateAction(w: World, f: Fighter, hits: Hit[]): void {
   ) {
     if ((slam && diving) || blow.hits || was < blow.start)
       cleave(w, f, blow, { by: f.slot, source: a.id });
-    if (swingHit(w, f, f, finalHitOf(f, blow, blow.start), hits, true, a.id)) {
+    if (swingHit(w, f, f, finalHitOf(f, blow, blow.start), hits, a.id)) {
       f.hitsLanded++;
       if (blow.hits) f.tracking = 1;
     }

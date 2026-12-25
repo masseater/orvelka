@@ -15,8 +15,8 @@ export const ragged = (angle: F1, seed: F1, life: F1): F1 =>
     ).level(FEW).x,
   );
 
-export function hollow(r: F1, rag: F1, life: F1): F1 {
-  const thick = f1(mix(float(0.26), float(0.05), power(life, 0.6)));
+export function hollow(r: F1, rag: F1, life: F1, broad = f1(float(0.26))): F1 {
+  const thick = f1(mix(broad, float(0.05), power(life, 0.6)));
   const wall = f1(r.sub(float(0.9).sub(rag.mul(0.1))));
   return f1(
     smoothstep(thick, 0, abs(wall)).mul(mix(float(0.35), float(1), smoothstep(0.35, 0.65, rag))),

@@ -243,9 +243,7 @@ export class Motion extends Frames {
       size: this.body.scale,
       bare: this.bare,
       t: dress.t,
-      stateFrame: hurting
-        ? Math.max(f.stateFrame, Math.min(3, felt.halted * 0.75))
-        : f.stateFrame + creep,
+      stateFrame: hurting ? felt.reel(f, still) : f.stateFrame + creep,
       ahead,
       side,
       speed,

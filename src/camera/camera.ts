@@ -11,6 +11,7 @@ import {
   segmentHit,
   stageOf,
   surfaceAt,
+  usesSuper,
   type Fighter,
 } from "#/sim/index.ts";
 import { SYSTEM, charges, type Stage } from "#/tuning/index.ts";
@@ -56,6 +57,7 @@ const PULL = { most: 1.7, out: 0.14, back: 0.03 };
 const HANG = 14;
 const LAND = 1.5;
 const LONG = 9.5;
+const BITE = { from: 7, full: 22, in: 0.24, dolly: 0.12, fov: 5, stiff: 0.2, damp: 0.66 };
 const AFLOAT = { reach: 0.17, low: 0.08, hang: 3.4 };
 
 const DIALS = [
@@ -129,6 +131,7 @@ interface State {
   ox: number;
   oy: number;
   oz: number;
+  bite: number;
 }
 type Plain = Exclude<keyof State, "yaw">;
 const SETTLED: Omit<State, "yaw" | "rise"> = {
@@ -155,6 +158,7 @@ const SETTLED: Omit<State, "yaw" | "rise"> = {
   ox: 0,
   oy: 0,
   oz: 0,
+  bite: 0,
 };
 
 const TOPS = new Map<string, number>();
@@ -192,6 +196,11 @@ export function cueOf(f: Fighter): CameraCue | null {
     null
   );
 }
+
+const plainCue = (f: Fighter): CameraCue | null => {
+  const cue = cueOf(f);
+  return cue && usesSuper(f) && !cue.hit && !cue.duet ? null : cue;
+};
 
 const widening = (f: Fighter): number => {
   if (f.meleeKey) return f.meleePhase === 0 ? 3.5 : 0;
@@ -237,6 +246,8 @@ export class Follow {
   private seeking = false;
   private trauma = 0;
   private clock = 0;
+  private stop = 0;
+  private loose = 0;
   private push = new Vector3();
   private ready = false;
   private fresh = true;
@@ -245,7 +256,8 @@ export class Follow {
   private v = new Vector3();
   private look = new Vector3();
   private seat = new Vector3();
-  shake = 1;
+  private shake = 1;
+  superCam = true;
   crest = 19;
   deck = 19;
   lay = 0;
@@ -257,6 +269,7 @@ export class Follow {
     shakes: Shake[],
     forced?: CameraCue | null,
     holder?: Fighter,
+    ear: { x: number; y: number; z: number } = f,
   ): void {
     const turn = this.swing(this.cur.near, this.dial) - this.swing(this.prev.near, this.past);
     this.prev = { ...this.cur };
@@ -336,7 +349,7 @@ export class Follow {
     c.vz += (f.vz - c.vz) * ebb;
     c.wx += (f.vx - c.wx) * 0.09;
     c.wz += (f.vz - c.wz) * 0.09;
-    this.steer(stage, f, t, forced === undefined ? cueOf(f) : forced);
+    this.steer(stage, f, t, forced === undefined ? (this.superCam ? cueOf : plainCue)(f) : forced);
     this.pair(stage, f, t);
     const room =
       this.dial.hang > 0.01
@@ -353,8 +366,23 @@ export class Follow {
         1,
       );
     c.reach += (reach - c.reach) * (reach < c.reach ? 0.45 : 0.06);
+    this.sink(f);
     this.follow(f);
-    this.rattle(shakes, f, f.slot);
+    this.rattle(shakes, ear, f.slot);
+  }
+
+  private sink(f: Fighter): void {
+    const c = this.cur;
+    const landed = f.state === ST.act && f.hitstop > 0;
+    this.stop = landed ? Math.max(this.stop, f.hitstop) : 0;
+    const hold = clamp((this.stop - BITE.from) / (BITE.full - BITE.from), 0, 1);
+    if (landed && hold > 0) {
+      this.loose = 0;
+      c.bite += (hold - c.bite) * BITE.in;
+      return;
+    }
+    this.loose = (this.loose - c.bite * BITE.stiff) * BITE.damp;
+    c.bite += this.loose;
   }
 
   private follow(f: Fighter): void {
@@ -408,10 +436,16 @@ export class Follow {
     this.clock++;
   }
 
+  adopt({ shake, superCam }: { shake: number; superCam: boolean }): void {
+    this.shake = shake;
+    this.superCam = superCam;
+  }
+
   reset(): void {
     this.ready = false;
     this.fresh = true;
     this.trauma = 0;
+    this.loose = 0;
     this.room = 0;
     this.push.set(0, 0, 0);
     Object.assign(this.cur, SETTLED);
@@ -448,6 +482,7 @@ export class Follow {
   }
 
   private steer(stage: Stage, f: Fighter, t: Fighter | undefined, next: CameraCue | null): void {
+    if (next?.duet && t && Math.hypot(t.x - f.x, t.z - f.z) > DUET.apart) next = null;
     if (!next && this.cue && between(f) && !looksAway(f)) next = this.cue;
     if (next !== this.cue) {
       if (next) {
@@ -561,7 +596,7 @@ export class Follow {
     const near = m("near");
     const yaw = a.yaw + wrap(b.yaw - a.yaw) * alpha;
     const rise = clamp(mix(m("rise"), 0.12, d.solo) + d.rise * RAD, -0.32, 1.2);
-    const fov = m("fov") + d.fov;
+    const fov = m("fov") + d.fov - BITE.fov * m("bite");
     const half = Math.tan((fov * Math.PI) / 360);
     const lx = clamp((m("wx") - m("vx")) * 1.1, -2.4, 2.4);
     const lz = clamp((m("wz") - m("vz")) * 1.1, -2.4, 2.4);
@@ -594,7 +629,7 @@ export class Follow {
       number,
     ];
     const wide = clamp(1.5 / aspect, 0.92, 1.35);
-    const plain = m("reach") * wide * (1 + near * 0.12) * d.dolly;
+    const plain = m("reach") * wide * (1 + near * 0.12) * d.dolly * (1 - BITE.dolly * m("bite"));
     const reach = (o: number): number => {
       const need = (r: number): number => {
         place(o, r);

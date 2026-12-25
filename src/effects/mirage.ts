@@ -103,31 +103,27 @@ export class Mantle {
     const facing = f1(
       clamp(dot(normalize(normalWorld), normalize(cameraPosition.sub(positionWorld))), 0, 1),
     );
-    const rim = power(float(1).sub(facing), 3.4);
+    const edge = f1(float(1).sub(facing));
+    const rim = f1(smoothstep(0.62, 0.94, edge));
     const t = f1(this.clock);
     const plate = f1(
       smoothstep(0.62, 0.9, ridge(f1(fract(positionWorld.y.mul(0.16).sub(t.mul(0.034)))))),
     );
     const spent = f1(this.sting);
+    const away = f1(smoothstep(60, 130, cameraPosition.distance(positionWorld)));
     const body = f1(
       clamp(
         rim
-          .mul(1.05)
-          .add(plate.mul(rim.mul(0.7).add(0.34)))
-          .add(spent.mul(0.6)),
+          .mul(plate.mul(0.5).add(0.72))
+          .add(away.mul(plate.mul(0.24).add(0.12)))
+          .add(spent),
         0,
         1,
       ).mul(this.show),
     );
-    const white = f1(clamp(power(rim, 3).mul(0.75).add(spent.mul(0.8)), 0, 0.95));
+    const white = f1(clamp(power(rim, 3).mul(0.4).add(spent.mul(0.7)), 0, 0.95));
     const spark = f1(this.spark);
-    const lit = f1(
-      clamp(
-        power(float(1).sub(facing), 2.2).mul(1.7).mul(spark).add(power(spark, 4).mul(0.8)),
-        0,
-        1,
-      ),
-    );
+    const lit = f1(clamp(power(edge, 2.2).mul(1.7).mul(spark).add(power(spark, 4).mul(0.8)), 0, 1));
     const coat = f3(mix(vec3(...GOLD).mul(1.5), vec3(2.6, 2.3, 1.8), white).mul(body));
     const blaze = f3(
       mix(this.hue as unknown as F3, vec3(2.4, 2.3, 2.1), power(rim, 2).mul(0.6)).mul(lit),
@@ -153,7 +149,7 @@ export class Mantle {
 
   tick(on: boolean): void {
     this.clock.value++;
-    this.sting.value *= 0.84;
+    this.sting.value *= 0.72;
     this.show.value = Math.max(0, Math.min(1, this.show.value + (on ? 0.34 : -0.17)));
     this.spark.value = this.spark.value > 0.06 ? this.spark.value * 0.78 : 0;
     this.mesh.visible = this.show.value > 0 || this.spark.value > 0;

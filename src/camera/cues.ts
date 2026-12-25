@@ -4,6 +4,7 @@ import {
   BLAST,
   CHOP,
   both,
+  crush,
   cut,
   duet,
   finish,
@@ -14,6 +15,7 @@ import {
   press,
   rally,
   reveal,
+  sever,
   type CameraCue,
   type Make,
 } from "./cue-kit.ts";
@@ -28,8 +30,12 @@ const doublesBack = (d: MeleeDef, i: number): boolean =>
 const crosses = (d: MeleeDef, i: number): boolean =>
   d.stages[i]!.path?.way === "over" || doublesBack(d, i);
 
+const WOUND = 20;
+
 const natural = (d: MeleeDef, i: number): Make => {
   const s = d.stages[i]!;
+  if (i === d.stages.length - 1 && !s.far && s.start >= WOUND)
+    return s.path?.way === "through" || s.path?.way === "over" ? sever() : crush();
   if (d.auto && s.path)
     return i === d.stages.length - 1
       ? duet({ to: s.total - 7, dolly: 0.9, fov: -3, ease: 9, roll: 3 })

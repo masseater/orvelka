@@ -13,7 +13,7 @@ import {
 import { legOf } from "#/sim/path/index.ts";
 import { fire, goalOf } from "#/sim/shots/index.ts";
 import { bySlot, emit, meleeOf, spec, type Fighter, type World } from "#/sim/state.ts";
-import { finalHitOf, isHeavyStage, stageTiming } from "#/sim/timing.ts";
+import { finalHitOf, stageTiming } from "#/sim/timing.ts";
 import { cleave } from "#/sim/walls.ts";
 import {
   CMD,
@@ -97,15 +97,15 @@ export function updateMelee(w: World, f: Fighter, hits: Hit[]): void {
       ? { x: f.aimX, y: f.aimY, z: f.aimZ, yaw: atan2(f.aimX - f.x, f.aimZ - f.z) }
       : f;
     if (f.moveFrame === at || s.hits) cleave(w, from, s, { by: f.slot, source: d.id }, scale);
-    if (swingHit(w, from, f, finalHitOf(f, s, at), hits, isHeavyStage(f), d.id, scale, s.far))
-      f.hitsLanded++;
+    if (swingHit(w, from, f, finalHitOf(f, s, at), hits, d.id, scale, s.far)) f.hitsLanded++;
   }
+  f.foeFell = f.hitsLanded > 0 && targetIsFloored(w, f) ? 1 : 0;
   if (
     f.moveFrame >= past &&
     (d.auto || f.plannedPress === CHAIN) &&
     f.hitsLanded > 0 &&
     f.meleeStage + 1 < d.stages.length &&
-    !targetIsFloored(w, f)
+    !f.foeFell
   ) {
     f.tracking = 1;
     f.plannedPress = 0;

@@ -7,7 +7,7 @@ import { SYSTEM, type ShotSpec, type Spawn, type Stage } from "#/tuning/index.ts
 import { SHAFT } from "./beams.ts";
 import { GLOW } from "./glows.ts";
 import type { Kit } from "./kit.ts";
-import { frameOf } from "./torrent.ts";
+import { outlineOf, outlined } from "./outline.ts";
 
 const HEART = 9.5;
 const THICK = 6;
@@ -190,7 +190,7 @@ function rails(
   stage: Stage,
   from: V,
   way: V,
-  { sp, k }: Omen,
+  { id, sp, k }: Omen,
   team: number,
   eye: Vector3,
 ): void {
@@ -199,7 +199,7 @@ function rails(
   const hit = segmentHit(stage, ...from, ...tip);
   const long = SYSTEM.shot.laserLength * (hit < 0 ? 1 : hit);
   const on = clamp(k * 4, 0, 1);
-  const [side, up] = frameOf(way);
+  const outline = outlineOf(id);
   const gone = (p: V): number => Math.hypot(eye.x - p[0], eye.y - p[1], eye.z - p[2]);
   const line = (s: number, thick: number, tone: V, bright: number): void => {
     const pts = Array.from({ length: RAIL }, (_, i) => {
@@ -231,18 +231,18 @@ function rails(
     if (far > long) continue;
     const p = add(from, way, far);
     const u = far / (RIBS * RIB);
-    kit.loop(
-      p,
-      side,
-      up,
-      r,
-      Math.max(0.2, gone(p) * 0.002),
-      tone,
+    const wide = Math.max(0.2, gone(p) * 0.002);
+    const seen =
       on *
-        (0.3 + 0.7 * k) *
-        Math.min(1, far / 8) *
-        (1 - u) ** 0.8 *
-        clamp((gone(p) - 12) / 16, 0, 1),
+      (0.3 + 0.7 * k) *
+      Math.min(1, far / 8) *
+      (1 - u) ** 0.8 *
+      clamp((gone(p) - 12) / 16, 0, 1);
+    kit.trails.add(
+      outlined(outline, p, way, r, Math.min(RIB, far)),
+      () => wide,
+      tone,
+      () => seen,
     );
   }
 }

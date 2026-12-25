@@ -36,6 +36,7 @@ const ROWS = 6;
 const GLEAM = 9;
 const KINK = 1.3;
 const BEAM = 11;
+const SHUDDER = { least: 0.25, gain: 0.06, most: 1.1, striker: -0.25, along: 0.35, lift: 0.6 };
 const HILT: Partial<Record<string, number>> = { harpoon: -2.6 };
 
 export class Actor {
@@ -55,6 +56,10 @@ export class Actor {
   private readonly way = new Vector3();
   private v = new Vector3();
   private jolt = new Vector3();
+  private readonly blow = new Vector3(0, 0, 1);
+  private readonly shudder = new Vector3();
+  private stop = 0;
+  private left = 0;
 
   constructor(slot: number, f: Fighter, rig: MechRig = createRig(mechOf(spec(f).id))) {
     this.slot = slot;
@@ -83,7 +88,26 @@ export class Actor {
   hit(x: number, z: number, k: number, at: readonly [number, number, number]): void {
     this.rig.uniforms.wound.value.set(...at);
     this.jolt.set(x, 0, z).multiplyScalar(k);
+    this.blow.set(x, 0, z);
     this.flash = 1;
+  }
+
+  private quiver(f: Fighter): void {
+    const left = f.hitstop;
+    if (left > this.left) this.stop = left;
+    this.left = left;
+    if (!left) return void this.shudder.set(0, 0, 0);
+    const { least, gain, most, striker, along, lift } = SHUDDER;
+    const flip = left & 2 ? 1 : -1;
+    const k =
+      Math.min(most, least + gain * this.stop) *
+      (left / this.stop) *
+      flip *
+      (f.state === ST.act ? striker : 1);
+    const { x, z } = this.blow;
+    this.shudder
+      .set(z + x * along, f.grounded ? 0 : lift * (left & 1 ? 1 : -1), -x + z * along)
+      .multiplyScalar(k);
   }
 
   tick(w: World, f: Fighter, other?: (slot: number) => Motion | undefined): void {
@@ -97,6 +121,7 @@ export class Actor {
     this.from.set(was.x, was.y, was.z);
     this.to.set(now.x, now.y, now.z);
     this.jolt.multiplyScalar(-0.62);
+    this.quiver(f);
     this.flash *= 0.3;
     const u = this.rig.uniforms;
     u.damage.value +=
@@ -111,11 +136,12 @@ export class Actor {
     const stroke = tool && f.state === ST.act ? `${f.meleeKey}${f.meleeStage}${tool}` : "";
     if (stroke !== this.stroke) this.strokes++;
     this.stroke = stroke;
-    if (!tool || f.hitstop > 0 || f.state !== ST.act) return;
-    if (this.kinked(w, f, tool)) this.strokes++;
+    if (!tool || f.state !== ST.act) return;
+    const rows = f.hitstop > 0 ? 1 : ROWS;
+    if (rows > 1 && this.kinked(w, f, tool)) this.strokes++;
     const also = this.motion.deed?.pair;
-    for (let i = 1; i <= ROWS; i++) {
-      const k = i / ROWS;
+    for (let i = 1; i <= rows; i++) {
+      const k = i / rows;
       this.place(w, f, k);
       this.blade.push(this.row(tool, 1 - k));
       if (also) this.pair.push(this.row(also, 1 - k));
@@ -210,8 +236,7 @@ export class Actor {
     this.at.set(b.x, b.y, b.z);
     this.yaw = b.yaw;
     const m = this.rig.mesh;
-    m.position.copy(this.at).add(this.jolt);
-    if (f.hitstop > 0 && f.state !== ST.act) m.position.x += Math.sin(f.hitstop * 9) * 0.35;
+    m.position.copy(this.at).add(this.jolt).add(this.shudder);
     m.rotation.y = this.yaw;
     m.visible = f.state !== ST.dead;
     this.motion.apply(alpha);

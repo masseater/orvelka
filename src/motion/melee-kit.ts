@@ -209,6 +209,18 @@ export const linger = (way: 1 | -1, o: Part = {}): Partial<Strike> & { after: Pa
   };
 };
 
+export const brace = (lead: Side, o: Part = {}): Partial<Strike> & { after: Part } => ({
+  poise: true,
+  after: {
+    ...twist(0, 0.66),
+    pitch: 0.34,
+    headX: -0.66,
+    ...lunge(lead, 3.8, 3.6, 4.7, 1.1),
+    ...air(lead, [1.2, 1.5, 0.3, 0.2], [-0.3, 1.0, 0.95, 0.24]),
+    ...o,
+  },
+});
+
 export const BASE = {
   kesa: cut({ tilt: 0.92, from: -2.15, to: 2.0, lead: "R", lean: 0.75 }),
   gyaku: cut({ tilt: 0.14, from: 2.05, to: -2.1, lead: "L", lean: 0.3 }),

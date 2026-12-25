@@ -10,7 +10,7 @@ import {
   type MoveCard,
 } from "#/tuning/index.ts";
 
-export const MASH = Array.from({ length: 9 }, () => "5B 5*9").join(" ");
+export const MASH = Array.from({ length: 16 }, () => "5B 5*9").join(" ");
 
 export function cardOf(f: Fighter, move: string): MoveCard {
   const c = [...CARDS.values()].find(

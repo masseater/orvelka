@@ -1,7 +1,7 @@
 import { arms, lean } from "#/motion/action-kit.ts";
 import { ease } from "#/motion/keyframes.ts";
 import type { MachineMotion } from "#/motion/machine-motion.ts";
-import { FIST, GLOVE, lunge, mirrored, on, twist, wide, type Strike } from "#/motion/melee-kit.ts";
+import { FIST, GLOVE, lunge, on, twist, wide, type Strike } from "#/motion/melee-kit.ts";
 import { armL, armR, feet, legs, type Part } from "#/motion/pose.ts";
 import { BALL, scenes } from "#/motion/scenes.ts";
 import { FISTS, FLEX, at, both } from "#/motion/show-kit.ts";
@@ -369,7 +369,7 @@ export const fender: MachineMotion = {
     super: { ready: { ...lean(0.2) }, aim: "both", kick: 0.8, legs: "wide" },
   },
   strikes: {
-    n: [on(FIST.hook, { swing: 4 }), BOUND, mirrored(BOUND), POUND, HOMER],
+    n: [on(FIST.jab, { swing: 4, both: GLOVE }), on(FIST.body, { swing: 4, both: GLOVE }), HOMER],
     f: [
       on(FIST.straight, { swing: 4, both: wide }),
       RAMMING,
@@ -387,12 +387,7 @@ export const fender: MachineMotion = {
         hit: { ...twist(-1.15, 0.3, 0.25), ...armL([-1.4, 0.2, -0.5, -0.7]) },
       }),
       SLUG,
-      mirrored(SLUG),
-      on(SLUG, {
-        wind: { ...twist(-1.0, -0.4, 0.2), roll: 0.2, ...armR([-2.4, 0.9, -0.6, -0.4]) },
-        hit: { ...twist(1.0, 0.75, -0.3), pitch: 0.7, roll: -0.35 },
-      }),
-      FIST.whirl,
+      on(FIST.whirl, { both: GLOVE, turns: 2 }),
     ],
     b: [on(FIST.stomp, {})],
     d: [on(FIST.tackle, { both: wide }), on(TREAD, { flip: 1 })],
@@ -435,28 +430,29 @@ export const fender: MachineMotion = {
           headX: -0.2,
         },
       }),
-      on(FIST.hammer, {
-        swing: 4.5,
-        both: GLOVE,
-        wind: {
-          ...twist(0, -1.1),
-          pitch: -0.2,
-          headX: 0.5,
-          ...legs([-0.5, 1.7, 1.0, 0.16], [-0.6, 1.8, 1.0, 0.18]),
-          ...armR([-2.5, 0.5, -1.1]),
-          ...armL([-2.5, 0.5, -1.1]),
-        },
-        hit: {
-          ...twist(0, 1.2),
-          pitch: 0.7,
-          headX: -0.5,
-          ...legs([1.2, 1.2, 0.4, 0.14], [1.0, 1.3, 0.5, 0.16]),
-          ...armR([-0.9, 0.05, -0.06]),
-          ...armL([-0.9, 0.05, -0.06]),
-        },
-      }),
-      RAMMING,
-      HOMER,
+      on(
+        on(FIST.hammer, {
+          swing: 4.5,
+          both: GLOVE,
+          wind: {
+            ...twist(0, -1.1),
+            pitch: -0.2,
+            headX: 0.5,
+            ...legs([-0.5, 1.7, 1.0, 0.16], [-0.6, 1.8, 1.0, 0.18]),
+            ...armR([-2.5, 0.5, -1.1]),
+            ...armL([-2.5, 0.5, -1.1]),
+          },
+          hit: {
+            ...twist(0, 1.2),
+            pitch: 0.7,
+            headX: -0.5,
+            ...legs([1.2, 1.2, 0.4, 0.14], [1.0, 1.3, 0.5, 0.16]),
+            ...armR([-0.9, 0.05, -0.06]),
+            ...armL([-0.9, 0.05, -0.06]),
+          },
+        }),
+        { swing: 4, reap: true, wake: 14 },
+      ),
     ],
     slam: [
       on(FIST.hammer, {

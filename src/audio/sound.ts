@@ -46,8 +46,8 @@ export class Sound extends Desk {
   private away = false;
   private late = false;
 
-  constructor() {
-    super();
+  constructor(tunes = true) {
+    super(tunes);
     document.addEventListener("visibilitychange", () => {
       if (document.hidden && this.jets.on) this.away = true;
     });

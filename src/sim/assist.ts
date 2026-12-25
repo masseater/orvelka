@@ -185,7 +185,7 @@ function rush(w: World, q: Assist, f: Fighter, t: Fighter | undefined, hits: Hit
     !q.shots &&
     q.motionFrame >= b.start &&
     q.motionFrame < b.start + b.active &&
-    swingHit(w, q, f, b, hits, false, q.source, 1, true)
+    swingHit(w, q, f, b, hits, q.source, 1, true)
   )
     q.shots = 1;
   if (q.motionFrame >= b.total) dismiss(w, q, "done");

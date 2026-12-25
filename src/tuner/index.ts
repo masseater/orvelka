@@ -1,2 +1,2 @@
 export { reportFeel } from "./feel.ts";
-export { publish } from "./publish.ts";
+export { PAGES, publish } from "./publish.ts";

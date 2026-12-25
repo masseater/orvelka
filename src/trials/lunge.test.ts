@@ -119,7 +119,7 @@ describe("格闘の踏み込み", () => {
             state: above < 0 ? ST.fall : ST.ground,
           });
           struck(r.w, foe, me, "stagger", 0, -1, false, Math.max(4, above));
-          r.play([ready(me, c)], 70);
+          r.play([ready(me, c)], 60 + (c.def as MeleeDef).stages[0]!.start);
           return !r.log.some((e) => e.t === "hit" && e.a === foe.slot);
         })
         .map((above) => `${dist}m先の${above}m`),

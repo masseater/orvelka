@@ -107,6 +107,7 @@ describe("名札", () => {
   it("持ち直しが残っている機体だけに、印が付く", () => {
     const marks = (rallied: number): number =>
       look({}, (w) => {
+        w.gauge = [1, 1];
         for (const f of w.fighters) Object.assign(f, { machine: machineIndex("fid"), rallied });
       }).marks;
     expect(marks(0)).toBe(marks(1) + 3);

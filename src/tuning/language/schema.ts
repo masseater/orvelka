@@ -133,6 +133,7 @@ export const Rules = Schema.TaggedStruct("rules", {
   legs: Schema.Struct({
     ...Legs.fields,
     crawler: flag("地を走る。ダッシュしても浮かない"),
+    treads: flag("地を走り終えても固まらない"),
   }).annotate({ identifier: "Legs" }),
   modes: Schema.Record(Schema.String, Shape).annotate({
     description: "形態。base が基本で、書いた順に2番目、3番目になる",
@@ -153,7 +154,7 @@ export const Rules = Schema.TaggedStruct("rules", {
     }),
     "空中で水切りのように跳ねる",
   ),
-  rally: opt(num, "試合で一度だけ、落ちる代わりに持ち直す耐久"),
+  rally: opt(num, "最後の1機で一度だけ、落ちる代わりに持ち直す耐久"),
   main: byMode,
   sub: byMode,
   spShot: shaped,
@@ -171,6 +172,7 @@ export const Rules = Schema.TaggedStruct("rules", {
   branches: opt(branches),
 });
 export const Strings = Schema.TaggedStruct("strings", {
+  heft: opt(num, "打ち込みの重さ。当てたときに止まる長さの倍率。省くと 1"),
   n: says(Swing, "レバーを入れない格闘"),
   f: says(Swing, "前へ入れた格闘"),
   s: says(Swing, "横へ入れた格闘"),

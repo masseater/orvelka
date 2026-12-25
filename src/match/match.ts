@@ -167,7 +167,7 @@ export class Match {
     if (cfg.kind === "watch") for (const h of this.huds) h.squads = SQUADS;
     if (cfg.title)
       for (const h of this.huds) h.heading = { leg: (cfg.course?.leg ?? 0) + 1, title: cfg.title };
-    for (const v of this.view.viewers) v.follow.shake = save.settings.shake;
+    for (const v of this.view.viewers) v.follow.adopt(save.settings);
     if (this.aside) this.view.home = bySlot(this.world, views[0]!)!.team;
     this.boxes = new HitBoxes(this.view.arena.scene);
     if (this.drill) this.drill.moved = () => this.snap();
