@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { steadied } from "../src/sim/cancel.ts";
 import { ST, isReacting } from "../src/sim/state.ts";
 import { CARDS, MACHINES, isMelee } from "../src/tuning.ts";
 import { Lookout, type Threat, threatsTo } from "../src/ui/threats.ts";
@@ -56,5 +57,19 @@ describe("警告", () => {
     past.play(["A", undefined, "5*2 6C 6 6C 6*60"], 0, (w) => {
       if (foe.st === ST.dash && !w.shots.some((s) => s.track)) expect(attacks(threatsTo(w, foe)).filter((t) => !t.wait)).toEqual([]);
     });
+  });
+
+  test("狙いを固めた狙撃は、そこに留まる相手へは赤で知らせ、横へ歩いて外れる相手へは知らせない", () => {
+    const snipes = FIRED.filter((c) => !isMelee(c.def) && c.def.steady !== undefined);
+    expect(snipes.length).toBeGreaterThan(0);
+    for (const c of snipes) for (const [walk, lands] of [["5*90", true], ["6*90", false]] as const) {
+      const r = duel(c.id, 130);
+      const [f, foe] = r.w.fighters;
+      const red: boolean[] = [];
+      r.play([`5*20 ${ready(f!, c)}`, undefined, walk], 40, (w) => {
+        if (steadied(f!) || w.shots.length) red.push(attacks(threatsTo(w, foe!)).some((q) => !q.wait));
+      });
+      expect([c.id, walk, red.length > 0, red.some(Boolean), r.log.some((e) => e.t === "hit")]).toEqual([c.id, walk, true, lands, lands]);
+    }
   });
 });

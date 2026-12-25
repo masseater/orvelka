@@ -130,6 +130,7 @@ const SHOTS: Record<string, Make> = {
   "fid.spmelee.back": wide({ dolly: 1.1 }),
   "fid.cs": snipe(),
   "fid.drop": both(charge({ to: 18, orbit: 30, rise: -9 }), finish()),
+  "sextant.main": snipe({ dolly: 0.9, orbit: 8, fov: -6 }),
   "sextant.spshot": wide({ dolly: 1.08 }),
   "sextant.spmelee": wide({ rise: 4, dolly: 1.1 }),
   "sextant.spmelee.fore": wide({ rise: 5, dolly: 1.14 }),

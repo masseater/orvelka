@@ -1,5 +1,5 @@
 import { type ActionDef, BURSTS, CMD, CPU, MACHINES, type MoveKey, SYSTEM, type Weights, actionsOf, arrival, formAfter, isMelee, leapFrames, trunk, weightsAt, type Fork, type Lever } from "../tuning.ts";
-import { beat, burstOpen, cutOpen, emptied, firesAt, forksNow, moveKey, routeLive, routeOpen } from "../sim/cancel.ts";
+import { beat, burstOpen, cutOpen, emptied, firesAt, forksNow, moveKey, routeLive, routeOpen, steadiesAt } from "../sim/cancel.ts";
 import { dashCost, landingFrames, rushRate, stepShut } from "../sim/fighter.ts";
 import { BTN, NEUTRAL, packPad, unpackPad, type Pad } from "../sim/input.ts";
 import { braced, downRate } from "../sim/hit.ts";
@@ -804,7 +804,8 @@ export class Cpu {
     const whenStopped = (isMeleeHit ? scene.foe.counters : scene.foe.shielded && !play.passesOverWalls) ? W.intoShield : armorHolds ? (play.weapon === "main" ? W.mainIntoArmor : W.intoShield) : 1;
     const whenTurning = scene.bearing > SYSTEM.lock.sideArc && def.face === "arc" ? (open ? 0.4 : 0.3 * (1 - skill.avoidsWaste)) : 1;
     const arrival = (framesToHit(play, scene) + 1) * scene.misreading;
-    const fitsOpening = open !== null && arrival >= open.from && arrival <= open.to - 2;
+    const stopsAiming = Math.min(arrival, (steadiesAt(def) + 1) * scene.misreading);
+    const fitsOpening = open !== null && stopsAiming >= open.from && arrival <= open.to - 2;
     const power = powerRate(play.power);
     if (play.aim === "ward") {
       if (staysProtected) return scene.underGunfire ? weight * W.shieldUnderFire : 0;

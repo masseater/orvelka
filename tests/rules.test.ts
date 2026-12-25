@@ -21,7 +21,7 @@ describe("着地の隙", () => {
     const me = r.w.fighters[0]!;
     const held = packPad({ x: 0, y: 0, btn: BTN.shot });
     Object.assign(me, { y: 6, grounded: 0, st: ST.fall, boost: 0 });
-    for (let i = 0; i < 60 && me.st !== ST.land; i++) r.step([held]);
+    for (let i = 0; i < 200 && me.st !== ST.land; i++) r.step([held]);
     r.step([held]);
     expect([me.st, me.sd]).toEqual([ST.land, SYSTEM.landing.overheat]);
     me.input.shotHold = MACHINES[machine]!.charge.shot;

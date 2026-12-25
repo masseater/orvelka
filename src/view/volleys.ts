@@ -23,6 +23,7 @@ import { dusted, orrery } from "./orrery.ts";
 import { BOOK } from "./plume.ts";
 import { Shells } from "./pulse.ts";
 import { Pools, brim } from "./pools.ts";
+import { lingers, reach, thread } from "./ray.ts";
 import { MOVES } from "./sun.ts";
 import { loops, peal, pour } from "./torrent.ts";
 import { breaker, spray } from "./wave.ts";
@@ -207,10 +208,11 @@ export class Volleys {
     for (const [id, t] of this.tracks) {
       if (live.has(id)) continue;
       if (t.live && cladding(t) && t.age < t.spec.life - 1) guard(kit, w, t, 0, w.events.find((e) => e.t === "deflect" && e.a === t.on));
+      if (t.live && t.look === "ray") reach(w, t);
       t.live = false;
       t.dying++;
       t.pts.shift();
-      if (t.dying > (t.look === "pulse" ? FADING : 6) && t.pts.length < 2) this.tracks.delete(id);
+      if (t.look === "ray" ? !lingers(t) : t.dying > (t.look === "pulse" ? FADING : 6) && t.pts.length < 2) this.tracks.delete(id);
     }
   }
 
@@ -416,6 +418,7 @@ export class Volleys {
       trails.add(pts, (k) => trace[0] + k * wide, tail, (k) => k * trace[3] * fade);
     }
     if (look === "pulse") return this.swell(w, t, floor, alpha);
+    if (look === "ray") return thread(this.kit, t, p, floor, this.fresh);
     if (look === "wave") return peal(this.kit, t, xyz(p), xyz(dir), reachOf({ spec, age: t.age + alpha }), fade * Math.min(1, (spec.life - t.age) / 10), floor);
     if (!t.live) return;
     const long = Math.min(LONG[look] ?? 0, t.age * speed);

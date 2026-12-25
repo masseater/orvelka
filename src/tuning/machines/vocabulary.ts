@@ -8,6 +8,7 @@ export const words = (o: Written<"words">): Words => ({ _tag: "words", ...o });
 export const beam = word("beam");
 export const bolt = word("bolt");
 export const lance = word("lance");
+export const ray = word("ray");
 export const shell = word("shell");
 export const tracer = word("tracer");
 export const needle = word("needle");

@@ -9,6 +9,8 @@ export function moveKey(f: Fighter): string {
 export const leanOf = (x: number, y: number): Lever | undefined => (x !== 0 ? "side" : y > 0 ? "fore" : y < 0 ? "back" : undefined);
 
 export const firesAt = (a: ActionDef): number => a.spawns?.[0]?.at ?? a.start;
+export const steadiesAt = (a: ActionDef): number => (a.steady === undefined ? Infinity : firesAt(a) - a.steady);
+export const steadied = ({ act: a, af }: Fighter): boolean => a !== null && af >= steadiesAt(a);
 const lastAt = (a: ActionDef): number => (a.spawns ?? []).reduce((n, s) => Math.max(n, s.at), a.start);
 export const crashes = (a: ActionDef): boolean => a.blow !== undefined && !a.spawns;
 export const gives = (a: ActionDef): boolean => !a.blow && !a.dive && (a.spawns ? a.spawns[0]!.shot.kind !== "laser" : (a.assist ?? a.mode ?? a.aid) !== undefined);

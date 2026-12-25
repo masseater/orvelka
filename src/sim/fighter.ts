@@ -2,7 +2,7 @@ import { BURSTS, CARDS, CMD, SYSTEM, arrival, charges, formAfter, gainOf, isMele
 import { DEG, atan2, clamp, cos, len2, len3, sin, turnTo, wrap } from "./math.ts";
 import { armOf } from "./arms.ts";
 import { callAssists, echo } from "./assist.ts";
-import { beat, burstOpen, cutOpen, emptied, firesAt, forkFor, forkLive, forkOpen, hefty, leanOf, missed, poised, routeLive, routeOpen, strikesIn, striking } from "./cancel.ts";
+import { beat, burstOpen, cutOpen, emptied, firesAt, forkFor, forkLive, forkOpen, hefty, leanOf, missed, poised, routeLive, routeOpen, steadiesAt, strikesIn, striking } from "./cancel.ts";
 import { BTN, gripped, joined, pass } from "./input.ts";
 import { holds, legOf, openSide, roomAhead, spilled, spinOf, spotAt, steer, strideOf, type Leg, type Spot } from "./course.ts";
 import { endAction, hoist, setState, swingHit, type Hit } from "./hit.ts";
@@ -991,6 +991,9 @@ function updateAction(w: World, f: Fighter, hits: Hit[]): void {
   const diving = d !== undefined && was === d.from + 1;
   if (diving) f.af = f.grounded ? a.total - landingFrames(f) : f.sf < DIVE.maxFrames ? was : a.total;
   if (a.evade && f.af >= a.evade.from && f.af <= a.evade.to) cutHoming(w, f);
+  const still = steadiesAt(a);
+  const foe = f.actTrack && was < still && f.af >= still ? bySlot(w, f.mark) : undefined;
+  if (foe && alive(foe)) see(f, foe);
   for (const s of a.spawns ?? []) {
     if (f.af === s.at || (quick && f.af === s.at + 1)) {
       if (a.rehome) f.actTrack = f.red;
@@ -998,8 +1001,9 @@ function updateAction(w: World, f: Fighter, hits: Hit[]): void {
       if (a.face === "follow" && g.slot >= 0) f.yaw = bearing(f, g);
       fire(w, f, s, a.id, f.actCancelled ? SYSTEM.damage.cancelRate : 1, g);
       if (s === a.spawns![0]) {
-        echo(w, f, a.id, g);
-        relay(w, f, a.id, g);
+        const live = goalOf(w, f, false);
+        echo(w, f, a.id, live);
+        relay(w, f, a.id, live);
       }
       if (a.kick && s.at !== a.spawns![a.spawns!.indexOf(s) - 1]?.at) recoil(f, a.kick, s.nose === undefined && g.slot >= 0 ? bearing(f, g) : f.yaw);
     }

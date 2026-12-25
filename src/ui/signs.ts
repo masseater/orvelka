@@ -13,6 +13,7 @@ export const SIGNS: Record<Sign, readonly Stroke[]> = {
   beam: [line("M-14 9L6 -4", 5), solid("M3 -12L15 -10L9 1Z")],
   bolt: [solid("M-3 -2L6 -11L14 -12L13 -4L4 5Z"), line("M-5 4L-13 12M-1 8L-6 13M-9 0L-14 5", 3)],
   lance: [line("M-15 10L15 -10", 6.4), line("M-12 1L-3 -5M3 6L12 0", 2.6)],
+  ray: [line("M-15 15L15 -15", 2.8), line("M-9 -3Q-10 -11 -2 -12M10 2Q10 10 3 11", 2.4)],
   shell: [solid("M-5 13V-3Q-5 -11 0 -15Q5 -11 5 -3V13Z"), line("M-9 13H9", 3)],
   tracer: [line("M-14 2L-4 -5M-5 9L5 2M4 -4L14 -11", 4.2)],
   missile: MARKS.missile,

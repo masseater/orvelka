@@ -4,7 +4,7 @@ import { MIGHT, STRIKES, type Strike } from "../view/strike.ts";
 
 export type Impact = "cut" | "bash" | "scorch" | "chip" | "hit" | "snare";
 
-const HOT: ReadonlySet<Look> = new Set<Look>(["beam", "lance", "flare", "laser"]);
+const HOT: ReadonlySet<Look> = new Set<Look>(["beam", "lance", "ray", "flare", "laser"]);
 const LIVE: ReadonlySet<string> = new Set(["kedge|lance", "bollard|lance", "capstan|lance", "outrigger|lance"]);
 const LIT: ReadonlySet<string> = new Set(["fresnel|pulse", "skipjack|lamp"]);
 const SMALL: ReadonlySet<Look> = new Set<Look>(["tracer", "needle", "dart"]);

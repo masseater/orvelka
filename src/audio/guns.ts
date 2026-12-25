@@ -4,7 +4,7 @@ import { armOf } from "./impact.ts";
 import { SOUNDS, type SoundName } from "./names.ts";
 
 export const GUNS: Record<string, SoundName> = {
-  "ballast|tracer": "gun", "davit|claw": "fling", "outrigger|bolt": "battery", "outrigger|lance": "cannon", "capstan|lance": "solenoid", "bollard|lance": "broadside", "kedge|lance": "longgun", "limpet|shell": "tubes",
+  "ballast|tracer": "gun", "davit|claw": "fling", "outrigger|bolt": "battery", "outrigger|lance": "cannon", "capstan|lance": "solenoid", "bollard|lance": "broadside", "kedge|lance": "longgun", "sextant|ray": "sight", "limpet|shell": "tubes",
   "fresnel|beam": "prism", "sextant|beam": "sight", "semaphore|beam": "pennant", "skipjack|beam": "glint", "fresnel|pulse": "halo", "harpoon|wave": "gust", "skipjack|lamp": "lantern", "cutwater|surf": "surge",
   "kedge|hook": "anchor",
 };

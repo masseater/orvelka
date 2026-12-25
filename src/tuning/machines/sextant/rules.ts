@@ -1,15 +1,15 @@
-import { beam, drone, lance, laser, mine, rules, star } from "../vocabulary.ts";
+import { beam, drone, lance, laser, mine, ray, rules, star } from "../vocabulary.ts";
 
 export default rules({
-  cost: 2500, kind: "gunner", hp: 610, lock: 210, gun: [2.6, 13, 7], charge: { shot: 95, melee: 110 },
+  cost: 2500, kind: "gunner", hp: 610, lock: 240, gun: [2.6, 13, 7], charge: { shot: 95, melee: 110 },
   legs: {
     dash: 3.1, cruise: 1.9, fade: 14, veer: 2.1, halt: 0.1, stride: 1.05, snap: 0.8,
     light: 0.9, float: 1, ride: 0.8, steer: 1.1, low: 0.8, walk: 0.42, turn: 4.8,
   },
-  cpu: { range: [98, 166], melee: 0.2, high: 0.4, hop: 0.45 },
+  cpu: { range: [118, 196], melee: 0.2, high: 0.4, hop: 0.45 },
   modes: { base: { speed: 1, dashes: 7 } },
   main: {
-    base: beam({ start: 16, total: 34, dmg: 70, ammo: { max: 7, reload: 150 }, radius: 1.1, use: { for: "poke", at: [24, 210], weight: 5 } }),
+    base: ray({ start: 19, total: 46, dmg: 92, ammo: { max: 4, reload: 190 }, move: "stop", slip: 0.93, face: "follow", steady: 7, use: { for: "punish", at: [40, 260], weight: 5 } }),
   },
   sub: {
     base: drone({
@@ -23,7 +23,7 @@ export default rules({
     fore: star({ start: 20, total: 46, dmg: 92, over: 118, speed: 4.4, from: [0, 0, 0], weapon: "shot", use: { for: "poke", at: [20, 210], weight: 2 }, slip: 0.94 }),
     back: mine({ start: 12, total: 46, dmg: 78, speed: 0, radius: 0, life: 4, look: "star", blast: 17, from: [0, 7, 9], weapon: "shot", cost: 300, use: { for: "ward", at: [0, 24], weight: 3.2 }, slip: 0.9, glide: { from: 16, to: 34, speed: 2.5, toward: "lever", lift: 2.6 } }),
   }),
-  chargeShot: laser({ start: 16, total: 68, dmg: 21, home: 0.12, from: [2.6, 13, 8], mirror: true, use: { for: "punish", at: [36, 224], weight: 0.55 }, slip: 0.92 }),
+  chargeShot: laser({ start: 16, total: 68, dmg: 21, home: 0.12, from: [2.6, 13, 8], mirror: true, use: { for: "punish", at: [36, 250], weight: 0.55 }, slip: 0.92 }),
   super: drone({ start: 23, total: 59, n: 4, gap: 4, until: "stun", twin: true, from: [4, 17, -2], step: { from: [2, 0, 0] }, each: { delay: [14, 17, 20, 23, 26, 29, 32, 35], life: [158, 161, 164, 167, 170, 173, 176, 179], seek: [30, 36, 42, 30, 36, 42, 30, 36] }, shots: 4, child: { shot: "beam", dmg: 33 }, use: { for: "setup", at: [30, 210], weight: 2 }, armor: { from: 1, to: 23 }, noDash: true }),
   routes: [
     ["spShot", "fire", ["main"]],

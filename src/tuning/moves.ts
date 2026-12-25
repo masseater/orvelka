@@ -37,7 +37,7 @@ export interface Grip {
 }
 export type Look =
   | "beam" | "bolt" | "lance" | "shell" | "tracer" | "missile" | "lob" | "mine" | "hook" | "blade" | "fin" | "wall" | "drone" | "laser"
-  | "lens" | "dart" | "needle" | "spear" | "buoy" | "wave" | "fog" | "barnacle" | "stone" | "flare" | "torpedo" | "pool" | "surf" | "lamp" | "pulse" | "blaze" | "boat" | "star" | "net" | "claw";
+  | "lens" | "dart" | "needle" | "spear" | "buoy" | "wave" | "fog" | "barnacle" | "stone" | "flare" | "torpedo" | "pool" | "surf" | "lamp" | "pulse" | "blaze" | "boat" | "star" | "net" | "claw" | "ray";
 
 export interface Phase {
   from: number;
@@ -182,6 +182,7 @@ export interface ActionDef {
   green: Green;
   arc?: number;
   slip?: number;
+  steady?: number;
   glide?: { from: number; to: number; speed: number; toward: "enemy" | "lever" | "ally" | "away"; lift: number; bend?: number };
   ground?: boolean;
   spawns?: Spawn[];

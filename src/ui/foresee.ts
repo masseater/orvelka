@@ -1,14 +1,14 @@
 import { SYSTEM, gainOf, leapStep, leaveOf, swerve, windup, type ActionDef, type MeleeDef, type MeleeStage, type ShotSpec } from "../tuning.ts";
 import { DUTY } from "../sim/assist.ts";
-import { beat, firesAt } from "../sim/cancel.ts";
+import { beat, firesAt, steadiesAt } from "../sim/cancel.ts";
 import { legOf, spotAt, trace } from "../sim/course.ts";
 import { glideOf, leapPace, runOf, rushRate } from "../sim/fighter.ts";
 import { climbOf } from "../sim/legs.ts";
 import { atan2, cos, len2, len3, sin } from "../sim/math.ts";
-import { plunge } from "../sim/rouse.ts";
+import { limpOrLying, plunge } from "../sim/rouse.ts";
 import { type Body, type Flight, homing, muzzle, reachOf, segToBody, skip, stoke, tallOf } from "../sim/shots.ts";
 import { groundAt, segmentHit } from "../sim/stage.ts";
-import { ST, type Assist, type Fighter, type World, meleeOf, spec, stepTime } from "../sim/state.ts";
+import { ST, type Assist, type Fighter, type World, bySlot, meleeOf, spec, stepTime } from "../sim/state.ts";
 
 export const AHEAD = 72;
 const { hurt: BODY, center: HEART } = SYSTEM.body;
@@ -122,6 +122,7 @@ export interface Muzzle {
   track: number;
   x: number; y: number; z: number;
   over?: number | undefined;
+  aim?: { x: number; y: number; z: number } | number;
   apart?: true;
   lurk?: { near: number; vx: number; vz: number };
 }
@@ -130,7 +131,7 @@ const HARMLESS: ReadonlySet<string> = new Set(["drone", "wall", "fog", "pool"]);
 const FUSE = 20;
 
 export function shoots(w: World, m: Muzzle, road: Road): number {
-  const { shot, wait, track, over = 0, lurk } = m;
+  const { shot, wait, track, over = 0, aim = wait, lurk } = m;
   if (lurk) {
     const [x, z] = [(n: number): number => m.x + lurk.vx * n, (n: number): number => m.z + lurk.vz * n];
     const n = road.findIndex((at, k) => k >= wait && len2(at.x - x(k), at.z - z(k)) <= lurk.near);
@@ -138,7 +139,7 @@ export function shoots(w: World, m: Muzzle, road: Road): number {
   }
   if (wait < 0 || wait >= AHEAD || (HARMLESS.has(shot.kind) && !shot.dmg)) return Infinity;
   if (shot.kind === "mine") return shot.life < FUSE ? flies(w, { ...m, spec: { ...shot, life: AHEAD }, track: 0, age: 0, vx: 0, vy: 0, vz: 0 }, road, wait + shot.life) : Infinity;
-  const at = road[wait]!;
+  const at = typeof aim === "number" ? road[aim]! : aim;
   const from = over ? { x: at.x, y: at.y + over, z: at.z } : m;
   const [dx, dy, dz] = [at.x - from.x, at.y + HEART - from.y, at.z - from.z];
   const far = Math.max(0.01, len3(dx, dy, dz));
@@ -158,7 +159,12 @@ export function muzzlesOf(w: World, f: Fighter): (Muzzle & { source: string })[]
   const next = a?.spawns?.find((q) => q.at > f.af);
   if (a && next) {
     const [x, y, z] = next.shot.kind === "mine" ? muzzle(f, next.from) : [at.x, at.y, at.z];
-    out.push({ shot: next.shot, wait: next.at - f.af, track: f.actTrack, x, y, z, over: next.over, source: a.id });
+    const wait = next.at - f.af;
+    const track = a.rehome ? f.red : f.actTrack;
+    const foe = bySlot(w, f.mark);
+    const still = foe && limpOrLying(foe) ? wait : steadiesAt(a) - f.af;
+    const aim = track && still > 0 ? Math.min(wait, still) : { x: f.aimX, y: f.aimY, z: f.aimZ };
+    out.push({ shot: next.shot, wait, track: aim === wait ? track : 0, x, y, z, over: next.over, aim, source: a.id });
   }
   const cue = a ? firesAt(a) - f.af : -1;
   for (const s of w.shots) {

@@ -90,7 +90,7 @@ function order(s: Sheet): Problem[] {
     if (typeof v !== "object" || v === null) return [];
     const late = (p: string, q: string): Problem[] => (typeof v[p] === "number" && typeof v[q] === "number" && v[p] > v[q] ? [bad(file, [...path, p], `${p} の${v[p]}が ${q} の${v[q]}より後`)] : []);
     return [
-      ...late("start", "total"), ...late("from", "to"), ...late("least", "max"),
+      ...late("start", "total"), ...late("steady", "start"), ...late("from", "to"), ...late("least", "max"),
       ...(k === "phases" ? (v as Bag[]).flatMap((p, i) => (i < v.length - 1 === (p["for"] !== undefined) ? [] : [bad(file, [...path, i, "for"], i < v.length - 1 ? "続く段があるので、何コマ続くかを for に書く" : "最後の段は消えるまで続くので、for は書かない")])) : []),
       ...(k === "use" && v.at[0] > v.at[1] ? [bad(file, [...path, "at"], "近い側の距離が、遠い側より大きい")] : []),
       ...(path.at(-2) === "stages" && v.total !== undefined && v.start + (v.active ?? 0) > v.total ? [bad(file, [...path, "total"], `当たり終わる前に${v.total}コマで終わる`)] : []),

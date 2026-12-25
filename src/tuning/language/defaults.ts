@@ -4,6 +4,7 @@ export const BULLET = {
   beam: { kind: "shot", look: "beam", corr: 0.3, down: 2, hit: "stagger", speed: 7, radius: 1, life: 110, home: 0.5 },
   bolt: { kind: "shot", look: "bolt", corr: 0.24, down: 1.35, hit: "stagger", speed: 6, radius: 1.1, life: 100, home: 0.5 },
   lance: { kind: "shot", look: "lance", corr: 0.3, down: 2, hit: "stagger", speed: 9, radius: 1.3, life: 110, home: 0.4 },
+  ray: { kind: "shot", look: "ray", corr: 0.3, down: 2, hit: "stagger", speed: 17, radius: 0.7, life: 26, home: 0 },
   shell: { kind: "shot", look: "shell", corr: 0.3, down: 0.95, hit: "knock", speed: 5.6, radius: 1, life: 110, home: 0.45 },
   tracer: { kind: "shot", look: "tracer", corr: 0.045, down: 0.4, hit: "stagger", speed: 6.4, radius: 0.8, life: 28, flinch: 0.34, pin: 46, home: 0.42 },
   needle: { kind: "shot", look: "needle", corr: 0.25, down: 1.7, hit: "stagger", speed: 6.6, radius: 0.8, life: 70, home: 0.4 },

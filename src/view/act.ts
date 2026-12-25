@@ -220,7 +220,7 @@ export const ACTS: Record<string, Act> = {
   "fid.spmelee.back": { ready: { ...lean(0.5), headX: 0.1, ...armL([-0.6, 0.35, -1.6]) }, legs: "leap", slip: 0.3, flip: -1 },
   "fid.cs": { ready: { ...lean(0.05, -0.8), ...armL([-1.3, 0.3, -0.4]) }, aim: "R", lead: -0.5, kick: 1.8, legs: "brace", point: true },
 
-  "sextant.main": { ready: { ...armL([0.55, 0.1, -1.9, -0.3]) }, aim: "R", lead: -0.7, kick: 1, legs: "none" },
+  "sextant.main": { ready: { ...SUPPORT }, aim: "R", two: true, kick: 2, legs: "brace" },
   "sextant.shot": jab("gun", "R", { lead: 0.3, ready: { ...armL([0.55, 0.1, -1.95, -0.3]) }, fire: { ...armL([0.5, 0.35, -1.6, -0.2]), pack: 0.5 } }),
   "sextant.sub": { ready: { ...lean(0.1, 0.3), ...armL([-1.2, 0.35, -1.7, -0.2]), pack: 0.5 }, fire: { ...lean(-0.25, -0.1), ...armL([-2.75, 0.3, -0.08]), pack: 1 }, legs: "none" },
   "sextant.sub.back": { ready: { ...lean(-0.15, 0.15), ...armL([-2.6, 0.4, -0.35]), pack: 1 }, fire: { ...lean(0.12, -0.1), headX: -0.05, ...armL([-0.95, 0, -1.85, -0.25]), pack: 0.55 }, legs: "none" },

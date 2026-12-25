@@ -76,7 +76,7 @@ const BLAZE = new Set<Look>(["shell", "bolt", "lob", "missile", "flare", "torped
 const SPENT = 0.24;
 const SLATE: V = lin(0x33415a);
 const BOULDER = 4;
-const BORE: Partial<Record<Look, number>> = { laser: 2.4, lance: 1.9, bolt: 1.6, tracer: 0.6, missile: 0.8, claw: 1.5, lob: 1.4, lamp: 1.5, boat: 1.5, star: 1.6 };
+const BORE: Partial<Record<Look, number>> = { laser: 2.4, lance: 1.9, ray: 1.5, bolt: 1.6, tracer: 0.6, missile: 0.8, claw: 1.5, lob: 1.4, lamp: 1.5, boat: 1.5, star: 1.6 };
 const pierced = (f: Fighter): boolean => ["through", "over"].includes(stageOf(f)?.path?.way ?? "");
 const LIMBS = ["@head", "@chest", "@elbowL", "@elbowR", "@kneeL", "@kneeR", "@toeL", "@toeR"];
 const WAKE = 13;

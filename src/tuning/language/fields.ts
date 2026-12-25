@@ -16,7 +16,7 @@ const Spot = Schema.Tuple([num, num, num]).annotate({ identifier: "Spot", descri
 const Span = Schema.Struct({ from: Frame, to: Frame }).annotate({ identifier: "Span", description: "始まりと終わりのコマ" });
 const Launch = Schema.Tuple([num, num]).annotate({ identifier: "Launch", description: "当てた相手を押す速さ(m/コマ)。前、上" });
 const Hit = oneOf("stagger", "knock", "hard", "bounce", "stun", "pull").annotate({ identifier: "Hit", description: "当てた相手の状態。stagger はよろけ、knock は吹き飛び、hard は受け身のとれない吹き飛び、bounce は地面で弾む、stun は痺れ、pull は引き寄せ" });
-const Look = oneOf("beam", "bolt", "lance", "shell", "tracer", "missile", "lob", "mine", "hook", "blade", "fin", "wall", "drone", "laser", "lens", "dart", "needle", "spear", "buoy", "wave", "fog", "barnacle", "stone", "flare", "torpedo", "pool", "surf", "lamp", "pulse", "blaze", "boat", "star", "net", "claw").annotate({ identifier: "Look", description: "見た目と音" });
+const Look = oneOf("beam", "bolt", "lance", "shell", "tracer", "missile", "lob", "mine", "hook", "blade", "fin", "wall", "drone", "laser", "lens", "dart", "needle", "spear", "buoy", "wave", "fog", "barnacle", "stone", "flare", "torpedo", "pool", "surf", "lamp", "pulse", "blaze", "boat", "star", "net", "claw", "ray").annotate({ identifier: "Look", description: "見た目と音" });
 const Grip = Schema.Struct({ how: oneOf("lift", "skewer", "drag", "grab", "swing"), at: V3 }).annotate({ identifier: "Grip", description: "つかんで、次の段まで運ぶ。lift は持ち上げる、skewer は突き刺す、drag は引きずる、grab は手でつかむ、swing は足をつかんで振り回す。at は自分から見た相手の位置" });
 export const Button = oneOf("main", "sub", "spShot", "spMelee", "melee");
 export const Lever = oneOf("fore", "side", "back");
@@ -34,7 +34,7 @@ const wound = {
   pin: opt(Frame, "当てた状態が続き、受け身をとれないコマ数"),
 };
 
-export const BULLETS = ["beam", "bolt", "lance", "shell", "tracer", "needle", "spear", "missile", "torpedo", "flare", "lob", "mine", "hook", "boomerang", "fin", "wall", "laser", "wave", "pulse", "surf", "buoy", "lamp", "skim", "pool", "fog", "drone", "barnacle", "blaze", "boat", "star", "net"] as const;
+export const BULLETS = ["beam", "bolt", "lance", "ray", "shell", "tracer", "needle", "spear", "missile", "torpedo", "flare", "lob", "mine", "hook", "boomerang", "fin", "wall", "laser", "wave", "pulse", "surf", "buoy", "lamp", "skim", "pool", "fog", "drone", "barnacle", "blaze", "boat", "star", "net"] as const;
 
 const bullet = {
   ...wound,
@@ -216,6 +216,7 @@ const more = {
   slip: opt(Rate, "足を止めたとき、1コマごとに残る勢いの割合"),
   face: opt(oneOf("snap", "follow", "keep", "lever", "arc"), "向き。snap は出した瞬間に敵へ向く。follow は撃つまで敵を向き続ける。keep は変えない。lever はレバーの方を向く。arc は動きながら撃ち、敵が arc の角度より外なら、止まって振り向いて撃つ"),
   arc: opt(num, "振り向かずに撃てる角度。正面から左右へ何度まで"),
+  steady: opt(Frame, "撃つ何コマ前に、狙いを固めるか。固めたあとに敵が動いても、固めたときの所へ撃つ"),
   green: opt(Green),
   rehome: flag("撃つたびに敵を狙い直す"),
   evade: opt(Span, "敵の誘導を切るコマ"),

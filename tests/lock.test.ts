@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
+import { steadiesAt } from "../src/sim/cancel.ts";
 import type { Shot, World } from "../src/sim/state.ts";
-import { CARDS, MACHINES, machineIndex, type ActionDef } from "../src/tuning.ts";
+import { CARDS, MACHINES, isMelee, machineIndex, type ActionDef } from "../src/tuning.ts";
 import { type Rig, ST, press, ready, rig } from "./drive.ts";
 
 const HALYARD = machineIndex("halyard");
@@ -192,5 +193,49 @@ describe("撃っている最中にロックを替えても、狙いは最初の�
     r.play([`A 5*6 D 5*40 ${press("main")} 5*18`]);
     expect(mine(r.w).at(-1)!.target).toBe(3);
     expect(r.w.fighters[0]!.st).not.toBe(ST.stagger);
+  });
+});
+
+describe("撃つ手前で狙いを固める射撃", () => {
+  const SNIPES = [...CARDS.values()].flatMap((c) => (!isMelee(c.def) && c.def.steady !== undefined ? [[c.id, c, c.def] as const] : []));
+  const wait = (r: Rig, done: () => boolean): void => {
+    while (!done()) r.play(["5"]);
+  };
+  test("狙いを固める射撃が1つはある", () => expect(SNIPES.length).toBeGreaterThan(0));
+  test.each(SNIPES)("%s は、固める瞬間まで敵を追い、そのあと動かれても、固めた所へまっすぐ飛ぶ", (_id, c, def) => {
+    const r = duel(c.machine, 130);
+    const me = r.w.fighters[0]!;
+    r.play([ready(me, c)]);
+    wait(r, () => me.af === steadiesAt(def) - 1);
+    place(r, 2, 40, 0);
+    r.play(["5"]);
+    place(r, 2, -40, 0);
+    wait(r, () => mine(r.w).length > 0);
+    const s = mine(r.w)[0]!;
+    const { vx, vz } = s;
+    expect(s.track).toBe(0);
+    expect(toward(s, 40, 0)).toBeLessThan(0.03);
+    r.play(["5*4"]);
+    expect([s.vx, s.vz]).toEqual([vx, vz]);
+  });
+  test.each(SNIPES)("%s は、横へ歩く相手には当たらず、着地の隙は撃つ間合いが広い", (_id, c) => {
+    const caught = (foe: string): number => Array.from({ length: 48 }, (_, lag) => {
+      const r = duel(c.machine, 130);
+      r.play([`5*${lag + 1} ${ready(r.w.fighters[0]!, c)}`, undefined, foe], 60);
+      return r.log.some((e) => e.t === "hit" && e.a === 2 && e.s === c.id);
+    }).filter(Boolean).length;
+    expect(caught("6*120")).toBe(0);
+    expect(caught("5C*26 5*90")).toBeGreaterThan(8);
+  });
+  test("狙いを固めたあとも、手元の子機は動いた先を撃つ", () => {
+    const r = duel(machineIndex("sextant"), 130);
+    const me = r.w.fighters[0]!;
+    r.play([`${press("sub.back")} 5*40 5A`]);
+    wait(r, () => me.af === steadiesAt(CARDS.get("sextant.main")!.def as ActionDef));
+    place(r, 2, -40, 0);
+    wait(r, () => mine(r.w).some((s) => s.source === "sextant.sub.back" && s.spec.look === "beam"));
+    const relayed = mine(r.w).filter((s) => s.source === "sextant.sub.back" && s.spec.look === "beam");
+    expect(relayed.map((s) => s.track)).toEqual([1, 1]);
+    for (const s of relayed) expect(toward(s, -40, 0)).toBeLessThan(0.08);
   });
 });

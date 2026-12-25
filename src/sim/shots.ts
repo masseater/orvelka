@@ -1,7 +1,8 @@
 import { type Cling, type Fells, type Phase, SYSTEM, type ShotSpec, type Spawn, swarms } from "../tuning.ts";
+import { steadied } from "./cancel.ts";
 import { atan2, clamp, cos, len2, len3, sin, turnTo, wrap } from "./math.ts";
 import { hurtAssist, hurtShot, launches, type Hit, type Pose } from "./hit.ts";
-import { flung, limp } from "./rouse.ts";
+import { flung, limp, limpOrLying } from "./rouse.ts";
 import { groundAt, segmentHit, surfaceAt } from "./stage.ts";
 import { ST, type Assist, type Fighter, type Shot, type World, alive, allyOf, burstOf, bySlot, emit, heartOf, nextId, serial, spec } from "./state.ts";
 
@@ -66,9 +67,10 @@ export function goalAt(slot: number, t: Fighter | undefined, track: boolean): Go
   return { slot, live, track: track && live, x: t?.x ?? 0, y: t?.y ?? 0, z: t?.z ?? 0, heart: heartOf(t), vx: t?.vx ?? 0, vz: t?.vz ?? 0 };
 }
 
-export function goalOf(w: World, f: Fighter): Goal {
-  const g = goalAt(f.mark, bySlot(w, f.mark), f.actTrack === 1);
-  return f.actTrack ? g : { ...g, x: f.aimX, y: f.aimY, z: f.aimZ, vx: 0, vz: 0 };
+export function goalOf(w: World, f: Fighter, still = steadied(f)): Goal {
+  const t = bySlot(w, f.mark);
+  const g = goalAt(f.mark, t, f.actTrack === 1);
+  return f.actTrack && (!still || (t && limpOrLying(t))) ? g : { ...g, track: false, x: f.aimX, y: f.aimY, z: f.aimZ, vx: 0, vz: 0 };
 }
 
 export const bearing = (a: { x: number; z: number }, b: { x: number; z: number }): number => atan2(b.x - a.x, b.z - a.z);
