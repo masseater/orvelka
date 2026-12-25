@@ -19,10 +19,14 @@ export function tryBurst(w: World, f: Fighter): boolean {
   const full = f.ex >= 100;
   const base = full ? type.full : type.half;
   f.burstLeft = Math.round(base * (escaping ? b.escapeTimeRate : 1));
-  f.boost = Math.min(
-    SYSTEM.boostMax,
-    f.boost + SYSTEM.boostMax * (full && !escaping ? type.boostFull : type.boostHalf),
-  );
+  f.boost =
+    full && !escaping
+      ? SYSTEM.boostMax
+      : Math.min(
+          SYSTEM.boostMax,
+          f.boost + SYSTEM.boostMax * (escaping ? b.escapeBoost : type.boostHalf),
+        );
+  if (full) f.hp = Math.min(f.hpMax, f.hp + b.fullMends);
   f.ex = 0;
   f.superUsed = 0;
   endAction(f);

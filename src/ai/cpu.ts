@@ -1924,7 +1924,7 @@ export class Cpu {
         ? isWeak
           ? 1
           : W.eachFrameWhenFull
-        : savesForEscape || me.boost > SYSTEM.boostMax * W.halfOnlyBelowBoost
+        : savesForEscape || (!isWeak && me.boost > SYSTEM.boostMax * W.halfOnlyBelowBoost)
           ? 0
           : W.eachFrameWhenHalf * skill.avoidsWaste;
     if (this.random() >= chance) return undefined;
