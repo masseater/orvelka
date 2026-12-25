@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test } from "vite-plus/test";
 import { FOE, HERO, setting } from "../src/film/bout.ts";
 import { beatOf, cueIn, edit } from "../src/film/edit.ts";
 import { type Vec, choose, follow, judge, onScreen } from "../src/film/lens.ts";

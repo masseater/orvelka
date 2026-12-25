@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import { firesAt } from "../src/sim/cancel.ts";
 import type { SimEvent } from "../src/sim/state.ts";
 import { CARDS, MACHINES, SYSTEM, type ActionDef, type MoveCard, derived, isMelee } from "../src/tuning.ts";

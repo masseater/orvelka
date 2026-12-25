@@ -246,8 +246,12 @@ export class Network {
         for (const other of earlier?.connectedTo ?? []) this.ports.get(other)?.connectedTo.delete(me);
         this.ports.set(me, { listener, connectedTo, life });
       },
-      sendLossy: (to, bytes) => void (isLive() && connectedTo.has(to) && this.sendLossy(me, to, bytes)),
-      sendReliable: (to, text) => void (isLive() && connectedTo.has(to) && this.sendReliable(me, to, text)),
+      sendLossy: (to, bytes) => {
+        if (isLive() && connectedTo.has(to)) this.sendLossy(me, to, bytes);
+      },
+      sendReliable: (to, text) => {
+        if (isLive() && connectedTo.has(to)) this.sendReliable(me, to, text);
+      },
       probeSite: () => this.probeSite(me),
       siteTime: () => this.now,
       close: () => {

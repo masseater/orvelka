@@ -1,5 +1,5 @@
 import { readFileSync, readdirSync } from "node:fs";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import { Cpu } from "../src/ai/cpu.ts";
 import { packWords, unpackWords } from "../src/app/words.ts";
 import { ST, type MatchSetup, type SimEvent, type World, alive, createWorld, meleeOf } from "../src/sim/state.ts";

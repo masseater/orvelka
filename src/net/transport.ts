@@ -1,10 +1,10 @@
 import type { RefusingSide } from "./nat.ts";
 
 export interface Listener {
-  connected(id: string): void;
-  disconnected(id: string): void;
-  receiveLossy(from: string, bytes: Uint8Array): void;
-  receiveReliable(from: string, text: string): void;
+  connected: (id: string) => void;
+  disconnected: (id: string) => void;
+  receiveLossy: (from: string, bytes: Uint8Array) => void;
+  receiveReliable: (from: string, text: string) => void;
 }
 
 export interface SiteProbe {

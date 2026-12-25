@@ -1,4 +1,4 @@
-import { createServer } from "vite";
+import { createServer } from "vite-plus";
 import { launch } from "./browser.ts";
 import { portOf } from "./serve.ts";
 

@@ -1,5 +1,5 @@
 import { writeFileSync } from "node:fs";
-import { beforeAll, describe, expect, test } from "vitest";
+import { beforeAll, describe, expect, test } from "vite-plus/test";
 import { Matrix4, Triangle, Vector3 } from "three/webgpu";
 import { fold } from "../src/mech/craft.ts";
 import { ST, createFighter } from "../src/sim/state.ts";

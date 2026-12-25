@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import type { Cue, Intent } from "../src/app/devices.ts";
 import { Menu, type Page, type Row, type Spec, type Tone } from "../src/app/menu.ts";
 
@@ -166,7 +166,7 @@ describe("文字の欄", () => {
     const code = { text: "", sent: 0 };
     const entry = { at: () => code.text, set: (v: string) => (code.text = v), size: 4, letters: "23456789ABCDEFGHJKLMNPQRSTUVWXYZ" };
     t.menu.open(make({ rows: [...plain(1), { id: "code", label: "コード", entry, act: () => code.sent++, ...more }] }));
-    return { ...t, code, type: (text: string) => [...text].forEach((c) => t.menu.type(c)) };
+    return { ...t, code, type: (text: string) => Array.from(text).forEach((c) => t.menu.type(c)) };
   };
 
   it("キーボードはそのまま打てる。小文字と全角は直し、使わない文字は受けない", () => {

@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { NEUTRAL } from "../src/sim/input.ts";
 import { Tally } from "../src/ui/tally.ts";
 import { rig, struck } from "./drive.ts";

@@ -1,5 +1,5 @@
 import { type Material, Vector3, Vector4 } from "three/webgpu";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import { STAGES } from "../src/sim/stage.ts";
 import { Glass, hostsOf } from "../src/view/glass.ts";
 import { buildStage } from "../src/view/stagebuild.ts";

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test } from "vite-plus/test";
 import { GROUPS, type Knob, LIVE, type Values, keyOf, shown, write } from "../tools/tuner/knobs.ts";
 import { studyOf } from "../tools/tuner/plots.ts";
 import { RIDERS } from "../tools/tuner/riders.ts";

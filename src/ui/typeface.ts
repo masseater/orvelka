@@ -90,7 +90,7 @@ export function typeset(text: string, weight = 132): { width: number; marks: Mar
   const half = weight / 2 / UNIT;
   const side = (weight * 0.7) / UNIT;
   const all = glyphs();
-  const list = [...text].map((c, id) => ({ id, g: all.find((g) => g.code === c.codePointAt(0))! }));
+  const list = Array.from(text).map((c, id) => ({ id, g: all.find((g) => g.code === c.codePointAt(0))! }));
   const pairs = kernPairs(list, half, side);
   let x = 0;
   const marks = list.map(({ g }, i) => {

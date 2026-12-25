@@ -1,4 +1,4 @@
-import { expect } from "vitest";
+import { expect } from "vite-plus/test";
 import { CPU_PLAYS } from "../../src/net/timeline.ts";
 import { Network, type Quality } from "./network.ts";
 import { Player, type Traits, recomputedHash } from "./player.ts";

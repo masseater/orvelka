@@ -113,15 +113,17 @@ interface Seen {
   decidedUntil: number;
 }
 
+const methodOf = <T extends object, K extends keyof T>(prototype: T, name: K): T[K] => prototype[name];
+
 function trace(seed: number, season: Season): void {
   let clock: (() => number) | undefined;
-  const { at } = Network.prototype;
+  const at = methodOf(Network.prototype, "at");
   Network.prototype.at = function (this: Network, ...args) {
     if (this.base.delay) clock = () => this.now;
     return at.apply(this, args);
   };
   const before = new Map<Room, Seen>();
-  const { tick } = Room.prototype;
+  const tick = methodOf(Room.prototype, "tick");
   Room.prototype.tick = function (this: Room) {
     tick.call(this);
     if (!this.succession || !clock) return;

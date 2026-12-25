@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test } from "vite-plus/test";
 import { NEUTRAL } from "../../src/sim/input.ts";
 import { type OnlineMatch, expectSameResult, expectUnharmed, fibre, finish, followOneHost, framesPlayedByCpu, lostInputs, onlineMatch, phone, slotOf, wifi } from "./match.ts";
 import { Player } from "./player.ts";

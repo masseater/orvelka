@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { Fit } from "../src/app/fit.ts";
 
 const QHD = 2560 * 1440;

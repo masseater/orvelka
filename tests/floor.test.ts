@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test } from "vite-plus/test";
 import { Vector3 } from "three/webgpu";
 import { mechOf } from "../src/mech/index.ts";
 import { ST } from "../src/sim/state.ts";

@@ -1,6 +1,6 @@
 import { cpus } from "node:os";
 import { Worker, isMainThread, parentPort } from "node:worker_threads";
-import { createServer } from "vite";
+import { createServer } from "vite-plus";
 import { MACHINES, machineIndex } from "../src/tuning.ts";
 import type { Tremor, tremors as Tremors } from "../tests/tremor.ts";
 import { flagsOf } from "./flags.ts";

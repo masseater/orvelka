@@ -151,7 +151,7 @@ const PLAY_WITHOUT_RENDERING = async ({ code, name, founder, players }: Attendan
     load<typeof import("../src/net/mesh.ts")>("net/mesh"), load<typeof import("../src/app/party.ts")>("app/party"), load<typeof import("../src/app/rev.ts")>("app/rev"), load<typeof import("../src/ai/cpu.ts")>("ai/cpu"),
   ]);
   const now = (): number => performance.now();
-  const party = new PartyOfPage({ code, founder, name, openAfterMs: founder ? 0 : Number.POSITIVE_INFINITY, inputDelay: 0, rev: ROOM_REV, hands: [{ machine: 2, burst: 0 }], connect: Mesh.enter, moveToVersion: async () => false, now, wallClock: Date.now, random: Math.random });
+  const party = new PartyOfPage({ code, founder, name, openAfterMs: founder ? 0 : Number.POSITIVE_INFINITY, inputDelay: 0, rev: ROOM_REV, hands: [{ machine: 2, burst: 0 }], connect: (at, first) => Mesh.enter(at, first), moveToVersion: async () => false, now, wallClock: Date.now, random: Math.random });
   const app: { shell: { party: Party }; match: { world: World; ended: (Pick<Result, "winner" | "hash" | "frames"> & { replay: { hash: number } }) | null } | null; sheet: true | null } = { shell: { party }, match: null, sheet: null };
   window.orvelka = app as unknown as Window["orvelka"];
   window.news = [];
@@ -306,7 +306,7 @@ async function openWithoutRendering(opened: Opened[], name: string) {
   const errors: string[] = [];
   const t = addOnlineMethods(opened, name, { ctx, page, errors, until: waitOn(page, WAIT_MS) });
   page.on("pageerror", (e) => errors.push(String(e.stack || e).slice(0, 400)));
-  await page.addInitScript(`(${recordConnections})(false)`);
+  await page.addInitScript(`(${recordConnections.toString()})(false)`);
   await page.route("**/blank", (r) => r.fulfill({ contentType: "text/html", body: `<script type="module" src="/@vite/env"></script>` }));
   await page.goto(`${server.url}blank`);
   await page.evaluate(PLAY_WITHOUT_RENDERING, { code: codeFrom(MEETING!), name, founder: MEETING_PLAYERS.indexOf(name) === 0, players: MEETING_PLAYERS.length });
@@ -322,7 +322,7 @@ interface Settings {
 async function openPage(room: Meeting, name: string, { hash = "", save = {}, page: options = {} }: Settings = {}) {
   const { opened, relays, route, speed } = room;
   room.pcs = (room.pcs ?? 0) + 1;
-  const init = [speedUpClock(speed), misSetClock(CLOCK_ERROR_MS[name] ?? 0), `localStorage.getItem("${SAVE_KEY}") ?? localStorage.setItem("${SAVE_KEY}", ${JSON.stringify(JSON.stringify({ online: { name }, ...save }))})`, `(${recordConnections})(${!MEETING})`];
+  const init = [speedUpClock(speed), misSetClock(CLOCK_ERROR_MS[name] ?? 0), `localStorage.getItem("${SAVE_KEY}") ?? localStorage.setItem("${SAVE_KEY}", ${JSON.stringify(JSON.stringify({ online: { name }, ...save }))})`, `(${recordConnections.toString()})(${!MEETING})`];
   const t = addOnlineMethods(opened, name, await open(await browserOnPc(room.pcs), { url: room.url ?? server.url, query: `?manual&short&seed=11${hash}`, init, relays, route, patience: WAIT_MS, ...options }));
   if (MEETING) t.page.on("pageerror", (e) => console.log(name, new Date().toISOString(), String(e)));
   await t.page.evaluate(KEEP_DRIVING, speed);

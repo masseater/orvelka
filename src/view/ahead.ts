@@ -3,9 +3,9 @@ import type { WebGPURenderer } from "three/webgpu";
 type Waits = Promise<void>[];
 
 interface Backend {
-  createRenderPipeline(drawn: unknown, waits: Waits | null): void;
-  createComputePipeline(pipeline: unknown, bindings: unknown, waits: Waits | null): void;
-  compute(group: unknown, node: unknown, bindings: unknown, pipeline: object, size: unknown): void;
+  createRenderPipeline: (this: Backend, drawn: unknown, waits: Waits | null) => void;
+  createComputePipeline: (this: Backend, pipeline: unknown, bindings: unknown, waits: Waits | null) => void;
+  compute: (this: Backend, group: unknown, node: unknown, bindings: unknown, pipeline: object, size: unknown) => void;
   get(pipeline: object): { pipeline?: unknown };
 }
 

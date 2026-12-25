@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { type Blow, weigh } from "../src/sim/blow.ts";
 import { type ActionDef, CARDS, MACHINES, type MoveCard, derived, isMelee, machineIndex } from "../src/tuning.ts";
 import { enter, rig } from "./drive.ts";

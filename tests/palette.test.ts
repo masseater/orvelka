@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { expect, test } from "vitest";
+import { expect, test } from "vite-plus/test";
 import { GOLD, INK, ROSE, SALT, SEA, SIDE } from "../src/ui/palette.ts";
 
 test("メニューの色は、戦闘中の画面と同じ値にする", () => {

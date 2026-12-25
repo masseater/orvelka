@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { DODGE, Siren } from "../src/audio/siren.ts";
 import { bySlot, isReacting } from "../src/sim/state.ts";
 import { CARDS, machineIndex } from "../src/tuning.ts";

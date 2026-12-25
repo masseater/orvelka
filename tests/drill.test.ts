@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import { DRILLS, Drill, type DrillSpec, flight, folded } from "../src/app/drill.ts";
 import { BTN, NEUTRAL, packPad } from "../src/sim/input.ts";
 import { ST, type Fighter, type World, bySlot, createWorld } from "../src/sim/state.ts";

@@ -256,7 +256,7 @@ export class Sheet {
     const input = typing && row?.entry?.free && this.items[at]?.querySelector("input");
     if (!input) return void (this.composing = false);
     if (this.composing) return;
-    const text = [...row.entry!.at()];
+    const text = Array.from(row.entry!.at());
     const fresh = document.activeElement !== input;
     if (input.value !== text.join("")) input.value = text.join("");
     if (fresh) input.focus({ preventScroll: true });

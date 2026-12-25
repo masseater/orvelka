@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import { Vector3 } from "three/webgpu";
 import { mechOf } from "../src/mech/index.ts";
 import { NEUTRAL } from "../src/sim/input.ts";

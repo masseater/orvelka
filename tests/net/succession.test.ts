@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import { Reader, Writer } from "../../src/net/bytes.ts";
 import { type Succession, currentReign, firstSuccession, frameOfSplit, isSuccession, outranks, readSuccession, succeededBy, writeSuccession } from "../../src/net/succession.ts";
 

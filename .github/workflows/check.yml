@@ -33,8 +33,8 @@ jobs:
       - &install
         run: npx --yes "$(node -p 'require("./package.json").packageManager')" install --frozen-lockfile
       - if: matrix.half == '1/2'
-        run: node --run check
-      - run: node_modules/.bin/vitest run --shard=${{ matrix.half }}
+        run: node_modules/.bin/vp run verify
+      - run: node_modules/.bin/vp run ci --shard=${{ matrix.half }}
 
   play:
     strategy:
@@ -58,9 +58,9 @@ jobs:
           mkdir -p "$HOME/.local/share/fonts"
           dpkg-deb -x fonts-ipafont-gothic_*.deb "$HOME/.local/share/fonts"
           fc-list | grep -q IPAGothic
-      - run: node_modules/.bin/vite build
+      - run: node_modules/.bin/vp build
       - run: |
-          node_modules/.bin/vite preview --port 5230 --strictPort &
+          node_modules/.bin/vp preview --port 5230 --strictPort &
           until curl -sf -o /dev/null "$URL"; do sleep 0.3; done
           read -r tool SHARD <<< "$RUN"
           export SHARD

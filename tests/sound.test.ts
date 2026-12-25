@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { BLIPS } from "../src/audio/blips.ts";
 import { GUNS, giant, isSound, sprung } from "../src/audio/guns.ts";
 import { armOf, impactOf } from "../src/audio/impact.ts";

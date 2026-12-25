@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { checkDraft, defineLanguage, formatDiagnostic } from "@r_masseater/quorvane";
 import { Effect, Option, Schema } from "effect";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import { DEG } from "../src/sim/math.ts";
 import { machine } from "../src/tuning/language/build.ts";
 import { type Sheet, problemsOf } from "../src/tuning/language/check.ts";

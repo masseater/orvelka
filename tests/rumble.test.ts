@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { Cpu } from "../src/ai/cpu.ts";
 import { Rumble, heft, knockOf } from "../src/app/rumble.ts";
 import { BTN, packPad } from "../src/sim/input.ts";

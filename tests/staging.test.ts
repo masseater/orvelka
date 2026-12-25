@@ -1,5 +1,5 @@
 import { Mesh, PerspectiveCamera, Vector3 } from "three/webgpu";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { NEUTRAL } from "../src/sim/input.ts";
 import { STAGES, segmentHit, surfaceAt } from "../src/sim/stage.ts";
 import { ST, type World, createWorld, spec } from "../src/sim/state.ts";

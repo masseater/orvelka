@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, s
 import { availableParallelism } from "node:os";
 import { pathToFileURL } from "node:url";
 import { Worker } from "node:worker_threads";
-import { type Rolldown, build } from "vite";
+import { type Rolldown, build } from "vite-plus";
 
 const ROOT = `${import.meta.dirname}/..`;
 const CACHE = `${ROOT}/node_modules/.cache/orvelka`;

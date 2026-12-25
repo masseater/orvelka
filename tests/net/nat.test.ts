@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { refusingSide } from "../../src/net/nat.ts";
 
 const sdp = (...lines: string[]): string => ["v=0", "m=application 9 UDP/DTLS/SCTP webrtc-datachannel", ...lines.map((l) => `a=candidate:${l}`), "a=ice-ufrag:ab12", ""].join("\r\n");

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import { ST, bySlot, type Fighter } from "../src/sim/state.ts";
 import { beat, forkLive, forkOpen, moveKey, routeOpen } from "../src/sim/cancel.ts";
 import { CARDS, MACHINES, SYSTEM, derived, forksOf, machineIndex, type Fork, type MeleeDef, type MoveCard } from "../src/tuning.ts";

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import { Room } from "../../src/net/room.ts";
 import { ANY, type Request, type Table, admit, applyRequest, callBoutWhenReady, closeBout, isTable, newTable, notReadyYet, readyEveryone, removeMember } from "../../src/net/table.ts";
 import type { Slot } from "../../src/sim/state.ts";
@@ -182,7 +182,7 @@ describe("部屋の決まり", () => {
       const now = t.bout!.seats as number[];
       const waited = [1, 2, 3, 4, 5, 6].filter((no) => !now.includes(no));
       for (const no of now) played.set(no, (played.get(no) ?? 0) + 1);
-      partners.add([now[0]!, now[1]!].sort().join());
+      partners.add([now[0]!, now[1]!].sort((a, b) => a - b).join());
       closeBout(t, { bout: t.bout!.id, winner: 0, hash: 1 }, random);
       expect(waited.every((no) => seats(t).includes(no))).toBe(true);
     }

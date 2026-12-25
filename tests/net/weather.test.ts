@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import { fairInputDelay } from "../../src/app/party.ts";
 import { abroad, awful, expectSameResult, fibre, finish, framesPlayedByCpu, lostInputs, onlineMatch, phone, slotOf, wifi } from "./match.ts";
 import type { Quality } from "./network.ts";

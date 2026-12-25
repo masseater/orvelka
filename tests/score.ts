@@ -1,4 +1,4 @@
-import { expect } from "vitest";
+import { expect } from "vite-plus/test";
 import { type Bout, type Press, push } from "../src/film/bout.ts";
 import { BTN } from "../src/sim/input.ts";
 import { isReacting } from "../src/sim/state.ts";

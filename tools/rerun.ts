@@ -1,4 +1,4 @@
-import { runnerImport } from "vite";
+import { runnerImport } from "vite-plus";
 import type { Log } from "../src/app/rerun.ts";
 import type { World } from "../src/sim/state.ts";
 

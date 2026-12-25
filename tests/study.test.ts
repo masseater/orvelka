@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
-import { parseSync } from "vite";
-import { describe, expect, test } from "vitest";
+import { parseSync } from "vite-plus";
+import { describe, expect, test } from "vite-plus/test";
 import { NEUTRAL } from "../src/sim/input.ts";
 import type { Bout } from "../src/app/series.ts";
 import { ST, type MatchSetup } from "../src/sim/state.ts";

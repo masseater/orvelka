@@ -1,5 +1,5 @@
 import { type BufferGeometry, type Material, PerspectiveCamera, Vector3 } from "three/webgpu";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import { STAGES } from "../src/sim/stage.ts";
 import { fit } from "../src/view/density.ts";
 import type { Span } from "../src/view/glass.ts";

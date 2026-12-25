@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import { Bout, type BoutPlan, FRAME_MS } from "../../src/net/bout.ts";
 import { Playback, framesDue } from "../../src/net/playback.ts";
 import type { Room } from "../../src/net/room.ts";
@@ -95,7 +95,7 @@ describe("画面へ渡す試合", () => {
       const shown = new ShownWorld(duel);
       const advance = (...worlds: World[]): void => {
         const now = worlds.at(-1)!;
-        shown.advanceTo({ ...timelineOf({ now, settledWorld: now }), worldAt: (frame: number) => worlds.find((w) => w.frame === frame) } as unknown as Timeline, now.frame, () => 0);
+        shown.advanceTo(Object.assign(timelineOf({ now, settledWorld: now }), { worldAt: (frame: number) => worlds.find((w) => w.frame === frame) }), now.frame, () => 0);
       };
       advance(at(1, shownAt));
       advance(at(1, redone), at(2, next));

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import { MACHINES, SYSTEM } from "../src/tuning.ts";
 import { ST, rig } from "./drive.ts";
 

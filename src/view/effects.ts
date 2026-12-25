@@ -235,7 +235,10 @@ export class Effects {
     const { kit } = this;
     const { stage } = w;
     const { loose, pieces } = a.wreck;
-    if (loose < 0) return void (a.wreck.t % 2 || kit.sparks(xyz(a.point(LIMBS[Math.floor(kit.r(LIMBS.length - 0.01, 0))]!)), 4, 1.5, { life: 18, size: 0.1 }));
+    if (loose < 0) {
+      if (a.wreck.t % 2 === 0) kit.sparks(xyz(a.point(LIMBS[Math.floor(kit.r(LIMBS.length - 0.01, 0))]!)), 4, 1.5, { life: 18, size: 0.1 });
+      return;
+    }
     pieces.forEach((p, i) => {
       const at = xyz(p.at);
       if (p.bump > 0.2) {
@@ -792,7 +795,10 @@ export class Effects {
       echo.image.cast(SLIP);
     }
     if (f.ukemi === UKEMI.leap) return this.spring(w, f, 0.9);
-    if (f.ukemi >= UKEMI.slide) return void (f.grounded && this.scuff(w, f));
+    if (f.ukemi >= UKEMI.slide) {
+      if (f.grounded) this.scuff(w, f);
+      return;
+    }
     kit.glows.add(GLOW.disc, { at: heart, size: 3, grow: 1.5, color: [3, 2, 1.1], life: 11, alpha: 0.6, normal: [0, 1, 0], spin: 0, hold: 0.1 });
     for (let i = 0; i < 12; i++) {
       const a = (i / 12) * Math.PI * 2;
@@ -912,7 +918,7 @@ export class Effects {
     }
     if (a.motion.flight.kick.lengthSq()) this.launch(w, f, a.motion.flight.kick);
     if (a.motion.floats) this.part(w, f, a, a.motion.floats);
-    if (a.motion.davits) this.part(w, f, a, { ...a.motion.davits, away: 0 }, ["davit", "crane"]);
+    if (a.motion.davits) this.part(w, f, a, { left: a.motion.davits.left, docked: a.motion.davits.docked, away: 0 }, ["davit", "crane"]);
     if (f.slow > 0) this.mired(w, f, g);
     if (f.st === ST.rise && f.y - g < 14 && w.frame % 3 === 0) {
       const k = 1 - (f.y - g) / 14;

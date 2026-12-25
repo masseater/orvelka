@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import { glideSpeed } from "../src/sim/legs.ts";
 import { ST, bySlot } from "../src/sim/state.ts";
 import { lockState } from "../src/sim/shots.ts";

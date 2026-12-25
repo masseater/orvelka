@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test } from "vite-plus/test";
 import { crate, crateFine, uncrate, uncrateFine } from "../src/mech/crate.ts";
 import { hasMech, mechOf, read } from "../src/mech/index.ts";
 import { levelsOf, unpack } from "../src/mech/pack.ts";

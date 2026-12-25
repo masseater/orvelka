@@ -9,6 +9,10 @@ const PAGES = FRAMES * NAMES.length;
 const SIP = 16;
 
 type Levels = Uint8Array<ArrayBuffer>[];
+interface Backend {
+  device?: GPUDevice;
+  get(t: DataArrayTexture): { texture: GPUTexture };
+}
 
 async function fetched(name: string): Promise<Blob> {
   const r = await fetch(fileOf(`fx/${name}.webp`));
@@ -54,10 +58,10 @@ let coming: Promise<void> | null = null;
 async function draw(renderer: WebGPURenderer): Promise<void> {
   const books = await Promise.all(NAMES.map(fetched));
   const drawn = await errands.run<Levels[], Levels[]>(books, (sent) => sent, () => unroll(books));
-  const { device, get } = renderer.backend as unknown as { device?: GPUDevice; get(t: DataArrayTexture): { texture: GPUTexture } };
+  const backend = renderer.backend as unknown as Backend;
   for (const [i, t] of plumeSheets().entries()) {
     renderer.initTexture(t);
-    if (device) await poured(device, get.call(renderer.backend, t).texture, drawn[i]!);
+    if (backend.device) await poured(backend.device, backend.get(t).texture, drawn[i]!);
     else printed(renderer, t, drawn[i]![0]!);
   }
 }

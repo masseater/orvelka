@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vite-plus/test";
 import { Cpu } from "../src/ai/cpu.ts";
 import { Director } from "../src/app/director.ts";
 import { type MatchSetup, ST, bySlot, createWorld } from "../src/sim/state.ts";

@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test } from "vite-plus/test";
 import type { TypedArray } from "three/webgpu";
 import type { Slab } from "../src/mech/slab.ts";
 import { STAGES } from "../src/sim/stage.ts";

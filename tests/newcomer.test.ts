@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { MACHINES, machineIndex } from "../src/tuning.ts";
 import { armsOf, kinsOf } from "../src/ui/links.ts";
 import { type Chip, planOf } from "../src/ui/plan.ts";

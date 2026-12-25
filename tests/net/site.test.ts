@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { reachSite, siteTime } from "../../src/net/site.ts";
 
 const MINUTES = 60000;

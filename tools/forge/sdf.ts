@@ -1,3 +1,4 @@
+import { compileFunction } from "node:vm";
 import { cross, unit } from "../../src/mech/vec.ts";
 import { type Detail, type Loop, type Mesh, type Plane, type Tier, type Weave, affine, brick, clip, draped, empty, extruded, gather, lattice, lofted, loopOf, revolve, rounded, scribe, sphere, stain, swept, thin } from "./mesh.ts";
 
@@ -63,7 +64,7 @@ type Make = (d: Detail) => Mesh | null;
 export interface Solid {
   lo: V3;
   hi: V3;
-  e(g: Gen, x: string, y: string, z: string): [string, string];
+  e: Emit;
   make?: Make;
   kids?: () => readonly Solid[];
   planes?: readonly Plane[];
@@ -183,7 +184,7 @@ export function compile(s: Solid, fallback: number, far = 0): Field {
   };
   const a = one(false);
   const b = one(true);
-  const make = (x: { code: string; tables: Float64Array[] }): Field["dist"] => new Function("TT", x.code)(x.tables) as Field["dist"];
+  const make = (x: { code: string; tables: Float64Array[] }): Field["dist"] => compileFunction(x.code, ["TT"])(x.tables) as Field["dist"];
   const source = `${b.code}|${b.tables.map((t) => Array.from(t).join()).join(";")}`;
   return { dist: make(a), mat: make(b), source };
 }
@@ -205,7 +206,7 @@ export function compilePins(s: Solid): Pins | null {
   s.e(g, "x", "y", "z");
   if (!g.pinned) return null;
   const code = `${PRELUDE}${g.tables.map((_, i) => `const T${i}=TT[${i}],P${i}=T${i}[0]===${WOVEN}?loom(T${i}):T${i}[0]===${DRAPED}?drape(T${i}):poly(T${i});`).join("")}const O=new Float64Array(16);let pin=1e9,pinR=0,pinM=-1;return (x,y,z,out)=>{pin=1e9;${g.body.join("")}out[0]=pinR;out[1]=pinM;return pin;};`;
-  return { near: new Function("TT", code)(g.tables) as Pins["near"], source: `${code}|${g.tables.map((t) => Array.from(t).join()).join(";")}` };
+  return { near: compileFunction(code, ["TT"])(g.tables) as Pins["near"], source: `${code}|${g.tables.map((t) => Array.from(t).join()).join(";")}` };
 }
 
 type Corner = readonly [number, number, number?, number?];

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import { BTN, NEUTRAL, packPad } from "../src/sim/input.ts";
 import { ST } from "../src/sim/state.ts";
 import { MACHINES, SYSTEM } from "../src/tuning.ts";

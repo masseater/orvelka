@@ -1,5 +1,5 @@
 import { readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { build } from "vite";
+import { build } from "vite-plus";
 
 const out = process.argv[2];
 if (!out) throw new Error("node tools/tuner.ts <書き出し先>");

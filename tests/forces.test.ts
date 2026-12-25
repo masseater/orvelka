@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { createWorld } from "../src/sim/state.ts";
 import type { Brush } from "../src/ui/brush.ts";
 import { Forces } from "../src/ui/forces.ts";

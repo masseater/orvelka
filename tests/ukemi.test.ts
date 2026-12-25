@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import { applyHit, type Hit } from "../src/sim/hit.ts";
 import { rouseIn } from "../src/sim/rouse.ts";
 import { ST, UKEMI, type Fighter } from "../src/sim/state.ts";

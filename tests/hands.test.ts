@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { setState } from "../src/sim/hit.ts";
 import { BTN, NEUTRAL, packPad } from "../src/sim/input.ts";
 import { lockOn } from "../src/sim/shots.ts";

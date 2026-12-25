@@ -1,4 +1,4 @@
-import { describe, it } from "vitest";
+import { describe, it } from "vite-plus/test";
 import { MACHINES } from "../src/tuning.ts";
 import { cutsMatch, figureFits, figureReads, linksMatch, pageHolds } from "./figure.ts";
 
