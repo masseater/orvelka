@@ -138,6 +138,7 @@ export function besideFor(
   foe: Vector3,
   side: number,
 ): number {
+  const later = new Vector3(Math.sin(yaw), 0, Math.cos(yaw)).multiplyScalar(PUSHED).add(foe);
   const seen = (orbit: number): number => {
     const o = yaw + orbit * side * RAD;
     const [sx, cz] = [Math.sin(o), Math.cos(o)];
@@ -146,7 +147,7 @@ export function besideFor(
       segmentHit(stage, at.x - cz * across, at.y + CHEST, at.z + sx * across, x, y, z) < 0;
     const points: [Vector3, number][] = [
       [own, 0],
-      ...[-5, 0, 5].map((n) => [foe, n] as [Vector3, number]),
+      ...[foe, later].flatMap((p) => [-5, 0, 5].map((n): [Vector3, number] => [p, n])),
     ];
     return points.filter(open).length;
   };
