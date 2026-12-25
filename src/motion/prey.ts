@@ -12,6 +12,7 @@ export class Prey {
   deep = DEEP;
   readonly heart = new Vector3(0, HEART + SINK, 0);
   private readonly kit: Kit;
+  private struck = false;
 
   constructor(kit: Kit) {
     this.kit = kit;
@@ -29,15 +30,17 @@ export class Prey {
   ): { mark: Vector3 | null; live: Vector3 | null } {
     const stage = f.meleePhase === 1 ? meleeOf(f)?.stages[f.meleeStage] : undefined;
     const live = t && this.centre(f, t, me, o);
+    if (!stage || f.moveFrame < stage.start) this.struck = false;
     if (!t) this.foe = null;
     else if (
       !this.foe ||
       !stage ||
-      (held <= 1 && (f.moveFrame <= stage.start || stage.active > 8))
+      (held <= 1 && (stage.active > 8 || (f.moveFrame <= stage.start && !this.struck)))
     ) {
       this.foe = live;
       this.deep = o ? o.depth(Math.cos(t.yaw - f.yaw) < 0) : DEEP;
     }
+    this.struck ||= held > 0 && !!stage;
     return { mark: this.foe?.clone() ?? null, live: live?.clone() ?? null };
   }
 

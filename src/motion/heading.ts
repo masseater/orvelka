@@ -6,22 +6,17 @@ import type { Way } from "./posing.ts";
 
 const DT = 1 / 60;
 const CATCH = 7;
-
-export const wayOf = (f: Fighter, t: Fighter | undefined): Way => {
-  const front =
-    t && (f.state === ST.ukemi || f.state === ST.getUp) ? Math.atan2(t.x - f.x, t.z - f.z) : f.yaw;
-  const [s, c] = [Math.sin(front), Math.cos(front)];
-  return { x: f.dirX * c - f.dirZ * s, z: f.dirX * s + f.dirZ * c };
-};
+const LEANS = 0.008;
 
 export class Heading {
   yaw = 0;
   near = 0;
   lag = 0;
   curl = 0;
+  way: Way = { x: 0, z: 0 };
   private yawV = 0;
   private faced = 0;
-  private way = 0;
+  private bent = 0;
   private pace = 0;
   private ground = 0;
   private readonly at = { x: 0, y: 0, z: 0 };
@@ -39,7 +34,7 @@ export class Heading {
     this.yaw = f.yaw;
     this.yawV = 0;
     this.faced = f.yaw;
-    this.way = Math.atan2(f.vx, f.vz);
+    this.bent = Math.atan2(f.vx, f.vz);
     this.curl = 0;
   }
 
@@ -64,6 +59,14 @@ export class Heading {
     const k = this.yawV + w0 * x;
     this.yawV = (this.yawV - w0 * k * DT) * e;
     this.yaw += (x + k * DT) * e - x;
+  }
+
+  aim(f: Fighter, t: Fighter | undefined, enters: boolean): void {
+    const rises = f.state === ST.ukemi || f.state === ST.getUp;
+    if (rises && !enters) return;
+    const front = t && rises ? Math.atan2(t.x - f.x, t.z - f.z) : f.yaw;
+    const [s, c] = [Math.sin(front), Math.cos(front)];
+    this.way = { x: f.dirX * c - f.dirZ * s, z: f.dirX * s + f.dirZ * c };
   }
 
   linger(f: Fighter, jumped: boolean): void {
@@ -96,8 +99,8 @@ export class Heading {
       f.state === ST.rise ||
       f.state === ST.fall ||
       (f.meleeKey !== "" && f.stateFrame > 1 && !f.meleeStage && !f.hitsLanded);
-    const turn = speed > 0.9 && banks ? clamp(wrap(way - this.way), -0.06, 0.06) : 0;
-    this.way = way;
-    this.curl += (turn - this.curl) * 0.22;
+    const turn = speed > 0.9 && banks ? clamp(wrap(way - this.bent), -0.06, 0.06) : 0;
+    this.bent = way;
+    this.curl += clamp((turn - this.curl) * 0.22, -LEANS, LEANS);
   }
 }

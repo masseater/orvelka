@@ -372,7 +372,7 @@ export class Body {
       out: clamp(Math.atan2(Math.sin(out), Math.cos(out)) * 0.72, -0.9, 0.9),
       pitch: s.pitch,
       lift: s.lift,
-      loose: Math.min(1, free * 5),
+      loose: Math.min(1, free * 2.2),
     };
   }
 

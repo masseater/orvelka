@@ -51,6 +51,7 @@ const PACES = [
 const PLACE = Object.fromEntries(CHANNELS.map((c, i) => [c, i])) as Record<Channel, number>;
 const RULES = CHANNELS.map((c) => ({
   c,
+  leg: /^[LR]/.test(c),
   round: ROUND.has(c),
   far: LENGTH.has(c) ? 1.4 : ROUND.has(c) ? 2.4 : 0.42,
   pace: SOFT.has(c) ? 0 : ARMS.has(c) ? 1 : HIPS.has(c) ? 2 : 3,
@@ -111,7 +112,7 @@ export class Springs {
     const { p, style } = this.kit;
     const { give } = this;
     const springs = PACES.map(([pace, z]) => spring(paces[pace] * give, z));
-    RULES.forEach(({ c, far, round, pace }, i) => {
+    RULES.forEach(({ c, leg, far, round, pace }, i) => {
       const from = p[c];
       const to = goal[c];
       let now = to;
@@ -119,7 +120,7 @@ export class Springs {
       else if (c === "blade") now = clamp(from + (to > 0.5 ? 0.26 : -0.2), 0, 1);
       else if (c === "heat") now = from + (to - from) * (to > from ? 0.5 : 0.3);
       else {
-        if (cut || (!frozen && !firm && Math.abs(to - aimed[c]) > far)) {
+        if (cut || (!frozen && (leg || !firm) && Math.abs(to - aimed[c]) > far)) {
           gap[i] = round ? wrap(from - to) : from - to;
           rush[i] =
             cut && !(round && (firm || whirl)) ? clamp((from - prior[i]!) * 33, -22, 22) : 0;

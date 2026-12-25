@@ -27,7 +27,7 @@ import { Felt } from "./felt.ts";
 import { Frames } from "./frames.ts";
 import { Gaze, type Sighting } from "./gaze.ts";
 import { Grasp } from "./grasp.ts";
-import { Heading, wayOf } from "./heading.ts";
+import { Heading } from "./heading.ts";
 import { Helm } from "./helm.ts";
 import { Hilt } from "./hilt.ts";
 import { Holster, NIL } from "./holster.ts";
@@ -233,13 +233,14 @@ export class Motion extends Frames {
       f.state === ST.recoil ||
       f.state === ST.guardHit;
     const creep = felt.creep(f, still);
-    const { enters, air } = felt.notice(w, f, { floor, still, grounded: this.grounded });
+    const enters = felt.notice(w, f, { floor, still, grounded: this.grounded });
     const target = w.fighters.find((o) => o.slot === aimedAt(f));
     const living = target && alive(target) ? target : undefined;
+    heading.aim(f, target, enters);
     const ctx: Ctx = {
       f,
       s,
-      way: wayOf(f, target),
+      way: heading.way,
       legs: legsOf(spec(f), f.mode),
       climb: climbOf(spec(f), f.mode),
       size: this.body.scale,
@@ -257,9 +258,11 @@ export class Motion extends Frames {
       blow: felt.blow,
       from: felt.entry,
       bound: felt.bound,
-      air,
+      air: felt.air,
+      aloft: felt.aloft,
       awake: felt.awake,
       snag: felt.snag,
+      hung: felt.hung,
     };
     const sight = this.gaze.sight(w, f, living, yaw);
     if (!f.meleeKey || !f.hitsLanded || (flight.riding && f.moveFrame < (stageOf(f)?.start ?? 0)))

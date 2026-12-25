@@ -185,9 +185,8 @@ function flail(p: Pose, n: number, k: number): void {
 }
 
 function spun(p: Pose, c: Ctx, n: number, near: number): void {
-  const { from, blow } = c;
+  const { from, blow, aloft: rest } = c;
   const dir = facing(c);
-  const rest = 1 - n / Math.max(1, n + c.air);
   const lie = wrap(LAID - dir * from.tumble);
   switch (from.fate) {
     case "wheel":
@@ -322,18 +321,21 @@ function blown(p: Pose, c: Ctx, fate: Loose, n: number, near: number): void {
   p.heat = awake ? Math.max(0.42 + 0.16 * Math.sin(awake * 0.9), 1.1 - awake / 16) : 0;
 }
 
+const nearest = (now: number, to: number): number => now + wrap(to - now);
+
 function snagged(p: Pose, c: Ctx): void {
-  const { from, snag, blow } = c;
+  const { from, snag, hung, blow } = c;
   const caught = CAUGHT[from.fate];
   if (!caught || !snag) return;
   const behind = blow.ahead > BEHIND && caught.aft !== caught.fore;
-  const stands = Math.abs(from.tumble) < STANDS;
+  const stands = Math.abs(hung.tumble) < STANDS;
+  const bends = behind ? caught.bends : -caught.bends;
   put(
     p,
     {
-      tumble: stands ? (behind ? caught.bends : -caught.bends) : from.tumble,
-      spin: from.spin,
-      screw: from.screw,
+      tumble: nearest(p.tumble, stands ? bends : hung.tumble),
+      spin: nearest(p.spin, hung.spin),
+      screw: nearest(p.screw, hung.screw),
       cart: 0,
       ...(behind ? caught.aft : caught.fore),
       chestY: -0.35 * blow.across,

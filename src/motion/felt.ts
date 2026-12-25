@@ -4,13 +4,14 @@ import { rebounds } from "#/tuning/index.ts";
 import type { Dress } from "./dress.ts";
 import { mix } from "./keyframes.ts";
 import type { Kit } from "./kit.ts";
-import type { Blow, Entry } from "./posing.ts";
+import type { Blow, Entry, Hang } from "./posing.ts";
 import { airtime, fateOf } from "./thrown.ts";
 
 const ROLLBACK = 8;
 const BITE = { from: -0.7, to: 0.35 } as const;
 const LURCH = { snap: 0.75, most: 3, deeper: 1.6, over: 6, loose: 0.3 } as const;
 const SNAG = { first: 0.86, over: 8, loose: 0.24 } as const;
+const LANDS = { sooner: 9, later: 3 } as const;
 
 const deedOf = (f: Fighter): string =>
   `${f.state}${f.meleeKey}${f.meleeStage}${f.action?.id ?? ""}`;
@@ -22,6 +23,9 @@ export class Felt {
   bound = 99;
   lurch = 0;
   snag = 0;
+  hung: Hang = { tumble: 0, spin: 0, screw: 0 };
+  air = 0;
+  aloft = 1;
   blow: Blow = { ahead: -1, across: 0, up: 0, k: 1 };
   entry: Entry = {
     state: 0,
@@ -58,6 +62,7 @@ export class Felt {
     const still = f.hitstop > 0;
     this.halted = still ? this.halted + 1 : f.stateFrame > 8 ? 0 : this.halted;
     this.held = still ? this.held + 1 : 0;
+    if (this.held === 1) this.hung = this.hang();
     this.snag = still
       ? 1 - (1 - SNAG.first) * Math.exp(-this.held / SNAG.over)
       : Math.max(0, this.snag - SNAG.loose);
@@ -95,7 +100,7 @@ export class Felt {
     w: World,
     f: Fighter,
     { floor, still, grounded }: { floor: number; still: boolean; grounded: boolean },
-  ): { enters: boolean; air: number } {
+  ): boolean {
     this.feel(w, f);
     const bounced =
       f.state === ST.knock &&
@@ -109,12 +114,14 @@ export class Felt {
       (f.stateFrame < this.stateFrame &&
         (f.stateFrame <= 1 || this.stateFrame - f.stateFrame > ROLLBACK));
     const air = f.state === ST.knock ? airtime(f, Math.max(0, -floor)) : 0;
+    this.air = enters ? air : clamp(air, this.air - LANDS.sooner, this.air + LANDS.later);
+    this.aloft = enters ? 1 : still ? this.aloft : (this.aloft * this.air) / (this.air + 1);
     if (enters) this.enter(f, { still, air, bounced, grounded });
     else if (this.hitNow && !(still && this.entry.fate === "spike"))
       this.entry.fate = fateOf(f, this.blow);
     this.hurt = f.reaction;
     this.awake = rouseIn(f) > 0 ? 0 : this.awake + (still ? 0 : 1);
-    return { enters, air };
+    return enters;
   }
 
   cuts(f: Fighter, deed: string, enters: boolean): boolean {
@@ -141,6 +148,11 @@ export class Felt {
     this.hitNow = true;
   }
 
+  private hang(): Hang {
+    const { tumble, spin, screw } = this.kit.p;
+    return { tumble: wrap(tumble), spin: wrap(spin), screw: wrap(screw) };
+  }
+
   private enter(
     f: Fighter,
     {
@@ -150,14 +162,11 @@ export class Felt {
       grounded,
     }: { still: boolean; air: number; bounced: boolean; grounded: boolean },
   ): void {
-    const { p } = this.kit;
     this.entry = {
       state: this.state,
       fall: Math.max(0, this.dress.fall),
       speed: this.dress.speed,
-      tumble: wrap(p.tumble),
-      spin: wrap(p.spin),
-      screw: wrap(p.screw),
+      ...this.hang(),
       grounded,
       at: bounced ? f.stateFrame : 0,
       air,

@@ -213,7 +213,7 @@ export const skipjack: MachineMotion = {
         [
           14,
           {
-            ...lean(0.4, 1.35, -0.12),
+            ...lean(0.4, 1.18, -0.12),
             pitch: 0.12,
             py: -3.0,
             headX: -0.3,
@@ -227,7 +227,7 @@ export const skipjack: MachineMotion = {
         [
           17.5,
           {
-            ...lean(0.2, -0.55, -0.2),
+            ...lean(0.2, -0.36, -0.2),
             pitch: 0.04,
             py: -2.4,
             headX: -0.14,

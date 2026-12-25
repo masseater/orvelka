@@ -179,7 +179,7 @@ const push = (p: Pose, c: Ctx): Plan => {
   p.sailBack += -0.08 + fwd * 0.4 * k;
   p.heat = 1;
   return {
-    foot: c.from.grounded && c.stateFrame < 4 ? "plant" : "free",
+    foot: !c.from.grounded || c.stateFrame > 3 ? "free" : c.speed > 0.6 ? "ride" : "plant",
     stiff: c.stateFrame < 9 ? 34 : 16,
     arms: c.stateFrame < 9 ? 24 : 13,
     pace: 8,
