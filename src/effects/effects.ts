@@ -76,7 +76,7 @@ export class Effects {
     this.rubble = new Rubble(kit, field);
     this.volleys = new Volleys(this.group, kit, actors);
     this.gunfire = new Gunfire(kit, this.volleys);
-    this.supers = new Supers({ group: this.group, kit, volleys: this.volleys }, actors);
+    this.supers = new Supers({ group: this.group, kit, volleys: this.volleys, mirror }, actors);
     this.echoes = new Echoes(this.group, kit.sides, actors);
     this.footwork = new Footwork(kit, this.echoes);
     this.blades = new Blades(kit);
