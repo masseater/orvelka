@@ -57,14 +57,30 @@ function struck(def: ActionDef | MeleeDef, by: Fighter | undefined): Blow | null
   };
 }
 
+const { floor, bigThreshold, bigRate } = SYSTEM.damage;
+type Wound = Pick<ShotSpec, "dmg" | "corr" | "hit">;
+
+function meant(v: Fighter | undefined, dealt: number, corr: number): readonly [number, number] {
+  const { correction = 0, comboDamage = 0 } = v ?? {};
+  const room = Math.max(0, bigThreshold - comboDamage + dealt);
+  const whole = (n: number): number => Math.min(n, room) + Math.max(0, n - room) / bigRate;
+  const least = 1 - Math.max(0, correction - corr);
+  return [whole(dealt - 1) / least, whole(dealt) / (correction < 1 - floor ? least : floor)];
+}
+
 function landed(w: World, e: SimEvent, def: ActionDef | MeleeDef | undefined): Blow {
-  const shot = def && worstOf(def);
-  const from = shot ?? (def && !isMelee(def) ? def.assist?.find((h) => h.blow)?.blow : undefined);
-  const before = Math.max(0, (bySlot(w, e.a)?.correction ?? 0) - (from?.corr ?? 0));
-  const might = Math.max(
-    e.v,
-    Math.min(from?.dmg ?? 0, e.v / Math.max(SYSTEM.damage.floor, 1 - before)),
-  );
+  const v = bySlot(w, e.a);
+  const likest = <T extends Wound>(list: readonly T[]): T | undefined => {
+    const off = ({ dmg, corr }: T): number => {
+      const [least, most] = meant(v, e.v, corr);
+      return Math.max(0, least - dmg, dmg - most);
+    };
+    return list.toSorted((a, b) => off(a) - off(b) || b.dmg - a.dmg)[0];
+  };
+  const shot = def && likest(shotsOf(def));
+  const from: Wound | undefined =
+    shot ?? (def && !isMelee(def) ? def.assist?.find((h) => h.blow)?.blow : undefined);
+  const might = Math.max(e.v, from ? Math.min(from.dmg, meant(v, e.v, from.corr)[1]) : 0);
   return {
     might,
     climb: 0,
