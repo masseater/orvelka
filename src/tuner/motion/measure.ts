@@ -20,7 +20,7 @@ export interface Still {
 }
 
 export type Site = readonly [x: number, z: number, tx: number, tz: number];
-export interface Scene {
+export interface Setting {
   before?: string;
   site?: Site;
   mode?: number;
@@ -39,7 +39,7 @@ export const left = (f: readonly Still[], st: number): number =>
 
 function alone(
   machine: number,
-  { before = "", site, mode = 0, from = 0 }: Scene,
+  { before = "", site, mode = 0, from = 0 }: Setting,
 ): { me: Fighter; play: (s: string, watch?: () => void) => void } {
   const r = rig([machine, null, 0, null], { dist: 900 });
   const [me, foe] = [bySlot(r.w, 0)!, bySlot(r.w, 2)!];
@@ -63,7 +63,7 @@ export function gap(machine: number, script: string, mode = 0): number {
   return (second ?? Infinity) - first!;
 }
 
-export function slip(machine: number, held: boolean, scene: Scene = {}): Slip {
+export function slip(machine: number, held: boolean, scene: Setting = {}): Slip {
   const { me, play } = alone(machine, scene);
   const [x, z] = [me.x, me.z];
   const far = (): number => Math.hypot(me.x - x, me.z - z);
@@ -93,7 +93,7 @@ export function slip(machine: number, held: boolean, scene: Scene = {}): Slip {
   return out;
 }
 
-export function film(machine: number, script: string, hold: string, scene: Scene = {}): Still[] {
+export function film(machine: number, script: string, hold: string, scene: Setting = {}): Still[] {
   const { me, play } = alone(machine, scene);
   const [x, z] = [me.x, me.z];
   const out: Still[] = [];
