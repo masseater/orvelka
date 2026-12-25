@@ -274,7 +274,7 @@ export class Forces {
     const lying = f.team === me.team && (f.state === ST.down || f.state === ST.knock);
     const under =
       f.standLeft > 0 ? TOLD.stand : name || (lying ? TOLD.down : last ? TOLD.last : "");
-    const spare = live && holdsOut(f);
+    const spare = live && holdsOut(w, f);
     b.say(kana, left, y + (under ? 25 : 34), under || spare ? 20 : 24, faint, {
       room: NAME - (spare ? 26 : 0),
     });
