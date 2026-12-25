@@ -21,6 +21,7 @@ import {
 } from "#/tuning/moves.ts";
 import { REACTIONS, type HitKind } from "#/tuning/reactions.ts";
 import { SYSTEM } from "#/tuning/rules.ts";
+import { stopFor, type Beat } from "#/tuning/stops.ts";
 import { movesOf } from "./check.ts";
 import {
   BLOW,
@@ -53,6 +54,7 @@ interface Told {
   gun: V3;
   said: Readonly<Record<string, Said>>;
   forms: readonly string[];
+  heft: number;
   kind: Record<"speed" | "stretch" | "track", Readonly<Record<string, number>>>;
   dash: (name: string) => number;
   keyOf: (name: string) => MoveKey;
@@ -212,15 +214,27 @@ const dealt = (b: Bag | undefined): Bag | undefined => {
   const hit: HitKind | undefined = b?.["grip"] ? "hold" : b?.["hit"];
   return hit ? { launch: REACTIONS[hit].launch, ...b, hit } : b;
 };
-const blowOf = (b: Bag, base: Bag, fells: Fells = "always"): MeleeStage => {
-  const { arc, end, ...rest } = over(dealt(base), dealt(b)),
-    many = rest["hits"] > 1 && fells !== "never" && fells !== "late";
+const blowOf = (
+  m: Told,
+  b: Bag,
+  base: Bag,
+  fells: Fells = "always",
+  beat: Beat = "last",
+): MeleeStage => {
+  const { arc, end: told, ...rest } = over(dealt(base), dealt(b)),
+    several = rest["hits"] > 1,
+    many = several && fells !== "never" && fells !== "late",
+    end = told && {
+      ...(told.dmg ? { stop: stopFor(told.dmg, beat, m.heft) } : {}),
+      ...dealt(told),
+    };
   return {
+    stop: stopFor(rest["dmg"], several ? "many" : beat, m.heft),
     ...rest,
     arc: arc * DEG,
     ...(many
-      ? { fells: "never", end: { ...dealt(end), fells } }
-      : { ...(end ? { end: dealt(end) } : {}), ...(fells === "always" ? {} : { fells }) }),
+      ? { fells: "never", end: { ...end, fells } }
+      : { ...(end ? { end } : {}), ...(fells === "always" ? {} : { fells }) }),
   } as MeleeStage;
 };
 const FIELD: readonly string[] = ["mine", "fog", "pool"];
@@ -253,7 +267,7 @@ const assistOf = (
         ...(led ? { with: led.map((k: string) => idOf(m.id, k)) } : {}),
         ...(fire ? { spawns } : {}),
         ...(shot ? { shot: roundOf(m, shot) } : {}),
-        ...(blow ? { blow: blowOf(blow, BLOW) } : {}),
+        ...(blow ? { blow: blowOf(m, blow, BLOW, "always", "first") } : {}),
       }) as AssistSpec,
   );
 };
@@ -381,8 +395,8 @@ export function actionOf(
     ...(blow
       ? {
           blow: crown
-            ? blowOf({ ...blow, ...SUPER_HIT }, { ...struck, start }, "must")
-            : blowOf(blow, { ...struck, start }),
+            ? blowOf(m, { ...blow, ...SUPER_HIT }, { ...struck, start }, "must")
+            : blowOf(m, blow, { ...struck, start }),
         }
       : {}),
     ...(join ? { join: true } : {}),
@@ -422,9 +436,10 @@ const stageOf = (
   m: Told,
   { way, spot, exit, by, speed, via, spin, fire, ...s }: Bag,
   base: Bag,
+  beat: Beat,
   fells?: Fells,
 ): MeleeStage => {
-  const blow = blowOf(s, base, fells);
+  const blow = blowOf(m, s, base, fells, beat);
   return {
     ...blow,
     ...(way
@@ -451,8 +466,10 @@ function stagesOf(
     const last = i === end,
       mid = i > 0 && !last,
       part = (last ? undefined : mid ? type["mid"] : type["first"]) ?? close,
+      beat = last ? "last" : auto ? "rapid" : mid ? "middle" : "first",
       base = over(dealt(STANDING_STAGE), s["way"] && !last ? MOVING_STAGE : dealt(part));
-    if (name === "super") return stageOf(m, s, { ...base, ...SUPER_HIT }, last ? "must" : "never");
+    if (name === "super")
+      return stageOf(m, s, { ...base, ...SUPER_HIT }, beat, last ? "must" : "never");
     const down = mid
         ? Math.min(part.down, STRING_TOTAL.middle.down / mids)
         : last && i
@@ -464,6 +481,7 @@ function stagesOf(
         m,
         s,
         auto ? base : { ...base, down: per(down, hits), corr: per(corr, hits) },
+        beat,
         last ? undefined : STRINGS.has(name) && !i ? "late" : "never",
       );
     left -= made.down * ((made.hits ?? 1) - 1) + (made.end?.down ?? made.down);
@@ -608,6 +626,7 @@ export function machine(
       gun: [...gun],
       said,
       forms: Object.keys(modes),
+      heft: s.heft ?? 1,
       kind: KIND[kind],
       keyOf,
       callOf,

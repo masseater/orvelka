@@ -58,7 +58,6 @@ function thrown(
     melee: true,
     stop: 0,
     rate: 1,
-    heavy: false,
     remote: false,
     source: "",
     shot: 0,
@@ -127,9 +126,10 @@ describe("受け身", () => {
         const { r, me } = thrown({ hit });
         expect([hit, script, until(r, me, script, ST.ukemi)]).toEqual([hit, script, -1]);
       }
-      const { r, me } = thrown({ hit, stop: SYSTEM.react.hitstop });
+      const stop = 9;
+      const { r, me } = thrown({ hit, stop });
       expect(me.hitstop).toBeGreaterThan(0);
-      expect([hit, until(r, me, "C*90", ST.ukemi)]).toEqual([hit, ukemi + SYSTEM.react.hitstop]);
+      expect([hit, until(r, me, "C*90", ST.ukemi)]).toEqual([hit, ukemi + stop]);
     }
   });
   test("受け身を取れるようになる前には、どの高さで、どれだけ弱く飛ばされても、地面に着かない。浮いているところを撃たれても同じ", () => {

@@ -214,12 +214,15 @@ export interface MeleeStage {
   down: number;
   hit: HitKind;
   launch: readonly [forward: number, up: number];
-  stop?: number;
+  stop: number;
+  freeze?: number;
   grip?: Grip;
   hits?: number;
   every?: number;
   fells?: Fells;
-  end?: Partial<Pick<MeleeStage, "dmg" | "down" | "hit" | "launch" | "stop" | "grip" | "fells">>;
+  end?: Partial<
+    Pick<MeleeStage, "dmg" | "down" | "hit" | "launch" | "stop" | "freeze" | "grip" | "fells">
+  >;
   leave?: number;
   path?: Path;
   far?: true;

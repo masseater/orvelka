@@ -194,7 +194,6 @@ export function struck(
     lift,
     melee,
     rate: 1,
-    heavy: false,
     remote: false,
     source: "",
     shot: 0,
@@ -249,6 +248,11 @@ export function rig(
       }
     },
   };
+}
+
+export function until(r: Rig, done: () => boolean): void {
+  for (let i = 0; i < 300 && !done(); i++) r.play([], 1);
+  if (!done()) throw new Error("300コマ待っても起きない");
 }
 
 export function runway(c: MoveCard): number {

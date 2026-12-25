@@ -452,7 +452,6 @@ export const MOVING_STAGE = {
   corr: 0.04,
   down: 0.05,
   launch: [0.3, 0],
-  stop: 3,
 } as const;
 export const RUN_IN = {
   early: 0.5,

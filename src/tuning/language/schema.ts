@@ -171,6 +171,7 @@ export const Rules = Schema.TaggedStruct("rules", {
   branches: opt(branches),
 });
 export const Strings = Schema.TaggedStruct("strings", {
+  heft: opt(num, "打ち込みの重さ。当てたときに止まる長さの倍率。省くと 1"),
   n: says(Swing, "レバーを入れない格闘"),
   f: says(Swing, "前へ入れた格闘"),
   s: says(Swing, "横へ入れた格闘"),

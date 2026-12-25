@@ -20,7 +20,7 @@ import {
   type MeleeDef,
   type MoveCard,
 } from "#/tuning/index.ts";
-import { press, ready, rig, type Rig } from "./drive.ts";
+import { press, ready, rig, until, type Rig } from "./drive.ts";
 
 const card = (id: string): MoveCard => CARDS.get(id)!;
 const at = (r: Rig, slot: number): Fighter => bySlot(r.w, slot)!;
@@ -46,11 +46,6 @@ function swing(machine: number, script: string, dist = NEAR, mode = 0): Swing {
   });
   return { keys, hits: r.log.filter((e) => e.t === "hit").map((e) => e.s), r };
 }
-
-const until = (r: Rig, done: () => boolean): void => {
-  for (let i = 0; i < 300 && !done(); i++) r.play([], 1);
-  expect(done()).toBe(true);
-};
 
 const SAIL = 1;
 
@@ -85,7 +80,7 @@ describe("技の途中のボタンで出る派生", () => {
       r.play(["5B"]);
       while (f.meleeStage < stage) r.play([f.hitsLanded ? "5B 5" : "5"]);
       until(r, () => f.hitsLanded > 0);
-      r.play(["8B 5*18"]);
+      r.play([`8B 5*${18 + f.hitstop}`]);
       return moveKey(f);
     };
     expect((card("halyard.n").def as MeleeDef).stages.length).toBe(3);
@@ -124,7 +119,7 @@ describe("技の途中のボタンで出る派生", () => {
     for (const m of ["halyard", "cutwater", "fresnel", "fid", "sextant", "harpoon", "semaphore"]) {
       const r = rig([id(m), null, id("fid"), null], { dist: NEAR });
       let high = 0;
-      r.play(["5B 5*2 2B 5*60"], 0, () => {
+      r.play(["5B 5*2 2B 5*80"], 0, () => {
         high = Math.max(high, at(r, 2).y);
       });
       expect([m, high > 25]).toEqual([m, true]);
@@ -245,7 +240,7 @@ describe("格闘から別の格闘へのつなぎ", () => {
       until(r, () => f.hitsLanded > 0);
       const { past } = stageTiming(f);
       let left = 0;
-      r.play([`${press} 5*20`], 0, () => {
+      r.play([`${press} 5*${20 + f.hitstop}`], 0, () => {
         if (f.meleeStage === 2) left = f.moveFrame;
       });
       return [moveKey(f), left === past];

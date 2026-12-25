@@ -21,7 +21,8 @@ export interface Hit {
   corr: number;
   down: number;
   hit: HitKind;
-  stop?: number | undefined;
+  stop?: number;
+  freeze?: number | undefined;
   grip?: Grip | undefined;
   fells?: Fells | undefined;
   held?: boolean;
@@ -37,7 +38,6 @@ export interface Hit {
   lift: number;
   melee: boolean;
   rate: number;
-  heavy: boolean;
   remote: boolean;
   source: string;
   shot: number;
@@ -104,9 +104,6 @@ export function hoist(w: World, by: Fighter, v: Fighter, frames: number): void {
   v.reaction = "float";
   v.vy = Math.max(v.vy, loft(w, v, frames));
 }
-
-export const stopOf = (h: Hit): number =>
-  h.stop ?? (h.heavy ? SYSTEM.react.heavyHitstop : SYSTEM.react.hitstop);
 
 export function downRate(by: Fighter, melee: boolean): number {
   const b = burstOf(by);
@@ -194,7 +191,7 @@ export function applyHit(w: World, h: Hit): "miss" | "hit" | "guard" | "deflect"
 
   const forced = v.downValue >= SYSTEM.damage.downLimit - 1e-9;
   emit(w, "hit", v, dmg, h.source, h.attacker.slot, h);
-  if (h.melee) v.hitstop = stopOf(h);
+  if (h.melee) v.hitstop = (h.stop ?? 0) + (h.freeze ?? 0);
   if (v.hp <= 0) return "hit";
   if (!forced && armored(v)) return "hit";
   if (forced) {
@@ -220,7 +217,10 @@ export function applyHit(w: World, h: Hit): "miss" | "hit" | "guard" | "deflect"
       : forced
         ? REACTIONS.forced.launch
         : h.held
-          ? [SYSTEM.react.push.beam, SYSTEM.react.push.hover]
+          ? [
+              SYSTEM.react.push.beam,
+              Math.max(SYSTEM.react.push.hover, loft(w, v, SYSTEM.react.launched.held)),
+            ]
           : [SYSTEM.react.push.soft, SYSTEM.react.push.softLift];
     toss(
       w,
