@@ -1,4 +1,4 @@
-import { OPENING, VERDICT } from "#/camera/index.ts";
+import { OPENING, SIGN, VERDICT } from "#/camera/index.ts";
 import { FPS } from "#/film/index.ts";
 import { words } from "#/words.ts";
 import { TOGETHER } from "./campaigns.ts";
@@ -87,7 +87,7 @@ export function storyboard(takes: Readonly<Record<string, Take>>, tempo: Tempo):
     OPEN + 8,
     () => 0,
     (frames) => [
-      { kind: "tagline", from: LEAD, until: Math.round((go * 112) / OPENING.full) },
+      { kind: "tagline", from: LEAD, until: Math.round((go * SIGN) / OPENING.full) },
       ...line(AIM, { from: go + 44 })(frames),
     ],
   );
