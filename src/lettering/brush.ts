@@ -1,7 +1,7 @@
 import { BODY, FIGURE, INK, alpha } from "./palette.ts";
-import { LEAN, TILT, type Figure, type Text } from "./scale.ts";
+import { LATIN, LEAN, TILT, type Figure, type Text } from "./scale.ts";
+import { taste } from "./taste.ts";
 
-const LATIN = /^[ -~]+$/;
 const LATIN_SIZE = 1.3;
 
 const figureFont = (size: number): string => `italic 900 ${size}px ${FIGURE}`;
@@ -23,7 +23,7 @@ export class Brush {
   }
 
   spread(width: number, height: number): { s: number; vw: number; vh: number } {
-    const s = Math.min(height / 1080, width / 1380);
+    const s = Math.min(height / 1080, width / 1380) * taste.size;
     this.g.setTransform(s, 0, 0, s, 0, 0);
     return { s, vw: width / s, vh: height / s };
   }

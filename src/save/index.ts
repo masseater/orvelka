@@ -1,7 +1,10 @@
 export {
   DELAYS,
   QUALITIES,
+  REACHES,
   SCALES,
+  SIZES,
+  freshSettings,
   load,
   saveOf,
   store,

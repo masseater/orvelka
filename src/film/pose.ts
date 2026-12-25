@@ -1,5 +1,4 @@
-import { Vector3 } from "three/webgpu";
-import { clickOf, type MechRig, type Playing } from "#/motion/index.ts";
+import { clickOf, type Playing } from "#/motion/index.ts";
 import { ST, bySlot, groundAt, spec, type SimEvent, type World } from "#/sim/index.ts";
 import { HERO, type Spot } from "#/sparring/index.ts";
 import { ENTER } from "./edit.ts";
@@ -93,15 +92,6 @@ const round = (
     fov,
   };
 };
-
-export function outlineOf({ model, mesh: { joints } }: MechRig): Vec[] {
-  const far = model.levels.at(-1)!;
-  const [at, bone] = [far.getAttribute("position"), far.getAttribute("skinIndex")];
-  const moved = joints.bones.map((b, i) => b.matrixWorld.clone().multiply(joints.rest[i]!));
-  return Array.from({ length: at.count }, (_, i) =>
-    new Vector3().fromBufferAttribute(at, i).applyMatrix4(moved[bone.getX(i)]!).toArray(),
-  );
-}
 
 export function roomFor(outline: readonly Vec[], from: (room: number) => View): number {
   const held = (view: View): boolean =>

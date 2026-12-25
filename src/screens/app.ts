@@ -9,6 +9,8 @@ import type { Filming } from "./filming.ts";
 
 export interface Desk {
   readonly full: boolean;
+  readonly slim: boolean;
+  readonly tall: boolean;
   readonly canFull: boolean;
   fullscreen(on: boolean): void;
   download(name: string, what: string | Blob): void;
@@ -38,7 +40,7 @@ export interface App {
   readonly party: Party | null;
   readonly encore: number;
   blip(tone: Tone): void;
-  volume(): void;
+  suit(): void;
   sample(): void;
   regrade(): void;
   keep(): void;

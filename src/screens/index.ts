@@ -8,3 +8,4 @@ export { SPEEDS, pause } from "./pause.ts";
 export { toReplay } from "./replays.ts";
 export { result } from "./result.ts";
 export { setup } from "./setup.ts";
+export { LOGO, versus } from "./versus.ts";

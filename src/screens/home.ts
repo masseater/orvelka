@@ -1,16 +1,51 @@
-import { icon } from "#/lettering/index.ts";
-import type { Page } from "#/menu/index.ts";
-import { codeFromHash } from "#/net/index.ts";
-import { COURSES } from "#/sortie/index.ts";
+import { tintOf } from "#/faces/index.ts";
+import { esc } from "#/html.ts";
+import { icon, lettered, type Icon } from "#/lettering/index.ts";
+import type { Page, Row } from "#/menu/index.ts";
+import { ANY, codeFromHash } from "#/net/index.ts";
+import { COURSES, SPREADS } from "#/sortie/index.ts";
 import { DRILLS } from "#/training/index.ts";
-import { many, type App } from "./app.ts";
+import { MACHINES } from "#/tuning/index.ts";
+import { words } from "#/words.ts";
+import type { App } from "./app.ts";
 import { courses } from "./courses.ts";
 import { drills, nextDrill } from "./drills.ts";
 import { guide } from "./guide.ts";
+import { machineName, portrait } from "./names.ts";
 import { online } from "./online.ts";
 import { newest, replays } from "./replays.ts";
 import { settings } from "./settings.ts";
 import { KIND_NAME, setup } from "./setup.ts";
+import "./home.css";
+
+const SAYS = words(
+  {
+    versus: "対戦",
+    online: "オンライン",
+    courses: "コース",
+    practice: "練習",
+    replays: "リプレイ",
+    watch: "観戦",
+    guide: "遊び方",
+    settings: "設定",
+    emulated: "GPU が使えない。ブラウザの設定でアクセラレーションを有効にする",
+    silent: "音を出す",
+    blocked: "タブを閉じると、設定とリプレイが消える",
+  },
+  {
+    versus: "VERSUS",
+    online: "ONLINE",
+    courses: "COURSES",
+    practice: "TRAINING",
+    replays: "REPLAYS",
+    watch: "WATCH",
+    guide: "HOW TO PLAY",
+    settings: "SETTINGS",
+    emulated: "GPU is off. Turn on graphics acceleration in your browser settings.",
+    silent: "Turn on sound",
+    blocked: "Closing this tab erases your settings and replays.",
+  },
+);
 
 export const title = (app: App): Page => ({
   id: "title",
@@ -23,86 +58,121 @@ export const title = (app: App): Page => ({
   }),
 });
 
+const LEADS = ["fresnel", "limpet", "ballast", "davit", "bollard", "kedge", "fender"].map((id) =>
+  MACHINES.findIndex((m) => m.id === id),
+);
+const legs = COURSES.reduce((n, c) => n + c.legs.length, 0);
+
 export function home(app: App): Page {
-  const open = (page: (app: App) => Page) => () => app.menu.open(page(app));
+  const f = app.form;
+  const go = (page: Page, at = "") => app.menu.open(page, at);
   return {
     id: "home",
     make: () => {
       const { save } = app;
       const learned = DRILLS.filter((d) => save.lessons[d.id]).length;
       const won = COURSES.reduce((n, c) => n + Math.min(c.legs.length, save.course[c.id] ?? 0), 0);
-      const legs = COURSES.reduce((n, c) => n + c.legs.length, 0);
+      const versus: Row = {
+        id: "versus",
+        label: SAYS.versus,
+        pick: {
+          at: () => f.spread,
+          set: (v) => {
+            f.spread = v;
+            app.keep();
+          },
+          of: SPREADS.length,
+        },
+        act: () => go(setup(app, SPREADS[f.spread]!)),
+      };
+      const doors: Row[] = [
+        {
+          id: "online",
+          label: SAYS.online,
+          act: () => go(online(app, codeFromHash(app.desk.page.split("#")[1] ?? "") ?? "")),
+        },
+        {
+          id: "courses",
+          label: SAYS.courses,
+          sub: `${won}/${legs}`,
+          act: () => go(courses(app)),
+        },
+        {
+          id: "practice",
+          label: SAYS.practice,
+          sub: `${learned}/${DRILLS.length}`,
+          act: () => go(drills(app), nextDrill(app)),
+        },
+      ];
+      const tabs: Row[] = [
+        { id: "replays", label: SAYS.replays, act: () => go(replays(app), newest(app)) },
+        { id: "watch", label: SAYS.watch, act: () => go(setup(app, "watch"), "go") },
+        { id: "guide", label: SAYS.guide, act: () => go(guide(app)) },
+        { id: "settings", label: SAYS.settings, act: () => go(settings(app)) },
+      ];
+      const rows = [versus, ...doors, ...tabs];
       return {
-        title: "メニュー",
+        title: SAYS.versus,
+        rows,
+        first: "versus",
+        lines: () => [["versus"], doors.map((r) => r.id), tabs.map((r) => r.id)],
         back: () => app.menu.put([title(app)]),
-        enter: () => app.pose("home"),
-        live: () => `${app.silent}${app.blocked}${app.logbook.endless}`,
-        body: `${app.emulated ? `<p class="warn">${icon("warn")}GPU を使えていない。ブラウザの設定で、アクセラレーションを有効にする</p>` : ""}${app.silent ? `<p class="warn">${icon("mute")}クリックで音を出す</p>` : ""}${app.blocked ? `<p class="warn">${icon("warn")}タブを閉じると、設定とリプレイが消える</p>` : ""}`,
-        rows: [
-          {
-            id: "tag",
-            label: "2×2 タッグ",
-            sub: "CPU戦",
-            act: () => app.menu.open(setup(app, "tag")),
+        enter: () => {
+          app.pose("home");
+          app.show(f.me);
+          app.stand(f.stage);
+        },
+        live: () => `${app.silent}${app.blocked}`,
+        view: {
+          name: "home",
+          html: () => {
+            const sides = crewsOf(app);
+            const leads = LEADS.filter((m) => !sides.flat().includes(m));
+            return `<i class="wall lean" data-edge></i><h1 class="fig">ORVELKA</h1>
+<div class="doors lean">
+<section class="versus" data-id="versus">${sides.map(sideHtml).join("")}<footer><b class="${lettered(SAYS.versus)}">${SAYS.versus}</b><ol>${SPREADS.map(
+              (k, n) =>
+                `<li data-pick="${n}"${n === f.spread ? ' class="on"' : ""}><span class="fig flat">${KIND_NAME[k]}</span></li>`,
+            ).join("")}</ol></footer></section>
+${doors
+  .map(
+    (r, i) =>
+      `<section class="door" data-id="${r.id}" style="--tint:${tintOf(leads[i]!)}"><span class="cut">${portrait(leads[i]!, false)}</span><footer><b class="flat">${esc(r.label)}</b>${r.sub ? `<i class="fig flat">${r.sub}</i>` : ""}</footer></section>`,
+  )
+  .join("")}
+<nav>${tabs.map((r) => `<b data-id="${r.id}"><span class="flat">${esc(r.label)}</span></b>`).join("")}</nav>
+</div>${f.me === ANY ? "" : `<p class="plate lean"><span class="flat"><i class="fig">${MACHINES[f.me]!.cost}</i><b>${esc(machineName(f.me))}</b></span></p>`}
+<ul class="notes">${note(app.emulated, "warn", SAYS.emulated)}${note(app.blocked, "warn", SAYS.blocked)}${note(app.silent, "mute", SAYS.silent)}</ul>`;
           },
-          { id: "solo", label: "1×1", sub: "CPU戦", act: () => app.menu.open(setup(app, "solo")) },
-          { id: "courses", label: "コース", sub: `${won} / ${legs}`, act: open(courses) },
-          {
-            id: "pair",
-            label: "フタリ",
-            sub: "画面分割",
-            apart: true,
-            act: () => app.menu.open(setup(app, "pair")),
-          },
-          {
-            id: "online",
-            label: "ツウシンタイセン",
-            sub: "8人まで",
-            act: () =>
-              app.menu.open(online(app, codeFromHash(app.desk.page.split("#")[1] ?? "") ?? "")),
-          },
-          {
-            id: "drills",
-            label: "ケイコ",
-            sub: `${learned} / ${DRILLS.length}`,
-            apart: true,
-            act: () => app.menu.open(drills(app), nextDrill(app)),
-          },
-          {
-            id: "training",
-            label: "トレーニング",
-            act: () => app.menu.open(setup(app, "training")),
-          },
-          {
-            id: "replays",
-            label: "リプレイ",
-            sub: `${save.replays.length}件`,
-            act: () => app.menu.open(replays(app), newest(app)),
-          },
-          {
-            id: "watch",
-            label: "カンセン",
-            sub: "CPU同士",
-            act: () => app.menu.open(setup(app, "watch"), "go"),
-          },
-          {
-            id: "endless",
-            label: KIND_NAME.endless,
-            sub: `${many(app.logbook.endless)}試合`,
-            act: () => app.menu.open(setup(app, "endless"), "go"),
-          },
-          { id: "guide", label: "アソビカタ", apart: true, act: open(guide) },
-          { id: "settings", label: "セッテイ", act: open(settings) },
-          { id: "bench", label: "ケイソク", sub: "1440p　約40秒", act: () => app.measure() },
-        ],
+        },
       };
     },
   };
 }
 
+const note = (on: boolean, sign: Icon, text: string): string =>
+  on ? `<li>${icon(sign)}<span>${esc(text)}</span></li>` : "";
+
+function crewsOf({ form: f }: App): readonly [readonly number[], readonly number[]] {
+  const kind = SPREADS[f.spread];
+  if (kind === "solo") return [[f.me], [f.foeA]];
+  if (kind === "pair" && f.two)
+    return [
+      [f.me, f.foeA],
+      [f.mate, f.foeB],
+    ];
+  return [
+    [f.me, f.mate],
+    [f.foeA, f.foeB],
+  ];
+}
+
+const sideHtml = (crew: readonly number[], k: number): string =>
+  `<span class="cut ${k ? "foe" : "own"} n${crew.length}">${crew.map((m) => portrait(m, k > 0)).join("")}</span>`;
+
 export const firstRow = (app: App): string =>
   Object.keys(app.save.lessons).length +
   Object.keys(app.save.course).length +
   app.save.replays.length
-    ? "tag"
-    : "drills";
+    ? "versus"
+    : "practice";

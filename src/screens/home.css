@@ -1,0 +1,205 @@
+.home .own {
+  --side: var(--own);
+}
+.home .foe {
+  --side: var(--foe);
+}
+.home .wall {
+  position: absolute;
+  inset: 0 auto 0 -4rem;
+  width: 14.4rem;
+  background: color-mix(in srgb, var(--ink) 84%, transparent);
+  transform-origin: 50% 50%;
+}
+.home h1 {
+  position: absolute;
+  left: 1.5rem;
+  top: 0.48rem;
+  font-size: 1.04rem;
+  animation: from-left var(--enter) var(--glide) backwards;
+}
+.home .doors {
+  position: absolute;
+  left: 0.44rem;
+  top: 1.7rem;
+  width: 9.6rem;
+  display: grid;
+  grid-template: 4.3rem 2.26rem 0.78rem / repeat(3, 1fr);
+  gap: 0.22rem;
+  transform-origin: 0 100%;
+}
+.home .doors > * {
+  position: relative;
+  animation: from-left var(--enter) var(--glide) backwards;
+  transition: scale var(--focus) var(--glide);
+}
+.home .doors > :nth-child(n + 2) {
+  animation-delay: 24ms;
+}
+.home nav {
+  animation-delay: 48ms;
+}
+.home .versus,
+.home nav {
+  grid-column: 1 / -1;
+}
+.home .versus .cut {
+  inset: 0 50% 1.12rem 0;
+  background: color-mix(in srgb, var(--side) 62%, var(--ink));
+}
+.home .versus .cut.foe {
+  inset: 0 0 1.12rem 50%;
+}
+.home .versus .cut > * {
+  left: 40%;
+  bottom: -0.62rem;
+  width: 6rem;
+}
+.home .versus .n2 > :first-child {
+  z-index: 1;
+  left: 34%;
+}
+.home .versus .n2 > :last-child {
+  left: 74%;
+  bottom: -0.42rem;
+  width: 5.4rem;
+}
+.home .versus .foe.n2 > :first-child {
+  left: 62%;
+}
+.home .versus .foe.n2 > :last-child {
+  left: 26%;
+}
+.home .versus .any {
+  bottom: 0;
+  width: auto;
+  font-size: 2.4rem;
+}
+.home footer {
+  position: absolute;
+  inset: auto 0 0;
+  height: 0.62rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 0.22rem 0 0.26rem;
+  background: var(--ink);
+  font-size: 0.32rem;
+}
+.home footer i {
+  color: color-mix(in srgb, var(--salt) 64%, transparent);
+  font-size: 0.36rem;
+}
+.home .versus footer {
+  height: 1.12rem;
+  justify-content: start;
+  gap: 0.44rem;
+  padding: 0 0.3rem 0 0.44rem;
+  font-size: 0.7rem;
+}
+.home .versus footer .fig {
+  font-size: 0.9rem;
+}
+.home .versus footer b {
+  transform: none;
+}
+.home .versus ol {
+  display: flex;
+  gap: 0.06rem;
+}
+.home .versus li {
+  padding: 0.15rem 0.3rem 0.13rem;
+}
+.home .versus li .fig {
+  display: block;
+  font-size: 0.5rem;
+}
+.home .versus li.on {
+  background: var(--salt);
+  color: var(--ink);
+}
+.home .cut {
+  overflow: hidden;
+}
+.home .door img {
+  bottom: -0.1rem;
+  width: 4.3rem;
+}
+.home nav {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.14rem;
+}
+.home nav b {
+  display: grid;
+  align-items: center;
+  padding-left: 0.28rem;
+  background: color-mix(in srgb, var(--salt) 15%, transparent);
+  font-size: 0.28rem;
+}
+.home [aria-selected="true"] {
+  z-index: 2;
+  box-shadow: 0 0 0 0.1rem var(--gold);
+}
+.home nav [aria-selected="true"],
+.home [aria-selected="true"] footer {
+  background: var(--gold);
+  color: var(--ink);
+}
+.home [aria-selected="true"] footer i {
+  color: var(--ink);
+}
+.home .versus[aria-selected="true"] li.on {
+  background: var(--ink);
+  color: var(--salt);
+}
+.home .door[aria-selected="true"] {
+  scale: 1.04;
+}
+.home .plate {
+  position: absolute;
+  right: -0.4rem;
+  bottom: 0.44rem;
+  height: 0.76rem;
+  padding: 0 1rem 0 0.4rem;
+  display: grid;
+  align-items: center;
+  background: var(--ink);
+  animation: from-right var(--enter) var(--glide) backwards;
+}
+.home .plate span {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.36rem;
+}
+.home .plate i {
+  color: var(--own);
+  font-size: 0.54rem;
+}
+.home .notes {
+  position: absolute;
+  right: 0.44rem;
+  top: 0.44rem;
+  display: grid;
+  justify-items: end;
+  gap: 0.1rem;
+}
+.home .notes li {
+  display: flex;
+  align-items: center;
+  gap: 0.14rem;
+  max-width: 6rem;
+  padding: 0.12rem 0.22rem;
+  background: var(--ink);
+  font-size: 0.22rem;
+}
+.home .notes .icon {
+  color: var(--gold);
+}
+@media (max-aspect-ratio: 1/1) {
+  .home .doors {
+    top: auto;
+    bottom: 1.6rem;
+  }
+}
