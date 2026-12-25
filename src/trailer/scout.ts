@@ -69,7 +69,6 @@ function watch(setup: MatchSetup, roles: readonly string[]): Find[] {
             frames: f.frames,
             seat,
             at: top.at,
-            ...(top.since ? { since: top.since } : {}),
           },
         ]
       : [];

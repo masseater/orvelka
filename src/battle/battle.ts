@@ -19,6 +19,7 @@ import {
   deckOf,
   veilOf,
   type Figure,
+  type Opening,
 } from "#/camera/index.ts";
 import { Effects, plumes } from "#/effects/index.ts";
 import { clamp } from "#/math.ts";
@@ -103,7 +104,7 @@ const NEAR = 160;
 const PORTRAIT = 26;
 
 export interface Stagecraft {
-  opening: "full" | "brief" | null;
+  opening: Opening | null;
   ends: boolean;
   fixed?: boolean;
 }

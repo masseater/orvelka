@@ -1,27 +1,17 @@
-import type { WebGPURenderer } from "three/webgpu";
-import type { Sound } from "#/audio/index.ts";
 import { OPENING, crestOf, type Take as Look } from "#/camera/index.ts";
-import { Devices } from "#/controls/index.ts";
-import { FPS, assemble } from "#/film/index.ts";
-import { Fit } from "#/frames/index.ts";
+import { FPS } from "#/film/index.ts";
 import { INK, typeset } from "#/lettering/index.ts";
-import { Match } from "#/match/index.ts";
+import type { Match } from "#/match/index.ts";
 import { REV, packWords } from "#/replay/index.ts";
-import type { SaveData } from "#/save/index.ts";
 import { NEUTRAL } from "#/sim/index.ts";
 import { SETS, type StageSet } from "#/stage/index.ts";
 import { STAGES } from "#/tuning/index.ts";
+import { hold, type Bout, type Crew } from "./bout.ts";
 import { closeup } from "./closeup.ts";
 import { playTake, setupOf, type Take } from "./take.ts";
 
 const LEAD = 90;
 const LOGO = "ORVELKA";
-
-export interface Crew {
-  renderer: WebGPURenderer;
-  sound: Sound;
-  save: SaveData;
-}
 
 export interface Casting {
   take: Take;
@@ -29,8 +19,6 @@ export interface Casting {
   from: number;
   go: number;
   near: number;
-  duel: boolean;
-  order: number;
   pair: boolean;
   names: Record<number, string> | null;
 }
@@ -45,87 +33,66 @@ function titled({ word, plate, at }: StageSet): Partial<StageSet> {
 }
 
 export class Scene {
-  private readonly match: Match;
+  private readonly bout: Bout;
   private readonly take: Take;
   private readonly words: readonly (readonly number[])[];
   private readonly end: number;
-  private readonly leave: () => void;
   private readonly near: readonly Look[];
   private clock = 0;
   private shown = -1;
   readonly since: [number, number] = [-1, -1];
 
   private constructor(
-    match: Match,
+    bout: Bout,
     take: Take,
     { words, gauge }: ReturnType<typeof playTake>,
     near: readonly Look[],
-    leave: () => void,
   ) {
-    this.match = match;
+    this.bout = bout;
     this.take = take;
     this.words = words;
     this.end = gauge[0];
     this.near = near;
-    this.leave = leave;
+  }
+
+  private get match(): Match {
+    return this.bout.match;
   }
 
   static async open(
-    { renderer, save, sound: speaker }: Crew,
-    { take, act, from, go, near, duel, order, pair, names }: Casting,
+    crew: Crew,
+    { take, act, from, go, near, pair, names }: Casting,
   ): Promise<Scene> {
     const setup = setupOf(take);
     const played = playTake(take);
     const { words, hash, winner } = played;
     if (hash !== take.hash) throw new Error("記録した試合と違う結果になった");
-    await assemble(
-      setup.slots.map((s) => s!.machine),
-      setup.stage,
-    );
-    const home = renderer.getCanvasTarget();
-    const gate = { open: false };
-    const sound = {
-      battle: (...a: Parameters<Sound["battle"]>) => gate.open && speaker.battle(...a),
-      stage: (...a: Parameters<Sound["stage"]>) => gate.open && speaker.stage(...a),
-    } as unknown as Sound;
     const set = SETS[take.stage]!;
     const usual = { ...set };
     if (act === "opening") Object.assign(set, titled(usual));
-    const match = new Match(
-      renderer,
-      {
+    const bout = await hold(crew, {
+      setup,
+      humans: pair ? [0, 1].map((slot) => ({ slot, devices: [] })) : [],
+      levels: [],
+      mode: act === "opening" ? "battle" : "replay",
+      replay: {
+        name: "",
+        at: 0,
         setup,
-        humans: pair ? [0, 1].map((slot) => ({ slot, devices: [] })) : [],
-        levels: [],
-        mode: act === "opening" ? "battle" : "replay",
-        replay: {
-          name: "",
-          at: 0,
-          setup,
-          words: packWords(words),
-          frames: take.frames,
-          hash,
-          winner,
-          seat: take.seat,
-          rev: REV,
-          kept: false,
-        },
-        ...(act === "clip"
-          ? { clip: { from: from - LEAD, until: Infinity, slot: take.seat } }
-          : {}),
-        ...(names ? { names } : {}),
+        words: packWords(words),
+        frames: take.frames,
+        hash,
+        winner,
+        seat: take.seat,
+        rev: REV,
+        kept: false,
       },
-      new Devices(save.bindings, { listen: () => undefined, pads: () => [] }),
-      sound,
-      save,
-      new Fit(0),
-      document.createElement("div"),
-    );
+      ...(act === "clip" ? { clip: { from: from - LEAD, until: Infinity, slot: take.seat } } : {}),
+      ...(names ? { names } : {}),
+    });
     Object.assign(set, usual);
-    await match.rehearse();
-    const { staging } = match.view;
-    Object.defineProperty(staging, "skippable", { value: false });
-    staging.drawsNear = false;
+    const { match, listen } = bout;
+    match.view.staging.drawsNear = false;
     const { seat, at } = take;
     const { steps } = played;
     const looks = near
@@ -133,24 +100,19 @@ export class Scene {
           {
             steps: steps.slice(from, from + near),
             seat,
-            rival: duel ? steps[at - 1]![seat]!.target : null,
-            order,
+            rival: steps[at - 1]![seat]!.target,
           },
           (slot) => crestOf(match.view.actors.find((a) => a.slot === slot)!.rig.model),
           STAGES[setup.stage]!,
         )
       : [];
-    const scene = new Scene(match, take, played, looks, () => {
-      gate.open = false;
-      match.dispose();
-      renderer.setCanvasTarget(home);
-    });
+    const scene = new Scene(bout, take, played, looks);
     if (act === "opening") match.speed = (OPENING.full + 1) / (go + 1);
     else {
       while (match.world.frame < from - LEAD) match.step(false);
       while (match.world.frame < from - 1) scene.tick(true);
     }
-    gate.open = true;
+    listen();
     scene.shown = 0;
     return scene;
   }
@@ -205,6 +167,6 @@ export class Scene {
   }
 
   close(): void {
-    this.leave();
+    this.bout.leave();
   }
 }

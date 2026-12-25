@@ -9,7 +9,6 @@ import {
   type World,
 } from "#/sim/index.ts";
 import { MACHINES, STAGES, type Stage } from "#/tuning/index.ts";
-import type { Spot } from "./portrait.ts";
 import type { Cue } from "./showcase.ts";
 import { LEVEL, stepOf, type Step } from "./take.ts";
 
@@ -42,7 +41,6 @@ export class Footage {
   readonly winner: number;
   readonly gauge: readonly [number, number];
   private readonly bodies: Body[][] = [];
-  private readonly helpers: Spot[][] = [];
   private readonly caught = [0, 0, 0, 0];
   private readonly landed = [-NOBODY, -NOBODY, -NOBODY, -NOBODY];
 
@@ -65,7 +63,6 @@ export class Footage {
       swings: f.meleeKey !== "",
       roused: f.burstLeft > 0 || f.standLeft > 0,
     }));
-    this.helpers[at] = w.assists.map(({ x, y, z }) => ({ x, y, z }));
     for (const f of w.fighters)
       if (f.state === ST.land && before?.[f.slot]!.state !== ST.land) this.landed[f.slot] = at;
     for (const e of w.events) {
@@ -98,13 +95,6 @@ export class Footage {
 
   steps(from: number, frames: number): readonly (readonly Step[])[] {
     return this.bodies.slice(from, from + frames);
-  }
-
-  others(slot: number, at: number): readonly Spot[] {
-    return [
-      ...this.bodies[at]!.filter((body, n) => n !== slot && body.hp > 0),
-      ...this.helpers[at]!,
-    ];
   }
 
   foes(slot: number): readonly number[] {
