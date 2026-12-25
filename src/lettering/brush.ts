@@ -137,10 +137,16 @@ export class Brush implements Pen {
   part(x: number, y: number, w: number, h: number, run: () => void): void {
     const { g } = this;
     if (w <= 0 || h <= 0) return;
+    const m = g.getTransform();
+    const [left, right] = [x, x + w].map((v) => Math.round(m.a * v + m.e)) as [number, number];
+    const [top, foot] = [y, y + h].map((v) => Math.round(m.d * v + m.f)) as [number, number];
+    if (right <= left || foot <= top) return;
     g.save();
+    g.resetTransform();
     g.beginPath();
-    g.rect(x, y, w, h);
+    g.rect(left, top, right - left, foot - top);
     g.clip();
+    g.setTransform(m);
     run();
     g.restore();
   }

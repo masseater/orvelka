@@ -13,7 +13,7 @@ import { Air } from "#/render/index.ts";
 import type { Stage } from "#/tuning/index.ts";
 import { Daylight } from "./daylight.ts";
 import { Glass, HEART, share } from "./glass.ts";
-import { castMaterial, opening, propMaterial, type Prop } from "./ground.ts";
+import { castMaterial, opening, propMaterial, unmelted, type Prop } from "./ground.ts";
 import { Lamps } from "./lamps.ts";
 import { loam } from "./loam.ts";
 import { LOOKS, linear } from "./looks.ts";
@@ -23,10 +23,12 @@ import { rockOf } from "./quarry.ts";
 import { Quilt, patchOf } from "./quilt.ts";
 import { release } from "./release.ts";
 import { Ruins } from "./ruins.ts";
+import { buildDecks } from "./scenery.ts";
 import { raze } from "./site.ts";
 import { environment, fill, skyDome } from "./sky.ts";
 import { Chart, soilMaterial } from "./soil.ts";
 import { MOVES, STANDS, Sun } from "./sun.ts";
+import { weatherOf } from "./weather.ts";
 
 export async function createRenderer(
   antialias = false,
@@ -70,6 +72,7 @@ export interface Arena {
   ruins: Ruins;
   focus(i: number, eye: Vector3, at: Vector3 | null): void;
   shade(size: number): void;
+  drift(seconds: number): void;
   tighten(x: number, z: number, r: number): void;
   aim(x: number, y: number, z: number, r: number): void;
   dispose(): void;
@@ -78,8 +81,10 @@ export interface Arena {
 export function createArena(renderer: WebGPURenderer, stage: Stage, shadow = 4096): Arena {
   const look = LOOKS[stage.id]!;
   const scene = new Scene();
-  scene.add(skyDome(renderer, look.sky, 3200, true));
-  const env = environment(renderer, look.sky);
+  const weather = weatherOf(stage.id);
+  const sky = skyDome(look.sky, weather, 3200, true);
+  scene.add(sky.mesh);
+  const env = environment(renderer, look.sky, weather);
   scene.environment = env.texture;
   scene.environmentIntensity = AMBIENCE;
   (scene as unknown as { fogNode: unknown }).fogNode = new Air(look.sky).fog();
@@ -137,10 +142,16 @@ export function createArena(renderer: WebGPURenderer, stage: Stage, shadow = 409
       raze(site, rock.site, stage.solids[host - 1]!, fallen.includes(host));
     maps.chart.resend();
   });
-  const ground = new Mesh(rock.ground, soilMaterial(maps, soil, day));
-  ground.receiveShadow = true;
-  ground.renderOrder = 0.5;
-  scene.add(props, walls, ...casts, ...glass.meshes, ground);
+  const decks = buildDecks(stage);
+  const floors = [
+    new Mesh(rock.ground, soilMaterial(maps, soil, day)),
+    ...(decks ? [new Mesh(decks, soilMaterial(maps, soil, day, unmelted(open)))] : []),
+  ];
+  for (const floor of floors) {
+    floor.receiveShadow = true;
+    floor.renderOrder = 0.5;
+  }
+  scene.add(props, walls, ...casts, ...glass.meshes, ...floors);
   const kept = new Set([rock.shape, rock.near, rock.ground, brittle.shape, falling.geometry]);
   scene.add(...sun.parts, ...lamps.flashes, fill(look.sky));
   return {
@@ -162,6 +173,7 @@ export function createArena(renderer: WebGPURenderer, stage: Stage, shadow = 409
       glass.show(i, eye, at);
     },
     shade: (size) => sun.size(size),
+    drift: (seconds) => sky.drift(seconds),
     tighten: (x, z, r) => sun.aim(x, 8, z, r),
     aim: (x, y, z, r) => sun.aim(x, y, z, r),
     dispose() {

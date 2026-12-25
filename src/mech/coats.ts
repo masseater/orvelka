@@ -40,6 +40,8 @@ export const REEF = {
   stalk: 55,
   bud: 56,
   silt: 57,
+  plume: 58,
+  shell: 59,
 } as const;
 
 const CORALS: Palette = Object.fromEntries(
@@ -50,9 +52,11 @@ const CORALS: Palette = Object.fromEntries(
       ["lip", 0xd8ccb2],
       ["brain", 0x83988e],
       ["gloom", 0x5a5347],
-      ["stalk", 0xb39c7c],
-      ["bud", 0xe2d8c4],
+      ["stalk", 0xa5483c],
+      ["bud", 0xe6c4b0],
       ["silt", 0xa0a899],
+      ["plume", 0xb03a34],
+      ["shell", 0xe4d8c6],
     ] as const
   ).map(([name, color]) => [REEF[name], { color, rough: 0.86, metal: 0 }]),
 );
@@ -82,7 +86,37 @@ const WORKS: Palette = {
   [YARD.glass]: { color: 0xf2ead2, rough: 0.2, metal: 0, glow: 0.25 },
 };
 
-export const COATS: Palette = { ...LIVERIES, ...STOWAGE, ...CORALS, ...WORKS };
+export const DOCK = {
+  wall: 90,
+  tide: 91,
+  toe: 92,
+  coping: 93,
+  timber: 94,
+  number: 95,
+  leak: 96,
+  pit: 97,
+  sand: 98,
+  plinth: 99,
+} as const;
+
+const BERTHS: Palette = Object.fromEntries(
+  (
+    [
+      ["wall", 0xb3a793],
+      ["tide", 0x87897a],
+      ["toe", 0x54554b],
+      ["coping", 0xc9bfac],
+      ["timber", 0x6d5a4a],
+      ["number", 0xe9e2d0],
+      ["leak", 0x74543f],
+      ["pit", 0x2a2826],
+      ["sand", 0xcbb999],
+      ["plinth", 0x8d8f8a],
+    ] as const
+  ).map(([name, color]) => [DOCK[name], { color, rough: 0.9, metal: 0 }]),
+);
+
+export const COATS: Palette = { ...LIVERIES, ...STOWAGE, ...CORALS, ...WORKS, ...BERTHS };
 
 const BY_TAG: Record<string, number> = {
   saltstack: MAT.trim,
@@ -94,6 +128,8 @@ const BY_TAG: Record<string, number> = {
   coral: REEF.stalk,
   gantry: MAT.accent,
   bollard: MAT.second,
+  quay: DOCK.wall,
+  ramp: DOCK.wall,
 };
 
 export function coatsOf(stage: Stage): number[] {

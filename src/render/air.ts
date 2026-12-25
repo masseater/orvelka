@@ -26,7 +26,7 @@ export interface SkyLook {
   sunDir: [number, number, number];
   ambient: number;
   half: number;
-  cloud: number;
+  clouds?: { lit: number; shade: number; under: number };
 }
 
 export type V = [number, number, number];

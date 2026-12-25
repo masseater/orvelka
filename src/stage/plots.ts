@@ -150,6 +150,8 @@ export function thin(
   }));
   const of = (name: string): ArrayLike<number> => g.getAttribute(name).array;
   const [at, normal, color, owner] = [of("position"), of("normal"), of("aColor"), of("aHost")];
+  const { array: wear, itemSize: wears } = g.getAttribute("aWear");
+  const faced = new Uint8Array(n);
   const [spots, paints, points] = [new Triples(n), new Triples(n), new Triples(n)];
   const spot = new Int32Array(n),
     point = new Int32Array(n).fill(-1);
@@ -182,6 +184,7 @@ export function thin(
     point[v] = p;
     head[p] = spot[v]!;
     many[p]!++;
+    if (!wear[v * wears]) faced[p] = 1;
     for (const { array, size, sum } of from)
       for (let k = 0; k < size; k++) sum[p * size + k]! += array[v * size + k]!;
     return p;
@@ -207,7 +210,9 @@ export function thin(
         list[p * size + k] =
           name === "position"
             ? middle[head[p]! * 3 + k]! / mass[head[p]!]!
-            : sum[p * size + k]! / many[p]!;
+            : name === "aWear" && !k && faced[p]
+              ? 0
+              : sum[p * size + k]! / many[p]!;
     shape.setAttribute(name, new BufferAttribute(list, size));
   }
   shape.setIndex(new BufferAttribute(out.slice(0, to), 1));

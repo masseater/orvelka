@@ -311,6 +311,7 @@ export class BattleView {
     for (const a of this.actors) a.place(w, bySlot(w, a.slot)!, alpha);
     this.helpers.frame(w, alpha);
     this.arena.ruins.frame(alpha);
+    this.arena.drift((w.frame + alpha) / 60);
     this.verge.frame(alpha);
     this.actors.forEach((a, i) => {
       const f = bySlot(w, a.slot)!;
