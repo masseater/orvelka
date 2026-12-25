@@ -29,6 +29,7 @@ import {
 } from "#/forge/cage.ts";
 import { tracer } from "#/forge/joinery.ts";
 import { HARD, M, hand } from "#/forge/kit.ts";
+import { hockPlates } from "#/forge/limbs.ts";
 import { add, cyl, paint, sym, type Solid } from "#/forge/sdf.ts";
 import { abdomen, hinge, skeleton } from "#/forge/skeleton.ts";
 import { turnZ } from "#/forge/turnery.ts";
@@ -44,6 +45,9 @@ export const FID = {
   [eye]: { color: 0xff1a24, rough: 0.6, metal: 0, glow: 0.6 },
   [keen]: { color: 0xc6cad0, rough: 0.28, metal: 0.92 },
 };
+
+const HOCK: V3 = [0.04, -2.5, -1.15];
+const ANKLE: V3 = [0.047, -4.168, -0.151];
 
 export default function fid(): Blueprint {
   const b = new Blueprint("fid", 18.8, FID);
@@ -66,7 +70,7 @@ export default function fid(): Blueprint {
   b.chain("pelvis", {
     hip: [0.962, -0.33, 0],
     knee: [0.047, -4.722, 0.094],
-    ankle: [0.047, -4.168, -0.151],
+    ankle: ANKLE,
     toe: [0, -0.943, 0.943],
   });
   b.pair("cuff", "hip", [0.047, -4.722, 0.094]);
@@ -75,7 +79,7 @@ export default function fid(): Blueprint {
   b.joint("skirtB", "pelvis", [0, 0.33, -0.708]);
   b.joint("blade", "wristR", [0.434, -0.538, 0]);
   b.lone = new Set(["tailA", "tailB", "tailC"]);
-  skeleton(b, 0.8);
+  skeleton(b, 0.8, 2.5, HOCK);
   hips(b);
   chest(b);
   quills(b);
@@ -391,15 +395,15 @@ function quills(b: Blueprint): void {
       spindle(
         [
           [-1, 0.18],
-          [1, 0.7],
-          [6.6, 0.03],
+          [1.2, 0.84],
+          [9.9, 0.04],
         ],
         0.5,
         ice,
       ),
       0.035,
     ),
-    [tip, mid, root] = steps(quill, 0.06, flat(4.3, 0.4), flat(0.6, -0.4));
+    [tip, mid, root] = steps(quill, 0.06, flat(6.3, 0.4), flat(0.6, -0.4));
   const out: V3 = [0.52, -0.5, -0.69],
     face: V3 = [0.6, 0.79, -0.12];
   b.armor(
@@ -919,104 +923,19 @@ function shin(b: Blueprint): void {
     ),
     0.04,
   );
-  const [plate, hem] = steps(shield, 0.055, flat(-2.55, 0.5)),
-    [knee, body] = steps(plate!, 0.05, flat(-0.42, -0.5)),
+  const [knee] = steps(shield, 0.05, flat(-0.42, -0.5)),
     crest = shave(knee!, [0, 0, -1, -0.36]),
     ridge: Cut = through([1, 0, 0], [0.08, 0, 0]);
   b.armor(
     "knee",
     add(
       ...cleave(crest, ridge, 0.09).map((q) => plated(q, 0.022)),
-      ...cleave(body!, ridge, 0.09).map((q, i) =>
-        plated(facing(q, [i ? 0.8 : -0.8, 0, 0.6], 0.1, 0.045, 0.75, 0.3), 0.024),
-      ),
-      inlay(shave(shield, [0, 0, -1, -0.4]), ridge, crimson, 0.04, 0.05),
-      plated(dye(hem!, all, coal), 0.024),
-      core(shave(shield, [0, 1, 0, -0.5]), 0.1),
+      inlay(crest, ridge, crimson, 0.04, 0.05),
     ),
-    { mat: ice, name: "greave" },
+    { mat: ice, name: "crest" },
   );
-  const calf = chamfered(
-    carve(
-      {
-        top: [
-          [-0.5, -0.08],
-          [0.68, -0.08],
-          [0.66, -0.36],
-          [0.34, -0.82],
-          [-0.28, -0.82],
-          [-0.5, -0.4],
-        ],
-        side: [
-          [-0.5, -0.4],
-          [-0.08, -0.5],
-          [-0.08, -3.7],
-          [-0.34, -3.8],
-          [-0.72, -2.3],
-          [-0.84, -1.2],
-        ],
-        front: [
-          [-0.4, -0.4],
-          [0.48, -0.4],
-          [0.7, -1.2],
-          [0.56, -2.5],
-          [0.28, -3.8],
-          [-0.24, -3.8],
-          [-0.44, -2.5],
-          [-0.5, -1.2],
-        ],
-      },
-      coal,
-    ),
-    0.045,
-  );
-  b.armor(
-    "knee",
-    plated(
-      facing(
-        facing(calf, [0.8, 0, -0.6], 0.09, 0.04, 0.85, 0.3),
-        [0, 0, -1],
-        0.1,
-        0.045,
-        0.85,
-        0.3,
-      ),
-      0.026,
-    ),
-    { mat: coal, name: "calf" },
-  );
-  const fin = chamfered(
-      carve(
-        {
-          front: twin([
-            [0.16, -0.4],
-            [0.34, -1.4],
-            [0.28, -2.1],
-            [0.14, -2.2],
-          ]),
-          side: [
-            [-0.5, -0.4],
-            [-0.78, -0.4],
-            [-1.24, -1.5],
-            [-1.2, -2.05],
-            [-0.9, -2.2],
-            [-0.5, -2.2],
-          ],
-        },
-        ice,
-      ),
-      0.03,
-    ),
-    [cowl, sole] = steps(fin, 0.045, flat(-1.7, 0));
-  b.armor(
-    "knee",
-    add(
-      plated(facing(cowl!, [0, 0.4, -0.9], 0.07, 0.035, 0.8, 0.12), 0.018),
-      plated(dye(sole!, all, coal), 0.018),
-    ),
-    { mat: ice, name: "calf jet" },
-  );
-  burner(b, "knee", [0.047, -2.275, -1.15], [0, -0.878, -0.479], 0.236, "leg");
+  hockPlates(b, { hock: HOCK, ankle: ANKLE, w: 0.62, inks: [ice, coal, ice], spur: 1.9 });
+  burner(b, "knee", [0.047, -2.86, -1.46], [0, -0.878, -0.479], 0.236, "leg");
 }
 
 function foot(b: Blueprint): void {
@@ -1051,26 +970,6 @@ function foot(b: Blueprint): void {
         plated(facing(q, [1, 0, 0], 0.07, 0.035, 0.85, 0.14), 0.022),
       ),
       core(arch, 0.07),
-      along(
-        plated(
-          chamfered(
-            spindle(
-              [
-                [-0.7, 0.08],
-                [0.3, 0.3],
-                [1.5, 0.03],
-              ],
-              0.7,
-              keen,
-            ),
-            0.02,
-          ),
-          0.014,
-        ),
-        [0, -0.9, -0.44],
-        [0, 0.44, -0.9],
-        [0, -0.02, -0.36],
-      ),
       along(
         threaded(
           chamfered(

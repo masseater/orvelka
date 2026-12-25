@@ -22,7 +22,7 @@ const STANCES: Partial<Record<string, { whole?: Stance; bust?: Stance }>> = {
   harpoon: { whole: { move: "melee.n", late: -3 } },
   foghorn: { whole: { move: "chargeShot" } },
   limpet: { whole: ROUSED },
-  semaphore: { whole: { move: "spMelee", late: 4 }, bust: ROUSED },
+  semaphore: { whole: ROUSED },
   skipjack: { whole: { move: "sub", late: -1 } },
   outrigger: { whole: { show: "win", at: 66 } },
   capstan: { whole: { move: "main" }, bust: ROUSED },

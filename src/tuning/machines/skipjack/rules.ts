@@ -7,6 +7,8 @@ export default rules({
   rally: 100,
   lock: 176,
   gun: [3, 6, 6],
+  jet: { form: "spray", tone: 0xffee3a },
+  foot: "claw",
   charge: { shot: 85, melee: 100 },
   legs: {
     dash: 4,

@@ -12,6 +12,35 @@ export const HANDS = {
 } as const;
 export type Hand = keyof typeof HANDS;
 
+export const JETS = {
+  cone: "先細りの2本の炎",
+  thread: "細く長い糸",
+  stub: "短く太い噴き",
+  bow: "左右に割れる波",
+  rays: "細い筋の束",
+  barbs: "かえしの付いた線",
+  rope: "撚った縄",
+  screw: "らせん",
+  rings: "広がる輪の連なり",
+  dashes: "長短の符号",
+  puffs: "間をおいた丸い煙",
+  bubbles: "泡",
+  lamp: "広がる灯",
+  soot: "黒い煙",
+  drips: "したたる火の粉",
+  spray: "跳ねるしぶき",
+  foam: "白い航跡",
+} as const;
+export type JetForm = keyof typeof JETS;
+
+export const FEET = {
+  sole: "つま先とかかとの足",
+  claw: "逆関節の3本爪",
+  pillar: "太い柱",
+  hem: "裾の広い装甲",
+} as const;
+export type Foot = keyof typeof FEET;
+
 export const KIND = {
   melee: {
     name: "格闘機",

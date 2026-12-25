@@ -1,6 +1,7 @@
 import { clamp } from "#/math.ts";
-import type { Fighter, SimEvent } from "#/sim/index.ts";
-import { SYSTEM } from "#/tuning/index.ts";
+import { spec, type Fighter, type SimEvent } from "#/sim/index.ts";
+import { SYSTEM, type Foot } from "#/tuning/index.ts";
+import type { Cry } from "./ails.ts";
 import type { Voice } from "./bank.ts";
 import type { Desk, Stream } from "./desk.ts";
 import { weight } from "./fighters.ts";
@@ -29,6 +30,21 @@ const DOCK = {
   arm: { rate: 1, gain: 1 },
   barrel: { rate: 1.25, gain: 0.7 },
 } as const;
+const FOOTFALL: Record<Foot, readonly Cry[]> = {
+  sole: [{ name: "walk", cue: {} }],
+  claw: [
+    { name: "walk", cue: { rate: 1.45, gain: 0.8 } },
+    { name: "chip", cue: { rate: 1.5, gain: 0.16, at: 0.05 } },
+  ],
+  pillar: [
+    { name: "walk", cue: { rate: 0.72, gain: 1.3 } },
+    { name: "land", cue: { rate: 0.66, gain: 0.38 } },
+  ],
+  hem: [
+    { name: "walk", cue: { rate: 0.9, gain: 0.95 } },
+    { name: "skid", cue: { rate: 1.5, gain: 0.12, at: 0.03 } },
+  ],
+};
 
 function tread(h: Hearing, body: Body, f: Fighter): void {
   const { slot, x, y, z, plant, dock, shove } = body;
@@ -37,7 +53,9 @@ function tread(h: Hearing, body: Body, f: Fighter): void {
   const own = h.mine(slot);
   const rank = own ? "own" : "far";
   const heft = weight(f);
-  if (plant) h.say("walk", at, rank, { rate: heft });
+  if (plant)
+    for (const { name, cue } of FOOTFALL[spec(f).foot])
+      h.say(name, at, rank, { ...cue, rate: heft * (cue.rate ?? 1) });
   if (dock && h.desk.once(`dock${slot}`, DOCK.gap)) {
     const { rate, gain } = DOCK[dock];
     h.say("dock", at, own ? "own" : "near", {

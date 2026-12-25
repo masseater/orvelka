@@ -1,6 +1,6 @@
 import { Group, type Vector3 } from "three/webgpu";
 import { clamp } from "#/math.ts";
-import { BURST_TINT, type Actor } from "#/motion/index.ts";
+import type { Actor } from "#/motion/index.ts";
 import { hidden, type V } from "#/render/index.ts";
 import {
   ST,
@@ -24,10 +24,11 @@ import { under } from "./fighters.ts";
 import { thrown } from "./flung.ts";
 import { Footwork } from "./footwork.ts";
 import { Gunfire } from "./gunfire.ts";
+import { halo } from "./halo.ts";
 import { clash, fizzle, hurt, parry, strikeWall } from "./hits.ts";
 import { recall, seek } from "./homing.ts";
-import { jets } from "./jets.ts";
-import { JET, Kit, type Ground, type Shake } from "./kit.ts";
+import { jets, tintOf } from "./jets.ts";
+import { Kit, type Ground, type Shake } from "./kit.ts";
 import { Mantle } from "./mirage.ts";
 import { glint, shift, tow } from "./modes.ts";
 import { part } from "./parting.ts";
@@ -78,12 +79,14 @@ export class Effects {
     this.gunfire = new Gunfire(kit, this.volleys);
     this.supers = new Supers({ group: this.group, kit, volleys: this.volleys, mirror }, actors);
     this.echoes = new Echoes(this.group, kit.sides, actors);
-    this.footwork = new Footwork(kit, this.echoes);
+    this.footwork = new Footwork(this.group, kit, this.echoes);
     this.blades = new Blades(kit);
     this.wakes = new Wakes(kit);
     this.pillars = new Pillars(kit);
     this.mantles = new Map(actors.map((a) => [a.slot, new Mantle(a.rig)]));
-    mirror.asides.push(hidden(kit.marks.mesh), () => kit.peek.whole());
+    mirror.asides.push(hidden(kit.marks.mesh), hidden(this.footwork.prints.mesh), () =>
+      kit.peek.whole(),
+    );
     scene.add(this.group);
   }
 
@@ -158,6 +161,7 @@ export class Effects {
     this.gunfire.holdBeams(w, actors);
     this.echoes.tick();
     this.pillars.tick();
+    this.footwork.fade();
     for (const a of actors) this.follow(w, bySlot(w, a.slot)!, a);
   }
 
@@ -170,10 +174,11 @@ export class Effects {
     for (const a of actors) {
       const f = bySlot(w, a.slot)!;
       telegraph(kit, w, f, a, actors, eye);
-      if (f.state !== ST.dead) this.dress(w, f, a);
+      if (f.state !== ST.dead) this.dress(w, f, a, eye);
       this.sand.draw(a.slot, alpha);
     }
     this.pillars.draw(alpha);
+    this.footwork.draw(alpha);
     kit.close();
     kit.eye(alpha, eye);
   }
@@ -297,18 +302,19 @@ export class Effects {
     aura(kit, w, f);
     brim(kit, w, f);
     this.sand.tick(w.stage, a.slot, keel(f, a, g));
-    this.wakes.tick(w, f, a);
+    this.wakes.tick(w, f, a, tintOf(f));
   }
 
-  private dress(w: World, f: Fighter, a: Actor): void {
+  private dress(w: World, f: Fighter, a: Actor, eye: Vector3): void {
     const { kit } = this;
-    const tint = f.burstLeft > 0 ? BURST_TINT[f.burstType]! : JET;
+    const tint = tintOf(f);
     jets(kit, f, a, tint);
-    this.wakes.draw(f, a, tint);
+    this.wakes.draw(f, a, tint, eye);
     this.blades.draw(f, a);
     barriers(kit, w, f, a);
     ails(kit, w, f, a);
     waterline(kit, w, f, a);
     if (a.motion.winch) coil(kit, w, f, a, a.motion.winch.load);
+    if (a.rig.bones["lens"]) halo(kit, w, f, a);
   }
 }

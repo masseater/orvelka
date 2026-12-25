@@ -27,6 +27,7 @@ import {
   type Cage,
 } from "#/forge/cage.ts";
 import { HARD, M, aim, bell, hand } from "#/forge/kit.ts";
+import { hockPlates } from "#/forge/limbs.ts";
 import { add, around, pose, sym, type Solid } from "#/forge/sdf.ts";
 import { abdomen, hinge, skeleton } from "#/forge/skeleton.ts";
 import { turnZ } from "#/forge/turnery.ts";
@@ -36,6 +37,7 @@ import { cross, dot, sub, unit, type V3 } from "#/vec.ts";
 const {
   main: silver,
   second: navy,
+  more: blue,
   accent: lemon,
   eye,
   steel,
@@ -50,7 +52,8 @@ export const SKIPJACK = {
   ...HARD,
   [silver]: { color: 0xb7c5d0, rough: 0.4, metal: 0.36 },
   [navy]: { color: 0x1b2138, rough: 0.52, metal: 0.08 },
-  [lemon]: { color: 0xdfd01c, rough: 0.46, metal: 0 },
+  [blue]: { color: 0x1c46b4, rough: 0.4, metal: 0.05 },
+  [lemon]: { color: 0xf2dc18, rough: 0.46, metal: 0 },
   [eye]: { color: 0xf2ff5c, rough: 0.6, metal: 0, glow: 0.7 },
   [lamp]: { color: 0xffe08a, rough: 0.5, metal: 0, glow: 0.9 },
   [keen]: { color: 0xd3d8dd, rough: 0.3, metal: 0.5 },
@@ -62,6 +65,9 @@ const CREST = [
   ["crestC", 7, 1.026, 3.34],
   ["crestD", -11, 1.112, 2.86],
 ] as const;
+
+const HOCK: V3 = [0, -2.52, -1.12];
+const ANKLE: V3 = [0, -4.298, 0.044];
 
 export default function skipjack(): Blueprint {
   const b = new Blueprint("skipjack", 17.5, SKIPJACK);
@@ -82,7 +88,7 @@ export default function skipjack(): Blueprint {
   b.chain("pelvis", {
     hip: [0.837, -0.264, 0],
     knee: [0, -4.334, -0.044],
-    ankle: [0, -4.298, 0.044],
+    ankle: ANKLE,
     toe: [0, -0.634, 0.925],
   });
   b.pair("skirtF", "pelvis", [0.484, 0.088, 0.634]);
@@ -93,7 +99,7 @@ export default function skipjack(): Blueprint {
   b.joint("keel", "chest", [-0.396, 2.51, -2.686]);
   b.joint("blade", "wristR", [0.396, -0.493, 0]);
   b.lone = new Set(CREST.map(([name]) => name));
-  skeleton(b, 0.82, 1.7);
+  skeleton(b, 0.82, 1.7, HOCK);
   wings(b);
   motors(b);
   sword(b);
@@ -218,12 +224,12 @@ const vane = (long: number): Solid => {
           [-0.012, 0.19],
         ],
       },
-      navy,
+      lemon,
     ),
     0.008,
   );
   const [edge, blade] = cleave(fin, through([0, 0.12, 1], [0, long * 0.6, -0.17]), 0.03);
-  return add(plated(blade, 0.008), plated(dye(edge, all, lemon), 0.008));
+  return add(plated(dye(blade, all, blue), 0.008), plated(edge, 0.008));
 };
 
 function wings(b: Blueprint): void {
@@ -257,7 +263,7 @@ function wings(b: Blueprint): void {
           [-0.1, -0.5],
         ],
       },
-      silver,
+      blue,
       [0.9, -3, -0.3],
     ),
     0.04,
@@ -291,9 +297,9 @@ function wings(b: Blueprint): void {
       ),
       plated(dye(tip!, all, navy), 0.022),
       core(shell, 0.09),
-      flock(5, [2.0, -2.7, -0.3], [1.13, -8.3, -0.27], [1, 0, 0], 1.04),
+      flock(4, [1.96, -2.1, -0.3], [1.1, -8.5, -0.27], [1, 0, 0], 2.3, 0.86),
     ),
-    { mat: silver, name: "wing", marks: [tag(plate!, [0.4, 0, -0.9], "num/b/14", 0.8, 0, -0.9)] },
+    { mat: blue, name: "wing", marks: [tag(plate!, [0.4, 0, -0.9], "num/w/14", 0.8, 0, -0.9)] },
   );
 }
 
@@ -1211,98 +1217,14 @@ function shin(b: Blueprint): void {
     ),
     0.04,
   );
-  const slant = (y: number): ReturnType<typeof through> => through([0, 1, -0.7], [0, y, 0.6]),
-    [knee, plate, hem] = steps(shield, 0.055, slant(-0.36), slant(-2.5)),
-    crest = shave(knee!, [0, 0, -1, -0.34]);
-  b.armor(
-    "knee",
-    add(
-      plated(crest, 0.022),
-      plated(
-        facing(
-          facing(plate!, [0.8, 0, 0.6], 0.09, 0.045, 0.75, 0.25),
-          [-0.8, 0, 0.6],
-          0.09,
-          0.045,
-          0.75,
-          0.25,
-        ),
-        0.024,
-      ),
-      plated(dye(hem!, all, navy), 0.022),
-      core(shave(shield, [0, 1, 0, -0.5]), 0.09),
-    ),
-    { mat: silver, name: "greave" },
-  );
-  const calf = chamfered(
-    carve(
-      {
-        top: [
-          [-0.46, -0.08],
-          [0.6, -0.08],
-          [0.58, -0.34],
-          [0.3, -0.78],
-          [-0.24, -0.78],
-          [-0.46, -0.4],
-        ],
-        side: [
-          [-0.48, -0.4],
-          [-0.08, -0.5],
-          [-0.08, -3.7],
-          [-0.32, -3.78],
-          [-0.66, -2.3],
-          [-0.8, -1.2],
-        ],
-        front: [
-          [-0.36, -0.4],
-          [0.42, -0.4],
-          [0.6, -1.2],
-          [0.48, -2.5],
-          [0.24, -3.78],
-          [-0.2, -3.78],
-          [-0.38, -2.5],
-          [-0.46, -1.2],
-        ],
-      },
-      navy,
-    ),
-    0.04,
-  );
-  b.armor(
-    "knee",
-    add(
-      plated(facing(calf, [0.8, 0, -0.6], 0.09, 0.04, 0.85, 0.3), 0.024),
-      flock(3, [0.42, -0.5, -0.5], [0.34, -2.3, -0.5], [0.6, 0, -0.8], 0.66),
-    ),
-    { mat: navy, name: "calf" },
-  );
-  const fin = chamfered(
-    carve(
-      {
-        front: twin([
-          [0.14, -1.2],
-          [0.28, -2],
-          [0.26, -2.6],
-          [0.14, -2.8],
-        ]),
-        side: [
-          [-0.46, -1.2],
-          [-0.72, -1.2],
-          [-1.04, -2.1],
-          [-0.98, -2.66],
-          [-0.72, -2.84],
-          [-0.4, -2.84],
-        ],
-      },
-      silver,
-    ),
-    0.025,
-  );
-  b.armor("knee", plated(facing(fin, [0, 0.4, -0.9], 0.07, 0.035, 0.8, 0.12), 0.018), {
-    mat: silver,
-    name: "calf jet",
+  const [knee] = steps(shield, 0.055, through([0, 1, -0.7], [0, -0.36, 0.6]));
+  b.armor("knee", plated(shave(knee!, [0, 0, -1, -0.34]), 0.022), { mat: silver, name: "crest" });
+  hockPlates(b, { hock: HOCK, ankle: ANKLE, w: 0.56, inks: [silver, navy, lemon], spur: 1.7 });
+  b.armor("knee", flock(3, [0.5, -0.4, -0.3], [0.44, -2.1, -0.95], [0.86, 0, -0.5], 0.9), {
+    mat: lemon,
+    name: "calf fins",
   });
-  burner(b, "knee", [0, -2.949, -0.9], [0, -0.7, -0.714], 0.229, "leg");
+  burner(b, "knee", [0, -2.92, -1.42], [0, -0.7, -0.714], 0.229, "leg");
 }
 
 function foot(b: Blueprint): void {
@@ -1352,34 +1274,9 @@ function foot(b: Blueprint): void {
     ),
     0.025,
   );
-  const spur = chamfered(
-    carve(
-      {
-        side: [
-          [-0.2, 0.1],
-          [-0.5, 0.2],
-          [-0.94, -0.5],
-          [-1, -0.88],
-          [-0.72, -0.9],
-          [-0.14, -0.5],
-        ],
-        front: twin([
-          [0.1, 0.2],
-          [0.17, -0.4],
-          [0.08, -0.9],
-        ]),
-      },
-      keen,
-    ),
-    0.02,
-  );
   b.armor(
     "ankle",
-    add(
-      plated(facing(arch, [1, 0, 0], 0.07, 0.035, 0.85, 0.14), 0.02),
-      plated(step, 0.018),
-      plated(spur, 0.014),
-    ),
+    add(plated(facing(arch, [1, 0, 0], 0.07, 0.035, 0.85, 0.14), 0.02), plated(step, 0.018)),
     { mat: navy, name: "arch" },
   );
   const claw = chamfered(
