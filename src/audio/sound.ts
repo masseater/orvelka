@@ -13,6 +13,7 @@ import {
   isStray,
   legOf,
   legsOf,
+  limp,
   meleeOf,
   rouseIn,
   shotsOf,
@@ -38,6 +39,7 @@ import {
   type Look,
   type ShotSpec,
 } from "#/tuning/index.ts";
+import { Ails, slammed } from "./ails.ts";
 import { Bank, RATE, type Cue, type Lane, type Voice } from "./bank.ts";
 import { BLIPS, type Blip } from "./blips.ts";
 import { LOAD, barrel, giant, sprung } from "./guns.ts";
@@ -250,7 +252,7 @@ const bulk = (s: ShotSpec | undefined): number => {
   return h && s.radius >= h.from ? h.rate : 1;
 };
 const doing = (f: Fighter): string | undefined => (f.action ?? meleeOf(f))?.id;
-const moveOf = (f: Fighter): string => `${doing(f)}|${f.meleeStage}`;
+const moveOf = (f: Fighter): string => `${doing(f)}|${f.meleeStage}|${limp(f) ? f.reaction : ""}`;
 const scrapes = (w: World, { x, y, z }: Fighter): boolean =>
   y - groundAt(w.stage, x, z, y) < SCRAPE;
 const reeling = (f: Fighter): boolean => (stageOf(f)?.path?.spin ?? 0) >= 1;
@@ -321,6 +323,7 @@ export class Sound {
   private roused = new Set<number>();
   private boards = new Map<number, number>();
   private readonly seams = new Seams();
+  private readonly ails = new Ails();
   private bell = Infinity;
   private heard = 0;
   private run = 0;
@@ -561,6 +564,7 @@ export class Sound {
     for (const f of w.fighters) {
       this.stride(f, mine, say);
       this.reel(f, mine, say);
+      this.ail(w, f, mine, say);
       this.clasps.set(f.slot, f.grippedBy);
     }
     this.spill(w);
@@ -778,7 +782,8 @@ export class Sound {
         );
         break;
       case "down":
-        say("down", e, deed);
+        if (actor && slammed(actor)) say("pound", e, this.victim(actor, mine), { rate: heft });
+        else say("down", e, deed);
         break;
       case "forced":
         if (ours)
@@ -1097,6 +1102,17 @@ export class Sound {
         swish("swing", n, WHIRL.rate + WHIRL.rise * (lap - 1), WHIRL.gain);
     }
     this.reels.set(f.slot, { move, upto });
+  }
+
+  private victim(f: Fighter, mine: (s: number) => boolean): "own" | "aimed" | "near" {
+    return mine(f.slot) ? "own" : mine(f.lastHitBy) ? "aimed" : "near";
+  }
+
+  private ail(w: World, f: Fighter, mine: (s: number) => boolean, say: Say): void {
+    const rank = this.victim(f, mine);
+    for (const { name, cue, close } of this.ails.hear(w, f))
+      if (!close || rank !== "near")
+        this.follow(f, say(name, here(f), rank, { ...cue, rate: (cue.rate ?? 1) * weight(f) }));
   }
 
   private follow(f: Fighter | undefined, voice: Voice | null, after = Infinity): void {
@@ -1437,6 +1453,7 @@ export class Sound {
     this.roused.clear();
     this.boards.clear();
     this.seams.clear();
+    this.ails.clear();
     this.wound = [];
     this.held.clear();
     this.strides.clear();

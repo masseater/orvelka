@@ -2,7 +2,9 @@ import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vite-plus/test";
 import { massive } from "#/effects/index.ts";
 import { shotsOf, worstOf } from "#/sim/index.ts";
-import { CARDS, STAGES, SYSTEM } from "#/tuning/index.ts";
+import { parse, rig, struck } from "#/trials/index.ts";
+import { CARDS, HIT_KINDS, STAGES, SYSTEM, type HitKind } from "#/tuning/index.ts";
+import { Ails, slammed } from "./ails.ts";
 import { BLIPS } from "./blips.ts";
 import { GUNS, giant, isSound, sprung } from "./guns.ts";
 import { armOf, impactOf } from "./impact.ts";
@@ -28,6 +30,21 @@ const arms = new Set(
     ),
   ),
 );
+
+function suffered(hit: HitKind, times = 1, gap = 0, y = 0): { cries: string[]; falls: boolean[] } {
+  const r = rig([0, null, 0, null]);
+  const [me, foe] = [r.w.fighters[0]!, r.w.fighters.find((f) => f.team !== r.w.fighters[0]!.team)!];
+  const ails = new Ails();
+  const [cries, falls] = [[] as string[], [] as boolean[]];
+  for (let i = 0; i < 240; i++) {
+    if (i % Math.max(1, gap) === 0 && i < times * Math.max(1, gap))
+      struck(r.w, me, foe, hit, 0, 1, true, i ? 0 : y);
+    cries.push(...ails.hear(r.w, me).map((c) => c.name));
+    r.step(r.w.fighters.map(() => parse("5")[0]!));
+    for (const e of r.w.events) if (e.t === "down" && e.a === me.slot) falls.push(slammed(me));
+  }
+  return { cries, falls };
+}
 
 describe("音", () => {
   it("どのステージにも戦闘の曲が2つあり、繰り返しとサビと試合の始まりの位置を持つ", () => {
@@ -98,6 +115,49 @@ describe("音", () => {
     expect(
       new Set(STAGES.flatMap((s) => s.solids.filter((q) => "hp" in q && q.hp).map((q) => q.tag))),
     ).toEqual(new Set(Object.keys(STUFF)));
+  });
+  it("しびれ、炎上、膝つきは、なったときに1回だけ鳴り、当て直しが続いても重ならない", () => {
+    expect(
+      Object.fromEntries(
+        (["stagger", "hardStagger", "kneel", "stun", "hardStun", "burn"] as const).map((k) => [
+          k,
+          suffered(k).cries.filter((name) => name !== "heave"),
+        ]),
+      ),
+    ).toEqual({
+      stagger: [],
+      hardStagger: [],
+      kneel: ["kneel"],
+      stun: ["shock"],
+      hardStun: ["shock"],
+      burn: ["kindle", "blaze"],
+    });
+    expect(suffered("stun", 20, 6).cries).toEqual(["shock", "shock", "shock"]);
+    expect(suffered("burn", 20, 6).cries).toEqual(["kindle", "blaze"]);
+  });
+  it("回りながら飛ばされている間だけ、半回転ごとに風を切る", () => {
+    const turns = Object.fromEntries(
+      HIT_KINDS.map((k) => [
+        k,
+        suffered(k, 1, 0, 40).cries.filter((name) => name === "heave").length,
+      ]),
+    );
+    expect(Object.keys(turns).filter((k) => turns[k])).toEqual([
+      "hardStun",
+      "flip",
+      "dust",
+      "spin",
+      "bounce",
+    ]);
+    expect(turns.flip).toBe(1);
+  });
+  it("地面へ激突する音は、叩きつけと、はね返る1回目だけに鳴る", () => {
+    const falls = Object.fromEntries(HIT_KINDS.map((k) => [k, suffered(k, 1, 0, 40).falls]));
+    expect(falls.slam).toEqual([true]);
+    expect(falls.bounce).toEqual([true, false]);
+    expect(
+      Object.entries(falls).filter(([k, v]) => k !== "slam" && k !== "bounce" && v.includes(true)),
+    ).toEqual([]);
   });
   it("待たせておいた物が飛び出す弾と、置いた砲が撃つ弾を分ける", () => {
     const placed = [...CARDS.values()].flatMap(({ def }) => shotsOf(def).filter((s) => s.child));
