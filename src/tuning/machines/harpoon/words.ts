@@ -4,7 +4,6 @@ export default words({
   name: "HARPOON",
   kana: "ハープーン",
   role: "槍・中距離",
-  creed: "投げた槍は、手ぶらの理由になる",
   modes: { a: "槍", b: "素手" },
   character: {
     plan: "打ち上げ銛と腕銛で足を止め、大銛を投げて当てたら綱を伝って飛び込む",

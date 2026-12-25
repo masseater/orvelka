@@ -118,8 +118,7 @@ export class Plates {
     const { g } = this;
     g.save();
     g.textBaseline = "alphabetic";
-    if (clip.kind === "enter") this.name(t);
-    if (clip.kind === "win") this.creed(t);
+    if (clip.kind === "enter" || clip.kind === "win") this.name(t);
     const { cut } = clip;
     if (cut) {
       const now = clip.from + t;
@@ -192,32 +191,6 @@ export class Plates {
     this.plate(at, y + h + 8, cw + rw + 104, 84, GOLD);
     b.text(String(cost), at + 42, y + h + 74, 62, INK);
     b.text(role, at + 42 + cw + 28, y + h + 66, 44, INK, "left", 900, FACE);
-  }
-
-  private creed(t: number): void {
-    const { creed, kana } = this.machine;
-    const list = creed.split(/(?<=、)/);
-    const size = 58;
-    const w = Math.max(...list.map((q, i) => this.b.wide(q, size, FACE, 900) + 90 + i * 46));
-    const x = 1810 - w;
-    list.forEach((q, i) => {
-      const e = out((t - i * 8) / 12);
-      if (e > 0) this.line(q, x + i * 46 + (1 - e) * 900, 560 + i * 106, size, 98, 45, SALT, SOLID);
-    });
-    const e = out((t - 20) / 12);
-    if (e > 0)
-      this.line(
-        kana,
-        x + 4 + (1 - e) * 900,
-        560 + list.length * 106 + 2,
-        50,
-        74,
-        36,
-        INK,
-        GOLD,
-        1,
-        "Orvelka",
-      );
   }
 
   private row(cut: Cut, now: number): void {
@@ -341,11 +314,10 @@ export class Plates {
 }
 
 export async function loadFaces(machine: number): Promise<void> {
-  const { role, creed } = MACHINES[machine]!;
+  const { role } = MACHINES[machine]!;
   const labels = [...CARDS.values()].filter((c) => c.machine === machine).map((c) => c.def.label);
   const words = [
     role,
-    creed,
     ...labels,
     ...Object.values(LABEL),
     ...[MET, ...Object.values(TAGS)].map((t) => t[0]),

@@ -4,7 +4,6 @@ export default words({
   name: "SKIPJACK",
   kana: "スキップジャック",
   role: "変則機動・水切り",
-  creed: "水面は、落ちる場所ではなく跳ねる場所",
   modes: { base: "通常" },
   morph: "平底船",
   character: {

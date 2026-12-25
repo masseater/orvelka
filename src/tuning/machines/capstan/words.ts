@@ -4,7 +4,6 @@ export default words({
   name: "CAPSTAN",
   kana: "キャプスタン",
   role: "重射撃・巻き上げ",
-  creed: "回した数だけ、重いものが動く",
   modes: { base: "緩み", one: "一巻き", two: "二巻き", three: "三巻き", reverse: "逆巻き" },
   morph: "砲艦",
   character: {

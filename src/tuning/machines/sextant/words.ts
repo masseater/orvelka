@@ -4,7 +4,6 @@ export default words({
   name: "SEXTANT",
   kana: "セクスタント",
   role: "狙撃・遠隔兵装",
-  creed: "三つの角度がわかれば、逃げ場所もわかる",
   modes: { base: "通常" },
   character: {
     plan: "星針で動きを縛り、止まった所と着地を、遠くから一筋の光で射抜く",
