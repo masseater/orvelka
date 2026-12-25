@@ -29,7 +29,7 @@ const TABLE = {
   dust: { name: "砂埃ダウン", state: "knock", launch: [0.3, 1.9] },
   spin: { name: "回転ダウン", state: "knock", launch: [2.8, 1] },
   slam: { name: "叩きつけ", state: "knock", launch: [0.8, -2.4] },
-  bounce: { name: "バウンド", state: "knock", launch: [1, -1.2], rebounds: true },
+  bounce: { name: "バウンド", state: "knock", launch: [0.5, -1.4], rebounds: true },
   forced: { name: "強制ダウン", state: "knock", launch: [1.1, 1.3] },
 } as const satisfies Record<string, Held | Thrown>;
 

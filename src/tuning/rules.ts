@@ -157,7 +157,7 @@ export const SYSTEM = {
     flinchFrames: 60,
     counterInvincible: 10,
     counterStop: 8,
-    bounce: 1.25,
+    bounce: 1.32,
     ukemi: {
       frames: 24,
       lock: 10,

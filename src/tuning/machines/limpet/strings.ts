@@ -69,7 +69,7 @@ export default strings({
           [-13, 0, 17, 19],
           [-5, 0, 11, 29],
         ],
-        spot: [0, 7, 11],
+        spot: [0, 7, 10],
         exit: [0, -22, 0],
         by: 13,
         total: 48,

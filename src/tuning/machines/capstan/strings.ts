@@ -98,7 +98,7 @@ export default strings({
         via: [[-11, 20, 30, 0]],
         spot: [16, 11, 0],
         exit: [16, -42, 2],
-        by: 15,
+        by: 16,
         total: 48,
         dmg: 92,
         hit: "spin",
