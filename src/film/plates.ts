@@ -5,23 +5,15 @@ import {
   INK,
   LEAN,
   SALT,
-  SIGNS,
   SPACE,
   alpha,
   entered,
-  signOf,
+  strokesFor,
   trace,
   type Text,
 } from "#/lettering/index.ts";
 import type { Move } from "#/sparring/index.ts";
-import {
-  CARDS,
-  derived,
-  isMelee,
-  type ActionDef,
-  type MachineSpec,
-  type MoveCard,
-} from "#/tuning/index.ts";
+import { CARDS, derived, type MachineSpec, type MoveCard } from "#/tuning/index.ts";
 import { spell, words } from "#/words.ts";
 import type { Clip } from "./edit.ts";
 import type { Cut } from "./script.ts";
@@ -168,7 +160,7 @@ export function chipsOf({ bout, press }: Cut): Chip[] {
         c.weapon === "counter" ? TOLD.met : c.weapon === "super" && link ? TOLD.route : link || tag,
       name: c.def.label,
       press: pressOf(c),
-      mark: SIGNS[isMelee(c.def) ? "slash" : signOf(c.def as ActionDef)],
+      mark: strokesFor(c.def),
     });
     tag = "";
   }
