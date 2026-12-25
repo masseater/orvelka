@@ -4,7 +4,7 @@ import { hurtAssist, hurtShot, type Hit } from "#/sim/hit/index.ts";
 import { groundAt } from "#/sim/stage.ts";
 import { bySlot, emit, serial, type Fighter, type Shot, type World } from "#/sim/state.ts";
 import { erode } from "#/sim/walls.ts";
-import { REACTIONS, SYSTEM, launches, type Fells } from "#/tuning/index.ts";
+import { REACTIONS, SYSTEM, launches, type Fells, type ShotSpec } from "#/tuning/index.ts";
 import type { Block } from "./collide.ts";
 import { homingRate, radiusOf } from "./flight.ts";
 import { addShot } from "./launch.ts";
@@ -33,18 +33,30 @@ function willReach(s: Shot, v: Fighter): boolean {
   );
 }
 
-export const inbound = (w: World, owner: number, source: string, v: Fighter, but?: Shot): boolean =>
+export const inbound = (
+  w: World,
+  owner: number,
+  source: string,
+  v: Fighter,
+  counts: (s: Shot) => boolean = () => true,
+): boolean =>
   w.shots.some(
-    (s) => s !== but && !s.dead && s.owner === owner && s.source === source && willReach(s, v),
+    (s) => !s.dead && s.owner === owner && s.source === source && counts(s) && willReach(s, v),
   );
+
+const closes = ({ freeze, child }: ShotSpec): boolean => !!(freeze || child?.last?.freeze);
 
 function fellsNow(w: World, s: Shot, v: Fighter): Fells | undefined {
   if (s.spec.fells !== "must" || launches(s.spec.hit)) return s.spec.fells;
   const o = bySlot(w, s.owner)!;
+  const outweighs = (next: ShotSpec): boolean => !closes(s.spec) || closes(next);
   const queued =
     o.action?.id === s.source &&
-    o.action.spawns?.some((sp) => sp.at > o.moveFrame && !STATIONARY.includes(sp.shot.kind));
-  return queued || keepsTicking(s) || inbound(w, s.owner, s.source, v, s) ? "never" : "must";
+    o.action.spawns?.some(
+      ({ at, shot }) => at > o.moveFrame && !STATIONARY.includes(shot.kind) && outweighs(shot),
+    );
+  const left = inbound(w, s.owner, s.source, v, (q) => q !== s && outweighs(q.spec));
+  return queued || keepsTicking(s) || left ? "never" : "must";
 }
 
 export const spared = (s: Shot, v: Fighter): boolean =>

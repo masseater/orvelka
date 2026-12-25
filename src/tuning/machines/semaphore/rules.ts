@@ -225,7 +225,6 @@ export default rules({
       ],
     },
     last: { from: [0, 0, 0], at: 38, dmg: 210, freeze: 12 },
-    armor: { from: 1, to: 40 },
     noDash: true,
   }),
   routes: [

@@ -177,7 +177,6 @@ export default rules({
       ],
       yaw: [-6, -3, 0, 3, 6],
     },
-    armor: { from: 1, to: 34 },
     noDash: true,
     glide: { from: 98, to: 120, speed: 1.1, toward: "away", lift: 0 },
     fire: [

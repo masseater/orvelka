@@ -159,7 +159,6 @@ export default rules({
     each: { yaw: [-4, 0, 4, -1, 3, -3, 1] },
     last: { at: 22, yaw: 0, dmg: 126, freeze: 12, hit: "dust", blast: 18 },
     use: { for: "setup", at: [20, 226], weight: 1 },
-    armor: { from: 1, to: 60 },
     noDash: true,
     fire: [
       {

@@ -164,7 +164,6 @@ export default rules({
     corr: 0.04,
     grow: 0.12,
     last: { at: 44, dmg: 130, freeze: 12, speed: 5.6, radius: 5 },
-    armor: { from: 1, to: 60 },
     noDash: true,
   }),
   routes: [

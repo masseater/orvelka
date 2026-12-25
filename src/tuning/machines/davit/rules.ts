@@ -178,7 +178,6 @@ export default rules({
       ],
     },
     last: { dmg: 120, freeze: 12, radius: 5, speed: 6.6, hit: "spin", from: [0, 66, -3] },
-    armor: { from: 1, to: 40 },
     noDash: true,
   }),
   routes: [

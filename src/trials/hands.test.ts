@@ -493,8 +493,8 @@ describe("覚醒技の決まり方", () => {
       expect(lost.map(({ where, t }) => `${where}: ${told(t)}`)).toEqual([]);
     },
   );
-  const opened = (i: number, mate: number | null, prior: number) => {
-    const r = rig([i, mate, machineIndex("ballast"), null], { dist: 60 });
+  const opened = (i: number, mate: number | null, prior: number, dist = 60) => {
+    const r = rig([i, mate, machineIndex("ballast"), null], { dist });
     const [me, foe] = [r.w.fighters[0]!, r.w.fighters.at(-1)!];
     Object.assign(me, { target: foe.slot, burstLeft: 900, superUsed: 0 });
     Object.assign(foe, { hp: 9999, hpMax: 9999, downValue: prior });
@@ -530,6 +530,33 @@ describe("覚醒技の決まり方", () => {
         return [{ long: foe.hitstop >= 12, mine: me.hitstop, falls: foe.yellowLock, same }];
       });
       expect(stops).toEqual([{ long: true, mine: 0, falls: 1, same: true }]);
+    },
+  );
+  it.each(CREW.filter(([, i]) => !closing(i)))(
+    "%s: 赤ロックのどこにいる敵も、小さな弾では倒れず、止まる最後の1発で倒れる",
+    (_, i) => {
+      const ends = [0.3, 0.6, 0.8, 1].map((share) => {
+        const { r, foe } = opened(i, null, 0, MACHINES[i]!.lock * share);
+        r.play(["5E*4"]);
+        for (let n = 0; n < 400 && !foe.yellowLock; n++) r.play(["5"]);
+        return [share, foe.yellowLock, foe.hitstop >= 12];
+      });
+      expect(ends).toEqual([0.3, 0.6, 0.8, 1].map((share) => [share, 1, true]));
+    },
+  );
+  it.each(CREW.filter(([, i]) => !closing(i)))(
+    "%s: 最後の1発を撃ち終えるまでは撃たれても怯まず、撃ち終えたら怯む",
+    (_, i) => {
+      const { spawns } = MACHINES[i]!.actions.super as ActionDef;
+      const last = Math.max(...spawns!.map(({ at }) => at));
+      const carriesOn = [1, last, last + 1].map((frame) => {
+        const { r, me, foe } = opened(i, null, 0);
+        r.play(["5E"]);
+        for (let n = 0; n < 300 && me.moveFrame < frame; n++) r.play(["5"]);
+        struck(r.w, me, foe, "stagger", 0, 1, false);
+        return me.action?.id === MACHINES[i]!.actions.super.id;
+      });
+      expect(carriesOn).toEqual([true, true, false]);
     },
   );
   it.each(CREW.filter(([, i]) => closing(i)))(

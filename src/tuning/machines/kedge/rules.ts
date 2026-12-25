@@ -203,7 +203,6 @@ export default rules({
       every: [22, 21, 20, 19, 18, 17],
     },
     use: { for: "setup", at: [40, 300], weight: 1 },
-    armor: { from: 1, to: 23 },
     noDash: true,
   }),
   routes: [

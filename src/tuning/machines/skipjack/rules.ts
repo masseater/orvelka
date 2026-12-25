@@ -129,7 +129,6 @@ export default rules({
     from: [0, 0.8, 8],
     each: { yaw: [-6, 0, 6, -3, 3] },
     slip: "plant",
-    armor: { from: 1, to: 26 },
     noDash: true,
     fire: [
       {

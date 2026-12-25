@@ -414,6 +414,9 @@ export function actionOf(
     ...(join ? { join: true } : {}),
     ...(assist ? { assist: assistOf(m, assist, start) } : {}),
     ...(spawns.length ? { spawns: crown ? closed(spawns) : spawns } : {}),
+    ...(crown && spawns.length
+      ? { armor: { from: 1, to: Math.max(...spawns.map(({ at }) => at)) } }
+      : {}),
     ...(Object.keys(lever).length ? { lever } : {}),
   } as ActionDef;
 }

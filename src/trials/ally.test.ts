@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vite-plus/test";
+import { look } from "#/ai/index.ts";
 import { ST, hurtShot, type Fighter } from "#/sim/index.ts";
 import { CARDS, SYSTEM, machineIndex, type ActionDef } from "#/tuning/index.ts";
 import { rig, type Rig } from "./drive.ts";
@@ -63,4 +64,29 @@ describe("味方の弾", () => {
     r.play(["5A 5*60"]);
     expect(struck(r, 1).length).toBeGreaterThan(0);
   });
+});
+
+describe("CPUの相方", () => {
+  const drones = [...CARDS.values()].filter(
+    ({ weapon, def }) => weapon === "super" && (def as ActionDef).spawns?.[0]!.shot.child,
+  );
+  test.each(drones.map((c) => [c.id, c.machine] as const))(
+    "%s が終わって動けるようになったあとも、弾が狙っているあいだは、その敵を任せる",
+    (id, machine) => {
+      const r = rig([machine, machineIndex("fender"), machineIndex("halyard"), null], {
+        dist: 100,
+      });
+      const [me, mate, foe] = r.w.fighters as [Fighter, Fighter, Fighter];
+      Object.assign(me, { target: foe.slot, burstLeft: 900, superUsed: 0 });
+      Object.assign(foe, { hp: 9999, hpMax: 9999 });
+      const left = (): number => look(r.w, mate).mate!.cutting;
+      const before = left();
+      r.play(["5E*4"]);
+      for (let n = 0; n < 200 && me.action; n++) r.play(["5"]);
+      const flying = r.w.shots.some((s) => s.source === id);
+      const during = left();
+      for (let n = 0; n < 400 && r.w.shots.length; n++) r.play(["5"]);
+      expect([before, flying, during, left()]).toEqual([-1, true, foe.slot, -1]);
+    },
+  );
 });

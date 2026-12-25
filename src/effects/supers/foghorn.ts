@@ -30,6 +30,7 @@ const BREATH = [
 ] as const;
 const DRAW = { lines: 22, wide: 19, deep: 15, pace: 0.055, long: 0.42, twist: 2.1 };
 const RING = { swell: 1.14, deep: 0.5, trail: 5, giant: 1.35 };
+const STEADY = { star: 8, lamp: 520, lit: 18, shake: 0.7 };
 const FURROW = { life: 24, most: 26 };
 const PLATE: V = lin(0x64798a);
 const COAL: V = lin(0x262d33);
@@ -252,7 +253,7 @@ export class Foghorn extends Showpiece {
     });
     kit.glows.add(GLOW.star, {
       at: xyz(lip),
-      size: 34 * k,
+      size: r.last ? 34 : STEADY.star,
       color: [4, 3.3, 2.3],
       life: r.last ? 6 : 4,
       hold: 0.5,
@@ -279,10 +280,10 @@ export class Foghorn extends Showpiece {
     kit.lamps.flash(
       xyz(lip.clone().addScaledVector(axis, 12)),
       [1, 0.86, 0.62],
-      r.last ? 2600 : 1400,
-      r.last ? 16 : 7,
+      r.last ? 2600 : STEADY.lamp,
+      r.last ? 16 : STEADY.lit,
     );
-    kit.quake(...xyz(at), r.last ? 4.2 : 1.7, f.slot);
+    kit.quake(...xyz(at), r.last ? 4.2 : STEADY.shake, f.slot);
     actor.motion.kick("pz", r.last ? -46 : -10);
     actor.motion.kick("chestX", r.last ? -9 : -2.2);
     if (r.last) this.uproar(s, lip, axis, r.flight);
