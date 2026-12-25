@@ -47,10 +47,11 @@ function withoutWaiting<T>(backend: Backend, waits: Waits, draw: () => T): T {
   }
 }
 
-export function sketch(renderer: WebGPURenderer, draw: () => void): Promise<unknown> {
+export function sketch(renderer: WebGPURenderer, draw: () => void): Waits {
   const waits: Waits = [];
   withoutWaiting(renderer.backend as unknown as Backend, waits, draw);
-  return Promise.all(waits);
+  renderer.updateFrame();
+  return waits;
 }
 
 export function drawAhead<T>(renderer: WebGPURenderer, draw: (drawn: T | null) => T, sweep?: () => void): T {

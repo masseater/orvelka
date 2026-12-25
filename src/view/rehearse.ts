@@ -97,20 +97,22 @@ export async function reveal(renderer: WebGPURenderer, scene: Object3D, pipe: Vi
 
 export async function stock(renderer: WebGPURenderer, scene: Object3D, pipe: ViewPipeline, live: () => boolean): Promise<boolean> {
   const kinds = [...Map.groupBy(unseen(scene), (o) => o.material).values()];
-  const steps = [() => pipe.warm(), ...kinds.map((kind) => () => bare(scene, () => pipe.glance(), (o) => kind.includes(o as Mesh)))];
   const waits: Promise<unknown>[] = [];
-  for (const step of steps) {
+  const drew = async (look: () => void): Promise<boolean> => {
     await nextFrame();
     if (!live()) return false;
-    waits.push(sketch(renderer, step));
-    renderer.updateFrame();
-  }
-  await Promise.all(waits);
-  await nextFrame();
-  if (!live()) return false;
-  bare(scene, () => pipe.glance());
-  parade(scene, () => pipe.glance());
-  renderer.updateFrame();
+    waits.push(...sketch(renderer, look));
+    return true;
+  };
+  if (!(await drew(() => pipe.warm()))) return false;
+  for (const kind of kinds) if (!(await drew(() => bare(scene, () => pipe.glance(), (o) => kind.includes(o as Mesh))))) return false;
+  do {
+    await Promise.all(waits.splice(0));
+    if (!(await drew(() => {
+      bare(scene, () => pipe.glance());
+      parade(scene, () => pipe.glance());
+    }))) return false;
+  } while (waits.length);
   return true;
 }
 
