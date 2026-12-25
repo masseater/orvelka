@@ -22,7 +22,7 @@ const RESEND_AFTER_MS = 300;
 const ASK_AGAIN_AFTER_MS = 1000;
 const ASK_AGAIN_TO_JOIN_AFTER_MS = 2000;
 const LOADING_AT_MOST_MS = 20000;
-const AGREE_ON_RESULT_WITHIN_MS = 5000;
+const AGREE_ON_RESULT_WITHIN_FRAMES = 300;
 const GET_READY_WITHIN_MS = 60000;
 const CHEAP_REWIND_FRAMES = 60;
 const AFTER_LAST_FRAME = 2 ** 31 - 1;
@@ -42,10 +42,10 @@ interface NumberedRequest {
 }
 
 type HelloNote = { k: "hello"; id: string; hops: number; rev: number; name: string; hands: readonly Slot[] };
-type RefusalNote = { k: "no"; id: string; hops: number; why: Refusal };
+type RefusalNote = { k: "no"; id: string; hops: number; why: "full" };
 type RequestNote = { k: "wish"; id: string; hops: number; asked: NumberedRequest[] };
 type ClaimNote = { k: "claim"; id: string; hops: number; claim: Succession };
-type TableNote = { k: "table"; rev: number; succession: Succession; sentAt: number; table: Table };
+type TableNote = { k: "table"; rev: number; succession: Succession; table: Table };
 type NoteForHost = HelloNote | RequestNote | ClaimNote;
 type Note = NoteForHost | RefusalNote | TableNote | { k: "bye" };
 
@@ -72,14 +72,13 @@ export interface RoomOptions {
 
 function parseNote(text: string): Note | null {
   try {
-    const note = JSON.parse(text) as Note | null;
-    return typeof note === "object" ? note : null;
+    return JSON.parse(text) as Note | null;
   } catch {
     return null;
   }
 }
 
-const isNumberedRequest = (v: NumberedRequest | null): v is NumberedRequest => !!v && isCount(v.n, 2 ** 31) && !!v.request && typeof v.request === "object";
+const isNumberedRequest = (v: NumberedRequest | null): v is NumberedRequest => !!v && isCount(v.n, 2 ** 31) && !!v.request;
 
 export class Room {
   readonly transport: Transport;
@@ -111,10 +110,8 @@ export class Room {
   private requestCount = 0;
   private requestsSentAt = Number.NEGATIVE_INFINITY;
 
-  private calledBout = -1;
   private boutCalledAt = 0;
   private loadedBout = 0;
-  private boutOverAt = 0;
 
   private activeAt: number;
   private wallClockLead: number;
@@ -150,7 +147,6 @@ export class Room {
       else this.takeOverWhenHostIsLost(now);
       this.reportOwnProgress();
       if (now - this.requestsSentAt > ASK_AGAIN_AFTER_MS) this.sendRequests();
-      this.sendTableWhereItIsMissing(now);
     } else if (now - this.requestsSentAt > ASK_AGAIN_TO_JOIN_AFTER_MS) {
       this.requestsSentAt = now;
       for (const id of this.peers.keys()) this.askToJoin(id);
@@ -264,9 +260,8 @@ export class Room {
     const host = this.member(this.host);
     const direct = host && this.peers.get(host.id);
     const reachesHost = direct && this.options.now() - direct.link.heardAt < LOST_AFTER_MS[this.mode];
-    if (reachesHost) return this.send(host.id, note);
-    if (note.hops >= MOST_HOPS) return;
-    for (const id of this.peers.keys()) if (id !== receivedFrom && id !== note.id) this.send(id, { ...note, hops: note.hops + 1 });
+    if (reachesHost) this.send(host.id, note);
+    else if (note.hops < MOST_HOPS) for (const id of this.peers.keys()) if (id !== receivedFrom) this.send(id, { ...note, hops: note.hops + 1 });
   }
 
   private receiveNote(from: string, text: string): void {
@@ -277,16 +272,15 @@ export class Room {
     if (note.k === "table") this.takeTable(peer, note);
     else if (note.k === "bye") this.hearFarewell(from);
     else if (note.k === "no") this.hearRefusal(note);
-    else if (typeof note.id === "string" && isCount(note.hops, MOST_HOPS + 1)) {
-      if (this.isHost) this.answerAsHost(note);
-      else if (this.me) this.sendTowardHost(note, from);
-    }
+    else if (typeof note.id !== "string") return;
+    else if (this.isHost) this.answerAsHost(note);
+    else if (this.me) this.sendTowardHost(note, from);
   }
 
   private answerAsHost(note: NoteForHost): void {
     if (note.k === "hello") this.admitOrRefuse(note);
     else if (note.k === "wish") this.grantRequests(note);
-    else if (note.k === "claim" && isSuccession(note.claim)) this.followIfStronger(note.claim);
+    else if (isSuccession(note.claim)) this.followIfStronger(note.claim);
   }
 
   private hearFarewell(from: string): void {
@@ -299,14 +293,11 @@ export class Room {
     this.table = newTable(this.transport.me, name, hands);
     this.succession = firstSuccession(this.no, Math.floor(this.transport.siteTime() / 1000), Math.floor(random() * 2 ** 32));
     this.isHost = true;
-    this.applyTable();
   }
 
   private peerConnected(id: string): void {
-    const link = new Link();
-    link.heardAt = this.options.now();
     this.farewells.delete(id);
-    this.peers.set(id, { id, link, reign: 0, revision: 0, tableSentAt: Number.NEGATIVE_INFINITY, beatSentAt: Number.NEGATIVE_INFINITY });
+    this.peers.set(id, { id, link: new Link(), reign: 0, revision: 0, tableSentAt: Number.NEGATIVE_INFINITY, beatSentAt: Number.NEGATIVE_INFINITY });
     if (!this.me) this.askToJoin(id);
   }
 
@@ -317,24 +308,21 @@ export class Room {
 
   admitOrRefuse(note: HelloNote): void {
     const peer = this.peers.get(note.id);
-    if (note.rev !== this.options.rev) return this.refuse(note.id, { rev: this.options.rev });
+    if (note.rev !== this.options.rev) return;
     if (this.memberWithId(note.id)) return peer && this.sendTable(peer);
-    if (this.table!.members.length >= MOST_MEMBERS) return this.refuse(note.id, "full");
+    if (this.table!.members.length >= MOST_MEMBERS) return this.refuse(note.id);
     admit(this.table!, note.id, note.name, note.hands);
     this.publishTable();
   }
 
-  private refuse(id: string, why: Refusal): void {
+  private refuse(id: string): void {
     const via = this.peers.has(id) ? [id] : [...this.peers.keys()];
-    for (const to of via) this.send(to, { k: "no", id, hops: 0, why });
+    for (const to of via) this.send(to, { k: "no", id, hops: 0, why: "full" });
   }
 
   private hearRefusal(note: RefusalNote): void {
-    if (note.id !== this.transport.me) {
-      if (this.peers.has(note.id)) this.send(note.id, note);
-      return;
-    }
-    if (!this.me) this.refused = note.why === "full" ? "full" : { rev: Number(note.why?.rev) };
+    if (note.id !== this.transport.me) this.send(note.id, note);
+    else if (note.why === "full") this.refused = "full";
   }
 
   private meetOtherVersion(rev: number, theirMembers: number): void {
@@ -347,44 +335,36 @@ export class Room {
   }
 
   private publishTable(): void {
-    const { bout } = this.table!;
-    if (bout && bout.id !== this.calledBout) {
-      this.calledBout = bout.id;
-      this.boutCalledAt = this.options.now();
-    }
     this.table!.revision++;
     for (const peer of this.peers.values()) this.sendTable(peer);
     this.applyTable();
   }
 
   private sendTable(peer: Peer): void {
-    const sentAt = this.options.now();
+    const now = this.options.now();
     const t = this.table!;
-    peer.tableSentAt = sentAt;
-    const startsAt = t.startsAt !== null && this.bout?.plan.id === t.bout?.id ? this.bout!.startsAt : t.startsAt;
-    this.send(peer.id, { k: "table", rev: this.options.rev, succession: this.succession!, sentAt, table: { ...t, startsAt } });
+    const startsAt = this.bout && this.bout.plan.id === t.bout?.id ? this.bout.startsAt : t.startsAt;
+    const untilStart = startsAt === null ? null : startsAt - now;
+    peer.tableSentAt = now;
+    this.send(peer.id, { k: "table", rev: this.options.rev, succession: this.succession!, table: { ...t, startsAt: untilStart } });
   }
 
-  private sendTableWhereItIsMissing(now: number): void {
-    if (this.lacksTable) return;
-    const reign = currentReign(this.succession!).id;
-    for (const peer of this.peers.values()) {
-      const wasJustSent = now - Math.max(peer.tableSentAt, this.tableChangedAt) < RESEND_AFTER_MS;
-      const isBehind = peer.reign === reign && peer.revision < this.table!.revision;
-      const isBackFromReload = peer.reign === 0 && !!this.memberWithId(peer.id);
-      if (!wasJustSent && (isBehind || isBackFromReload)) this.sendTable(peer);
-    }
+  private sendTableIfMissing(peer: Peer, now: number): void {
+    const wasJustSent = now - Math.max(peer.tableSentAt, this.tableChangedAt) < RESEND_AFTER_MS;
+    const isBehind = peer.reign === currentReign(this.succession!).id && peer.revision < this.table!.revision;
+    const isBackFromReload = peer.reign === 0 && !!this.memberWithId(peer.id);
+    if (!this.lacksTable && !wasJustSent && (isBehind || isBackFromReload)) this.sendTable(peer);
   }
 
-  private takeTable(from: Peer, { rev, succession, sentAt, table }: TableNote): void {
-    if (rev !== this.options.rev || !isTable(table) || !isSuccession(succession) || !Number.isFinite(sentAt)) return;
+  private takeTable(from: Peer, { rev, succession, table }: TableNote): void {
+    if (rev !== this.options.rev || !isTable(table) || !isSuccession(succession)) return;
     this.followIfStronger(succession, from.id);
-    const isMyHostsTable = !this.isHost && currentReign(succession).id === currentReign(this.succession!).id;
+    const isMyHostsTable = currentReign(succession).id === currentReign(this.succession!).id;
     const isNews = this.lacksTable || !this.table || table.revision > this.table.revision;
     if (!isMyHostsTable || !isNews) return;
     const now = this.options.now();
-    if (table.startsAt !== null) table.startsAt -= Number.isNaN(from.link.clockOffset) ? sentAt - now : from.link.clockOffset;
-    const isStillReady = this.lacksTable && !table.bout && this.readyForNthBout === table.boutCount + 1;
+    if (table.startsAt !== null) table.startsAt += now;
+    const isStillReady = this.lacksTable && this.readyForNthBout === table.boutCount + 1;
     this.table = table;
     this.lacksTable = false;
     this.hostHeardAt = now;
@@ -405,7 +385,6 @@ export class Room {
     const isInIt = !!this.bout && this.bout.plan.id === plan?.id && this.bout.me === this.no;
     if (!plan || startsAt === null || this.no < 0 || isInIt) return;
     this.bout = new Bout(plan, this.no, this.isHost, startsAt, () => this.options.inputDelay(this));
-    this.boutOverAt = 0;
   }
 
   private followIfStronger(claim: Succession, from = ""): void {
@@ -531,7 +510,9 @@ export class Room {
     const removed = this.others.filter((m) => !mayReturn(m) && removeMember(t, m.no));
     if (removed.length) this.publishTable();
     const everyoneSeatedIsHere = t.seats.every(({ no }) => no === null || this.silentFor(no) < LOST_AFTER_MS.bout);
-    if (everyoneSeatedIsHere && callBoutWhenReady(t, this.options.random)) this.publishTable();
+    if (!everyoneSeatedIsHere || !callBoutWhenReady(t, this.options.random)) return;
+    this.boutCalledAt = now;
+    this.publishTable();
   }
 
   private beatWhileFollowed(now: number): void {
@@ -577,10 +558,9 @@ export class Room {
       return this.publishTable();
     }
     if (!this.bout?.over || this.bout.plan.id !== t.bout.id) return;
-    this.boutOverAt ||= now;
     const result = this.bout.result();
     const agreed = t.results.filter((r) => sameResult(r.result, result)).map((r) => r.no);
-    if (this.isWaitingForPlayers(agreed) && now - this.boutOverAt < AGREE_ON_RESULT_WITHIN_MS) return;
+    if (this.isWaitingForPlayers(agreed) && this.bout.framesSinceEnd(now) < AGREE_ON_RESULT_WITHIN_FRAMES) return;
     closeBout(t, result, this.options.random);
     this.publishTable();
   }
@@ -769,8 +749,10 @@ export class Room {
     const reign = isMember ? r.hash() : 0;
     const revision = isMember ? r.count() : 0;
     if (isNewest) Object.assign(peer, { reign, revision });
-    if (!isMember || !this.me) return;
+    if (!this.me) return;
     if (isNewest && claim) this.followIfStronger(claim, peer.id);
+    this.sendTableIfMissing(peer, now);
+    if (!isMember) return;
     const sameReign = reign === currentReign(this.succession!).id;
     const hostBeat = r.count();
     if (sameReign && !this.isHost && hostBeat > this.hostBeat) this.hearHostBeat(hostBeat, now);

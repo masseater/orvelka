@@ -91,6 +91,10 @@ export class Bout {
     return (now - this.startsAt) / FRAME_MS;
   }
 
+  framesSinceEnd(now: number): number {
+    return this.frameAt(now) - this.timeline.end!.frame;
+  }
+
   decidedUntilOf(no: number): number {
     return this.exchanges.get(no)?.theirDecidedUntil ?? 0;
   }

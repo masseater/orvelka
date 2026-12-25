@@ -41,6 +41,7 @@ export class Network {
   bytes = 0;
   largest = 0;
   siteUnreachable = false;
+  readonly addressees: string[] = [];
   readonly base: Quality;
   private n = 0;
   private readonly dice: { seed: number };
@@ -201,6 +202,7 @@ export class Network {
   }
 
   private sendReliable(from: string, to: string, text: string): void {
+    this.addressees.push(to);
     const { loss } = this.qualityOf(from, to);
     let due = this.now + this.travelTime(from, to);
     while (this.random() < loss) due += RELIABLE_RETRY_MS.first;

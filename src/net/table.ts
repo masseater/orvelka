@@ -151,101 +151,79 @@ function unready(t: Table): void {
   for (const seat of t.seats) seat.ready = false;
 }
 
-export function applyRequest(t: Table, m: Member, request: Request, host: number): boolean {
+export function applyRequest(t: Table, m: Member, request: Request, host: number): void {
   switch (request.do) {
     case "loaded": return addLoaded(t, m, request.bout);
     case "finish": return addResult(t, m, request.result);
-    case "stop": return setWantToStop(t, m, request.bout, request.on === true);
+    case "stop": return setWantToStop(t, m, request.bout, request.on);
     case "ready": return setReady(t, m, request.ready === true);
-    case "rule": return m.no === host && changeRule(t, request.rule);
+    case "rule": return m.no === host ? changeRule(t, request.rule) : undefined;
     default: return changeHand(t, m, request);
   }
 }
 
-function addLoaded(t: Table, m: Member, bout: number): boolean {
-  if (t.bout?.id !== bout || t.loaded.includes(m.no)) return false;
-  t.loaded.push(m.no);
-  return true;
+function addLoaded(t: Table, m: Member, bout: number): void {
+  if (t.bout?.id === bout) t.loaded.push(m.no);
 }
 
-function addResult(t: Table, m: Member, result: BoutResult): boolean {
-  if (!isResult(result) || t.bout?.id !== result.bout || t.results.some((r) => r.no === m.no && sameResult(r.result, result))) return false;
+function addResult(t: Table, m: Member, result: BoutResult): void {
+  if (!isResult(result) || t.bout?.id !== result.bout) return;
   const { bout, winner, hash } = result;
   t.results = [...t.results.filter((r) => r.no !== m.no), { no: m.no, result: { bout, winner, hash } }];
-  return true;
 }
 
-function setWantToStop(t: Table, m: Member, bout: number, on: boolean): boolean {
-  if (t.bout?.id !== bout || !t.bout.seats.includes(m.no) || t.wantToStop.includes(m.no) === on) return false;
-  t.wantToStop = on ? [...t.wantToStop, m.no] : t.wantToStop.filter((no) => no !== m.no);
-  return true;
+function setWantToStop(t: Table, m: Member, bout: number, on: boolean): void {
+  if (t.bout?.id !== bout || !t.bout.seats.includes(m.no)) return;
+  const others = t.wantToStop.filter((no) => no !== m.no);
+  t.wantToStop = on ? [...others, m.no] : others;
 }
 
-function setReady(t: Table, m: Member, ready: boolean): boolean {
-  const own = t.seats.filter((seat) => seat.no === m.no);
-  if (t.bout || !own.length) return false;
-  for (const seat of own) seat.ready = ready;
-  return true;
+function setReady(t: Table, m: Member, ready: boolean): void {
+  if (!t.bout) for (const seat of t.seats) if (seat.no === m.no) seat.ready = ready;
 }
 
-function changeRule(t: Table, change: Partial<Rule> | undefined): boolean {
+function changeRule(t: Table, change: Partial<Rule>): void {
   const before = JSON.stringify(t.rule);
-  const { stage, duel, cpuLevel, shuffle, cpuMachines } = change ?? {};
-  if (isAnyOr(stage, STAGES.length)) t.rule.stage = stage;
-  if (isCount(cpuLevel, CPU.levels.length)) t.rule.cpuLevel = cpuLevel;
-  if (typeof shuffle === "boolean") t.rule.shuffle = shuffle;
-  if (typeof duel === "boolean") t.rule.duel = duel;
-  if (isCpuMachines(cpuMachines)) t.rule.cpuMachines = [...cpuMachines];
-  if (JSON.stringify(t.rule) === before) return false;
+  Object.assign(t.rule, change);
+  if (JSON.stringify(t.rule) === before) return;
   unready(t);
   seatEveryoneWaiting(t);
-  return true;
 }
 
-function changeHand(t: Table, m: Member, request: HandRequest): boolean {
-  if (!isCount(request.hand, m.hands.length)) return false;
+function changeHand(t: Table, m: Member, request: HandRequest): void {
+  if (!isCount(request.hand, m.hands.length)) return;
   const hand = m.hands[request.hand]!;
   const at = seatOf(t, m.no, request.hand);
-  if (t.seats[at]?.ready) return false;
+  if (t.seats[at]?.ready) return;
   switch (request.do) {
     case "pick": return pickMachine(hand, request.pick);
     case "watch": return leaveSeat(t, hand, at);
     case "sit": return takeSeat(t, m, request.hand, at, request.seat);
-    default: return false;
   }
 }
 
-function pickMachine(hand: Hand, pick: Slot): boolean {
-  if (!isSlot(pick)) return false;
-  hand.machine = pick.machine;
-  hand.burst = pick.burst;
-  return true;
+function pickMachine(hand: Hand, pick: Slot): void {
+  if (isSlot(pick)) Object.assign(hand, { machine: pick.machine, burst: pick.burst });
 }
 
-function leaveSeat(t: Table, hand: Hand, at: number): boolean {
-  if (hand.watches) return false;
+function leaveSeat(t: Table, hand: Hand, at: number): void {
   hand.watches = true;
   if (at >= 0) Object.assign(t.seats[at]!, emptySeat());
   refillSeats(t);
-  return true;
 }
 
-function takeSeat(t: Table, m: Member, handNo: number, at: number, to: number): boolean {
-  if (!isCount(to, SEATS.length) || !isInUse(t, to) || to === at) return false;
+function takeSeat(t: Table, m: Member, handNo: number, at: number, to: number): void {
+  if (!isCount(to, SEATS.length) || !isInUse(t, to)) return;
   const hand = m.hands[handNo]!;
   const target = t.seats[to]!;
-  const canSwap = at >= 0;
-  if (target.no !== null && !canSwap) {
-    if (!hand.watches) return false;
+  if (target.no !== null && at < 0) {
     hand.watches = false;
-    seatEveryoneWaiting(t);
-    return true;
+    return seatEveryoneWaiting(t);
   }
-  if (target.ready) return false;
-  if (canSwap) Object.assign(t.seats[at]!, target);
+  if (target.ready) return;
+  if (at >= 0) Object.assign(t.seats[at]!, target);
   Object.assign(target, { no: m.no, hand: handNo });
   hand.watches = false;
-  return true;
 }
 
 export function notReadyYet(t: Table): Seat[] {

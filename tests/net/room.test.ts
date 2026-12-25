@@ -1,11 +1,12 @@
 import { describe, expect, test } from "vite-plus/test";
 import { Room } from "../../src/net/room.ts";
 import { ANY, type Request, type Table, admit, applyRequest, callBoutWhenReady, closeBout, isTable, newTable, notReadyYet, readyEveryone, removeMember } from "../../src/net/table.ts";
+import { CPU_PLAYS } from "../../src/net/timeline.ts";
 import type { Slot } from "../../src/sim/state.ts";
 import { type BurstId, MACHINES } from "../../src/tuning.ts";
 import { expectSameResult, fibre, finish, followOneHost, onlineMatch, slotOf, wifi } from "./match.ts";
 import { Network } from "./network.ts";
-import { Player } from "./player.ts";
+import { Player, type Traits } from "./player.ts";
 
 const even = (): number => 0.5;
 const HOST = 1;
@@ -17,7 +18,11 @@ const fill = (...sizes: number[]): Table => {
   sizes.slice(1).forEach((n, k) => admit(t, "bcdefgh"[k]!, "bcdefgh"[k]!, own(k + 1, n)));
   return t;
 };
-const ask = (t: Table, no: number, request: Request): boolean => applyRequest(t, t.members.find((m) => m.no === no)!, request, HOST);
+const ask = (t: Table, no: number, request: Request): boolean => {
+  const before = JSON.stringify(t);
+  applyRequest(t, t.members.find((m) => m.no === no)!, request, HOST);
+  return JSON.stringify(t) !== before;
+};
 const allReady = (t: Table): void => {
   for (const m of t.members) if (seats(t).includes(m.no)) ask(t, m.no, { do: "ready", ready: true });
   callBoutWhenReady(t, even);
@@ -225,9 +230,9 @@ describe("部屋の決まり", () => {
 });
 
 describe("部屋の進行", () => {
-  const lobby = (seed: number, ids = ["a", "b", "c", "d"]): { network: Network; players: Player[] } => {
+  const lobby = (seed: number, ids = ["a", "b", "c", "d"], traits: Traits = {}): { network: Network; players: Player[] } => {
     const network = new Network(seed, wifi);
-    const players = ids.map((id, i) => new Player(network, id, { opensRoom: !i, getsReady: false, clockOffset: i * 5000 }));
+    const players = ids.map((id, i) => new Player(network, id, { opensRoom: !i, getsReady: false, clockOffset: i * 5000, ...(i ? traits : {}) }));
     for (const [i, p] of players.entries()) for (const other of players.slice(i + 1)) network.at(100 + i * 300, () => network.connect(p.id, other.id));
     network.run(3000);
     return { network, players };
@@ -378,17 +383,86 @@ describe("部屋の進行", () => {
     expect(network.run(network.now + 10000, () => b!.room.isHost)).toBe(true);
   });
 
-  test("部屋を作った人が抜けると、残った3人は1秒で同じ人に従い、席と準備は変わらない", () => {
+  test.each([["部屋を作った人が抜けると、残った3人は1秒で次の人に従い", "a", 2, 2], ["参加した人が抜けても、残った3人は同じ人に従い続け", "d", 1, 1]])("%s、席と準備は変わらない", (_, id, host, reigns) => {
     const { network, players } = lobby(124);
-    const rest = players.slice(1);
-    rest[1]!.request({ do: "ready", ready: true });
+    const leaver = players.find((p) => p.id === id)!;
+    const rest = players.filter((p) => p !== leaver);
+    players[2]!.request({ do: "ready", ready: true });
     network.run(network.now + 1000);
     const was = seatsAndReadiness(rest);
-    players[0]!.room.leave();
-    players[0]!.dead = true;
+    leaver.room.leave();
+    leaver.dead = true;
     network.run(network.now + 1000);
     expect(seatsAndReadiness(rest)).toEqual(was);
-    expect([new Set(rest.map((p) => p.room.host)).size, rest.filter((p) => p.room.isHost).length]).toEqual([1, 1]);
+    expect(rest.map(({ room }) => [room.host, room.reignCount, room.table!.members.length])).toEqual(rest.map(() => [host, reigns, 3]));
+    expect(rest.filter((p) => p.room.isHost).length).toBe(1);
+  });
+
+  const isolate = (network: Network, p: Player): void => network.isolate(p.id, network.now + 10000);
+  const freeze = (network: Network, p: Player): void => void (p.frozenUntil = network.now + 10000);
+
+  test.each([["つながっている", () => undefined, 1], ["画面が固まっている", freeze, 1], ["回線が切れている", isolate, 1], ["画面が固まっているまとめ役の", freeze, 0], ["回線が切れているまとめ役の", isolate, 0]])("%s人へ、同じ手紙を何通も送らず、戻って1秒で全員の部屋の記録がそろう", (_, stop, n) => {
+    const { network, players } = lobby(138);
+    stop(network, players[n]!);
+    const before = network.addressees.length;
+    players[2]!.request({ do: "watch", hand: 0 });
+    network.run(network.now + 10000);
+    expect(network.addressees.slice(before).filter((to) => to === players[n]!.id).length).toBeLessThanOrEqual(n ? 1 : 8);
+    network.run(network.now + 1000);
+    expect(players.map(({ room }) => [room.host, room.table!.members[2]!.hands[0]!.watches])).toEqual(players.map(() => [players[0]!.room.host, true]));
+  });
+
+  test("まとめ役と1人しかつながっていなくても、頼んだことは残りの人を通って届き、部屋の中を回り続けない", () => {
+    const { network, players } = lobby(142, ["a", "b", "c", "d", "e"]);
+    for (const id of ["c", "d", "e"]) network.dropConnection("a", id);
+    network.run(network.now + 1000);
+    const before = network.addressees.length;
+    players[2]!.request({ do: "watch", hand: 0 });
+    network.run(network.now + 250);
+    expect(players[0]!.room.table!.members.find((m) => m.id === "c")!.hands[0]!.watches).toBe(true);
+    expect(network.addressees.length - before).toBeLessThan(40);
+  });
+
+  test("続けて頼んだことは、ページを読み直したあとでも、1つも抜けずに通る", () => {
+    const { network, players } = lobby(139);
+    const [a, , c] = players;
+    const picked = (): number[] => players.map(({ room }) => room.table!.members.find((m) => m.id === "c")!.hands[0]!.machine);
+    const pickInARow = (first: number): void => {
+      for (let i = 0; i < 6; i++) network.at(network.now + i * 15, () => c!.request({ do: "pick", hand: 0, pick: slot(first + i) }));
+      network.run(network.now + 500);
+    };
+    pickInARow(1);
+    expect(picked()).toEqual([6, 6, 6, 6]);
+    c!.reload();
+    for (const p of players) if (p !== c) network.connect(p.id, "c");
+    network.run(network.now + 2000);
+    pickInARow(5);
+    expect(picked()).toEqual([10, 10, 10, 10]);
+    expect(a!.room.table!.members.length).toBe(4);
+  });
+
+  test.each([[5, 5], [60, 20]])("読み込みに%i秒かかる人がいると、%i秒待って始める", (loadingSeconds, waitedSeconds) => {
+    const { network, players } = lobby(140, ["a", "b"], { loadingMs: loadingSeconds * 1000 });
+    const { room } = players[0]!;
+    for (const p of players) p.request({ do: "ready", ready: true });
+    expect(network.run(network.now + 1000, () => !!room.table!.bout)).toBe(true);
+    const calledAt = network.now;
+    expect(network.run(calledAt + 60000, () => room.table!.startsAt !== null)).toBe(true);
+    expect((network.now - calledAt) / 1000).toBeCloseTo(waitedSeconds, 0);
+  });
+
+  test("試合の途中で部屋を出た人とは接続が切れ、その機体は0.5秒で CPU が動かす", () => {
+    const { network, players } = lobby(141, ["a", "b", "c"]);
+    const [a, , c] = players;
+    for (const p of players) p.request({ do: "ready", ready: true });
+    network.run(network.now + 6000);
+    const { no } = c!.room;
+    const { bout } = a!.room;
+    c!.room.leave();
+    const leftAt = bout!.frameAt(a!.clock());
+    network.run(network.now + 1000);
+    expect(a!.room.link(no)).toBeUndefined();
+    expect(bout!.decided[bout!.plan.seats.indexOf(no)]!.at(Math.floor(leftAt) + 30)).toBeGreaterThanOrEqual(CPU_PLAYS);
   });
 
   test("同じ部屋で3戦続け、勝ち数が全員の画面でそろう", () => {
@@ -412,9 +486,11 @@ describe("部屋の進行", () => {
     expect(match.players.map((p) => p.bouts[0]!.ownSlots)).toEqual([[0, 1], [2, 3]]);
   });
 
-  test("1対1で戦える", () => {
+  test("1対1で戦え、2人の結果がそろうと0.5秒で部屋へ戻る", () => {
     const match = onlineMatch(105, wifi, 2);
     match.network.at(2000, () => match.players[0]!.request({ do: "rule", rule: { duel: true } }));
+    expect(match.network.run(400000, () => match.players.every((p) => p.endings.length))).toBe(true);
+    expect(match.network.run(match.network.now + 500, () => !match.players[0]!.room.table!.bout)).toBe(true);
     finish(match);
     expectSameResult(match.players);
     expect(match.players[0]!.bouts[0]!.timeline.settledWorld.fighters.length).toBe(2);
@@ -465,12 +541,23 @@ describe("部屋の進行", () => {
     for (const room of [h, b]) expect([room.refused, room.table!.members.map((m) => m.name), room.host, room.reignCount]).toEqual([null, ["h", "b"], host, reignCount]);
   });
 
-  test("バージョンの違う部屋に1人ずつ居るときは、片方だけが合わせる", () => {
+  test("バージョンの違う部屋に1人ずつ居るときは、片方だけが合わせ、そのあと同じバージョンの人が来ても部屋を開き直さない", () => {
     const { network, enter } = bareRooms();
     const [x, y] = [enter("x", 1, 0), enter("y", 2, 0)];
     network.connect("x", "y");
     network.run(3000);
+    enter("late", 2);
+    network.connect("y", "late");
+    network.run(6000);
     expect([x.refused, x.me?.name, y.refused, y.table]).toEqual([null, "x", { rev: 1 }, null]);
+  });
+
+  test.each([[1, 2], [2, 1]])("まだ部屋に入っていないバージョン%iの人は、1人だけのバージョン%iの部屋に合わせる", (own, theirs) => {
+    const { network, enter } = bareRooms();
+    const [alone, newcomer] = [enter("alone", theirs, 0), enter("newcomer", own)];
+    network.connect("alone", "newcomer");
+    network.run(1000);
+    expect([alone.refused, newcomer.refused]).toEqual([null, { rev: theirs }]);
   });
 
   test("意味をなさない通信が混ざっても、試合は壊れない", () => {
@@ -480,7 +567,7 @@ describe("部屋の進行", () => {
       const junk = new Uint8Array(1 + Math.floor(match.network.random() * 200)).map(() => Math.floor(match.network.random() * 256));
       if (match.network.random() < 0.5) junk[0] = 1;
       from.room.transport.sendLossy("a", junk);
-      const lines = ["{", "null", "3", '{"k":"table"}', '{"k":"wish","id":"b","hops":0,"asked":[null,{"n":-1}]}', '{"k":"hello","id":7}', '{"k":"table","rev":1,"succession":{"roomOpenedAt":1,"roomId":1,"forgotten":0,"reigns":[{}]},"sentAt":0,"table":{}}'];
+      const lines = ["{", "null", "3", '{"k":"table"}', '{"k":"wish","id":"b","hops":0,"asked":[null,{"n":-1}]}', '{"k":"hello","id":7}', '{"k":"table","rev":1,"succession":{"roomOpenedAt":1,"roomId":1,"forgotten":0,"reigns":[{}]},"table":{}}'];
       from.room.transport.sendReliable("a", lines[Math.floor(match.network.random() * lines.length)]!);
       match.network.at(match.network.now + 200, noise);
     };

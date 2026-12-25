@@ -47,13 +47,6 @@ describe("ほかのバージョンのページも読む所は、形を変えな�
     expect(notes[0]).toEqual({ k: "hello", id: "me", hops: 0, rev: OWN_VERSION, name: "ミナミ", hands });
   });
 
-  test("バージョンが違うと断る手紙", () => {
-    const { network, other, notes } = pageBesideOneOfOtherVersion(0);
-    other.sendReliable("me", JSON.stringify({ k: "hello", id: "other", hops: 0, rev: 1, name: "カワセミ", hands }));
-    network.run(1000);
-    expect(notes.at(-1)).toEqual({ k: "no", id: "other", hops: 0, why: { rev: OWN_VERSION } });
-  });
-
   test("部屋に居る人が送り続ける合図の、バージョンと人数", () => {
     const { beats } = pageBesideOneOfOtherVersion(0);
     expect(beats[0]!.slice(SENDER_CLOCKS_BYTES, SENDER_CLOCKS_BYTES + 6)).toEqual([2, 0xa1, 0xb2, 0xc3, 0xd4, 1]);

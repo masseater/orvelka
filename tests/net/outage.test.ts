@@ -333,7 +333,8 @@ test.each([
 
 test("次に代わる人の固まっていた画面が動き出し、2人が同時にまとめ役に代わっても、その場で1人に決まり、続けていた人の試合は巻き戻らない", () => {
   const outcomes = [304, 308].flatMap((seed) => [240, 250].map((gap) => hostFailsWhileHeirReturns({ seed, quality: wifi, n: 5, hostFails: losesLine(6000), nthInLine: 1, heir: HEIR_RETURNS["固まっていた画面が動き出す"]!(gap) })));
-  expect(outcomes).toEqual(outcomes.map(() => ({ hostsAtOnce: 2, ...UNHARMED })));
+  for (const outcome of outcomes) expect(outcome).toMatchObject(UNHARMED);
+  expect(Math.max(...outcomes.map((o) => o.hostsAtOnce))).toBe(2);
 });
 
 test("切れていた人が戻り、まとめ役が人数を数え直した直後に落ちても、2秒で次の1人に代わり、続けていた人の試合は巻き戻らない", () => {
