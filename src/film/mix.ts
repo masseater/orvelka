@@ -98,7 +98,7 @@ export const trim = (voice: AudioBuffer, seconds: number): Promise<AudioBuffer> 
 
 export async function lay(voice: AudioBuffer, tune: AudioBuffer): Promise<AudioBuffer> {
   const [music, shots] = [await loudness(tune), await loudness(voice)];
-  return master(voice.duration, (c, out) => {
+  return master(tune.duration, (c, out) => {
     for (const [b, g] of [
       [tune, gainFor(LEVEL.music, music)],
       [voice, Math.min(MOST, gainFor(LEVEL.voice, shots))],

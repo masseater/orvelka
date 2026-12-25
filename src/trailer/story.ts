@@ -31,7 +31,7 @@ export interface Tempo {
 const HOOK = 8;
 const OPEN = 16;
 const FINALE = 64;
-const LINGER = 300;
+const LINGER = 264;
 const LESSONS = [
   { role: "landing", hit: 5, text: "着地を取る" },
   { role: "dodge", hit: 2, text: "ステップで誘導を切る" },

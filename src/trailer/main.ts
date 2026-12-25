@@ -169,10 +169,13 @@ async function shoot(): Promise<void> {
       .filter((c) => !only.length || only.includes(c.role))
       .reduce((n, c) => n + Math.ceil(c.frames / look), 0),
   );
+  let seen = "";
   const keep = (cut: Cut, k: number): void => {
     document.title = `pv ${Math.round(((cut.at + k) / whole) * 100)}%`;
-    if (k % look === 0)
-      sheet.add(projector.picture, `${((cut.at + k) / FPS).toFixed(1)} ${cut.role} ${k}`);
+    const cell = `${cut.at} ${Math.floor(k / look)}`;
+    if (cell === seen) return;
+    seen = cell;
+    sheet.add(projector.picture, `${((cut.at + k) / FPS).toFixed(1)} ${cut.role} ${k}`);
   };
   if (brief) {
     for (const cut of cuts.filter((c) => !only.length || only.includes(c.role))) {
