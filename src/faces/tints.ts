@@ -1,8 +1,8 @@
 export const TINTS: Record<string, string> = {
   halyard: "#ce2b21",
-  cutwater: "#a74792",
+  cutwater: "#237326",
   bollard: "#27b987",
-  kedge: "#ba5916",
+  kedge: "#a046c8",
   fresnel: "#ff9637",
   fid: "#9b1738",
   sextant: "#0061c2",
