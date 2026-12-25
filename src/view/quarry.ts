@@ -1,4 +1,4 @@
-import { errand } from "../errand.ts";
+import { Errands } from "../errand.ts";
 import type { Stage } from "../sim/stage.ts";
 import { rocks } from "./rocks.ts";
 import { type Rock, type Slabs, cut, rockFrom } from "./slabs.ts";
@@ -33,7 +33,8 @@ async function wantedFor({ id }: Stage): Promise<Wanted> {
   return { id, file: url ? await fetched(url) : null };
 }
 
-const send = (stage: Stage): Promise<Rock> => errand<Slabs, Rock>(() => new Worker(new URL("./quarry.worker.ts", import.meta.url), { type: "module" }), wantedFor(stage), rockFrom, () => cut(stage));
+const errands = new Errands(() => new Worker(new URL("./quarry.worker.ts", import.meta.url), { type: "module" }));
+const send = (stage: Stage): Promise<Rock> => errands.run<Slabs, Rock>(wantedFor(stage), rockFrom, () => cut(stage));
 
 export function quarry(stage: Stage): Promise<void> {
   if (ready.has(stage.id) || typeof Worker === "undefined") return Promise.resolve();

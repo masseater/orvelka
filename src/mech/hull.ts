@@ -1,5 +1,5 @@
 import type { BufferGeometry } from "three/webgpu";
-import { errand } from "../errand.ts";
+import { Errands } from "../errand.ts";
 import type { MechModel } from "./build.ts";
 import { type Crate, uncrate, uncrateFine } from "./crate.ts";
 import { levelsOf, unpack } from "./pack.ts";
@@ -10,7 +10,7 @@ export interface Order {
   fine: boolean;
 }
 
-const hire = (): Worker => new Worker(new URL("./hull.worker.ts", import.meta.url), { type: "module" });
+const errands = new Errands(() => new Worker(new URL("./hull.worker.ts", import.meta.url), { type: "module" }));
 
-export const hull = (file: Uint8Array): Promise<MechModel> => errand<Crate, MechModel>(hire, { file, fine: false } satisfies Order, uncrate, () => unpack(file));
-export const fineHull = (file: Uint8Array): Promise<BufferGeometry[]> => errand<Slab[], BufferGeometry[]>(hire, { file, fine: true } satisfies Order, uncrateFine, () => levelsOf(file));
+export const hull = (file: Uint8Array): Promise<MechModel> => errands.run<Crate, MechModel>({ file, fine: false } satisfies Order, uncrate, () => unpack(file));
+export const fineHull = (file: Uint8Array): Promise<BufferGeometry[]> => errands.run<Slab[], BufferGeometry[]>({ file, fine: true } satisfies Order, uncrateFine, () => levelsOf(file));

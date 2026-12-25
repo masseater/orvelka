@@ -1,5 +1,5 @@
 import { DataArrayTexture, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, RGBAFormat, UnsignedByteType } from "three/webgpu";
-import { errand } from "../errand.ts";
+import { Errands } from "../errand.ts";
 import { fileOf } from "../files.ts";
 import { FRAMES, RES, unroll } from "./unroll.ts";
 
@@ -31,13 +31,14 @@ function print(t: DataArrayTexture, drawn: Uint8Array | null): void {
   t.needsUpdate = true;
 }
 
+const errands = new Errands(() => new Worker(new URL("./plume.worker.ts", import.meta.url), { type: "module" }));
 let sheets: [DataArrayTexture, DataArrayTexture] | null = null;
 let coming: Promise<void> | null = null;
 
 export function plumes(): Promise<void> {
   const into = plumeSheets();
   coming ??= Promise.all(NAMES.map(fetched)).then(async (books) => {
-    const drawn = await errand<Uint8Array[], Uint8Array[]>(() => new Worker(new URL("./plume.worker.ts", import.meta.url), { type: "module" }), books, (sent) => sent, () => unroll(books));
+    const drawn = await errands.run<Uint8Array[], Uint8Array[]>(books, (sent) => sent, () => unroll(books));
     for (const [i, t] of into.entries()) print(t, drawn[i]!);
   });
   return coming;
