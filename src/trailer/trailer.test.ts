@@ -5,8 +5,8 @@ import { CARDS, MACHINES, machineIndex } from "#/tuning/index.ts";
 import { CAMPAIGNS, ROLES, TOGETHER } from "./campaigns.ts";
 import { Footage } from "./footage.ts";
 import { survey } from "./scout.ts";
-import { SHOWCASES, campOf } from "./showcase.ts";
-import { arrange, beatOf, musicFrom, storyboard, type Score } from "./story.ts";
+import { SHOWCASES, campOf, costOf, opensCost } from "./showcase.ts";
+import { arrange, beatOf, musicFrom, storyboard, verdictAt, type Score } from "./story.ts";
 import { setupOf, type Take } from "./take.ts";
 
 const TEMPO = { bar: 1.538462, chord: 3.636364 };
@@ -43,7 +43,7 @@ describe("曲と場面の合わせ方", () => {
 
   it("勝ちの文字が出るコマが、曲の小節の頭に来る", () => {
     const finale = cuts.find((c) => c.act === "finale")!;
-    const verdict = finale.at + finale.frames - TEMPO.chord * 60;
+    const verdict = verdictAt(cuts, TEMPO);
     const bars = (verdict - musicFrom(TEMPO)) / (beat * 4);
     expect(Math.abs(bars - Math.round(bars))).toBeLessThan(0.01);
     const blow = takes["comeback"]!.frames - finale.from;
@@ -52,7 +52,7 @@ describe("曲と場面の合わせ方", () => {
 
   it("大差からの逆転は、曲の最後のサビで始まり、サビの終わりで勝ちが決まる", () => {
     const finale = cuts.find((c) => c.act === "finale")!;
-    const [begin, verdict] = [musicFrom(TEMPO), finale.at + finale.frames - TEMPO.chord * 60];
+    const [begin, verdict] = [musicFrom(TEMPO), verdictAt(cuts, TEMPO)];
     const passages = arrange(tune, begin / 60, verdict / 60);
     const barAt = (frame: number): number => {
       const { from, at } = passages.findLast((p) => p.at <= frame / 60)!;
@@ -65,6 +65,22 @@ describe("曲と場面の合わせ方", () => {
       const bars = (from - tune.start) / tune.bar;
       expect(bars).toBeCloseTo(Math.round(bars), 3);
     });
+  });
+
+  it("終わりの札は、勝ちの和音が鳴っている間に出て、4秒より長く残る", () => {
+    const { at, frames } = cuts.at(-1)!;
+    const since = at - verdictAt(cuts, TEMPO);
+    expect(since).toBeGreaterThan(60);
+    expect(since).toBeLessThan(TEMPO.chord * 60);
+    expect(frames).toBeGreaterThan(240);
+  });
+
+  it("勝ち方の字幕は、試合が始まってから、残り戦力とともに2秒より長く出る", () => {
+    const { signs, go, frames } = cuts.find((c) => c.act === "opening")!;
+    const aim = signs.find((s) => s.kind === "aim")!;
+    expect(aim.from).toBeGreaterThan(go);
+    expect(aim.until).toBe(frames);
+    expect(aim.until - aim.from).toBeGreaterThan(120);
   });
 
   it("決め手が当たるコマは、場面の途中にある", () => {
@@ -96,10 +112,17 @@ describe("機体の紹介", () => {
     }
   });
 
-  it("同じステージに続けて降り立つ機体は、左右の別の側から映す", () => {
+  it("コストが変わる最初の機体だけが、コストの数字を立てる", () => {
+    const openers = SHOWCASES.filter(({ id }) => opensCost(id)).map(({ id }) => id);
+    expect(openers.map(costOf)).toEqual([3000, 2500, 2000, 1500]);
+  });
+
+  it("同じステージに続けて降り立つ機体は、コストの数字を立てる機体を除いて、左右の別の側から映す", () => {
     for (const { stage } of SHOWCASES) {
-      const camps = SHOWCASES.filter((s) => s.stage === stage).map((s) => campOf(s.id));
-      camps.slice(1).forEach((camp, i) => expect(camp, stage).not.toBe(camps[i]));
+      const crew = SHOWCASES.filter((s) => s.stage === stage).map((s) => s.id);
+      crew
+        .slice(1)
+        .forEach((id, i) => opensCost(id) || expect(campOf(id), id).not.toBe(campOf(crew[i]!)));
     }
   });
 

@@ -235,7 +235,13 @@ export const cutwater: MachineMotion = {
       kick: 3,
       legs: "wide",
       ready: { ...lean(0.48, -0.25), py: -0.6, rx: 0.8, rz: 0.75, re: -0.6 },
-      fire: { ...lean(-0.2, 0.5), pz: -1.2, rx: 1.0, rz: 1.0, re: -0.3 },
+      fire: {
+        ...lean(-0.38, 0.95),
+        pz: -1.6,
+        ...arms([0.35, 0.85, -0.5], [-2.75, 0.3, -0.75]),
+      },
+      late: 3,
+      flung: 3,
     }),
   },
   strikes: {

@@ -1,4 +1,4 @@
-import { beyond, lands, stance, under } from "#/camera/board-kit.ts";
+import { finale, stance, under } from "#/camera/board-kit.ts";
 import { charge, cut, HEAVY, RAM, wide, type Make, type Tweak } from "#/camera/cue-kit.ts";
 import type { MachineCues } from "#/camera/machine-cues.ts";
 
@@ -55,7 +55,7 @@ export const davit: MachineCues = {
           fov: [60, 57],
           aside: [7, 5],
         }),
-        beyond(lands(95, 6.6, -12), {
+        finale({
           turn: [108, 118],
           far: [51, 46],
           high: 2.4,
@@ -64,7 +64,6 @@ export const davit: MachineCues = {
           aside: [15, 7],
         }),
       ],
-      back: lands(95, 6.6, 15),
     }),
   },
   bouts: {

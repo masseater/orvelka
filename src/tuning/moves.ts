@@ -154,6 +154,7 @@ export interface ShotSpec {
   soar?: number;
   renew?: true;
   slow?: number;
+  freeze?: number;
   lure?: true;
   unblockable?: true;
   run?: number;

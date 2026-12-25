@@ -1,4 +1,5 @@
 import type { SimEvent } from "#/sim/index.ts";
+import { MACHINES, machineIndex } from "#/tuning/index.ts";
 import { words } from "#/words.ts";
 import type { Deed, Footage } from "./footage.ts";
 
@@ -118,7 +119,7 @@ export const SHOWCASES: readonly Showcase[] = [
   {
     id: "outrigger",
     stage: "drydock",
-    line: words("左右の砲で挟み撃ちにする", "Cannons close in from both sides"),
+    line: words("左右の砲で挟み撃つ", "Cannons close in from both sides"),
     setup: ["charge", "spshot"],
     payoff: ["spshot.fore"],
   },
@@ -164,8 +165,16 @@ export const SHOWCASES: readonly Showcase[] = [
   },
 ];
 
+export const costOf = (id: string): number => MACHINES[machineIndex(id)]!.cost;
+export const opensCost = (id: string): boolean =>
+  SHOWCASES.find((s) => costOf(s.id) === costOf(id))!.id === id;
 export const showcaseOf = (id: string): Showcase => SHOWCASES.find((s) => s.id === id)!;
-export const campOf = (id: string): number => {
-  const { stage } = showcaseOf(id);
-  return SHOWCASES.filter((s) => s.stage === stage).findIndex((s) => s.id === id) % 2;
-};
+const CLEAR = 0;
+export function campOf(id: string): number {
+  let camp = 1 - CLEAR;
+  for (const s of SHOWCASES.filter(({ stage }) => stage === showcaseOf(id).stage)) {
+    camp = opensCost(s.id) ? CLEAR : 1 - camp;
+    if (s.id === id) break;
+  }
+  return camp;
+}

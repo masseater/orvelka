@@ -3,7 +3,7 @@ import { beam, drone, hook, missile, ram, rules, shell } from "#/tuning/language
 export default rules({
   cost: 2500,
   kind: "duelist",
-  hp: 660,
+  hp: 640,
   lock: 156,
   gun: [6.5, 16, 5],
   jet: { form: "puffs", tone: 0x8a63ff },
@@ -32,7 +32,7 @@ export default rules({
       start: 13,
       total: 34,
       dmg: 66,
-      ammo: { max: 3, reload: 145, regain: { melee: 1 } },
+      ammo: { max: 3, reload: 165, regain: { melee: 1 } },
       look: "claw",
       speed: 5.6,
       home: 0.52,
@@ -49,7 +49,7 @@ export default rules({
       start: 15,
       total: 42,
       dmg: 46,
-      ammo: { max: 1, reload: 380 },
+      ammo: { max: 1, reload: 440 },
       look: "claw",
       speed: 3.6,
       home: 0.4,
@@ -69,7 +69,7 @@ export default rules({
   spShot: drone({
     start: 14,
     total: 38,
-    ammo: { max: 1, reload: 620 },
+    ammo: { max: 1, reload: 700 },
     look: "claw",
     twin: true,
     speed: 4.2,
@@ -128,7 +128,7 @@ export default rules({
   chargeShot: beam({
     start: 18,
     total: 52,
-    dmg: 38,
+    dmg: 34,
     n: 4,
     gap: 0,
     speed: 7.6,
@@ -149,7 +149,7 @@ export default rules({
   }),
   super: shell({
     start: 30,
-    total: 136,
+    total: 146,
     dmg: 26,
     n: 14,
     gap: 5,
@@ -177,14 +177,14 @@ export default rules({
         [-4.7, 43.6, -3],
       ],
     },
-    last: { dmg: 120, radius: 5, speed: 6.6, hit: "spin", from: [0, 66, -3] },
+    last: { dmg: 120, freeze: 12, radius: 5, speed: 6.6, hit: "spin", from: [0, 66, -3] },
     armor: { from: 1, to: 40 },
     noDash: true,
   }),
   routes: [
     ["sub", "fire", ["melee", "spShot", "spMelee"]],
     ["spShot", "fire", ["main", "melee", "spMelee"]],
-    ["chargeShot", "fire", ["melee", "sub", "spMelee"]],
+    ["chargeShot", "fire", ["main", "melee", "sub", "spShot", "spMelee"]],
   ],
   branches: {
     shot: {

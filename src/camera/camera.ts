@@ -62,6 +62,7 @@ const PULL = { most: 1.7, out: 0.14, back: 0.03 };
 const HANG = 14;
 const LAND = 1.5;
 const LONG = 9.5;
+const WAIST = 8.5;
 const BITE = { from: 7, full: 22, in: 0.24, dolly: 0.12, fov: 5, stiff: 0.2, damp: 0.66 };
 const AFLOAT = { reach: 0.17, low: 0.08, hang: 3.4 };
 
@@ -77,6 +78,7 @@ const DIALS = [
   "solo",
   "duet",
   "slide",
+  "fill",
 ] as const;
 type Dial = (typeof DIALS)[number];
 const TURNING: ReadonlySet<Dial> = new Set(["orbit", "focus", "on", "solo", "duet", "slide"]);
@@ -96,6 +98,7 @@ const REST: Dials = {
   solo: 0,
   duet: 0,
   slide: 0,
+  fill: 0,
 };
 
 const least = (lo: number, hi: number, enough: (v: number) => boolean, steps: number): number => {
@@ -507,6 +510,7 @@ export class Follow {
       solo: clamp((Math.abs(orbit) - 85) / 25, 0, 1),
       duet: cue.duet ?? 0,
       slide: (cue.slide ?? 0) * this.side,
+      fill: cue.fill ?? 0,
     };
   }
 
@@ -572,6 +576,7 @@ export class Follow {
   }
 
   private free(stage: Stage, f: Fighter, t: Fighter | undefined, cue: CameraCue): number {
+    if (cue.side) return cue.side;
     const first = cue.flank ? -f.meleeSide : openSide(f, 1);
     if (Math.abs(cue.orbit ?? 0) < 8) return first;
     const rise = this.cur.rise + (cue.rise ?? 0) * RAD;
@@ -629,7 +634,9 @@ export class Follow {
     const near = m("near");
     const yaw = a.yaw + wrap(b.yaw - a.yaw) * alpha;
     const rise = clamp(mix(m("rise"), 0.12, d.solo) + d.rise * RAD, -0.32, 1.2);
-    const fov = m("fov") + d.fov - BITE.fov * m("bite");
+    const away = Math.hypot(m("tx"), m("ty"), m("tz")) + m("reach") * d.dolly;
+    const lens = d.fill > 0 ? (2 * Math.atan(HEAD / (2 * d.fill * away))) / RAD : Infinity;
+    const fov = Math.min(m("fov") + d.fov - BITE.fov * m("bite"), lens);
     const half = Math.tan((fov * Math.PI) / 360);
     const lx = clamp((m("wx") - m("vx")) * 1.1, -2.4, 2.4);
     const lz = clamp((m("wz") - m("vz")) * 1.1, -2.4, 2.4);
@@ -652,7 +659,7 @@ export class Follow {
     const crown = (): number => pitch(at.x, at.y + HEAD, at.z);
     const base = (): number =>
       Math.atan2(
-        at.y + 1.2 + 2 * d.on - cam.position.y,
+        at.y + 1.2 + 2 * d.on + WAIST * clamp(6 * d.fill, 0, 1) - cam.position.y,
         Math.max(6, Math.hypot(at.x - cam.position.x, at.z - cam.position.z) - LONG * m("lay")),
       );
     const low = (): number => Math.min(base(), mix(pitch(tx, ty + 1, tz), 9, d.solo));

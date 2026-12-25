@@ -2,6 +2,7 @@ import type { Key } from "./keyframes.ts";
 import type { Heft } from "./lead.ts";
 import type { Tool } from "./melee-kit.ts";
 import { armL, armR, type Part } from "./pose.ts";
+import type { Palm } from "./posing.ts";
 import type { Reeling } from "./winch.ts";
 
 export type Brace = "none" | "brace" | "wide" | "kneel" | "charge" | "leap" | "stand";
@@ -29,12 +30,15 @@ export interface Act {
   hand?: boolean;
   late?: number;
   bend?: number;
+  flung?: number;
+  climb?: number;
   fan?: readonly [open: number, from: number, to: number];
   whirl?: readonly [turns: number, from: number, to: number];
   heft?: Heft;
   cuff?: number;
   score?: readonly Key[];
   reel?: Reeling;
+  palm?: Omit<Palm, "k">;
   row?: readonly Partial<Act>[];
   trail?: readonly [tool: Tool, pair: Tool];
 }

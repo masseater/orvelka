@@ -1,4 +1,4 @@
-import { beyond, lands, stance, under } from "#/camera/board-kit.ts";
+import { finale, stance, under } from "#/camera/board-kit.ts";
 import { beam, burst, cut, finish, RAM, wide, worm, crow } from "#/camera/cue-kit.ts";
 import type { MachineCues } from "#/camera/machine-cues.ts";
 
@@ -32,7 +32,7 @@ export const foghorn: MachineCues = {
           fov: [36, 30],
           aside: [1, 3],
         }),
-        beyond(lands(92, 5.6, -10), {
+        finale({
           turn: [150, 160],
           far: [46, 40],
           high: [3, 3.6],
@@ -40,7 +40,6 @@ export const foghorn: MachineCues = {
           fov: 54,
         }),
       ],
-      back: 122,
     }),
   },
   bouts: {

@@ -257,6 +257,7 @@ export class Motion extends Frames {
       bound: felt.bound,
       air,
       awake: felt.awake,
+      snag: felt.snag,
     };
     const sight = this.gaze.sight(w, f, living, yaw);
     if (!f.meleeKey || !f.hitsLanded || (flight.riding && f.moveFrame < (stageOf(f)?.start ?? 0)))
@@ -330,7 +331,7 @@ export class Motion extends Frames {
       ? +(f.state === ST.down)
       : clamp(this.lay + (f.state === ST.down && f.stateFrame > 3 ? 0.075 : -0.11), 0, 1);
     this.limp = plan.limp;
-    this.palms.tick(plan, jumped);
+    this.palms.tick(deed?.palm ?? plan.palm, jumped);
     this.grasp.tick(f, hands, deed, { cut, jumped, frozen, limp: plan.limp, give: springs.give });
     if (!still) dress.drag(f.vy, ahead, side);
     this.recoil.tick(w, f, deed, { sight, folded: this.folded, still });

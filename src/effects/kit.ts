@@ -84,7 +84,7 @@ export class Kit {
     this.glows = new Glows(900, this.air, this.sides, 6);
     this.beams = new Beams(420, this.air, this.sides, this.peek, 7);
     this.columns = new Columns(16, this.air, this.sides, this.beams.clock, 7);
-    this.arcs = new Arcs(9000, this.air, this.sides, 6, this.beams.clock);
+    this.arcs = new Arcs(9000, this.air, this.sides, this.peek, 6, this.beams.clock);
     this.strokes = new Strokes(9000, this.air, this.sides, this.peek, 7);
     group.add(
       this.marks.mesh,

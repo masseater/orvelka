@@ -99,8 +99,8 @@ export class Effects {
     this.volleys.face(team);
   }
 
-  peek(at: Vector3 | null): void {
-    this.kit.peek.at(at);
+  peek(mark: Vector3 | null, self: Vector3 | null, staged: boolean): void {
+    this.kit.peek.at(mark, self, staged);
   }
 
   veil(slot: number, k: number): void {

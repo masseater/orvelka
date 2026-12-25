@@ -1,7 +1,7 @@
 import type { V } from "#/render/index.ts";
 import { HEAD, LINE, type Knot } from "../strokes.ts";
 import { frameOf } from "../torrent.ts";
-import { apart, beads, left, type Flight, type Sign } from "./flight.ts";
+import { apart, beads, left, tail, type Flight, type Sign } from "./flight.ts";
 
 const THREAD: V = [1.5, 1.42, 1.3];
 const NTH = 3;
@@ -95,16 +95,16 @@ export const tow: Sign = {
     const { kit, t, p, floor, path, fade } = f;
     const bright = shine(f);
     const big = t.spec.radius / 0.8;
-    kit.strokes.line(
+    tail(
+      f,
       LINE.bead,
       0.2,
       path,
-      f.side,
-      () => Math.max(0.5 * big, floor * 0.72) * (1 + 0.35 * bright),
+      () => Math.max(0.6 * big, floor * 1.05) * (1 + 0.35 * bright),
       (u) => left(f, u) ** 0.5 * (0.72 + 0.28 * bright),
       (u) => -(0.3 + 0.7 * bright) * u,
     );
-    const size = Math.max(0.62 * big, floor * 0.95) * (1 + 0.4 * bright);
+    const size = Math.max(0.8 * big, floor * 1.45) * (1 + 0.3 * bright);
     kit.strokes.head(
       HEAD.stone,
       p,
@@ -124,17 +124,17 @@ export const lead: Sign = {
     const { kit, t, p, floor, path, fade } = f;
     const bright = shine(f);
     const big = t.spec.radius / 0.8;
-    const wide = Math.max(0.4 * big, floor * 0.6) * (1 + 0.55 * bright);
-    kit.strokes.line(
+    const wide = Math.max(0.5 * big, floor * 0.9) * (1 + 0.45 * bright);
+    tail(
+      f,
       LINE.ray,
       0.2,
       path,
-      f.side,
       (u) => wide * (0.35 + 0.65 * u),
       (u) => left(f, u) ** 0.6 * (0.6 + 0.4 * bright),
       (u) => -(0.25 + 0.75 * bright) * u,
     );
-    const size = Math.max(0.55 * big, floor * 0.8) * (1 + 0.45 * bright);
+    const size = Math.max(0.7 * big, floor * 1.25) * (1 + 0.35 * bright);
     kit.strokes.head(
       HEAD.shell,
       p,

@@ -2,7 +2,7 @@ import { Quaternion, Vector3 } from "three/webgpu";
 import { clamp } from "#/math.ts";
 import { ease, mix } from "#/motion/index.ts";
 import { GLOW } from "#/effects/glows.ts";
-import { ASH } from "#/effects/kit.ts";
+import { ASH, BEHIND } from "#/effects/kit.ts";
 import { lin, type V } from "#/render/index.ts";
 import { groundAt, type SimEvent } from "#/sim/index.ts";
 import { gain, xyz } from "#/vec.ts";
@@ -10,15 +10,15 @@ import { Cracks } from "./cracks.ts";
 import { Props, poised } from "./props.ts";
 import { POLISHED, limb, solid } from "./shapes.ts";
 import { Showpiece, type Backstage, type Round, type Scene } from "./showpiece.ts";
-import { Spouts } from "./spouts.ts";
+import { Spouts, facing } from "./spouts.ts";
 
 const UP = new Vector3(0, 1, 0);
 const ARMS = 14;
 const HAND = 5;
 const ARM = { size: 2.7, turned: 6, held: 5, gone: 9 };
 const HALO = { back: 5, up: 13, from: 4, gap: 1.1, grown: 9 };
-const GIANT = { size: 7.6, low: 7, grown: 7, planted: 14, gone: 12, drawn: 90 };
-const MAST = { stages: 3, thick: 1.5, thin: 0.42 };
+const GIANT = { size: 7.6, low: 7, grown: 7, apart: 6, press: 1.6, planted: 9, gone: 8 };
+const MAST = { reach: [0.42, 1.5], giant: [0.74, 0.46], stages: 3, most: 7, bay: 13 } as const;
 const PLATES = 13;
 const CRATER = { far: 46, wide: 2.3, life: 110, open: 5, sink: 26 };
 const CRIMSON: V = lin(0x8e1f2c);
@@ -104,13 +104,15 @@ export class Davit extends Showpiece {
   private plates: Plate[] = [];
   private beat = 0;
   private struckAt = -999;
+  private held = 0;
+  private readonly grip = new Vector3();
   private readonly crater = new Vector3();
   private readonly v = new Vector3();
   private readonly q = new Quaternion();
 
   constructor(backstage: Backstage, tag: string) {
     super(backstage, tag);
-    const { kit, group, model } = backstage;
+    const { kit, model } = backstage;
     const curl = (a: number): Quaternion =>
       new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), a);
     const fist = limb(model, "craneL", {
@@ -120,9 +122,9 @@ export class Davit extends Showpiece {
     });
     this.cracks = new Cracks(kit);
     this.dust = new Spouts(kit);
-    this.props = new Props(group, {
+    this.props = new Props(backstage, {
       arm: [fist, ARMS + 2],
-      mast: [mast(), (ARMS + 2) * MAST.stages],
+      mast: [mast(), ARMS * MAST.stages + MAST.most],
       plate: [plate(kit.dust), PLATES],
     });
   }
@@ -158,7 +160,7 @@ export class Davit extends Showpiece {
 
   override struck(s: Scene, e: SimEvent, r: Round | undefined): void {
     const { kit } = this;
-    if (r?.last) return this.slam(s, new Vector3(e.x, e.y, e.z), r.flight.dir);
+    if (r?.last) return this.meet(s, new Vector3(e.x, e.y, e.z), r.flight.dir);
     const at: V = [e.x, e.y, e.z];
     kit.glows.add(GLOW.ring, {
       at,
@@ -176,16 +178,61 @@ export class Davit extends Showpiece {
   override spent(s: Scene, r: Round): void {
     const arm = this.arms.find((q) => q.round === r);
     if (arm) arm.done = 1;
-    if (r.last && this.beat - this.struckAt > ARMS) this.slam(s, r.flight.now, r.flight.dir);
+    if (!r.last || this.beat - this.struckAt <= ARMS) return;
+    this.held = 0;
+    this.aim(s, r.flight.now, r.flight.dir);
   }
 
-  private slam(s: Scene, hit: Vector3, dir: Vector3): void {
+  private aim(s: Scene, hit: Vector3, dir: Vector3): void {
+    this.struckAt = this.beat;
+    const under = groundAt(s.w.stage, hit.x, hit.z, hit.y + 4);
+    const deep = clamp((hit.y - under - GIANT.low) / Math.max(0.2, -dir.y), 0, 14);
+    this.grip.copy(hit);
+    this.crater.copy(hit).addScaledVector(dir, deep);
+  }
+
+  private meet(s: Scene, hit: Vector3, dir: Vector3): void {
+    const { kit } = this;
+    const { foe, f, w } = s;
+    this.held = foe?.hitstop ?? 0;
+    const heart = foe ? new Vector3(foe.x, foe.y + 9.5, foe.z) : hit;
+    this.aim(s, heart, dir);
+    this.grip.addScaledVector(dir, -GIANT.apart);
+    const at = xyz(heart);
+    kit.glows.add(GLOW.star, {
+      at,
+      size: 50,
+      color: [5.4, 4.4, 3],
+      life: 6,
+      hold: 0.5,
+      front: -BEHIND * 2,
+    });
+    for (const [size, grow, life] of [
+      [9, 6.5, 14],
+      [5, 3.6, 18],
+    ] as const)
+      kit.glows.add(GLOW.disc, {
+        at,
+        normal: xyz(dir),
+        size,
+        grow,
+        color: kit.sides.tone(f.team, 2, 0.35),
+        life,
+        spin: 0,
+        hold: 0.4,
+      });
+    kit.sparks(at, 34, 4.2, { way: xyz(dir), spread: 0.7, size: 0.26, life: 24 });
+    const floor: V = [heart.x, groundAt(w.stage, heart.x, heart.z, heart.y + 4), heart.z];
+    if (heart.y - floor[1] < GIANT.size * 2)
+      kit.skirt(floor, 26, { stage: w.stage, tall: 3, alpha: 0.7, life: 30 });
+    kit.lamps.flash([at[0], at[1] + 12, at[2]], [1, 0.8, 0.55], 2600, 12);
+    kit.quake(...at, 3, f.slot);
+  }
+
+  private plant(s: Scene): void {
     const { kit } = this;
     const { stage } = s.w;
-    this.struckAt = this.beat;
-    const under = groundAt(stage, hit.x, hit.z, hit.y + 4);
-    const deep = clamp((hit.y - under - GIANT.low) / Math.max(0.2, -dir.y), 0, 14);
-    const at = this.crater.copy(hit).addScaledVector(dir, deep);
+    const at = this.crater;
     const y = groundAt(stage, at.x, at.z, at.y + 4);
     if (at.y - y > GIANT.size * 2) return;
     const p: V = [at.x, y, at.z];
@@ -205,28 +252,16 @@ export class Davit extends Showpiece {
         size: [size, size * kit.r(0.62, 0.4), size * kit.r(1.1, 0.8)],
       };
     });
-    for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * Math.PI * 2 + kit.r(0.2);
-      const [c, e] = [Math.cos(a), Math.sin(a)];
-      this.dust.add(stage, {
-        at: [at.x + c * 12, y, at.z + e * 12],
-        r: kit.r(3.4, 2.4),
-        tall: kit.r(27, 15),
-        life: kit.r(46, 34),
-        lean: [c * 0.62, e * 0.62],
-        dirt: kit.dust,
-        thick: 2.4,
-      });
-    }
-    kit.skirt(p, 40, { stage, tall: 7, alpha: 0.8, life: 54 });
+    this.dust.crown(stage, p, (_i, c, e) => ({
+      off: [c * 13, e * 13],
+      r: kit.r(3.4, 2.4),
+      tall: kit.r(27, 15),
+      life: kit.r(46, 34),
+      lean: [c * 0.62, e * 0.62],
+      thick: 2.2,
+    }));
+    kit.skirt(p, 40, { stage, tall: 5.4, alpha: 0.8, life: 54 });
     kit.debris([p[0], p[1] + 2, p[2]], 34, 2.4, p[1], { clod: 0.8, size: 1.1 });
-    kit.glows.add(GLOW.star, {
-      at: [p[0], p[1] + 8, p[2]],
-      size: 46,
-      color: [5.4, 4.4, 3],
-      life: 5,
-      hold: 0.5,
-    });
     kit.marks.ring({
       at: p,
       size: 12,
@@ -236,7 +271,6 @@ export class Davit extends Showpiece {
       life: 14,
       hold: 0.3,
     });
-    kit.lamps.flash([p[0], p[1] + 14, p[2]], [1, 0.8, 0.55], 5200, 14);
     kit.quake(...p, 3.4, s.f.slot);
   }
 
@@ -244,6 +278,7 @@ export class Davit extends Showpiece {
     this.beat++;
     this.cracks.tick();
     this.dust.tick();
+    if (this.beat - this.struckAt === this.held + 1) this.plant(s);
     for (const a of this.arms) {
       if (a.done) a.done++;
       const { live, now, off, dir } = a.round.flight;
@@ -252,9 +287,10 @@ export class Davit extends Showpiece {
       a.last.dir.copy(dir);
     }
     this.arms = this.arms.filter(
-      ({ done, round }) => done < (round.last ? GIANT.planted + GIANT.gone : ARM.held + ARM.gone),
+      ({ done, round }) =>
+        done < (round.last ? this.held + GIANT.planted + GIANT.gone : ARM.held + ARM.gone),
     );
-    if (this.beat - this.struckAt > CRATER.life) this.plates = [];
+    if (this.beat - this.struckAt > this.held + CRATER.life) this.plates = [];
     if (this.since(s) === HALO.from) {
       const { kit } = this;
       const { x, y, z } = s.actor.at;
@@ -296,7 +332,7 @@ export class Davit extends Showpiece {
     this.props.begin();
     this.cracks.draw(alpha);
     this.dust.draw(alpha, eye);
-    this.broken(alpha);
+    this.broken(alpha, eye);
     const now = this.since(s);
     const root = this.root(s);
     const spawns = s.f.action?.spawns;
@@ -309,29 +345,36 @@ export class Davit extends Showpiece {
         if (k > 0.02) this.arm(at, q, ARM.size * (0.4 + 0.6 * k), root);
       }
     for (const a of this.arms) {
-      if (a.round.last) this.giant(s, a, alpha);
+      if (a.round.last) this.giant(s, a, alpha, root);
       else this.reach(a, alpha, root);
     }
     this.props.end();
   }
 
-  private arm(fist: Vector3, q: Quaternion, size: number, root: Vector3 | null, thick = 1): void {
+  private arm(
+    fist: Vector3,
+    q: Quaternion,
+    size: number,
+    root: Vector3,
+    thick = 1,
+    [near, far]: readonly [number, number] = MAST.reach,
+  ): void {
     const back = this.v.set(0, 1, 0).applyQuaternion(q);
     const elbow = fist.clone().addScaledVector(back, size * HAND);
     this.props.put("arm", elbow, q, size);
-    if (!root) return;
     const way = root.clone().sub(elbow);
     const long = way.length();
     if (long < 1) return;
     this.q.setFromUnitVectors(UP, way.normalize());
-    for (let i = 0; i < MAST.stages; i++) {
-      const wide = size * mix(MAST.thin, MAST.thick, (i + 1) / MAST.stages) * thick;
+    const stages = near > far ? clamp(Math.round(long / MAST.bay), 1, MAST.most) : MAST.stages;
+    for (let i = 0; i < stages; i++) {
+      const wide = size * mix(near, far, (i + 1) / stages) * thick;
       this.props.put(
         "mast",
-        elbow.clone().addScaledVector(way, (long * i) / MAST.stages),
+        elbow.clone().addScaledVector(way, (long * i) / stages),
         this.q,
         wide,
-        (long / MAST.stages) * 1.04,
+        (long / stages) * 1.04,
         wide,
       );
     }
@@ -352,20 +395,24 @@ export class Davit extends Showpiece {
     this.arm(at, q, size, root, 0.62 + 0.38 * (1 - k));
   }
 
-  private giant(s: Scene, { round, done, last }: Arm, alpha: number): void {
+  private giant(s: Scene, { round, done, last }: Arm, alpha: number, root: Vector3): void {
     const { kit } = this;
     const { flight } = round;
     const { stage } = s.w;
     const q = pointing(last.dir);
     if (done) {
       const t = done + alpha - 1;
-      const at = last.at.clone().lerp(this.crater, ease(t / 3));
-      at.addScaledVector(last.dir, -GIANT.drawn * ease((t - GIANT.planted) / GIANT.gone) ** 2);
-      return this.arm(at, q, GIANT.size, null);
+      const { held } = this;
+      const at = last.at.clone().lerp(this.grip, ease(t / 2));
+      at.addScaledVector(last.dir, GIANT.press * Math.min(1, t / Math.max(1, held)));
+      at.lerp(this.crater, ease((t - held) / 3));
+      const gone = ease((t - held - GIANT.planted) / GIANT.gone);
+      if (gone > 0.97) return;
+      return this.arm(at.lerp(root, gone), q, GIANT.size * (1 - gone), root, 1, MAST.giant);
     }
     const at = new Vector3().lerpVectors(flight.prev, flight.now, alpha).add(flight.off);
     const k = clamp((flight.age + alpha - 1) / GIANT.grown, 0.1, 1);
-    this.arm(at, q, GIANT.size * ease(k), null);
+    this.arm(at, q, GIANT.size * ease(k), root, 1, MAST.giant);
     const { foe } = s;
     if (!foe) return;
     const left = clamp(Math.hypot(at.x - foe.x, at.y - foe.y, at.z - foe.z) / 110, 0, 1);
@@ -383,13 +430,17 @@ export class Davit extends Showpiece {
       );
   }
 
-  private broken(alpha: number): void {
-    const t = this.beat - this.struckAt + alpha - 1;
+  private broken(alpha: number, eye: Vector3): void {
+    const { x, z } = this.crater;
+    const t = this.beat - this.struckAt - this.held + alpha - 1;
     const up = ease(t / CRATER.open);
     const sink = ease((t - CRATER.life + CRATER.sink) / CRATER.sink);
     for (const { at, axis, yaw, tilt, rise, size } of this.plates) {
-      this.v.copy(at).y += rise * up - 6 * sink;
-      this.q.setFromAxisAngle(axis, tilt * up).multiply(new Quaternion().setFromAxisAngle(UP, yaw));
+      const flat = 1 - 0.9 * facing(xyz(at), [x, z], eye);
+      this.v.copy(at).y += rise * up * flat - 6 * sink;
+      this.q
+        .setFromAxisAngle(axis, tilt * up * flat)
+        .multiply(new Quaternion().setFromAxisAngle(UP, yaw));
       this.props.put("plate", this.v, this.q, ...size);
     }
   }

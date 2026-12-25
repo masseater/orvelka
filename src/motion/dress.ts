@@ -10,6 +10,7 @@ const BOTH = ["L", "R"] as const;
 const DT = 1 / 60;
 const SNAP = 0.24;
 const SHAFT = 0.743;
+const UPRIGHT = -2;
 const Y = new Vector3(0, 1, 0);
 const LINES: readonly (readonly string[])[] = [
   ["tailA", "tailB", "tailC"],
@@ -180,7 +181,7 @@ export class Dress {
     grow("blade", body.style.swap ? ease(p.blade * 1.15) : p.blade > 0.5 ? 1 : 0);
     const tilt = p.pitch + p.chestX + p.waistX;
     if (id === "bollard") {
-      const lift = clamp(-p.aimP - jolt * 0.5, f.meleeKey ? -1.5 : -0.7, 0.7);
+      const lift = clamp(-p.aimP - jolt * 0.5, UPRIGHT, 0.7);
       const wide = clamp(1 - Math.abs(p.chestY) * 2, 0, 1) * (f.action ? 0 : 0.16);
       body.set("cannonL", lift, wide, 0);
       body.set("cannonR", lift, -wide, 0);

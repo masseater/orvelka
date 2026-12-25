@@ -1,4 +1,4 @@
-import { beyond, lands, stance, under } from "#/camera/board-kit.ts";
+import { finale, stance, under } from "#/camera/board-kit.ts";
 import { duet, snipe, wide, bore } from "#/camera/cue-kit.ts";
 import type { MachineCues } from "#/camera/machine-cues.ts";
 
@@ -14,9 +14,8 @@ export const capstan: MachineCues = {
       cuts: [
         stance({ far: [24, 21] }),
         under(start - 6, { turn: [132, 116], far: [31, 26], high: [3, 4], aside: [-7, -9] }),
-        beyond(lands(93, 11.5, -10), { turn: [160, 168], far: [44, 36], high: [5, 3] }),
+        finale({ turn: [160, 168], far: [44, 36], high: [5, 3] }),
       ],
-      back: lands(93, 11.5, 17),
     }),
   },
   bouts: {

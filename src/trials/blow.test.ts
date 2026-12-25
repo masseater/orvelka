@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { weigh, type Blow } from "#/sim/index.ts";
+import { shotsOf, weigh, type Blow } from "#/sim/index.ts";
 import {
   CARDS,
   MACHINES,
@@ -47,10 +47,25 @@ const [LONG, SHORT] = [(n: number): boolean => n > 1, (n: number): boolean => n 
 const crashing = [...CARDS.values()]
   .filter((c) => !derived(c) && c.weapon !== "counter" && !isMelee(c.def) && c.def.blow)
   .map((c) => [c.id, c] as const);
-const landed = (source: string, v: number, corr: number): Blow => {
+const barrages = [...CARDS.values()]
+  .filter(({ weapon, def }) => weapon === "super" && !isMelee(def) && !def.blow)
+  .map((c) => [c.id, c, Math.max(...shotsOf(c.def).map((s) => s.dmg))] as const)
+  .filter(([, , most]) => most > 100);
+const barraged = ({ machine, id: source }: MoveCard): Blow[] => {
+  const r = rig([machine, null, 0, null], { dist: 60 });
+  const [me, foe] = r.w.fighters;
+  Object.assign(me!, { burstLeft: 900, superUsed: 0 });
+  Object.assign(foe!, { hp: 9999, hpMax: 9999 });
+  const felt: Blow[] = [];
+  r.play(["5E*4 5*300"], 0, (w) =>
+    felt.push(...w.events.filter((e) => e.t === "hit" && e.s === source).map((e) => weigh(w, e))),
+  );
+  return felt;
+};
+const landed = (source: string, v: number, corr: number, combo = v): Blow => {
   const { w } = rig([0, null, 0, null]);
   const foe = w.fighters[1]!;
-  foe.correction = corr;
+  Object.assign(foe, { correction: corr, comboDamage: combo });
   return weigh(w, { t: "hit", a: foe.slot, b: 0, x: 0, y: 0, z: 0, v, s: source });
 };
 
@@ -145,5 +160,14 @@ describe("当たりの重さ", () => {
   it("連続技の途中に当てた射撃を、補正で小さく数えない", () => {
     expect(landed("halyard.shot", 42, 0.9)).toMatchObject({ might: 105, climb: 0, heft: "heavy" });
     expect(landed("halyard.spmelee", 22, 0.15).heft).toBe("light");
+  });
+  it("連続技の合計が350を超えて、威力が4分の1になった弾を、小さく数えない", () => {
+    expect(landed("capstan.super", 16, 0.66, 373)).toMatchObject({ might: 140, heft: "heavy" });
+    expect(landed("capstan.super", 19, 0.56, 357)).toMatchObject({ might: 70, heft: "plain" });
+  });
+  it.each(barrages)("%s は、途中の弾を軽く、締めの一撃をいちばん重く数える", (_, c, last) => {
+    const felt = barraged(c);
+    expect(felt.at(-1)).toMatchObject({ might: last, heft: "heavy" });
+    expect(felt.filter((b) => b.heft === "heavy" && b.might < last)).toEqual([]);
   });
 });

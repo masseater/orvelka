@@ -1,4 +1,4 @@
-import { beyond, stance, under } from "#/camera/board-kit.ts";
+import { finale, stance, under } from "#/camera/board-kit.ts";
 import { both, charge, duet, finish, pose, wide, facing } from "#/camera/cue-kit.ts";
 import type { MachineCues } from "#/camera/machine-cues.ts";
 
@@ -34,14 +34,14 @@ export const semaphore: MachineCues = {
           aside: [-6, -9],
         }),
         under(48, {
-          turn: [34, 22],
+          turn: [52, 42],
           far: [35, 41],
           high: [2, 2.6],
           look: [20, 18],
           fov: [60, 57],
-          aside: [-9, -8],
+          aside: -12,
         }),
-        beyond(82, {
+        finale({
           turn: [148, 158],
           far: [48, 44],
           high: 2.6,
@@ -51,7 +51,6 @@ export const semaphore: MachineCues = {
           rush: 0.7,
         }),
       ],
-      back: 106,
     }),
   },
   bouts: {

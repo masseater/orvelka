@@ -6,6 +6,7 @@ import {
   cut,
   finish,
   front,
+  sever,
   snipe,
   wide,
   facing,
@@ -32,7 +33,8 @@ export const harpoon: MachineCues = {
   },
   bouts: {
     s: { last: facing({ orbit: 62, dolly: 0.96 }) },
-    d: { last: chase() },
+    n: { each: cut({ orbit: 62, rise: -8 }), last: sever({ orbit: 72, dolly: 0.7 }) },
+    d: { last: chase({ dolly: 0.75, rise: -16 }, { dolly: 0.83, rise: -18, fov: 3 }) },
     f: { last: crush({ orbit: 46, dolly: 0.84, rise: -8 }) },
     deep: {
       each: cut({ ease: 20, orbit: 64, dolly: 0.74, rise: -10, focus: 0.4 }),

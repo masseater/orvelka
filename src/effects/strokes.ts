@@ -88,7 +88,7 @@ const WHITE_HOT = vec3(5.4, 3.3, 1.2);
 export interface Knot extends Spot {
   run: number;
 }
-type Along<T> = (t: number, k: Knot) => T;
+export type Along<T> = (t: number, k: Knot) => T;
 
 const formOf = (kind: number, seed: number): number =>
   kind + 0.05 + 0.9 * (seed - Math.floor(seed));

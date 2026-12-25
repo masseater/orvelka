@@ -1,4 +1,4 @@
-import { beyond, lands, stance, under } from "#/camera/board-kit.ts";
+import { finale, stance, under } from "#/camera/board-kit.ts";
 import { both, charge, crush, cut, finish, HEAVY, wide, facing, bore } from "#/camera/cue-kit.ts";
 import type { MachineCues } from "#/camera/machine-cues.ts";
 
@@ -23,9 +23,8 @@ export const fender: MachineCues = {
       cuts: [
         stance({ far: [25, 32], high: [5, 4], look: [10.5, 13], rush: 1.8 }),
         under(start - 6, { far: [31, 26], look: [12, 12.5], fov: [58, 54] }),
-        beyond(lands(74, 4.8, -13), { far: [44, 38] }),
+        finale({ far: [44, 38] }),
       ],
-      back: lands(74, 4.8, 13),
     }),
   },
   bouts: {

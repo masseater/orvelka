@@ -1,15 +1,11 @@
-import {
-  InstancedMesh,
-  Matrix4,
-  Quaternion,
-  Vector3,
-  type BufferGeometry,
-  type Group,
-} from "three/webgpu";
+import { bool, positionWorld } from "three/tsl";
+import { InstancedMesh, Matrix4, Quaternion, Vector3, type BufferGeometry } from "three/webgpu";
 import { mechMaterial } from "#/motion/index.ts";
-import { HAZY, pierce } from "#/render/index.ts";
+import { HAZY, f1, f3, pierce, thin } from "#/render/index.ts";
 import { MOVES } from "#/stage/index.ts";
+import type { Backstage } from "./showpiece.ts";
 
+const PARTED = 0.8;
 const basis = new Matrix4();
 const [across, front] = [new Vector3(), new Vector3()];
 
@@ -29,12 +25,14 @@ export class Props<Name extends string> {
   private readonly s = new Vector3();
 
   constructor(
-    group: Group,
+    { group, kit }: Pick<Backstage, "group" | "kit">,
     shapes: Readonly<Record<Name, readonly [BufferGeometry, number]>>,
     haze = HAZY,
   ) {
     const { material, uniforms } = mechMaterial(null, 1, true);
     pierce(material, haze);
+    thin(material, f1(kit.peek.beforeInPlay(f3(positionWorld)).mul(PARTED)));
+    material.maskShadowNode = bool(true);
     uniforms.dust.value = 0;
     uniforms.heat.value = 1;
     for (const [name, [shape, most]] of Object.entries<readonly [BufferGeometry, number]>(shapes)) {

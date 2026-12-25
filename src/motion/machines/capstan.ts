@@ -21,6 +21,12 @@ const BRANDISH: Part = {
   py: -3.4,
   ...arms([-1.55, 1.35, -0.12], [-1.55, 1.35, -0.12]),
 };
+const UNWOUND: Part = {
+  ...lean(-0.55, -0.5),
+  headX: -0.15,
+  py: 0.7,
+  ...arms([0.7, 1.05, -0.2], [0.7, 1.2, -0.2]),
+};
 
 export const capstan: MachineMotion = {
   style: {
@@ -174,13 +180,13 @@ export const capstan: MachineMotion = {
       trail: ["barL", "barR"],
       reel: [
         [0, 0, 0],
-        [3, 0.12, 0.9],
+        [3, 0.1, 0.9],
         [9, -0.2, 1],
-        [16, -1.1, 1],
-        [24, -2, 1],
-        [34, -2.9, 0.4],
-        [41, -3, 0],
-        [42, -3, 0],
+        [16, -0.85, 1],
+        [24, -1.5, 1],
+        [34, -1.95, 0.4],
+        [41, -2, 0],
+        [42, -2, 0],
       ],
       score: [
         [0, {}],
@@ -236,22 +242,42 @@ export const capstan: MachineMotion = {
       late: -1,
     },
     spmelee: {
-      ready: {
-        ...lean(-0.28),
-        headX: -0.1,
-        py: 0.2,
-        ...arms([0.05, 1.45, -0.2], [0.05, 1.4, -0.45]),
-      },
-      legs: "wide",
+      ready: UNWOUND,
+      legs: "stand",
       reel: [
         [0, 0, 0],
-        [3, 0.2, 1],
-        [14, 1.75, 1],
-        [20, 2, 0.5],
-        [21, 2, 0],
+        [3, 0.08, 0.9],
+        [7, 0.4, 1],
+        [16, 1.15, 1],
+        [20, 1.25, 0.5],
+        [21, 1.25, 0],
+      ],
+      score: [
+        [0, {}],
+        [
+          3.5,
+          {
+            ...lean(0.42, 0.45),
+            headX: 0.05,
+            py: -2.6,
+            ...arms([-0.55, 0.5, -1.3], [-1.0, 0.12, -1.7, -0.5]),
+          },
+        ],
+        [8, over(UNWOUND, 1.1)],
+        [15, UNWOUND],
+        [21, {}],
       ],
     },
-    cs: { ready: { ...lean(0.16) }, aim: "R", two: true, bend: 0.95, kick: 3.2, legs: "brace" },
+    cs: {
+      ready: { ...lean(0.16) },
+      fire: { ...lean(-0.3), pz: -1.4 },
+      aim: "R",
+      two: true,
+      bend: 0.95,
+      kick: 3.2,
+      climb: 0.8,
+      legs: "brace",
+    },
     super: {
       ready: { ...lean(0.12) },
       aim: "R",
@@ -261,8 +287,8 @@ export const capstan: MachineMotion = {
       legs: "wide",
       reel: [
         [0, 0, 0],
-        [6, -0.2, 1],
-        [24, -2, 1],
+        [6, -0.3, 1],
+        [24, -1.9, 1],
         [30, -2, 0.7],
         ...Array.from({ length: 8 }, (_, i) => [33 + i * 9, -1.75 + i * 0.25, 1] as const),
         [112, 0, 0.2],

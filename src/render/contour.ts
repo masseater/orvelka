@@ -250,17 +250,24 @@ export class Marks {
   }
 }
 
-export function sift(m: NodeMaterial, code: F1): { value: number } {
-  const veil = uniform(0);
+function rank(): F1 {
   const spot = ivec2(screenCoordinate.xy);
   const order = (bit: number): I1 => {
     const [x, y] = [spot.x, spot.y].map((v) => v.shiftRight(bit).bitAnd(1)) as [I1, I1];
     return x.bitXor(y).mul(2).add(y) as unknown as I1;
   };
-  const rank = float(order(0).mul(4).add(order(1)))
+  return float(order(0).mul(4).add(order(1)))
     .add(0.5)
-    .div(16);
-  m.maskNode = rank.greaterThan(veil) as unknown as Node<"bool">;
+    .div(16) as unknown as F1;
+}
+
+export function thin(m: NodeMaterial, veil: F1): void {
+  m.maskNode = rank().greaterThan(veil) as unknown as Node<"bool">;
+}
+
+export function sift(m: NodeMaterial, code: F1): { value: number } {
+  const veil = uniform(0);
+  thin(m, veil as unknown as F1);
   m.mrtNode = stamped(
     code.mul(step(veil, VEILED)).add(step(1e-3, veil).mul(share(SHEER))) as unknown as F1,
   );

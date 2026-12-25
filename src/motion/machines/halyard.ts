@@ -246,7 +246,15 @@ export const halyard: MachineMotion = {
       slip: 1.35,
       hand: true,
     },
-    cs: { ready: { ...SUPPORT, sail: 0.35 }, aim: "R", two: true, kick: 2.4, legs: "brace" },
+    cs: {
+      ready: { ...SUPPORT, sail: 0.35 },
+      fire: { ...lean(-0.3), pz: -1.2 },
+      aim: "R",
+      two: true,
+      kick: 2.4,
+      climb: 0.85,
+      legs: "brace",
+    },
     spmelee: {
       ready: {
         ...lean(0.75),

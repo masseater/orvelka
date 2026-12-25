@@ -701,9 +701,12 @@ function drum(b: Blueprint): void {
   );
 }
 
-const ELBOW: V3 = [-0.1, 2.7, -1.4],
-  WRIST: V3 = [-0.16, 4.1, 0.6],
-  DROP: V3 = unit([0, -0.86, 0.5]);
+const LEAN = 0.42;
+const leant = ([x, y, z]: V3): V3 => [x + LEAN * y, y, z];
+const ELBOW = leant([-0.1, 2.7, -1.4]),
+  WRIST = leant([-0.16, 4.1, 0.6]),
+  DROP: V3 = unit([0, -0.94, 0.34]),
+  INWARD: V3 = [-Math.cos(0.6), 0, -Math.sin(0.6)];
 const anchor = (): Solid => {
   const shank = chamfered(
       carve(
@@ -864,7 +867,7 @@ function boom(b: Blueprint): void {
     l2 = Math.hypot(...span);
   const front = unit(cross([1, 0, 0], low)),
     over = unit(cross([-1, 0, 0], high)),
-    face = unit(cross([-1, 0, 0], DROP));
+    face = unit(cross(INWARD, DROP));
   const rail = chamfered(
     carve(
       {
@@ -1008,19 +1011,21 @@ function boom(b: Blueprint): void {
       move(hub(0.4, 1.1, { mat: frame, cap: trim, n: 8 }), ...ELBOW),
       move(hub(0.32, 0.9, { mat: frame, cap: trim, n: 6 }), ...WRIST),
       along(paint(cyl(0.16, 0, l1, "y", 0.01), frame), low, front, [-0.1, 0, 0]),
-      piston([-0.1, 0.5, 0.3], [-0.12, 2.3, -0.7], 0.1),
+      piston(leant([-0.1, 0.5, 0.3]), leant([-0.12, 2.3, -0.7]), 0.1),
       paint(
         tube(
-          [
-            [-0.1, 0.2, -0.86],
-            [-0.1, 2.0, -1.66],
-            [-0.12, 2.96, -2.0],
-            [-0.12, 3.36, -1.6],
-            [-0.14, 4.0, -0.4],
-            [-0.16, 4.62, 0.46],
-            [-0.16, 4.5, 0.96],
-            [-0.16, 3.86, 1.04],
-          ],
+          (
+            [
+              [-0.1, 0.2, -0.86],
+              [-0.1, 2.0, -1.66],
+              [-0.12, 2.96, -2.0],
+              [-0.12, 3.36, -1.6],
+              [-0.14, 4.0, -0.4],
+              [-0.16, 4.62, 0.46],
+              [-0.16, 4.5, 0.96],
+              [-0.16, 3.86, 1.04],
+            ] satisfies V3[]
+          ).map(leant),
           0.13,
         ),
         orange,

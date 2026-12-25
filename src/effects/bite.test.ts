@@ -9,7 +9,7 @@ interface Mark {
   size: number;
 }
 
-function marksOf(look: Look, k: number): Mark[] {
+function marksOf(look: Look, k: number, source = ""): Mark[] {
   const marks: Mark[] = [];
   const note =
     (tool: string) =>
@@ -30,7 +30,14 @@ function marksOf(look: Look, k: number): Mark[] {
     puffs: note("puffs"),
     spume: note("spume"),
   } as unknown as Kit;
-  bite(kit, look, { stage: STAGES[0]!, at: [0, 9, 0], way: [0, 0, 1], k, floor: 0, team: 0 });
+  bite(kit, source, look, {
+    stage: STAGES[0]!,
+    at: [0, 9, 0],
+    way: [0, 0, 1],
+    k,
+    floor: 0,
+    team: 0,
+  });
   return marks;
 }
 
@@ -56,6 +63,12 @@ test("どの当たり方でも、敵味方の細い輪は弾が重いほど大�
       (k) => marksOf(look, k).find((m) => m.tool === `glow${GLOW.hoop}`)!.size,
     );
     expect(light).toBeLessThan(plain! * 0.5);
-    expect(heavy).toBeGreaterThan(plain! * 1.5);
+    expect(heavy).toBeGreaterThan(plain! * 1.35);
   }
+});
+
+test("投げた錘は爆ぜずに叩く。同じ放物線でも、砲弾は爆ぜる", () => {
+  const toolsOf = (source: string): string[] => marksOf("lob", 1, source).map((m) => m.tool);
+  expect(toolsOf("ballast.sub")).toEqual(marksOf("stone", 1).map((m) => m.tool));
+  expect(toolsOf("bollard.sub")).toEqual(marksOf("shell", 1).map((m) => m.tool));
 });

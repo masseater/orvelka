@@ -63,6 +63,7 @@ export interface Ctx {
   bound: number;
   air: number;
   awake: number;
+  snag: number;
 }
 export interface Palm {
   k: number;

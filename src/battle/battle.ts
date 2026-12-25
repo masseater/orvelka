@@ -274,7 +274,7 @@ export class BattleView {
       if (enters) v.follow.reset();
       const at = staging.focus(i);
       if (at || !v.follow.superCam) v.setpiece.reset();
-      else v.setpiece.tick(w.stage, f, bySlot(w, f.moveTarget));
+      else v.setpiece.tick(w, f, bySlot(w, f.moveTarget));
       const subject = v.setpiece.subject(own);
       if (at) v.follow.rattle(this.effects.shakes, at, -9);
       else
@@ -384,7 +384,8 @@ export class BattleView {
         if (target) v.marks.put(HIDDEN, { ...VEIL_PEN, color: faint }, this.p, BULK, camera);
       }
       const fallen = this.actors.find((q) => q.slot === staging.bared);
-      this.effects.peek(staged ? (fallen?.at ?? null) : seen);
+      const mid = staged ? (fallen?.at ?? null) : seen;
+      this.effects.peek(v.setpiece.victim ?? mid, staged ? null : a.at, staged);
       const guest = (at: Vector3, r: number, side: number, k = 0): void =>
         v.marks.put(
           GUEST + 1 + (side === own ? 0 : 1),
