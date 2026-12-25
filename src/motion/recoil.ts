@@ -49,11 +49,12 @@ export class Recoil {
     const { aim: a } = this;
     const { rig, style } = this.kit;
     const on = deed?.aim;
+    const up = sight.p + (deed?.climb ?? 0);
     const lost = Math.max(a.R, a.L) < 0.05;
     for (const k of BOTH)
       a[k] += ((on === k || on === "both" ? deed!.aimK : 0) - a[k]) * (on ? 0.4 : 0.2);
     a.y = lost ? sight.y : a.y + wrap(sight.y - a.y) * 0.5;
-    a.p = lost ? sight.p : a.p + (sight.p - a.p) * 0.5;
+    a.p = lost ? up : a.p + (up - a.p) * 0.5;
     a.fan += ((deed?.fan ?? 0) - a.fan) * 0.5;
     if (still) return;
     const swing =
