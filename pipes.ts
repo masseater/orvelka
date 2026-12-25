@@ -1,7 +1,8 @@
 import { createReadStream, mkdirSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
-import { extname, join, normalize } from "node:path";
+import { extname, join } from "node:path";
+import { normalize } from "node:path/posix";
 
 interface Row { kind: string; label: string; at: number; end: number; cost: number }
 

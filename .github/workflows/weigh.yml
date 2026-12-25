@@ -11,29 +11,6 @@ defaults:
     shell: bash
 
 jobs:
-  mac:
-    runs-on: macos-15
-    timeout-minutes: 25
-    steps:
-      - run: |
-          git init -q me
-          git -C me fetch -q --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$GITHUB_SHA"
-          git -C me checkout -q FETCH_HEAD
-      - run: for d in "$RUNNER_TOOL_CACHE"/node/24.*/*; do printf '%s\n' "$d" "$d/bin"; done >> "$GITHUB_PATH"
-      - run: |
-          npm install --prefix "$RUNNER_TEMP/driver" playwright@1.63.0
-          echo "NODE_PATH=$RUNNER_TEMP/driver/node_modules" >> "$GITHUB_ENV"
-        env:
-          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
-      - run: |
-          for k in 0 1 2; do echo "== 段ごと $k"; node me/load.ts "$PWD/me/named" out/stamp$k stamp || true; done
-        env:
-          CHANNEL: chrome
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: mac
-          path: out
   windows:
     runs-on: windows-2025
     timeout-minutes: 40
