@@ -12,6 +12,7 @@ import {
   nameplate,
 } from "#/film/index.ts";
 import { Brush, GOLD, INK, LEAN, SALT, SIDE, SPACE, alpha, entered } from "#/lettering/index.ts";
+import { nameOf } from "#/names.ts";
 import { KIND, MACHINES, machineIndex } from "#/tuning/index.ts";
 import { words } from "#/words.ts";
 import type { Sign } from "./story.ts";
@@ -83,7 +84,7 @@ export class Signs {
       chip(b, TOLD.role[machine.kind], Y.headline - OVER, t - 6);
     }
     if (sign.kind === "trait") {
-      chip(b, MACHINES[machineIndex(sign.id)]!.kana, Y.caption - OVER, t);
+      chip(b, nameOf(machineIndex(sign.id)), Y.caption - OVER, t);
       band(b, sign.text, Y.caption, CAPTION, t - 3);
     }
     if (sign.kind === "card") this.card(t);
