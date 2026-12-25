@@ -454,6 +454,25 @@ describe("置いたあと、どこに居ても働く武装", () => {
   });
 });
 
+describe("最後だけそろえて撃つ船団", () => {
+  const ships = act("kedge.super").spawns!;
+  const { shots, child } = ships[0]!.shot;
+  const { last } = child!;
+
+  test("六艘は1艘ずつ順に撃ち、最後の1発だけは、いちばん重い弾を同じコマにそろえて撃つ", () => {
+    const r = solo("kedge", 80);
+    r.play([`${start(r, "kedge.super")} 5*150`]);
+    const [turns, salvo] = [child!, last!].map(({ look }) =>
+      r.log.filter((e) => e.t === "shoot" && e.s === `kedge.super|${look}`).map((e) => e.f),
+    );
+    expect(turns).toHaveLength(ships.length * (shots! - 1));
+    expect(new Set(turns).size).toBe(turns!.length);
+    expect(salvo).toHaveLength(ships.length);
+    expect(new Set(salvo).size).toBe(1);
+    expect(hurt(r).at(-1)).toBeGreaterThan(10 * Math.max(...hurt(r).slice(0, -1)));
+  });
+});
+
 describe("足を鈍らせる音", () => {
   test("大霧笛が当たった敵は、痺れが解けたあとも足が遅い", () => {
     const r = solo("foghorn", 60);

@@ -1,7 +1,7 @@
 import { Vector3 } from "three/webgpu";
 import { clamp } from "#/math.ts";
 import { mix } from "#/motion/index.ts";
-import { ST, alive, bySlot, type Fighter, type World } from "#/sim/index.ts";
+import { ST, alive, bySlot, lastShotOf, type Fighter, type Shot, type World } from "#/sim/index.ts";
 import { SYSTEM, type ActionDef, type ShotSpec, type Spawn, type Stage } from "#/tuning/index.ts";
 import type { Board, Cut } from "./board-kit.ts";
 import { boardOf } from "./boards.ts";
@@ -17,6 +17,7 @@ const SHORTEST = 10;
 export const HANDOVER = 10;
 export const FIRED = 5;
 const LEAD = 12;
+const NEARING = 34;
 export const AFTER = 20;
 const SLOWED = 0.85;
 const REST: Perch = { side: 1, turn: 0, near: 1, lift: 0 };
@@ -47,10 +48,25 @@ interface Due {
   deed: ActionDef;
   shot: ShotSpec;
   foe: number;
+  close: Board["close"];
   cue?: CameraCue;
 }
 
-const closerOf = (a: ActionDef): Spawn | undefined => a.spawns?.find((q) => q.shot.freeze);
+type Closer = Pick<Spawn, "at" | "shot" | "over">;
+
+export function closerOf({ spawns = [] }: ActionDef): Closer | undefined {
+  for (const q of spawns) {
+    const last = q.shot.child?.last;
+    if (q.shot.freeze) return q;
+    if (last?.freeze) return { at: q.at + lastShotOf(q.shot), shot: last };
+  }
+  return undefined;
+}
+const firesIn = ({ spec, age, dead }: Shot, closer: ShotSpec): number => {
+  if (dead) return Infinity;
+  if (spec === closer) return 0;
+  return spec.child?.last === closer ? lastShotOf(spec) - age : Infinity;
+};
 
 export class Setpiece {
   private deed: ActionDef | null = null;
@@ -114,7 +130,7 @@ export class Setpiece {
         : [Infinity, Math.min(free, board.back ?? free)];
     if (this.frame >= back) {
       if (closer && mark && board.back !== undefined)
-        this.due = { deed: a, shot: closer.shot, foe: mark.slot };
+        this.due = { deed: a, shot: closer.shot, foe: mark.slot, close: board.close };
       return this.finish(board, HOME, 2);
     }
     if (closer && this.frame >= closer.at + FIRED && landed > free && !this.receiving(board))
@@ -142,13 +158,15 @@ export class Setpiece {
       this.due = null;
       return;
     }
-    const falling = w.shots.some((s) => !s.dead && s.owner === f.slot && s.spec === due.shot);
-    if (!falling) this.due = null;
-    if (!(falling ? REELING.has(mark.state) : mark.hitstop > 0)) return;
+    const mine = w.shots.filter((s) => s.owner === f.slot);
+    const wait = Math.min(...mine.map((s) => firesIn(s, due.shot)));
+    const landed = mark.hitstop > 0 && (wait === Infinity || mark.yellowLock > 0);
+    if (landed || wait === Infinity) this.due = null;
+    if (!landed && (wait > NEARING || !REELING.has(mark.state))) return;
     this.foe.set(mark.x, mark.y, mark.z);
     const gap = Math.hypot(mark.x - f.x, mark.z - f.z);
-    this.home = due.cue ??= this.beside(w.stage, f, closeUp(gap));
-    this.homing = falling ? 1 : AFTER;
+    this.home = due.cue ??= this.beside(w.stage, f, { ...closeUp(gap), ...due.close?.(gap) });
+    this.homing = landed ? AFTER : 1;
   }
 
   private beside(stage: Stage, f: Fighter, cue: CameraCue): CameraCue {

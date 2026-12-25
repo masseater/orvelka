@@ -11,6 +11,7 @@ import { Fender } from "./fender.ts";
 import { Foghorn } from "./foghorn.ts";
 import { Fresnel } from "./fresnel.ts";
 import { Halyard } from "./halyard.ts";
+import { Kedge } from "./kedge.ts";
 import { Limpet } from "./limpet.ts";
 import { Outrigger } from "./outrigger.ts";
 import { Semaphore } from "./semaphore.ts";
@@ -27,6 +28,7 @@ const CASTS: Readonly<Record<string, new (b: Backstage, tag: string) => Showpiec
   foghorn: Foghorn,
   fresnel: Fresnel,
   halyard: Halyard,
+  kedge: Kedge,
   limpet: Limpet,
   outrigger: Outrigger,
   semaphore: Semaphore,

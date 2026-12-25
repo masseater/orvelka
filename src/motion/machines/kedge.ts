@@ -6,6 +6,16 @@ import { armL, armR, feet, legs } from "#/motion/pose.ts";
 import { DART, scenes } from "#/motion/scenes.ts";
 import { at } from "#/motion/show-kit.ts";
 
+const HAUL = arms([-0.5, 0.1, -1.85], [-0.42, 0.16, -1.2]);
+const LOW = { ...lean(0.6), headX: 0.1, py: -3.4, ...HAUL, lg: 1.2 };
+const ALOFT = {
+  ...lean(-0.42),
+  headX: -0.28,
+  py: -1.8,
+  ...arms([0.2, 1.05, -0.5], [-2.8, 0.36, -0.08]),
+  lg: 1.2,
+};
+
 export const kedge: MachineMotion = {
   style: {
     leg: 7.2,
@@ -157,14 +167,19 @@ export const kedge: MachineMotion = {
       legs: "stand",
     },
     super: {
-      ready: { ...lean(0.55), headX: 0.2, ...arms([-0.6, 0.1, -1.7], [-0.6, 0.1, -1.7]) },
-      fire: {
-        ...lean(-0.5),
-        headX: -0.3,
-        ...arms([-0.2, 1.05, -0.3], [-2.75, 0.4, -0.08]),
-        lg: 1.2,
-      },
+      ready: LOW,
       legs: "brace",
+      score: [
+        [0, {}],
+        [9, LOW],
+        [19, { ...LOW, ...lean(0.78), headX: 0.34, py: -4.2, ...HAUL }],
+        [23, { ...ALOFT, ...lean(-0.62), py: -1.2 }],
+        [28, ALOFT],
+        [40, ALOFT],
+        [46, { ...lean(0.24, -0.3), headX: 0.05, ...arms([0.1, 0.7, -0.7], [-1.5, 0, -0.04]) }],
+        [51, { ...lean(0.16, -0.2), headX: 0.05, ...arms([0.1, 0.6, -0.8], [-1.46, 0, -0.06]) }],
+        [55, {}],
+      ],
     },
   },
   refills: {

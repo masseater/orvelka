@@ -63,16 +63,19 @@ function fired(a: Fighter): string | undefined {
   return s?.spawns && !s.reach ? meleeOf(a)!.id : undefined;
 }
 
-function leavesToSuper(w: World, { attacker: a, victim: v, source }: Hit): boolean {
+function leavesToSuper(w: World, hits: Hit[], { attacker: a, victim: v, source }: Hit): boolean {
   const { id } = spec(a).actions.super;
-  return source !== id && ((usesSuper(a) && a.moveTarget === v.slot) || inbound(w, a.slot, id, v));
+  if (source === id) return false;
+  if (usesSuper(a) && a.moveTarget === v.slot) return true;
+  const lands = hits.some((h) => h.source === id && h.attacker === a && h.victim === v);
+  return lands || inbound(w, a.slot, id, v);
 }
 
 export function resolveHits(w: World, hits: Hit[]): void {
   const blows: Hit[] = [];
   for (const h of hits) {
     const { victim: v, attacker: a } = h;
-    const r = applyHit(w, leavesToSuper(w, h) ? { ...h, fells: "never" } : h);
+    const r = applyHit(w, leavesToSuper(w, hits, h) ? { ...h, fells: "never" } : h);
     if (r === "guard" && h.melee && !h.remote) rebuff(h);
     if (r === "counter" && spec(v).counterBack) strikeBack(v, a, spec(v).counterBack!);
     if (r === "deflect" && !h.melee) {

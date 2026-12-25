@@ -15,7 +15,9 @@ const DRAWN: ReadonlySet<Look> = new Set([
 const shotsOf = (id: string): ShotSpec[] => {
   const { def } = CARDS.get(id)!;
   const spawns = isMelee(def) ? def.stages.flatMap((s) => s.spawns ?? []) : (def.spawns ?? []);
-  return spawns.flatMap(({ shot }) => [shot, shot.child, shot.leave].filter((s) => !!s));
+  return spawns.flatMap(({ shot }) =>
+    [shot, shot.child, shot.child?.last, shot.leave].filter((s) => !!s),
+  );
 };
 
 test("主射の弾の形は、ほかの機体と重ならない", () => {

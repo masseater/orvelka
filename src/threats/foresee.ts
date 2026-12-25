@@ -15,6 +15,7 @@ import {
   limpOrLying,
   meleeOf,
   muzzle,
+  nextChild,
   plunge,
   radiusOf,
   rushLimit,
@@ -304,7 +305,8 @@ export function muzzlesOf(w: World, f: Fighter): (Muzzle & { source: string })[]
   }
   const cue = a ? firesAt(a) - f.moveFrame : -1;
   for (const s of w.shots) {
-    const { kind, child, relay, wary, shots = 1, delay = 0, every = 40 } = s.spec;
+    const { kind, relay, wary, shots = 1, delay = 0, every = 40 } = s.spec;
+    const child = nextChild(s);
     if (kind !== "drone" || s.owner !== f.slot || s.dead || !child || s.hits >= shots) continue;
     const { x, y, z, source } = s;
     if (relay) {

@@ -23,7 +23,7 @@ const FIRM = 60;
 const SLIGHT = 30;
 
 const chain = (s: ShotSpec | undefined): ShotSpec[] =>
-  s ? [s, ...chain(s.child), ...chain(s.leave)] : [];
+  s ? [s, ...chain(s.child), ...chain(s.last), ...chain(s.leave)] : [];
 const fired = (from: { spawns?: Spawn[] | undefined }): ShotSpec[] =>
   (from.spawns ?? []).flatMap((q) => chain(q.shot));
 

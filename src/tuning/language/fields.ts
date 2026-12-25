@@ -322,7 +322,7 @@ const Round: Schema.Codec<Round> = Schema.suspend((): Schema.Codec<Round> => Who
 const born = {
   child: opt(
     Round,
-    "drone が撃つ子の弾。look が drone と同じなら、最後の1発は drone 自身が飛んでいく",
+    "drone が撃つ子の弾。look が drone と同じなら、最後の1発は drone 自身が飛んでいく。last を書くと、最後に撃つ1発だけ替わる",
   ),
   leave: opt(Round, "当たった所か、消えた所に残す物"),
 };

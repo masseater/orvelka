@@ -1,3 +1,5 @@
+import type { CameraCue } from "./cue-kit.ts";
+
 export type Drift = number | readonly [from: number, to: number];
 
 export interface Cut {
@@ -16,6 +18,7 @@ export interface Cut {
 export interface Board {
   cuts: readonly Cut[];
   back?: number;
+  close?: (gap: number) => Partial<CameraCue>;
 }
 
 export type Draft = (span: { start: number; total: number }) => Board;
