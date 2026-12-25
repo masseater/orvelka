@@ -8,6 +8,7 @@ import {
   dye,
   hull,
   paired,
+  planesOf,
   plated,
   ribbed3,
   seat,
@@ -104,6 +105,25 @@ export const plates = (c: number, ...list: readonly Cage[]): Solid =>
 export const nuts = (c: Cage, pick: V3, w: number, r = 0.045): Solid =>
   fine(paint(add(...corners(c, pick, w).map((q) => lie(hexNut(r), q))), steel), 0);
 export const split = (c: Cage, x: number, gap = 0.05): Cage[] => cleave(c, [1, 0, 0, x], gap);
+export const staves = (c: Cage, deep: number, gap = 0.06): { plate: Cage; n: V3 }[] => {
+  const planes = planesOf(c),
+    upright = planes.flatMap(([, y], i) => (Math.abs(y) < 0.97 ? [i] : []));
+  return upright.map((i) => {
+    const [x, y, z, d] = planes[i]!,
+      own = c.f[i]!.loop;
+    const plate = upright.reduce<Cage>(
+      (q, j) => {
+        const seam = c.f[j]!.loop.find((v) => own.includes(v)),
+          [a, k, n] = planes[j]!;
+        if (j === i || seam === undefined) return q;
+        const [u, v, w, far] = through(unit([a - x, k - y, n - z]), c.p[seam]!);
+        return shave(q, [u, v, w, far - gap / 2]);
+      },
+      shave(c, [-x, -y, -z, deep - d]),
+    );
+    return { plate, n: [x, y, z] };
+  });
+};
 export const rod = (list: readonly (readonly [y: number, r: number])[], ink: number, n = 8): Cage =>
   ribbed3(
     list.map(([at, r]) => ({

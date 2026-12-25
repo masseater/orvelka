@@ -1,5 +1,5 @@
 import { Schema, Struct } from "effect";
-import { KIND, type Kind } from "#/tuning/kinds.ts";
+import { FEET, JETS, KIND, type Foot, type JetForm, type Kind } from "#/tuning/kinds.ts";
 import {
   BULLETS,
   Button,
@@ -113,6 +113,15 @@ const Craft = Schema.Struct({
   spMelee: opt(Move),
 });
 
+const glossed = (table: Record<string, string>): string =>
+  Object.entries(table)
+    .map(([k, name]) => `${k} は${name}`)
+    .join("、");
+const Jet = Schema.Struct({
+  form: says(Schema.Literals(Object.keys(JETS) as JetForm[]), `噴き方。${glossed(JETS)}`),
+  tone: says(int, "炎の色。敵の赤と自軍の水色からは離す"),
+}).annotate({ identifier: "Jet", description: "推進の炎。17機で噴き方を重ねない" });
+
 export const Rules = Schema.TaggedStruct("rules", {
   draft: flag("作りかけの機体。まだ選べない"),
   cost: says(
@@ -126,6 +135,11 @@ export const Rules = Schema.TaggedStruct("rules", {
   hp: says(num, "耐久"),
   lock: opt(num, "赤ロックの距離(m)。省くと種別の値"),
   gun: says(V3, "いつもの砲口。自分から見て、右、上、前(m)"),
+  jet: Jet,
+  foot: says(
+    Schema.Literals(Object.keys(FEET) as Foot[]),
+    `脚の型。足音と足跡が変わる。${glossed(FEET)}`,
+  ),
   charge: Schema.Struct({
     shot: says(Frame, "射撃を押し続けて、たまるまでのコマ数"),
     melee: says(Frame, "格闘を押し続けて、たまるまでのコマ数"),

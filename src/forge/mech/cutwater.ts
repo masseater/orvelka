@@ -32,7 +32,7 @@ import {
 } from "#/forge/cage.ts";
 import { tracer } from "#/forge/joinery.ts";
 import { HARD, M, hand } from "#/forge/kit.ts";
-import { calfPlates, upperArm } from "#/forge/limbs.ts";
+import { calfPlates, flaredHem, upperArm } from "#/forge/limbs.ts";
 import { add, box, cyl, flip, move, paint, sym, turn, type Solid } from "#/forge/sdf.ts";
 import { abdomen, hinge, skeleton } from "#/forge/skeleton.ts";
 import { turnZ } from "#/forge/turnery.ts";
@@ -42,11 +42,11 @@ const { main: wine, second: coal, accent: copper, eye, frame, steel, gun, dark, 
 
 export const CUTWATER = {
   ...HARD,
-  [wine]: { color: 0x5a1846, rough: 0.42, metal: 0 },
+  [wine]: { color: 0x932d86, rough: 0.42, metal: 0 },
   [coal]: { color: 0x25262b, rough: 0.55, metal: 0.08 },
-  [copper]: { color: 0xb8704a, rough: 0.36, metal: 0.9 },
+  [copper]: { color: 0xd98a4e, rough: 0.36, metal: 0.5 },
   [eye]: { color: 0xff7a30, rough: 0.2, metal: 0, glow: 0.65 },
-  [keen]: { color: 0xc6cad0, rough: 0.28, metal: 0.92 },
+  [keen]: { color: 0xdfe4ea, rough: 0.3, metal: 0.3, glow: 0.07 },
 };
 
 export default function cutwater(): Blueprint {
@@ -780,8 +780,8 @@ function prow(b: Blueprint): void {
       mat: wine,
       name: "prow",
       marks: [
-        tag(middle!, [0.8, 0, 0.6], "num/w/02", 1),
-        tag(middle!, [0.8, 0, -0.6], "text/w/CUTWATER", 1.3),
+        tag(middle!, [0.8, 0, 0.6], "num/w/02", 1.7),
+        tag(middle!, [0.8, 0, -0.6], "num/w/02", 1.7),
       ],
     },
   );
@@ -998,6 +998,16 @@ function thigh(b: Blueprint): void {
   );
 }
 
+const KEELED: readonly V2[] = [
+  [0, 1.26],
+  [0.84, 0.44],
+  [0.94, -0.4],
+  [0.6, -1],
+  [-0.6, -1],
+  [-0.94, -0.4],
+  [-0.84, 0.44],
+];
+
 function shin(b: Blueprint): void {
   const shield = chamfered(
     carve(
@@ -1036,7 +1046,7 @@ function shin(b: Blueprint): void {
     ),
     0.05,
   );
-  const [cap, plate, hem] = steps(shield, 0.055, flat(-0.42, -0.4), flat(-2.6, 0.4)),
+  const [cap, plate] = steps(shave(shield, [0, -1, 0, 2.1]), 0.055, flat(-0.42, -0.4)),
     crest = shave(cap!, [0, 0, -1, -0.34]),
     face = shave(plate!, [0, 0, -1, -0.04]);
   b.armor(
@@ -1064,19 +1074,27 @@ function shin(b: Blueprint): void {
         ),
         0.03,
       ),
-      plated(dye(shave(hem!, [0, 0, -1, -0.04]), all, coal), 0.03),
       core(crest, 0.08),
     ),
     { mat: wine, name: "greave" },
   );
+  const bell = ribbed3(
+    [
+      { at: -1.9, k: 1.02, x: 0.06 },
+      { at: -3.7, k: 1.56, x: 0.34 },
+    ].map(({ at, k, x }) => ({ at, p: KEELED.map(([u, v]): V2 => [u * k + x, v * k]) })),
+    "y",
+    wine,
+  );
+  flaredHem(b, bell, { arch: [0.2, -2.76, 0, 0.76], foot: -3.7, band: 0.4, inks: [wine, keen] });
   b.armor(
     "knee",
     honed(
       [
         [0.02, 1.16, 0.62],
         [0.02, -0.24, 1.5],
-        [0.04, -1.8, 1.24],
-        [0.05, -3.46, 0.66],
+        [0.06, -1.86, 1.46],
+        [0.2, -2.84, 1.9],
       ],
       [0, 0, -0.44],
       [0.24, 0, 0],

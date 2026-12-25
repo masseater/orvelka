@@ -43,7 +43,7 @@ export const SEXTANT = {
   [main]: { color: 0xe4e2dc, rough: 0.3, metal: 0 },
   [coal]: { color: 0x2b2e35, rough: 0.4, metal: 0.2 },
   [gold]: { color: 0xc9973f, rough: 0.28, metal: 1 },
-  [eye]: { color: 0x6fdcff, rough: 0.15, metal: 0, glow: 1 },
+  [eye]: { color: 0xffc02e, rough: 0.15, metal: 0, glow: 2.2 },
 };
 
 const rad = (deg: number): number => (deg * Math.PI) / 180;
@@ -610,7 +610,7 @@ function helm(b: Blueprint): void {
   const brow = (by: number): ReturnType<typeof through> =>
     through([0, 1, 0.4], [0, 0.56 - by, 0.8]);
   const crown = cleave(shell, brow(0), 0)[1],
-    lower = cleave(shell, brow(0.16), 0)[0];
+    lower = cleave(shell, brow(0.3), 0)[0];
   const [ridge, side] = cleave(crown, through([1, 0, 0], [0.12, 0, 0]), 0.03),
     spine = shave(ridge, [-1, 0, 0, 0.105]);
   b.armor(
@@ -629,7 +629,7 @@ function helm(b: Blueprint): void {
   });
   const inside = swollen(shell, -0.07),
     glow = shave(
-      shave(shave(inside, brow(0.03)), through([0, -1, -0.4], [0, 0.44, 0.8])),
+      shave(shave(inside, brow(0.03)), through([0, -1, -0.4], [0, 0.3, 0.8])),
       [0, 0, -1, -0.5],
     );
   b.frame(
@@ -666,8 +666,8 @@ function helm(b: Blueprint): void {
     name: "rangefinder",
   });
   for (const [bone, k, l, w] of [
-    ["left", 1, 2.1, 0.18],
-    ["right", -1, 1.2, 0.16],
+    ["left", 1, 0.9, 0.18],
+    ["right", -1, 0.6, 0.16],
   ] as const)
     b.armor(
       "head",
@@ -707,7 +707,9 @@ function fan(b: Blueprint): void {
     add(...RAYS.flatMap(([a, l, w]) => [a, -a].map((d) => swing(f(d, l, w), d))));
   b.armor(
     "fan",
-    both((_, l, w) => move(plated(needle(l - 4.3, w, 0.2, 0.95), 0.014), 0, 4.3, 0)),
+    both((a, l, w) =>
+      move(plated(needle(l - 4.3, w, 0.2, Math.abs(a) < 40 ? 0.3 : 0.95), 0.014), 0, 4.3, 0),
+    ),
     { mat: main, h: 0.02, name: "stars" },
   );
   const at = (a: number, r: number, z: number): V3 => [

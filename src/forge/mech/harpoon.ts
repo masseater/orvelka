@@ -41,8 +41,8 @@ const { main, second: bone, accent: coal, frame, rubber, eye, heat, trim, gun } 
 export const HARPOON = {
   ...HARD,
   [main]: { color: 0x8c1527, rough: 0.4, metal: 0 },
-  [bone]: { color: 0xe0dcd2, rough: 0.42, metal: 0 },
-  [coal]: { color: 0x26282d, rough: 0.5, metal: 0.1 },
+  [bone]: { color: 0xe6d8b6, rough: 0.42, metal: 0 },
+  [coal]: { color: 0x33262a, rough: 0.5, metal: 0.1 },
   [eye]: { color: 0x9be03a, rough: 0.2, metal: 0, glow: 0.7 },
 };
 
@@ -169,7 +169,7 @@ function hips(b: Blueprint): void {
       ),
       0.045,
     ),
-    main,
+    bone,
   );
   const rump = chamfered(
     carve(
@@ -245,7 +245,7 @@ function skirts(b: Blueprint): void {
           [-0.06, -0.55],
         ],
       },
-      main,
+      bone,
       [0.06, 0, 0],
     ),
     0.045,
@@ -272,7 +272,7 @@ function skirts(b: Blueprint): void {
       ...low!.map((c) => plated(dye(c, all, coal), 0.022)),
       core(front, 0.08),
     ),
-    { mat: main, name: "front" },
+    { mat: bone, name: "front" },
   );
   hinge(b, "skirtF", 0.36, -0.1, 0.1);
   const house = chamfered(
@@ -298,7 +298,7 @@ function skirts(b: Blueprint): void {
           [-0.8, 0.42],
         ],
       },
-      main,
+      bone,
     ),
     0.055,
   );
@@ -313,7 +313,7 @@ function skirts(b: Blueprint): void {
       core(house, 0.1),
       nuts(top!, [1, 0, 0], 0.18, 0.042),
     ),
-    { mat: main, name: "side" },
+    { mat: bone, name: "side" },
   );
   skirtPin(b, 0.15, 0.46);
   const stern = chamfered(
@@ -337,7 +337,7 @@ function skirts(b: Blueprint): void {
           [0, -2.7],
         ],
       },
-      main,
+      bone,
     ),
     0.045,
   );
@@ -351,7 +351,7 @@ function skirts(b: Blueprint): void {
         core(stern, 0.08),
       ),
     ),
-    { mat: main, name: "stern" },
+    { mat: bone, name: "stern" },
   );
   hinge(b, "skirtB", 0.6, 0.06, 0.11);
 }
@@ -382,7 +382,7 @@ function chest(b: Blueprint): void {
           [2.14, -0.2],
         ]),
       },
-      main,
+      bone,
     ),
     0.055,
   );
@@ -399,7 +399,7 @@ function chest(b: Blueprint): void {
         nuts(high, [0.4, 0.6, 0.6], 0.2),
       ),
     ),
-    { mat: main, name: "bow" },
+    { mat: bone, name: "bow" },
   );
   b.frame("chest", paint(move(turn(box(0.024, 0.42, 0.05, 0.008), -1, 0, 0), 0, 1.97, 1.62), eye), {
     name: "seam light",
@@ -463,11 +463,11 @@ function chest(b: Blueprint): void {
           [1.36, -0.1],
         ]),
       },
-      main,
+      bone,
     ),
     0.04,
   );
-  b.armor("chest", plated(belly, 0.024), { mat: main, name: "forefoot" });
+  b.armor("chest", plated(belly, 0.024), { mat: bone, name: "forefoot" });
   const collar = chamfered(
     carve(
       {
@@ -558,7 +558,7 @@ function back(b: Blueprint): void {
           [-1.2, -0.5],
         ],
       },
-      main,
+      bone,
     ),
     0.05,
   );
@@ -568,11 +568,11 @@ function back(b: Blueprint): void {
     sym(
       add(
         plated(facing(upper!, [0.1, 0.1, -1], 0.11, 0.045), 0.028),
-        plated(dye(lower!, all, bone), 0.024),
+        plated(dye(lower!, all, coal), 0.024),
         core(spine, 0.08),
       ),
     ),
-    { mat: main, name: "spine", marks: [opposite(tag(upper!, [0.1, 0.1, -1], "num/w/08", 0.56))] },
+    { mat: bone, name: "spine", marks: [opposite(tag(upper!, [0.1, 0.1, -1], "num/k/08", 0.56))] },
   );
   const pod = chamfered(
     carve(
@@ -643,7 +643,7 @@ function wing(b: Blueprint): void {
           [-0.02, -1.36],
         ],
       },
-      main,
+      bone,
     ),
     0.05,
   );
@@ -670,7 +670,7 @@ function wing(b: Blueprint): void {
       }),
       core(quiver, 0.09),
     ),
-    { mat: main, h: 0.022, name: "quiver" },
+    { mat: bone, h: 0.022, name: "quiver" },
   );
   const dart = (high: number, low: number): Solid =>
     add(
@@ -764,7 +764,7 @@ function helm(b: Blueprint): void {
           [0.2, -1.26],
         ]),
       },
-      main,
+      bone,
     ),
     0.026,
   );
@@ -777,7 +777,7 @@ function helm(b: Blueprint): void {
     0.03,
   );
   b.armor("head", plated(facings(crown, [0.45, 0.8, 0.35], 0.06, 0.022, 0.8, 0.1), 0.014), {
-    mat: main,
+    mat: bone,
     h: 0.016,
     name: "crown",
   });
@@ -997,7 +997,7 @@ function arm(b: Blueprint): void {
         ].reduce((c, n) => facing(c, n as unknown as V3, 0.08), sleeve!),
         0.026,
       ),
-      plated(dye(cuff!, all, main), 0.024),
+      plated(dye(cuff!, all, bone), 0.024),
       core(fore, 0.09),
     ),
     { mat: coal, name: "forearm" },
@@ -1023,7 +1023,7 @@ function arm(b: Blueprint): void {
           [-0.5, -2.3],
         ],
       },
-      main,
+      bone,
     ),
     0.045,
   );
@@ -1031,14 +1031,14 @@ function arm(b: Blueprint): void {
   b.armor(
     "elbowR",
     add(
-      plated(dye(point!, all, bone), 0.02),
+      plated(dye(point!, all, coal), 0.02),
       plated(facing(plate!, [-1, 0, 0], 0.09, 0.045, 0.9, 0.3), 0.026),
       core(spur, 0.06),
       nuts(plate!, [-1, 0, 0], 0.17, 0.042),
     ),
-    { mat: main, name: "spur" },
+    { mat: bone, name: "spur" },
   );
-  hand(b, { k: 1.03, back: main });
+  hand(b, { k: 1.03, back: bone });
 }
 
 function launcher(b: Blueprint): void {
@@ -1066,7 +1066,7 @@ function launcher(b: Blueprint): void {
           [-0.8, -1.5],
         ],
       },
-      main,
+      bone,
     ),
     0.055,
   );
@@ -1087,7 +1087,7 @@ function launcher(b: Blueprint): void {
       plated(dye(muzzle!, all, coal), 0.026),
       core(house, 0.1),
     ),
-    { mat: main, name: "launcher", marks: [{ ...tag(body!, [1, 0, 0], "num/w/08", 0.62) }] },
+    { mat: bone, name: "launcher", marks: [{ ...tag(body!, [1, 0, 0], "num/k/08", 0.62) }] },
   );
   b.armor(
     "elbowL",
@@ -1161,7 +1161,7 @@ function thigh(b: Blueprint): void {
           [-0.62, -1.24],
         ],
       },
-      main,
+      bone,
       [0.06, 0, 0],
     ),
     0.055,
@@ -1180,7 +1180,7 @@ function thigh(b: Blueprint): void {
       plated(facing(dark!, [-0.4, 0, 1], 0.09, 0.04, 0.7, 0.3), 0.026),
       core(blank, 0.09),
     ),
-    { mat: main, name: "thigh" },
+    { mat: bone, name: "thigh" },
   );
 }
 
@@ -1253,14 +1253,17 @@ function shin(b: Blueprint): void {
     0.045,
   );
   const halves = split(pike, 0.035).map((c, i) =>
-    steps(c, 0.05, rise(0.035, 0.1, i ? 0.577 : -0.577), rise(0.035, -2.3, i ? 0.577 : -0.577)),
+    steps(c, 0.05, rise(0.035, -0.7, i ? 0.577 : -0.577), rise(0.035, -2.3, i ? 0.577 : -0.577)),
   );
   b.armor(
     "knee",
     add(
       ...halves.flatMap(([head, long, tip], i) => [
         plated(facing(head!, [i ? 0.4 : -0.4, 0.4, 0.8], 0.07, 0.035, 0.7, 0.1), 0.024),
-        plated(facing(long!, [i ? 0.4 : -0.4, 0, 0.9], 0.08, 0.04, 0.7, 0.2), 0.026),
+        plated(
+          facing(dye(long!, all, bone), [i ? 0.4 : -0.4, 0, 0.9], 0.08, 0.04, 0.7, 0.2),
+          0.026,
+        ),
         plated(dye(tip!, all, coal), 0.022),
       ]),
       core(pike, 0.07),
@@ -1286,12 +1289,12 @@ function shin(b: Blueprint): void {
           [0.2, -0.94],
         ],
       },
-      bone,
+      main,
     ),
     0.035,
   );
   b.armor("knee", sym(plated(facing(hook, [1, 0, 0], 0.07, 0.03, 0.8, 0.2), 0.02)), {
-    mat: bone,
+    mat: main,
     h: 0.02,
     name: "barbs",
   });
@@ -1311,11 +1314,11 @@ function shin(b: Blueprint): void {
           [-0.6, -2.96],
         ],
       },
-      main,
+      bone,
     ),
     0.045,
   );
-  booster(b, boost, main, [0.2, 0.36], 0.09);
+  booster(b, boost, bone, [0.2, 0.36], 0.09);
   burner(b, "knee", [0.045, -3.36, -0.94], [0, -0.985, -0.17], 0.268, "leg");
 }
 
@@ -1337,7 +1340,7 @@ function foot(b: Blueprint): void {
           [0.52, -0.68],
         ],
       },
-      main,
+      bone,
     ),
     0.04,
   );
@@ -1349,7 +1352,7 @@ function foot(b: Blueprint): void {
       ),
       core(guard, 0.07),
     ),
-    { mat: main, name: "shield" },
+    { mat: bone, name: "shield" },
   );
   const heel = chamfered(
     carve(
@@ -1419,7 +1422,7 @@ function foot(b: Blueprint): void {
           [0.4, -0.4],
         ]),
       },
-      main,
+      bone,
     ),
     0.04,
   );
@@ -1453,7 +1456,7 @@ function foot(b: Blueprint): void {
       plated(facings(instep!, [0.5, 0.8, 0.2], 0.07, 0.035, 0.7, 0.1), 0.024),
       sym(plated(barb, 0.02)),
     ),
-    { mat: main, name: "toe" },
+    { mat: bone, name: "toe" },
   );
   b.frame(
     "toe",

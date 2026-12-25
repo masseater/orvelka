@@ -2,11 +2,13 @@ import { Vector3 } from "three/webgpu";
 import { clamp } from "#/math.ts";
 import type { Actor } from "#/motion/index.ts";
 import type { V } from "#/render/index.ts";
-import { ST, type Fighter, type World } from "#/sim/index.ts";
-import { gain } from "#/vec.ts";
+import { ST, spec, type Fighter, type World } from "#/sim/index.ts";
+import { gain, xyz } from "#/vec.ts";
 import { ignite } from "./boat.ts";
 import { charging, pace, plunging, soaring } from "./fighters.ts";
+import { mains } from "./jets.ts";
 import type { Kit } from "./kit.ts";
+import { LENGTHS, SHEDS, STREAMERS, TOWED, type Point } from "./streamers.ts";
 
 const WAKE = 13;
 
@@ -14,9 +16,8 @@ const EBB = 0.8;
 
 const RIBBON = 26;
 
-type Point = { x: number; y: number; z: number };
-
 interface Wake {
+  core: Point[];
   sides: Point[][];
   tips: Point[][];
   boat: boolean;
@@ -31,7 +32,7 @@ export class Wakes {
     this.kit = kit;
   }
 
-  tick(w: World, f: Fighter, a: Actor): void {
+  tick(w: World, f: Fighter, a: Actor, tint: V): void {
     let wake = this.wakes.get(a.slot);
     const boat = a.motion.folded === 1 && f.state === ST.morph;
     const fast =
@@ -43,25 +44,36 @@ export class Wakes {
       charging(f) ||
       f.state === ST.step;
     if (!wake)
-      this.wakes.set(a.slot, (wake = { sides: [[], []], tips: [[], []], boat: false, glow: 0 }));
+      this.wakes.set(
+        a.slot,
+        (wake = { core: [], sides: [[], []], tips: [[], []], boat: false, glow: 0 }),
+      );
     if (fast) a.place(w, f, 1);
-    if (boat && !wake.boat) ignite(this.kit, f, a);
+    if (boat && !wake.boat) ignite(this.kit, f, a, tint);
     wake.boat = boat;
     wake.glow = fast ? 1 : wake.glow * EBB;
-    const row = (pts: Point[], at: Point | null, most: number): void => {
+    const { form } = spec(f).jet;
+    const heft = (f.state === ST.act && f.action?.glide && TOWED[form]) || 1;
+    const row = (pts: Point[], at: Vector3 | null, most: number): void => {
       if (!at) return void pts.shift();
       const last = pts.at(-1);
-      if (last && Math.hypot(at.x - last.x, at.y - last.y, at.z - last.z) > 14) pts.length = 0;
-      pts.push({ x: at.x, y: at.y, z: at.z });
+      const gone = last ? at.distanceTo(last) : 0;
+      if (gone > 14) pts.length = 0;
+      pts.push({ x: at.x, y: at.y, z: at.z, run: (last?.run ?? 0) + gone, heft });
       if (pts.length > most) pts.shift();
     };
-    const back = a.rig.model.nozzles
-      .filter((n) => n.group === "back" && !!n.craft === boat)
-      .sort((p, q) => q.r - p.r);
-    wake.sides.forEach((pts, i) => {
-      const n = back[i];
-      row(pts, n && fast ? a.rig.bones[n.bone]!.localToWorld(new Vector3(...n.at)) : null, WAKE);
-    });
+    const most = LENGTHS[form] ?? WAKE;
+    const from = fast
+      ? mains(a.rig.model.nozzles, boat).map((n) =>
+          a.rig.bones[n.bone]!.localToWorld(new Vector3(...n.at)),
+        )
+      : [];
+    const core = from.length
+      ? from.reduce((sum, p) => sum.add(p), new Vector3()).divideScalar(from.length)
+      : null;
+    wake.sides.forEach((pts, i) => row(pts, from[i] ?? null, most));
+    row(wake.core, core, most);
+    if (core) SHEDS[form]?.(this.kit, xyz(core), gain([f.vx, f.vy, f.vz], 0.2), tint, w.stage);
     const tip = boat ? a.motion.helm!.hull.tip : null;
     wake.tips.forEach((pts, i) =>
       row(
@@ -72,28 +84,27 @@ export class Wakes {
     );
   }
 
-  draw(f: Fighter, a: Actor, tint: V): void {
+  draw(f: Fighter, a: Actor, tint: V, eye: Vector3): void {
     const wake = this.wakes.get(a.slot);
     if (!wake) return;
-    const { trails, sides } = this.kit;
-    const { sides: jets, tips, glow } = wake;
+    const { kit } = this;
+    const { core, sides, tips, glow } = wake;
     if (glow > 0.05)
-      for (const pts of jets)
-        if (pts.length > 2)
-          trails.add(
-            pts,
-            (t) => 0.08 + t * 0.5,
-            gain(tint, 2.1),
-            (t) => t ** 1.6 * 0.62 * glow,
-          );
+      STREAMERS[spec(f).jet.form]?.(kit, {
+        core,
+        sides,
+        tint,
+        glow: glow * kit.peek.shown(a.slot),
+        near: (p) => clamp((eye.distanceTo(p) - 12) / 22, 0, 1),
+      });
     const banked = clamp((Math.abs(a.motion.helm?.lean ?? 0) - 0.1) * 2.2, 0, 0.9);
     if (banked)
       for (const pts of tips)
         if (pts.length > 2)
-          trails.add(
+          kit.trails.add(
             pts,
             (t) => 0.1 + t * 0.34,
-            sides.tone(f.team, 1.25, 0.4),
+            kit.sides.tone(f.team, 1.25, 0.4),
             (t) => t ** 1.3 * (1 - t ** 8) * banked,
           );
   }
