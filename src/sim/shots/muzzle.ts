@@ -14,9 +14,15 @@ export function muzzle(o: Pose, from: Readonly<V3>): V3 {
 }
 
 export const isDetached = (f: Fighter, sp: Spawn): boolean => sp.away !== undefined && f.mode === 1;
-export const muzzleOffset = (f: Fighter, sp: Spawn): Readonly<V3> => (isDetached(f, sp) ? sp.away! : sp.from);
+export const muzzleOffset = (f: Fighter, sp: Spawn): Readonly<V3> =>
+  isDetached(f, sp) ? sp.away! : sp.from;
 
-export function detachedAt(w: World, f: Fighter, away: Readonly<V3>, g: { live: boolean; x: number; z: number }): V3 {
+export function detachedAt(
+  w: World,
+  f: Fighter,
+  away: Readonly<V3>,
+  g: { live: boolean; x: number; z: number },
+): V3 {
   const core: V3 = [f.x, f.y + away[1], f.z];
   const at = muzzle({ x: f.x, y: f.y, z: f.z, yaw: g.live ? bearing(f, g) : f.yaw }, away);
   const t = segmentHit(w.stage, ...core, ...at);
@@ -30,7 +36,10 @@ export function clearMuzzle(w: World, f: Fighter, o: Pose, from: V3): V3 {
   const tip = muzzle(o, [from[0], up, from[2]]);
   const wide = Math.abs(from[0]);
   const clear = wide + SYSTEM.shot.wingGap;
-  const wing = clear > SYSTEM.body.radius ? segmentHit(w.stage, ...core, ...mixv(core, root, clear / wide)) : -1;
+  const wing =
+    clear > SYSTEM.body.radius
+      ? segmentHit(w.stage, ...core, ...mixv(core, root, clear / wide))
+      : -1;
   let t = segmentHit(w.stage, ...root, ...tip);
   for (const v of w.fighters) {
     if (v.team === f.team || !alive(v)) continue;
@@ -38,11 +47,23 @@ export function clearMuzzle(w: World, f: Fighter, o: Pose, from: V3): V3 {
     const touch = Math.max(0, near.t - SYSTEM.body.hurt / Math.max(0.001, Math.abs(from[2])));
     if (near.d <= SYSTEM.body.hurt + wide && (t < 0 || touch < t)) t = touch;
   }
-  const at = wing >= 0 ? mixv(core, root, Math.max(0, wing * clear - SYSTEM.shot.wingGap) / wide) : t < 0 ? tip : mixv(root, tip, t);
+  const at =
+    wing >= 0
+      ? mixv(core, root, Math.max(0, wing * clear - SYSTEM.shot.wingGap) / wide)
+      : t < 0
+        ? tip
+        : mixv(root, tip, t);
   return [at[0], o.y + from[1], at[2]];
 }
 
-export function spawnAt(w: World, f: Fighter, sp: Spawn, o: Pose, side: number, g: Goal): { at: V3; yaw: number } {
+export function spawnAt(
+  w: World,
+  f: Fighter,
+  sp: Spawn,
+  o: Pose,
+  side: number,
+  g: Goal,
+): { at: V3; yaw: number } {
   const [right, up, front] = muzzleOffset(f, sp);
   const from: V3 = [right * side, up, front];
   if (sp.place === "ally") {
@@ -55,9 +76,19 @@ export function spawnAt(w: World, f: Fighter, sp: Spawn, o: Pose, side: number, 
     const yaw = bearing(o, g);
     const far = Math.max(1, len2(g.x - o.x, g.z - o.z));
     const reach = Math.min(from[2], far);
-    return { at: muzzle({ x: o.x, y: o.y + ((g.y - o.y) * reach) / far, z: o.z, yaw }, [from[0], from[1], reach]), yaw };
+    return {
+      at: muzzle({ x: o.x, y: o.y + ((g.y - o.y) * reach) / far, z: o.z, yaw }, [
+        from[0],
+        from[1],
+        reach,
+      ]),
+      yaw,
+    };
   }
-  return { at: isDetached(f, sp) ? detachedAt(w, f, from, g) : clearMuzzle(w, f, o, from), yaw: o.yaw };
+  return {
+    at: isDetached(f, sp) ? detachedAt(w, f, from, g) : clearMuzzle(w, f, o, from),
+    yaw: o.yaw,
+  };
 }
 
 export function yawToAim(o: Pose, right: number, g: Goal): number {

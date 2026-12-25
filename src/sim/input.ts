@@ -1,7 +1,15 @@
 import { CMD, SYSTEM, type Button, type Cmd, type Weapon } from "#/tuning/index.ts";
 
 export const BTN = {
-  shot: 1, melee: 2, jump: 4, search: 8, sub: 16, spShot: 32, spMelee: 64, burst: 128, order: 256,
+  shot: 1,
+  melee: 2,
+  jump: 4,
+  search: 8,
+  sub: 16,
+  spShot: 32,
+  spMelee: 64,
+  burst: 128,
+  order: 256,
 } as const;
 
 export interface Pad {
@@ -19,8 +27,14 @@ export const unpackPad = (w: number): Pad => ({
 export const NEUTRAL = packPad({ x: 0, y: 0, btn: 0 });
 
 const GRIP: Record<Weapon | "melee", readonly [single: number, chord: number]> = {
-  main: [BTN.shot, 0], melee: [BTN.melee, 0], sub: [BTN.sub, BTN.shot | BTN.melee], spShot: [BTN.spShot, BTN.shot | BTN.jump], spMelee: [BTN.spMelee, BTN.melee | BTN.jump],
-  chargeShot: [0, 0], chargeMelee: [0, 0], super: [BTN.burst, 0],
+  main: [BTN.shot, 0],
+  melee: [BTN.melee, 0],
+  sub: [BTN.sub, BTN.shot | BTN.melee],
+  spShot: [BTN.spShot, BTN.shot | BTN.jump],
+  spMelee: [BTN.spMelee, BTN.melee | BTN.jump],
+  chargeShot: [0, 0],
+  chargeMelee: [0, 0],
+  super: [BTN.burst, 0],
 };
 export function gripped(btn: number, by: Weapon | "melee"): boolean {
   const [single, chord] = GRIP[by];
@@ -63,14 +77,46 @@ export interface InputState {
 
 export function joined(s: InputState, by: Weapon): boolean {
   const [, chord] = GRIP[by];
-  const late = Math.max(chord & BTN.shot ? s.shotAge : 0, chord & BTN.melee ? s.meleeAge : 0, chord & BTN.jump ? s.jumpAge : 0);
+  const late = Math.max(
+    chord & BTN.shot ? s.shotAge : 0,
+    chord & BTN.melee ? s.meleeAge : 0,
+    chord & BTN.jump ? s.jumpAge : 0,
+  );
   return chord !== 0 && late <= SYSTEM.input.chord;
 }
 
 export const createInput = (): InputState => ({
-  x: 0, y: 0, btn: 0, prevBtn: 0, prevX: 0, prevY: 0, tapX: 0, tapY: 0, tapAge: 99, downAge: 99, jumpAge: 99, shotAge: 99, meleeAge: 99,
-  shotHold: 0, meleeHold: 0, cmd: CMD.none, cmdAge: 99, cmdX: 0, cmdY: 0, cmdLeverHeld: 0,
-  heldBack: 0, next: CMD.none, nextX: 0, nextY: 0, nextLeverHeld: 0, leanAge: 99, leverHeld: 0, leverStill: 0, searchHit: 0, orderHit: 0, jumpEdge: 0,
+  x: 0,
+  y: 0,
+  btn: 0,
+  prevBtn: 0,
+  prevX: 0,
+  prevY: 0,
+  tapX: 0,
+  tapY: 0,
+  tapAge: 99,
+  downAge: 99,
+  jumpAge: 99,
+  shotAge: 99,
+  meleeAge: 99,
+  shotHold: 0,
+  meleeHold: 0,
+  cmd: CMD.none,
+  cmdAge: 99,
+  cmdX: 0,
+  cmdY: 0,
+  cmdLeverHeld: 0,
+  heldBack: 0,
+  next: CMD.none,
+  nextX: 0,
+  nextY: 0,
+  nextLeverHeld: 0,
+  leanAge: 99,
+  leverHeld: 0,
+  leverStill: 0,
+  searchHit: 0,
+  orderHit: 0,
+  jumpEdge: 0,
 });
 
 const BLOWS = [CMD.main, CMD.sub, CMD.melee, CMD.chargeShot, CMD.chargeMelee, CMD.guard] as const;
@@ -82,7 +128,12 @@ const AFTER: Partial<Record<Cmd, ReadonlySet<Cmd>>> = {
 
 const LEANT: ReadonlySet<Cmd> = new Set([CMD.sub, CMD.spShot, CMD.spMelee, CMD.melee]);
 const leans = (x: number, y: number): boolean => x !== 0 || y !== 0;
-const mashes = (s: InputState, cmd: Cmd, was: Cmd, x: number, y: number): boolean => cmd === was && LEANT.has(cmd) && leans(x, y) && !leans(s.x, s.y) && s.leanAge <= SYSTEM.input.leanBuffer;
+const mashes = (s: InputState, cmd: Cmd, was: Cmd, x: number, y: number): boolean =>
+  cmd === was &&
+  LEANT.has(cmd) &&
+  leans(x, y) &&
+  !leans(s.x, s.y) &&
+  s.leanAge <= SYSTEM.input.leanBuffer;
 
 function stamp(s: InputState, cmd: Cmd): void {
   if (LEANT.has(cmd) && leans(s.x, s.y)) s.leanAge = 0;
@@ -98,7 +149,8 @@ function queueNext(s: InputState, cmd: Cmd): void {
 }
 
 function register(s: InputState, cmd: Cmd): void {
-  if ((s.heldBack && AFTER[s.cmd]?.has(cmd)) || mashes(s, cmd, s.cmd, s.cmdX, s.cmdY)) return queueNext(s, cmd);
+  if ((s.heldBack && AFTER[s.cmd]?.has(cmd)) || mashes(s, cmd, s.cmd, s.cmdX, s.cmdY))
+    return queueNext(s, cmd);
   stamp(s, cmd);
   s.cmd = cmd;
   s.cmdAge = 0;
@@ -118,7 +170,15 @@ export function takeQueued(s: InputState): void {
   s.next = CMD.none;
 }
 
-function charge(s: InputState, hold: number, button: number, full: number, cmd: Cmd, frozen: boolean, halted: boolean): number {
+function charge(
+  s: InputState,
+  hold: number,
+  button: number,
+  full: number,
+  cmd: Cmd,
+  frozen: boolean,
+  halted: boolean,
+): number {
   if (!full) return 0;
   if (s.btn & button) return frozen || halted ? hold : Math.min(full, hold + 1);
   if (s.prevBtn & button && hold >= full) {
@@ -129,9 +189,21 @@ function charge(s: InputState, hold: number, button: number, full: number, cmd: 
 }
 
 const FACE = BTN.shot | BTN.melee | BTN.jump;
-const allWithin = (s: InputState, frames: number): boolean => (s.btn & FACE) === FACE && Math.max(s.shotAge, s.meleeAge, s.jumpAge) <= frames;
+const allWithin = (s: InputState, frames: number): boolean =>
+  (s.btn & FACE) === FACE && Math.max(s.shotAge, s.meleeAge, s.jumpAge) <= frames;
 
-export function readInput(s: InputState, word: number, chargeShot: number, chargeMelee: number, frozen = false, morphs = false, stuck = false, burstReady = false, stopped = false, halted = false): void {
+export function readInput(
+  s: InputState,
+  word: number,
+  chargeShot: number,
+  chargeMelee: number,
+  frozen = false,
+  morphs = false,
+  stuck = false,
+  burstReady = false,
+  stopped = false,
+  halted = false,
+): void {
   const p = unpackPad(word);
   s.prevBtn = s.btn;
   s.prevX = s.x;
@@ -170,7 +242,8 @@ export function readInput(s: InputState, word: number, chargeShot: number, charg
       s.tapAge = 0;
     }
   }
-  if (moved && s.x === 0 && s.y === 1 && s.downAge <= SYSTEM.input.guardWindow) register(s, CMD.guard);
+  if (moved && s.x === 0 && s.y === 1 && s.downAge <= SYSTEM.input.guardWindow)
+    register(s, CMD.guard);
   else if (stepped) register(s, morphs && s.btn & s.prevBtn & BTN.jump ? CMD.morph : CMD.step);
   if (s.x === 0 && s.y === -1) s.downAge = 0;
   else if (s.x !== 0) s.downAge = 99;
@@ -185,19 +258,21 @@ export function readInput(s: InputState, word: number, chargeShot: number, charg
   const c = s.jumpAge <= near && (s.btn & BTN.jump) !== 0;
   const face = press & FACE;
 
-  if (press & BTN.burst || (face && allWithin(s, burstReady ? SYSTEM.input.burst : near))) register(s, CMD.burst);
+  if (press & BTN.burst || (face && allWithin(s, burstReady ? SYSTEM.input.burst : near)))
+    register(s, CMD.burst);
   else if (press & BTN.sub || (face && a && b)) register(s, CMD.sub);
   else if (press & BTN.spShot || (face && a && c)) register(s, CMD.spShot);
   else if (press & BTN.spMelee || (face && b && c)) register(s, CMD.spMelee);
   else if (press & BTN.jump) {
-    const dash = wasJump <= SYSTEM.input.doubleTap || (s.heldBack > 0 && (s.cmd === CMD.dash || s.next === CMD.dash));
+    const dash =
+      wasJump <= SYSTEM.input.doubleTap ||
+      (s.heldBack > 0 && (s.cmd === CMD.dash || s.next === CMD.dash));
     if (dash) s.jumpAge = 50;
     if (stepped) {
       register(s, CMD.step);
       queueNext(s, CMD.jump);
     } else register(s, dash ? CMD.dash : CMD.jump);
-  }
-  else if (press & BTN.melee) register(s, CMD.melee);
+  } else if (press & BTN.melee) register(s, CMD.melee);
   else if (press & BTN.shot) register(s, CMD.main);
 
   s.shotHold = charge(s, s.shotHold, BTN.shot, chargeShot, CMD.chargeShot, frozen, halted);
@@ -205,7 +280,18 @@ export function readInput(s: InputState, word: number, chargeShot: number, charg
 }
 
 export const ARM: Partial<Record<Cmd, Weapon>> = {
-  [CMD.main]: "main", [CMD.sub]: "sub", [CMD.spShot]: "spShot", [CMD.spMelee]: "spMelee", [CMD.chargeShot]: "chargeShot", [CMD.chargeMelee]: "chargeMelee",
+  [CMD.main]: "main",
+  [CMD.sub]: "sub",
+  [CMD.spShot]: "spShot",
+  [CMD.spMelee]: "spMelee",
+  [CMD.chargeShot]: "chargeShot",
+  [CMD.chargeMelee]: "chargeMelee",
 };
 
-export const PRESS: Partial<Record<Cmd, Button>> = { [CMD.main]: "main", [CMD.sub]: "sub", [CMD.spShot]: "spShot", [CMD.spMelee]: "spMelee", [CMD.melee]: "melee" };
+export const PRESS: Partial<Record<Cmd, Button>> = {
+  [CMD.main]: "main",
+  [CMD.sub]: "sub",
+  [CMD.spShot]: "spShot",
+  [CMD.spMelee]: "spMelee",
+  [CMD.melee]: "melee",
+};

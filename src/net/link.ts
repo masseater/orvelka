@@ -42,7 +42,10 @@ export class Link {
     if (!(roundTrip >= 0 && roundTrip < LONGEST_ROUND_TRIP_MS)) return;
     const clockOffset = sentAt + roundTrip / 2 - now;
     const { quickest } = this;
-    const clockJumped = quickest && Math.abs(clockOffset - quickest.clockOffset) > (roundTrip + quickest.roundTrip) / 2 + CLOCK_JUMPED_MS;
+    const clockJumped =
+      quickest &&
+      Math.abs(clockOffset - quickest.clockOffset) >
+        (roundTrip + quickest.roundTrip) / 2 + CLOCK_JUMPED_MS;
     if (clockJumped) this.samples = [];
     const last = this.samples.at(-1);
     if (!last || now - last.at > SAMPLE_EVERY_MS) {
@@ -55,7 +58,10 @@ export class Link {
   }
 
   private get quickest(): Sample | null {
-    return this.samples.reduce<Sample | null>((best, s) => (best && best.roundTrip <= s.roundTrip ? best : s), null);
+    return this.samples.reduce<Sample | null>(
+      (best, s) => (best && best.roundTrip <= s.roundTrip ? best : s),
+      null,
+    );
   }
 
   get clockOffset(): number {

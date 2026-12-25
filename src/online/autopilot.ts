@@ -35,7 +35,13 @@ export class Autopilot {
 
   private get takesOverAfter(): number {
     const { attention } = this;
-    return attention.hidden() ? HIDDEN_FOR_MS : attention.inMenu() ? IN_MENU_FOR_MS : attention.focused() ? IDLE_FOR_MS : UNFOCUSED_FOR_MS;
+    return attention.hidden()
+      ? HIDDEN_FOR_MS
+      : attention.inMenu()
+        ? IN_MENU_FOR_MS
+        : attention.focused()
+          ? IDLE_FOR_MS
+          : UNFOCUSED_FOR_MS;
   }
 
   read(slot: number, word: number): number {

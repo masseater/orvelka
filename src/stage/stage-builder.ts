@@ -32,9 +32,23 @@ export class StageBuilder extends Builder {
   override geometry(): BufferGeometry {
     const g = super.geometry();
     const of = g.getAttribute("skinIndex");
-    g.setAttribute("aHost", new BufferAttribute(Float32Array.from({ length: of.count }, (_, i) => of.getX(i)), 1));
+    g.setAttribute(
+      "aHost",
+      new BufferAttribute(
+        Float32Array.from({ length: of.count }, (_, i) => of.getX(i)),
+        1,
+      ),
+    );
     const [wear, look] = [g.getAttribute("aWear"), g.getAttribute("aLook")];
-    g.setAttribute("aWear", new BufferAttribute(Float32Array.from({ length: of.count * 4 }, (_, i) => (i % 4 < 2 ? wear.array[(i >> 2) * 2 + (i % 4)]! : look.array[i]!)), 4));
+    g.setAttribute(
+      "aWear",
+      new BufferAttribute(
+        Float32Array.from({ length: of.count * 4 }, (_, i) =>
+          i % 4 < 2 ? wear.array[(i >> 2) * 2 + (i % 4)]! : look.array[i]!,
+        ),
+        4,
+      ),
+    );
     for (const name of ["skinIndex", "aLook"]) g.deleteAttribute(name);
     this.group(g);
     g.computeBoundingSphere();

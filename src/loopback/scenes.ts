@@ -14,27 +14,34 @@ export const leaves: Trouble = (_, who) => {
   who.room.leave();
 };
 
-export const freezes = (ms: number, onWakeFirst: "読む" | "描く"): Trouble => ({ network }, who) => {
-  who.frozenUntil = Math.floor((network.now + ms) / 2) * 2 + Number(onWakeFirst === "読む");
-};
+export const freezes =
+  (ms: number, onWakeFirst: "読む" | "描く"): Trouble =>
+  ({ network }, who) => {
+    who.frozenUntil = Math.floor((network.now + ms) / 2) * 2 + Number(onWakeFirst === "読む");
+  };
 
-export const losesLine = (ms: number, way: "声" | "耳" | "両方" = "両方"): Trouble => ({ network, players }, who) => {
-  const until = network.now + ms;
-  network.cutFromSite(who.id, until);
-  for (const p of players) if (p !== who) {
-    if (way !== "耳") network.block(who.id, p.id, until);
-    if (way !== "声") network.block(p.id, who.id, until);
-  }
-};
+export const losesLine =
+  (ms: number, way: "声" | "耳" | "両方" = "両方"): Trouble =>
+  ({ network, players }, who) => {
+    const until = network.now + ms;
+    network.cutFromSite(who.id, until);
+    for (const p of players)
+      if (p !== who) {
+        if (way !== "耳") network.block(who.id, p.id, until);
+        if (way !== "声") network.block(p.id, who.id, until);
+      }
+  };
 
-export const reloads = (ms: number): Trouble => ({ network, players }, who) => {
-  network.vanish(who.id);
-  who.frozenUntil = network.now + ms;
-  network.at(network.now + ms, () => {
-    who.reload();
-    for (const p of players) if (p !== who) network.connect(p.id, who.id);
-  });
-};
+export const reloads =
+  (ms: number): Trouble =>
+  ({ network, players }, who) => {
+    network.vanish(who.id);
+    who.frozenUntil = network.now + ms;
+    network.at(network.now + ms, () => {
+      who.reload();
+      for (const p of players) if (p !== who) network.connect(p.id, who.id);
+    });
+  };
 
 interface Damage {
   rewound: number;
@@ -44,7 +51,11 @@ interface Damage {
 
 function damageToOthers({ players }: OnlineMatch, struck: readonly (Player | undefined)[]): Damage {
   const others = players.filter((p) => !struck.includes(p));
-  return { rewound: Math.max(...others.map((p) => p.rewound)), lostInputs: Math.max(...others.map(lostInputs)), united: followOneHost(players.filter((p) => !p.dead)) };
+  return {
+    rewound: Math.max(...others.map((p) => p.rewound)),
+    lostInputs: Math.max(...others.map(lostInputs)),
+    united: followOneHost(players.filter((p) => !p.dead)),
+  };
 }
 
 export interface ReturnScene {
@@ -56,7 +67,14 @@ export interface ReturnScene {
   siteUnreachable?: boolean;
 }
 
-export function hostFailsAroundReturn({ seed, n, hostWasReplaced, gap, trouble, siteUnreachable = false }: ReturnScene): Damage {
+export function hostFailsAroundReturn({
+  seed,
+  n,
+  hostWasReplaced,
+  gap,
+  trouble,
+  siteUnreachable = false,
+}: ReturnScene): Damage {
   const cutAt = 9000;
   const cutFor = 10000;
   const match = onlineMatch(seed, wifi, n);
@@ -74,12 +92,21 @@ export function hostFailsAroundReturn({ seed, n, hostWasReplaced, gap, trouble, 
   return damageToOthers(match, [returning, host]);
 }
 
-export const HEIR_RETURNS: Record<string, (gap: number) => { startsBefore: number; trouble: Trouble }> = {
-  "固まっていた画面が動き出す": (gap) => ({ startsBefore: 3000, trouble: freezes(3000 + gap, "読む") }),
-  "眠っていた PC が起きる": (gap) => ({ startsBefore: 3000, trouble: (_, who) => who.sleep(3000 + gap) }),
-  "読み直していたページが戻る": (gap) => ({ startsBefore: 3000, trouble: reloads(3000 + gap) }),
-  "切れていた回線が戻る": (gap) => ({ startsBefore: 4000, trouble: losesLine(4000 + gap) }),
-  "回線も切れる": (gap) => ({ startsBefore: -gap, trouble: losesLine(4000) }),
+export const HEIR_RETURNS: Record<
+  string,
+  (gap: number) => { startsBefore: number; trouble: Trouble }
+> = {
+  固まっていた画面が動き出す: (gap) => ({
+    startsBefore: 3000,
+    trouble: freezes(3000 + gap, "読む"),
+  }),
+  "眠っていた PC が起きる": (gap) => ({
+    startsBefore: 3000,
+    trouble: (_, who) => who.sleep(3000 + gap),
+  }),
+  読み直していたページが戻る: (gap) => ({ startsBefore: 3000, trouble: reloads(3000 + gap) }),
+  切れていた回線が戻る: (gap) => ({ startsBefore: 4000, trouble: losesLine(4000 + gap) }),
+  回線も切れる: (gap) => ({ startsBefore: -gap, trouble: losesLine(4000) }),
 };
 
 export interface HeirScene {
@@ -91,7 +118,14 @@ export interface HeirScene {
   heir: { startsBefore: number; trouble: Trouble };
 }
 
-export function hostFailsWhileHeirReturns({ seed, quality, n, hostFails, nthInLine, heir }: HeirScene): Damage & { hostsAtOnce: number } {
+export function hostFailsWhileHeirReturns({
+  seed,
+  quality,
+  n,
+  hostFails,
+  nthInLine,
+  heir,
+}: HeirScene): Damage & { hostsAtOnce: number } {
   const hostFailsAt = 9000;
   const match = onlineMatch(seed, quality, n);
   const { network, players, afterStart } = match;

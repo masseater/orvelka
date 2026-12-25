@@ -21,12 +21,20 @@ export class Packer extends Chest<Head | Loose> {
     const d = new DataView(data.buffer);
     for (let i = 0; i < n; i++) {
       const o = i * STRIDE;
-      for (let k = 0; k < 3; k++) d.setUint16(o + k * 2, Math.max(0, Math.min(65535, Math.round((m.pos[i * 3 + k]! - lo[k]!) / step[k]!))), true);
+      for (let k = 0; k < 3; k++)
+        d.setUint16(
+          o + k * 2,
+          Math.max(0, Math.min(65535, Math.round((m.pos[i * 3 + k]! - lo[k]!) / step[k]!))),
+          true,
+        );
       data[o + 6] = m.bone[i]!;
       data[o + 7] = m.mat[i]!;
-      const x = m.nor[i * 3]!, y = m.nor[i * 3 + 1]!, z = m.nor[i * 3 + 2]!;
+      const x = m.nor[i * 3]!,
+        y = m.nor[i * 3 + 1]!,
+        z = m.nor[i * 3 + 2]!;
       const s = Math.abs(x) + Math.abs(y) + Math.abs(z) || 1;
-      let u = x / s, v = y / s;
+      let u = x / s,
+        v = y / s;
       if (z < 0) {
         const t = u;
         u = (1 - Math.abs(v)) * (t < 0 ? -1 : 1);
@@ -44,7 +52,9 @@ export class Packer extends Chest<Head | Loose> {
     if (!keep) {
       const [remap, unique] = MeshoptEncoder.reorderMesh(idx, true, true);
       out = new Uint8Array(unique * STRIDE);
-      for (let i = 0; i < n; i++) if (remap[i]! < unique) out.set(data.subarray(i * STRIDE, (i + 1) * STRIDE), remap[i]! * STRIDE);
+      for (let i = 0; i < n; i++)
+        if (remap[i]! < unique)
+          out.set(data.subarray(i * STRIDE, (i + 1) * STRIDE), remap[i]! * STRIDE);
       idx = idx.slice();
     }
     const verts = out.length / STRIDE;
@@ -52,5 +62,4 @@ export class Packer extends Chest<Head | Loose> {
     const b = this.put(MeshoptEncoder.encodeIndexBuffer(new Uint8Array(idx.buffer), idx.length, 4));
     return { verts, tris: idx.length / 3, at: [...a, ...b] };
   }
-
 }

@@ -1,5 +1,34 @@
-import { Fn, If, add, cos, float, interleavedGradientNoise, lightShadowMatrix, min, normalWorldGeometry, positionWorld, renderGroup, screenCoordinate, sin, texture, uniform, vec2, vec3, vec4 } from "three/tsl";
-import { DirectionalLight, Matrix4, Object3D, ShadowNode, Vector3, type DepthTexture, type DirectionalLightShadow, type Node, type NodeBuilder } from "three/webgpu";
+import {
+  Fn,
+  If,
+  add,
+  cos,
+  float,
+  interleavedGradientNoise,
+  lightShadowMatrix,
+  min,
+  normalWorldGeometry,
+  positionWorld,
+  renderGroup,
+  screenCoordinate,
+  sin,
+  texture,
+  uniform,
+  vec2,
+  vec3,
+  vec4,
+} from "three/tsl";
+import {
+  DirectionalLight,
+  Matrix4,
+  Object3D,
+  ShadowNode,
+  Vector3,
+  type DepthTexture,
+  type DirectionalLightShadow,
+  type Node,
+  type NodeBuilder,
+} from "three/webgpu";
 import { f1, f3, type F1, type F2, type F3, type SkyLook } from "#/render/index.ts";
 
 export const MOVES = 1;
@@ -24,7 +53,13 @@ class Caster extends Object3D {
   readonly blur = uniform(0).setGroup(renderGroup);
   override castShadow = true;
 
-  constructor(shadow: DirectionalLightShadow, layer: number, lift: number, swell: number, soft: number) {
+  constructor(
+    shadow: DirectionalLightShadow,
+    layer: number,
+    lift: number,
+    swell: number,
+    soft: number,
+  ) {
     super();
     this.shadow = shadow;
     this.lift = lift;
@@ -58,24 +93,40 @@ class Cast extends ShadowNode {
 
   setupShadowCoord(): F3 {
     const { from } = this;
-    const p = f3(lightShadowMatrix(from as unknown as DirectionalLight).mul(vec4(positionWorld.add(normalWorldGeometry.mul(from.swell)), 1)).xyz);
+    const p = f3(
+      lightShadowMatrix(from as unknown as DirectionalLight).mul(
+        vec4(positionWorld.add(normalWorldGeometry.mul(from.swell)), 1),
+      ).xyz,
+    );
     return f3(vec3(p.x, p.y.oneMinus(), p.z.sub(from.lift)));
   }
 
-  setupShadowFilter(_: NodeBuilder, { depthTexture, shadowCoord: at }: { depthTexture: DepthTexture; shadowCoord: F3 }): F1 {
+  setupShadowFilter(
+    _: NodeBuilder,
+    { depthTexture, shadowCoord: at }: { depthTexture: DepthTexture; shadowCoord: F3 },
+  ): F1 {
     const read = (x: number, y: number): F1 => {
       const off = vec2(turned.x.mul(x).sub(turned.y.mul(y)), turned.y.mul(x).add(turned.x.mul(y)));
-      return f1(texture(depthTexture, at.xy.add(off.mul(this.from.blur)) as unknown as F2).compare(at.z));
+      return f1(
+        texture(depthTexture, at.xy.add(off.mul(this.from.blur)) as unknown as F2).compare(at.z),
+      );
     };
-    return f1(Fn(() => {
-      const open = float(1).toVar();
-      const inside = at.x.greaterThanEqual(0).and(at.x.lessThanEqual(1)).and(at.y.greaterThanEqual(0)).and(at.y.lessThanEqual(1)).and(at.z.lessThanEqual(1));
-      If(inside, () => {
-        const [first, second, ...rest] = RING.map(([x, y]) => read(x, y));
-        open.assign(add(first!, second!, ...rest).div(TAPS));
-      });
-      return open;
-    })());
+    return f1(
+      Fn(() => {
+        const open = float(1).toVar();
+        const inside = at.x
+          .greaterThanEqual(0)
+          .and(at.x.lessThanEqual(1))
+          .and(at.y.greaterThanEqual(0))
+          .and(at.y.lessThanEqual(1))
+          .and(at.z.lessThanEqual(1));
+        If(inside, () => {
+          const [first, second, ...rest] = RING.map(([x, y]) => read(x, y));
+          open.assign(add(first!, second!, ...rest).div(TAPS));
+        });
+        return open;
+      })(),
+    );
   }
 }
 
@@ -108,10 +159,12 @@ export class Sun {
     this.size(size);
     this.aim(0, 0, 0, half);
     const [still, live] = [this.still, this.live].map((c) => new Cast(c) as unknown as F1);
-    this.open = f1(Fn(() => {
-      turned.toStack();
-      return min(still!, live!);
-    })());
+    this.open = f1(
+      Fn(() => {
+        turned.toStack();
+        return min(still!, live!);
+      })(),
+    );
     (this.light.shadow as unknown as { shadowNode: Node }).shadowNode = this.open;
   }
 

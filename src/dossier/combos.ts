@@ -1,6 +1,36 @@
 import { NEUTRAL, ST, bySlot, isReacting } from "#/sim/index.ts";
-import { Bout, HERO, dash, land, primed, push, release, setting, squirm, struck, tokensOf, type Blow, type By, type Habit, type Move, type Press, type Token } from "#/sparring/index.ts";
-import { BURSTS, CARDS, MACHINES, SYSTEM, derived, isMelee, trunk, type BurstId, type Button, type Lever, type MoveCard } from "#/tuning/index.ts";
+import {
+  Bout,
+  HERO,
+  dash,
+  land,
+  primed,
+  push,
+  release,
+  setting,
+  squirm,
+  struck,
+  tokensOf,
+  type Blow,
+  type By,
+  type Habit,
+  type Move,
+  type Press,
+  type Token,
+} from "#/sparring/index.ts";
+import {
+  BURSTS,
+  CARDS,
+  MACHINES,
+  SYSTEM,
+  derived,
+  isMelee,
+  trunk,
+  type BurstId,
+  type Button,
+  type Lever,
+  type MoveCard,
+} from "#/tuning/index.ts";
 
 export interface Beat {
   id: string;
@@ -80,13 +110,24 @@ function odds(b: Bout, { after, rate }: Risk): number {
   const from = b.blows[0]!.at + after;
   const alive = (t: number): number => Math.exp(-rate * Math.max(0, t - from));
   const sure = (t: number): number => alive(t) * SLIP ** inputs(b).filter((m) => m.at <= t).length;
-  return b.blows.reduce((n, k) => n + k.dmg * sure(k.at), 0) + (b.forced >= 0 ? FELLED * sure(b.last) : 0) - CUT * (1 - alive(b.last));
+  return (
+    b.blows.reduce((n, k) => n + k.dmg * sure(k.at), 0) +
+    (b.forced >= 0 ? FELLED * sure(b.last) : 0) -
+    CUT * (1 - alive(b.last))
+  );
 }
 
-const room = ({ foe }: Bout): number => 90 * Math.max(SYSTEM.damage.floor, 1 - foe.correction) * (1 - foe.downValue / SYSTEM.damage.downLimit);
+const room = ({ foe }: Bout): number =>
+  90 *
+  Math.max(SYSTEM.damage.floor, 1 - foe.correction) *
+  (1 - foe.downValue / SYSTEM.damage.downLimit);
 
 export function faceOff({ machine, mode, held, burst }: Post, apart: number, foe = TANK): Bout {
-  const w = setting({ stage: 0, machines: [machine, 0, foe, 0], burst: burst ?? 0, whole: false }, SPOT, apart);
+  const w = setting(
+    { stage: 0, machines: [machine, 0, foe, 0], burst: burst ?? 0, whole: false },
+    SPOT,
+    apart,
+  );
   const f = bySlot(w, HERO)!;
   f.mode = mode;
   if (held) primed(w, held);
@@ -101,22 +142,33 @@ export function faceOff({ machine, mode, held, burst }: Post, apart: number, foe
   return b;
 }
 
-const later = (frames: number, token: Token): Token => (b) => {
-  b.wait(frames);
-  return token(b);
-};
-const tap = (p: Press): Token => (b) => b.begin(p, PATIENCE);
-const grip = (p: Press): Token => (b) => {
-  if (!b.begin(p, PATIENCE)) return false;
-  b.until((q) => isReacting(q.foe) || !q.hero.action, FLIGHT, p);
-  return true;
-};
+const later =
+  (frames: number, token: Token): Token =>
+  (b) => {
+    b.wait(frames);
+    return token(b);
+  };
+const tap =
+  (p: Press): Token =>
+  (b) =>
+    b.begin(p, PATIENCE);
+const grip =
+  (p: Press): Token =>
+  (b) => {
+    if (!b.begin(p, PATIENCE)) return false;
+    b.until((q) => isReacting(q.foe) || !q.hero.action, FLIGHT, p);
+    return true;
+  };
 const lunge: Token = (b) => dash(b, 4) && b.begin(push("melee"), 12);
 
-export const swinging = ({ hero }: Bout): boolean => (hero.meleeKey !== "" || hero.action?.blow !== undefined) && hero.hitsLanded === 0;
-const flying = ({ w, hero }: Bout): boolean => w.shots.some((s) => s.owner === HERO && !s.dead) || (hero.action?.spawns ?? []).some((s) => s.at > hero.moveFrame);
+export const swinging = ({ hero }: Bout): boolean =>
+  (hero.meleeKey !== "" || hero.action?.blow !== undefined) && hero.hitsLanded === 0;
+const flying = ({ w, hero }: Bout): boolean =>
+  w.shots.some((s) => s.owner === HERO && !s.dead) ||
+  (hero.action?.spawns ?? []).some((s) => s.at > hero.moveFrame);
 function rest(b: Bout): Bout {
-  const over = (q: Bout): boolean => q.forced >= 0 || !isReacting(q.foe) || !(swinging(q) || flying(q));
+  const over = (q: Bout): boolean =>
+    q.forced >= 0 || !isReacting(q.foe) || !(swinging(q) || flying(q));
   if (over(b)) return b;
   const c = b.copy();
   c.until(over, REACH * 2);
@@ -132,7 +184,8 @@ function open(root: Bout, token: Token): Bout | null {
   return b?.until((q) => isReacting(q.foe), FLIGHT) ? b : null;
 }
 
-const walk = (root: Bout, [first, ...more]: readonly Token[], late: number): Bout | null => more.reduce((b: Bout | null, t) => b && land(b, later(late, t)), open(root, first!));
+const walk = (root: Bout, [first, ...more]: readonly Token[], late: number): Bout | null =>
+  more.reduce((b: Bout | null, t) => b && land(b, later(late, t)), open(root, first!));
 
 function trails(start: Trail, tokens: readonly Token[], wide = WIDE): Trail[] {
   const all = [start];
@@ -146,7 +199,12 @@ function trails(start: Trail, tokens: readonly Token[], wide = WIDE): Trail[] {
         const c = land(ready, token);
         if (!c) continue;
         const end = rest(c);
-        const trail = { b: c, end, path: [...path, token], hope: Math.max(odds(end, WATCHED), odds(end, ALONE)) + room(c) };
+        const trail = {
+          b: c,
+          end,
+          path: [...path, token],
+          hope: Math.max(odds(end, WATCHED), odds(end, ALONE)) + room(c),
+        };
         all.push(trail);
         if (c.forced >= 0) continue;
         const key = c.moves.map((m) => `${m.by}${m.id}${m.stage}`).join();
@@ -170,13 +228,26 @@ function comboOf(b: Bout, reach = 0): Combo {
   for (const m of inputs(b)) {
     if (m.id === "step" || m.id === "dash") lead = m;
     else if (m.id.includes(".")) {
-      beats.push({ id: m.id, by: m.by, lead: lead && (lead.id as "step" | "dash"), at: (lead ?? m).at - from, hits: [], damage: 0 });
+      beats.push({
+        id: m.id,
+        by: m.by,
+        lead: lead && (lead.id as "step" | "dash"),
+        at: (lead ?? m).at - from,
+        hits: [],
+        damage: 0,
+      });
       lead = null;
     }
   }
-  const before = (k: Blow) => (q: Beat): boolean => q.at <= k.at - from;
+  const before =
+    (k: Blow) =>
+    (q: Beat): boolean =>
+      q.at <= k.at - from;
   for (const k of b.blows) {
-    const beat = beats.findLast((q) => q.id === k.id && before(k)(q)) ?? beats.findLast(before(k)) ?? beats[0]!;
+    const beat =
+      beats.findLast((q) => q.id === k.id && before(k)(q)) ??
+      beats.findLast(before(k)) ??
+      beats[0]!;
     beat.damage += k.dmg;
     if (beat.hits.at(-1) !== k.at - from) beat.hits.push(k.at - from);
   }
@@ -187,18 +258,45 @@ const whole = ({ end }: Trail): boolean => {
   const { beats, frames } = comboOf(end);
   return end.forced >= 0 && frames <= LONG && beats.length > 1 && beats.every((q) => q.damage > 0);
 };
-function pick(post: Post, all: readonly Trail[], risk: Risk, from: readonly number[]): Trail | null {
-  const ranked = all.filter(whole).map((t) => ({ ...t, v: odds(t.end, risk) })).sort((p, q) => q.v - p.v).slice(0, TRIES);
-  return ranked.find(({ end, path }) => from.every((apart, i) => LATE.every((late, k) => same(end, walk(faceOff(post, apart, CREW[(i * 5 + k * 3 + 1) % CREW.length]), path, late))))) ?? null;
+function pick(
+  post: Post,
+  all: readonly Trail[],
+  risk: Risk,
+  from: readonly number[],
+): Trail | null {
+  const ranked = all
+    .filter(whole)
+    .map((t) => ({ ...t, v: odds(t.end, risk) }))
+    .sort((p, q) => q.v - p.v)
+    .slice(0, TRIES);
+  return (
+    ranked.find(({ end, path }) =>
+      from.every((apart, i) =>
+        LATE.every((late, k) =>
+          same(
+            end,
+            walk(faceOff(post, apart, CREW[(i * 5 + k * 3 + 1) % CREW.length]), path, late),
+          ),
+        ),
+      ),
+    ) ?? null
+  );
 }
 
-const mine = (machine: number): MoveCard[] => [...CARDS.values()].filter((c) => c.machine === machine && !c.fly && c.weapon !== "counter");
+const mine = (machine: number): MoveCard[] =>
+  [...CARDS.values()].filter((c) => c.machine === machine && !c.fly && c.weapon !== "counter");
 const LEAN: Record<string, Lever> = { f: "fore", s: "side", b: "back" };
-const press = ({ key, lever }: MoveCard): Press => push(trunk(key) as Button, lever ?? LEAN[key.split(".")[1]!]);
-const loops = ({ def }: MoveCard): boolean => !isMelee(def) && def.loop !== undefined && !!def.spawns?.length;
-const guns = (machine: number, mode: number): Token[] => mine(machine).filter((c) => loops(c) && (c.mode < 0 || c.mode === mode)).map((c) => grip(press(c)));
+const press = ({ key, lever }: MoveCard): Press =>
+  push(trunk(key) as Button, lever ?? LEAN[key.split(".")[1]!]);
+const loops = ({ def }: MoveCard): boolean =>
+  !isMelee(def) && def.loop !== undefined && !!def.spawns?.length;
+const guns = (machine: number, mode: number): Token[] =>
+  mine(machine)
+    .filter((c) => loops(c) && (c.mode < 0 || c.mode === mode))
+    .map((c) => grip(press(c)));
 const slashes = (c: MoveCard): boolean => trunk(c.key) === "melee";
-export const heldOf = ({ weapon }: MoveCard): Post["held"] => (weapon === "chargeShot" ? "shot" : weapon === "chargeMelee" ? "melee" : null);
+export const heldOf = ({ weapon }: MoveCard): Post["held"] =>
+  weapon === "chargeShot" ? "shot" : weapon === "chargeMelee" ? "melee" : null;
 
 const opener = (c: MoveCard): Token => {
   if (heldOf(c)) return release;
@@ -215,41 +313,77 @@ function reachOf(post: Post, { end, path }: Trail, from: number): number {
   const { lock, modes } = MACHINES[post.machine]!;
   const far = modes[post.mode]!.reach ?? lock;
   let at = from;
-  while (at + STRIDE <= far && LATE.every((late) => same(end, walk(faceOff(post, at + STRIDE), path, late)))) at += STRIDE;
+  while (
+    at + STRIDE <= far &&
+    LATE.every((late) => same(end, walk(faceOff(post, at + STRIDE), path, late)))
+  )
+    at += STRIDE;
   return at;
 }
 
-function pairOf(post: Post, all: readonly Trail[], from: readonly number[]): [quick: Trail, full: Trail | null] | null {
+function pairOf(
+  post: Post,
+  all: readonly Trail[],
+  from: readonly number[],
+): [quick: Trail, full: Trail | null] | null {
   const quick = pick(post, all, WATCHED, from);
-  return quick && [quick, pick(post, all.filter((t) => t.end.dealt >= quick.end.dealt * MORE), ALONE, from)];
+  return (
+    quick && [
+      quick,
+      pick(
+        post,
+        all.filter((t) => t.end.dealt >= quick.end.dealt * MORE),
+        ALONE,
+        from,
+      ),
+    ]
+  );
 }
 
 function followOf(c: MoveCard): Follow | null {
-  const post: Post = { machine: c.machine, mode: Math.max(0, c.mode), held: heldOf(c), burst: null };
+  const post: Post = {
+    machine: c.machine,
+    mode: Math.max(0, c.mode),
+    held: heldOf(c),
+    burst: null,
+  };
   const tokens = [...tokensOf(c.machine), ...guns(c.machine, post.mode)];
   for (const from of slashes(c) ? [NEAR, CLOSE] : [FAR, NEAR, CLOSE]) {
     const start = startOf(faceOff(post, from[1]), c);
     const found = start && pairOf(post, trails(start, tokens), from);
-    const drawn = (t: Trail): Combo => comboOf(t.end, slashes(c) && from === NEAR ? 0 : reachOf(post, t, from[2]));
-    if (found) return { id: c.id, burst: null, quick: drawn(found[0]), full: found[1] && drawn(found[1]) };
+    const drawn = (t: Trail): Combo =>
+      comboOf(t.end, slashes(c) && from === NEAR ? 0 : reachOf(post, t, from[2]));
+    if (found)
+      return { id: c.id, burst: null, quick: drawn(found[0]), full: found[1] && drawn(found[1]) };
   }
   return null;
 }
 
 function climaxOf(machine: number): Follow | null {
   const tokens = [...tokensOf(machine), tap(push("super"))];
-  const starters = mine(machine).filter((c) => c.key === "melee.n" || (c.weapon === "main" && c.mode <= 0));
+  const starters = mine(machine).filter(
+    (c) => c.key === "melee.n" || (c.weapon === "main" && c.mode <= 0),
+  );
   const best = BURSTS.flatMap(({ id: burst }) => {
     const post: Post = { machine, mode: 0, held: null, burst };
     const root = faceOff(post, NEAR[1]);
     return starters.flatMap((c) => {
       const start = startOf(root, c);
       const both = start && pairOf(post, trails(start, tokens, GLANCE), NEAR);
-      return both ? [{ post, start, v: odds((both[1] ?? both[0]).end, ALONE) + odds(both[0].end, WATCHED) }] : [];
+      return both
+        ? [{ post, start, v: odds((both[1] ?? both[0]).end, ALONE) + odds(both[0].end, WATCHED) }]
+        : [];
     });
   }).sort((p, q) => q.v - p.v)[0];
   const both = best && pairOf(best.post, trails(best.start, tokens), NEAR);
-  return both ? { id: struck(best.start.b)[0]!.id, burst: best.post.burst, quick: comboOf(both[0].end), full: both[1] && comboOf(both[1].end) } : null;
+  return both
+    ? {
+        id: struck(best.start.b)[0]!.id,
+        burst: best.post.burst,
+        quick: comboOf(both[0].end),
+        full: both[1] && comboOf(both[1].end),
+      }
+    : null;
 }
 
 const gainOf = ({ quick }: Follow): number => quick.damage - quick.beats[0]!.damage;
@@ -262,7 +396,16 @@ function trimmed(list: readonly Follow[], lanes: number, lines: number): Follow[
 }
 
 export function searchFollows(machine: number): Follow[] {
-  const all = mine(machine).filter((c) => !derived(c) && c.weapon !== "super").flatMap((c) => followOf(c) ?? []);
+  const all = mine(machine)
+    .filter((c) => !derived(c) && c.weapon !== "super")
+    .flatMap((c) => followOf(c) ?? []);
   const usual = all.map((f) => f.quick.damage).sort((p, q) => p - q)[all.length >> 1]!;
-  return [...trimmed(all.filter((f) => gainOf(f) >= usual * ADDS), LANES - 1, LINES - 2), climaxOf(machine) ?? []].flat();
+  return [
+    ...trimmed(
+      all.filter((f) => gainOf(f) >= usual * ADDS),
+      LANES - 1,
+      LINES - 2,
+    ),
+    climaxOf(machine) ?? [],
+  ].flat();
 }

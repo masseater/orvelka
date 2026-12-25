@@ -1,17 +1,62 @@
 import { Schema, Struct } from "effect";
 import { KIND, type Kind } from "#/tuning/kinds.ts";
-import { BULLETS, Button, Form, Frame, Key, Lever, Move, Rate, V3, When, act, flag, int, nameMoves, num, opt, says, swing } from "./fields.ts";
+import {
+  BULLETS,
+  Button,
+  Form,
+  Frame,
+  Key,
+  Lever,
+  Move,
+  Rate,
+  V3,
+  When,
+  act,
+  flag,
+  int,
+  nameMoves,
+  num,
+  opt,
+  says,
+  swing,
+} from "./fields.ts";
 
 const DEEDS = ["call", "slide", "shift", "guard", "ram", "plunge"] as const;
-const SWINGS = ["chain", "thrust", "circle", "smash", "through", "flurry", "launch", "pass", "combo", "dive"] as const;
-const tagged = <const N extends readonly string[], F extends Schema.Struct.Fields>(names: N, fields: F): { [K in N[number]]: Schema.TaggedStruct<K, F> } =>
-  Object.fromEntries(names.map((n) => [n, Schema.TaggedStruct(n, fields).annotate({ identifier: n })])) as unknown as { [K in N[number]]: Schema.TaggedStruct<K, F> };
+const SWINGS = [
+  "chain",
+  "thrust",
+  "circle",
+  "smash",
+  "through",
+  "flurry",
+  "launch",
+  "pass",
+  "combo",
+  "dive",
+] as const;
+const tagged = <const N extends readonly string[], F extends Schema.Struct.Fields>(
+  names: N,
+  fields: F,
+): { [K in N[number]]: Schema.TaggedStruct<K, F> } =>
+  Object.fromEntries(
+    names.map((n) => [n, Schema.TaggedStruct(n, fields).annotate({ identifier: n })]),
+  ) as unknown as { [K in N[number]]: Schema.TaggedStruct<K, F> };
 const swings = tagged(SWINGS, swing);
-const moves = { ...tagged(BULLETS, act.shoot), ...tagged(DEEDS, act.deed), ...tagged(["pounce"], act.leap), ...swings };
+const moves = {
+  ...tagged(BULLETS, act.shoot),
+  ...tagged(DEEDS, act.deed),
+  ...tagged(["pounce"], act.leap),
+  ...swings,
+};
 nameMoves(Schema.Union(Object.values(moves)).annotate({ expected: "技の語（beam、slide など）" }));
-const Swing = Schema.Union(Object.values(swings)).annotate({ identifier: "Swing", expected: "格闘の語（chain、flurry など）" });
+const Swing = Schema.Union(Object.values(swings)).annotate({
+  identifier: "Swing",
+  expected: "格闘の語（chain、flurry など）",
+});
 
-const byMode = Schema.Record(Schema.String, Move).annotate({ description: "形態ごとの技。基本の形態は base" });
+const byMode = Schema.Record(Schema.String, Move).annotate({
+  description: "形態ごとの技。基本の形態は base",
+});
 const shaped = Schema.Union([Move, byMode]);
 const Branch = Schema.Struct({
   from: opt(Schema.Array(Key), "元の技。省くと N 格と横格"),
@@ -23,7 +68,12 @@ const Branch = Schema.Struct({
   mode: opt(Form, "この形態のときだけ"),
   burst: flag("覚醒中だけ"),
   to: says(Move, "出る技"),
-  also: opt(Schema.Array(Schema.Struct({ from: Schema.Array(Key), stages: opt(Schema.Array(int)), when: opt(When) })), "同じボタンで同じ技が出る、ほかの元の技"),
+  also: opt(
+    Schema.Array(
+      Schema.Struct({ from: Schema.Array(Key), stages: opt(Schema.Array(int)), when: opt(When) }),
+    ),
+    "同じボタンで同じ技が出る、ほかの元の技",
+  ),
 }).annotate({ identifier: "Branch", description: "技の途中でボタンを押すと出る、派生技" });
 const branches = Schema.Record(Schema.String, Branch);
 const Legs = Schema.Struct({
@@ -57,19 +107,36 @@ const Craft = Schema.Struct({
   cost: says(num, "変形に使うブースト"),
   drain: says(num, "飛ぶ間に、1コマごとに減るブースト"),
   slide: says(num, "変形を解いたあと、勢いのまま滑るコマ数"),
-  main: opt(Move), sub: opt(Move), spShot: opt(Move), spMelee: opt(Move),
+  main: opt(Move),
+  sub: opt(Move),
+  spShot: opt(Move),
+  spMelee: opt(Move),
 });
 
 export const Rules = Schema.TaggedStruct("rules", {
   draft: flag("作りかけの機体。まだ選べない"),
-  cost: says(Schema.Literals([3000, 2500, 2000, 1500]), "撃破されたときに減る、味方の戦力ゲージの量"),
-  kind: says(Schema.Literals(Object.keys(KIND) as Kind[]), "種別。ロック距離、格闘の伸び、技のつなぎの既定が決まる"),
+  cost: says(
+    Schema.Literals([3000, 2500, 2000, 1500]),
+    "撃破されたときに減る、味方の戦力ゲージの量",
+  ),
+  kind: says(
+    Schema.Literals(Object.keys(KIND) as Kind[]),
+    "種別。ロック距離、格闘の伸び、技のつなぎの既定が決まる",
+  ),
   hp: says(num, "耐久"),
   lock: opt(num, "赤ロックの距離(m)。省くと種別の値"),
   gun: says(V3, "いつもの砲口。自分から見て、右、上、前(m)"),
-  charge: Schema.Struct({ shot: says(Frame, "射撃を押し続けて、たまるまでのコマ数"), melee: says(Frame, "格闘を押し続けて、たまるまでのコマ数") }),
-  legs: Schema.Struct({ ...Legs.fields, crawler: flag("地を走る。ダッシュしても浮かない") }).annotate({ identifier: "Legs" }),
-  modes: Schema.Record(Schema.String, Shape).annotate({ description: "形態。base が基本で、書いた順に2番目、3番目になる" }),
+  charge: Schema.Struct({
+    shot: says(Frame, "射撃を押し続けて、たまるまでのコマ数"),
+    melee: says(Frame, "格闘を押し続けて、たまるまでのコマ数"),
+  }),
+  legs: Schema.Struct({
+    ...Legs.fields,
+    crawler: flag("地を走る。ダッシュしても浮かない"),
+  }).annotate({ identifier: "Legs" }),
+  modes: Schema.Record(Schema.String, Shape).annotate({
+    description: "形態。base が基本で、書いた順に2番目、3番目になる",
+  }),
   cpu: Schema.Struct({
     range: says(Schema.Tuple([num, num]), "取りたい間合い(m)。近い側と遠い側"),
     melee: says(num, "格闘を狙う強さ"),
@@ -77,12 +144,15 @@ export const Rules = Schema.TaggedStruct("rules", {
     hop: says(num, "跳ねて動く強さ"),
     fly: opt(num, "変形したがる強さ"),
   }).annotate({ identifier: "Cpu", description: "CPU の好み" }),
-  skip: opt(Schema.Struct({
-    times: says(int, "空中で跳ねられる回数"),
-    lift: says(num, "跳ね上がる速さ(m/コマ)"),
-    keep: says(num, "跳ねたあとに残る勢いの割合"),
-    push: says(num, "跳ねたあとの、前への速さの下限(m/コマ)"),
-  }), "空中で水切りのように跳ねる"),
+  skip: opt(
+    Schema.Struct({
+      times: says(int, "空中で跳ねられる回数"),
+      lift: says(num, "跳ね上がる速さ(m/コマ)"),
+      keep: says(num, "跳ねたあとに残る勢いの割合"),
+      push: says(num, "跳ねたあとの、前への速さの下限(m/コマ)"),
+    }),
+    "空中で水切りのように跳ねる",
+  ),
   main: byMode,
   sub: byMode,
   spShot: shaped,
@@ -93,7 +163,10 @@ export const Rules = Schema.TaggedStruct("rules", {
   counterBack: opt(Move, "構えで格闘を受けたときに返す技"),
   counterShot: opt(Move, "構えで射撃を受けたときに返す技"),
   morph: opt(Craft, "変形して飛ぶ"),
-  routes: opt(Schema.Array(Schema.Tuple([Key, When, Schema.Array(Key), opt(Form)])), "共通のつなぎと違うところ。元の技、時機、次の技、形態"),
+  routes: opt(
+    Schema.Array(Schema.Tuple([Key, When, Schema.Array(Key), opt(Form)])),
+    "共通のつなぎと違うところ。元の技、時機、次の技、形態",
+  ),
   branches: opt(branches),
 });
 export const Strings = Schema.TaggedStruct("strings", {
@@ -126,7 +199,10 @@ export const Words = Schema.TaggedStruct("words", {
     assist: says(text, "呼ぶ支援機"),
     exception: opt(text, "種別の決まりから外れる所と、その理由"),
   }),
-  moves: says(Schema.Record(Schema.String, Schema.Tuple([text, opt(text)])), "技の名前と、画面に出る説明"),
+  moves: says(
+    Schema.Record(Schema.String, Schema.Tuple([text, opt(text)])),
+    "技の名前と、画面に出る説明",
+  ),
 });
 export const nodes = { rules: Rules, strings: Strings, words: Words, ...moves };
 export type Rules = typeof Rules.Type;

@@ -26,6 +26,8 @@ export class Tally {
 
   shown(target: number): Dealt | undefined {
     const fresh = [...this.onFoe].filter(([, d]) => d.age <= LINGER);
-    return (fresh.find(([slot]) => slot === target) ?? fresh.toSorted(([, a], [, b]) => a.age - b.age)[0])?.[1];
+    return (
+      fresh.find(([slot]) => slot === target) ?? fresh.toSorted(([, a], [, b]) => a.age - b.age)[0]
+    )?.[1];
   }
 }

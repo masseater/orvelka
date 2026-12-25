@@ -16,8 +16,10 @@ export function startDash(w: World, f: Fighter): void {
     dz = base.fz;
   }
   const back = dx * base.fx + dz * base.fz < -SYSTEM.boost.backDash.cone;
-  if (back && spec(f).cost >= SYSTEM.boost.backDash.from) cost = Math.round((cost * spec(f).dashes) / (spec(f).dashes - 1));
-  if (f.state === ST.rise && f.stateFrame <= SYSTEM.input.doubleTap + 1) f.boost = Math.max(f.boost, f.tapBoost);
+  if (back && spec(f).cost >= SYSTEM.boost.backDash.from)
+    cost = Math.round((cost * spec(f).dashes) / (spec(f).dashes - 1));
+  if (f.state === ST.rise && f.stateFrame <= SYSTEM.input.doubleTap + 1)
+    f.boost = Math.max(f.boost, f.tapBoost);
   f.boost = Math.max(0, f.boost - cost);
   leaveMove(f);
   setState(f, ST.dash);

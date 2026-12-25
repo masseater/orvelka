@@ -24,13 +24,24 @@ export function leapStep({ glide, dive }: ActionDef, q: Leaping, share = 1): num
   return between(over, speed, -q.vy / sink) * share;
 }
 
-export function leapFrames(a: ActionDef, high: number, y = 0, now: Leaping = { at: 0, vy: 0 }): number {
+export function leapFrames(
+  a: ActionDef,
+  high: number,
+  y = 0,
+  now: Leaping = { at: 0, vy: 0 },
+): number {
   const q = { ...now };
   for (; q.at < a.dive!.from || y > high; y += q.vy) leapStep(a, q);
   return q.at - now.at;
 }
 
-export function leapShare(a: ActionDef, now: Leaping, ahead: number, above: number, rate: number): number {
+export function leapShare(
+  a: ActionDef,
+  now: Leaping,
+  ahead: number,
+  above: number,
+  rate: number,
+): number {
   const q = { ...now };
   let [fore, back, y] = [0, 0, above];
   do {

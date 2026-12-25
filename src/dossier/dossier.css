@@ -1,110 +1,470 @@
-.peek { position: absolute; right: calc(var(--b) * 3); top: calc(var(--u) * 1.4); font-size: calc(var(--b) * 1.75); line-height: 1.4; color: var(--dim); cursor: pointer; }
-.peek:hover { color: var(--salt); }
-.peek kbd { margin-right: 0.5em; }
+.peek {
+  position: absolute;
+  right: calc(var(--b) * 3);
+  top: calc(var(--u) * 1.4);
+  font-size: calc(var(--b) * 1.75);
+  line-height: 1.4;
+  color: var(--dim);
+  cursor: pointer;
+}
+.peek:hover {
+  color: var(--salt);
+}
+.peek kbd {
+  margin-right: 0.5em;
+}
 
-.sheet:has(~ .dossier) > :not(.help) { display: none; }
-.panel.dossier { left: calc(var(--b) * 8); right: auto; width: calc(var(--b) * 127); bottom: calc(var(--b) * 6.4); padding: calc(var(--u) * 4) 0 0 calc(var(--b) * 1); font-size: calc(var(--u) * 1.75); line-height: 1.45; }
-.panel.dossier header { display: grid; grid-template-columns: calc(var(--u) * 51.6) calc(var(--u) * 34) 1fr; align-items: start; gap: calc(var(--u) * 3.4); height: calc(var(--u) * 13.4); }
-.panel.dossier header b { display: block; font-size: calc(var(--u) * 2.1); line-height: 1.35; white-space: nowrap; }
-.panel.dossier header b small { margin-right: 0.8em; font-size: calc(var(--u) * 1.75); font-weight: 600; color: var(--dim); }
-.panel.dossier p { margin: 0; color: var(--dim); }
-.panel.dossier header .burst { margin-top: calc(var(--u) * 1.85); }
-.panel.dossier .burst + p { white-space: nowrap; }
-.panel.dossier h1 + p { margin-top: calc(var(--u) * 0.2); font-size: calc(var(--u) * 2.2); line-height: 1.4; color: var(--salt); text-wrap: balance; }
-.dossier h1 { display: flex; align-items: center; height: calc(var(--u) * 7); font-size: min(calc(var(--u) * 6.2), calc(var(--u) * 51 / var(--n))); line-height: 1.12; white-space: nowrap; }
-.panel.dossier h1 span { margin-right: auto; font-size: 1em; color: var(--salt); cursor: pointer; }
-.dossier h1 small { margin-left: calc(var(--u) * 1.4); font-size: calc(var(--u) * 3.8); color: var(--gold); }
-.dossier h1 i { width: calc(var(--u) * 3); height: calc(var(--u) * 4.4); display: grid; place-items: center; opacity: 0.55; cursor: pointer; }
-.dossier h1 i:hover { opacity: 1; }
-.dossier h1 i::before { content: ""; width: calc(var(--u) * 1.3); height: calc(var(--u) * 1.9); background: currentColor; clip-path: polygon(100% 0, 0 50%, 100% 100%); }
-.dossier h1 i.more::before { clip-path: polygon(0 0, 100% 50%, 0 100%); }
-.dossier .bars { --bar: calc(var(--u) * 0.55); gap: calc(var(--u) * 0.85) calc(var(--u) * 2); margin-top: calc(var(--u) * 0.6); }
-.dossier .bars div { line-height: 1.25; }
-.dossier .bars div::after { margin-top: calc(var(--u) * 0.1); }
+.sheet:has(~ .dossier) > :not(.help) {
+  display: none;
+}
+.panel.dossier {
+  left: calc(var(--b) * 8);
+  right: auto;
+  width: calc(var(--b) * 127);
+  bottom: calc(var(--b) * 6.4);
+  padding: calc(var(--u) * 4) 0 0 calc(var(--b) * 1);
+  font-size: calc(var(--u) * 1.75);
+  line-height: 1.45;
+}
+.panel.dossier header {
+  display: grid;
+  grid-template-columns: calc(var(--u) * 51.6) calc(var(--u) * 34) 1fr;
+  align-items: start;
+  gap: calc(var(--u) * 3.4);
+  height: calc(var(--u) * 13.4);
+}
+.panel.dossier header b {
+  display: block;
+  font-size: calc(var(--u) * 2.1);
+  line-height: 1.35;
+  white-space: nowrap;
+}
+.panel.dossier header b small {
+  margin-right: 0.8em;
+  font-size: calc(var(--u) * 1.75);
+  font-weight: 600;
+  color: var(--dim);
+}
+.panel.dossier p {
+  margin: 0;
+  color: var(--dim);
+}
+.panel.dossier header .burst {
+  margin-top: calc(var(--u) * 1.85);
+}
+.panel.dossier .burst + p {
+  white-space: nowrap;
+}
+.panel.dossier h1 + p {
+  margin-top: calc(var(--u) * 0.2);
+  font-size: calc(var(--u) * 2.2);
+  line-height: 1.4;
+  color: var(--salt);
+  text-wrap: balance;
+}
+.dossier h1 {
+  display: flex;
+  align-items: center;
+  height: calc(var(--u) * 7);
+  font-size: min(calc(var(--u) * 6.2), calc(var(--u) * 51 / var(--n)));
+  line-height: 1.12;
+  white-space: nowrap;
+}
+.panel.dossier h1 span {
+  margin-right: auto;
+  font-size: 1em;
+  color: var(--salt);
+  cursor: pointer;
+}
+.dossier h1 small {
+  margin-left: calc(var(--u) * 1.4);
+  font-size: calc(var(--u) * 3.8);
+  color: var(--gold);
+}
+.dossier h1 i {
+  width: calc(var(--u) * 3);
+  height: calc(var(--u) * 4.4);
+  display: grid;
+  place-items: center;
+  opacity: 0.55;
+  cursor: pointer;
+}
+.dossier h1 i:hover {
+  opacity: 1;
+}
+.dossier h1 i::before {
+  content: "";
+  width: calc(var(--u) * 1.3);
+  height: calc(var(--u) * 1.9);
+  background: currentColor;
+  clip-path: polygon(100% 0, 0 50%, 100% 100%);
+}
+.dossier h1 i.more::before {
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+.dossier .bars {
+  --bar: calc(var(--u) * 0.55);
+  gap: calc(var(--u) * 0.85) calc(var(--u) * 2);
+  margin-top: calc(var(--u) * 0.6);
+}
+.dossier .bars div {
+  line-height: 1.25;
+}
+.dossier .bars div::after {
+  margin-top: calc(var(--u) * 0.1);
+}
 
-.dossier .part { display: flex; gap: calc(var(--u) * 2.4); margin-top: calc(var(--u) * 1); }
-.dossier .part section { flex: 1; display: grid; grid-template-columns: calc(var(--u) * 9.8) 1fr; align-items: baseline; align-content: space-between; }
-.dossier .part section + section { grid-template-columns: calc(var(--u) * 5.8) 1fr; }
-.dossier .part section:has(+ .pace) { grid-template-columns: minmax(calc(var(--u) * 9.8), max-content) 1fr; }
-.dossier .part :has(+ .pace) h2 { padding-right: calc(var(--u) * 1.2); white-space: nowrap; }
-.dossier .part h2 { font-size: calc(var(--u) * 2.4); }
-.dossier .part h2 kbd { margin-left: 0.5em; font-size: calc(var(--u) * 1.7); vertical-align: middle; }
-.dossier .part h3 { margin-top: calc(var(--u) * 0.4); font-size: 1em; font-weight: 700; color: var(--dim); }
-.dossier .part h3 + p { white-space: nowrap; color: var(--salt); }
-.dossier .part ul { list-style: none; padding: 0; }
-.dossier .part .two { columns: 2; column-gap: calc(var(--u) * 3); }
-.dossier .part li { break-inside: avoid; word-break: auto-phrase; text-wrap: pretty; }
-.dossier .part li b { margin-right: 0.8em; }
-.panel .pace { display: flex; align-items: baseline; gap: calc(var(--u) * 0.8); margin: 0; }
-.panel .pace dt { color: var(--dim); }
-.panel .pace dd { margin-right: calc(var(--u) * 1.2); font: 700 calc(var(--u) * 2.6) / 1 "Orvelka", var(--body); }
-.panel .pace .word { font: 700 1em / 1 var(--body); white-space: nowrap; }
+.dossier .part {
+  display: flex;
+  gap: calc(var(--u) * 2.4);
+  margin-top: calc(var(--u) * 1);
+}
+.dossier .part section {
+  flex: 1;
+  display: grid;
+  grid-template-columns: calc(var(--u) * 9.8) 1fr;
+  align-items: baseline;
+  align-content: space-between;
+}
+.dossier .part section + section {
+  grid-template-columns: calc(var(--u) * 5.8) 1fr;
+}
+.dossier .part section:has(+ .pace) {
+  grid-template-columns: minmax(calc(var(--u) * 9.8), max-content) 1fr;
+}
+.dossier .part :has(+ .pace) h2 {
+  padding-right: calc(var(--u) * 1.2);
+  white-space: nowrap;
+}
+.dossier .part h2 {
+  font-size: calc(var(--u) * 2.4);
+}
+.dossier .part h2 kbd {
+  margin-left: 0.5em;
+  font-size: calc(var(--u) * 1.7);
+  vertical-align: middle;
+}
+.dossier .part h3 {
+  margin-top: calc(var(--u) * 0.4);
+  font-size: 1em;
+  font-weight: 700;
+  color: var(--dim);
+}
+.dossier .part h3 + p {
+  white-space: nowrap;
+  color: var(--salt);
+}
+.dossier .part ul {
+  list-style: none;
+  padding: 0;
+}
+.dossier .part .two {
+  columns: 2;
+  column-gap: calc(var(--u) * 3);
+}
+.dossier .part li {
+  break-inside: avoid;
+  word-break: auto-phrase;
+  text-wrap: pretty;
+}
+.dossier .part li b {
+  margin-right: 0.8em;
+}
+.panel .pace {
+  display: flex;
+  align-items: baseline;
+  gap: calc(var(--u) * 0.8);
+  margin: 0;
+}
+.panel .pace dt {
+  color: var(--dim);
+}
+.panel .pace dd {
+  margin-right: calc(var(--u) * 1.2);
+  font:
+    700 calc(var(--u) * 2.6) / 1 "Orvelka",
+    var(--body);
+}
+.panel .pace .word {
+  font: 700 1em / 1 var(--body);
+  white-space: nowrap;
+}
 
-.routes { display: block; width: calc(var(--u) * 127); margin: calc(var(--u) * 0.4) 0 0 calc(var(--u) * -1); }
-.routes text { font: 600 16px var(--body); fill: var(--salt); }
-.routes .note { fill: var(--dim); }
-.routes .timing rect { fill: var(--ink); }
-.routes .how { fill: var(--salt); font-weight: 700; }
-.routes .press, .routes .name { font-size: 20px; font-weight: 700; }
-.routes .hit { fill: transparent; }
-.routes .stem { fill: none; stroke: var(--dim); stroke-width: 2; }
-.routes .axis { stroke: color-mix(in srgb, var(--salt) 45%, transparent); stroke-width: 2; }
-.routes .wind { fill: color-mix(in srgb, var(--salt) 82%, var(--ink)); }
-.routes .rest { fill: color-mix(in srgb, var(--salt) 42%, var(--ink)); }
-.routes .rest.cut { fill: color-mix(in srgb, var(--salt) 20%, var(--ink)); }
-.routes .tag path { fill: none; stroke: color-mix(in srgb, var(--salt) 60%, var(--ink)); stroke-width: 2; stroke-dasharray: 5 4; }
-.routes .pick { fill: var(--gold); }
-.routes .arm, .routes .goal { cursor: pointer; }
-.routes .off { opacity: 0.26; }
-.routes .timing.off { opacity: 1; }
-.routes .timing.off .note { fill: color-mix(in srgb, var(--dim) 34%, var(--ink)); }
-.routes .arm.on > .sign { color: var(--ink); }
-.routes .on > .press, .routes .arm.on > .name, .routes .arm.on > .note, .routes .arm.on > .note .how, .routes .on > .tag .note { fill: var(--ink); }
-.routes .on > .tag path, .routes .on > .stem { stroke: var(--ink); }
-.routes .chip { --c: color-mix(in srgb, var(--salt) 24%, var(--ink)); --rim: color-mix(in srgb, var(--salt) 60%, var(--ink)); --on: var(--salt); }
-.routes .chip.fall { --c: var(--gold); --rim: var(--gold); --on: var(--ink); }
-.routes .chip.enter { --c: var(--rose); --rim: var(--rose); }
-.routes .chip.leave { --c: var(--sea); --rim: var(--sea); --on: var(--ink); }
-.routes .chip path { fill: var(--c); }
-.routes .chip text { font-size: 17px; font-weight: 700; text-anchor: middle; fill: var(--on); }
-.routes .chip.if path { fill: var(--ink); stroke: var(--rim); stroke-width: 2; stroke-dasharray: 5 4; }
-.routes .chip.if text { fill: var(--salt); }
-.routes .chip .terms { fill: var(--dim); font-weight: 600; }
-.routes .chip.off { opacity: 1; }
-.routes .chip.off path { fill: color-mix(in srgb, var(--c) 26%, var(--ink)); stroke: none; }
-.routes .chip.if.off path { fill: var(--ink); stroke: color-mix(in srgb, var(--rim) 34%, var(--ink)); }
-.routes .chip.off text, .routes .chip.off .terms { fill: color-mix(in srgb, var(--salt) 34%, var(--ink)); }
-.routes .lines path { fill: none; stroke-width: 3.5; }
-.routes .lines .leave { stroke: var(--sea); }
-.routes .lines .enter { stroke: var(--rose); }
-.routes .lines .fall { stroke: var(--gold); }
-.routes .lines .if { stroke-dasharray: 7 6; }
-.routes .lines .off { opacity: 0.12; }
-.routes .exit { font: 700 44px "Orvelka", var(--body); }
-.routes .leave .exit, .routes .leave .tip { fill: var(--sea); }
-.routes .enter .exit, .routes .enter .tip { fill: color-mix(in srgb, var(--rose) 80%, var(--salt)); }
-.routes .fall .exit, .routes .fall .tip { fill: var(--gold); }
-.routes .shut .exit { opacity: 0.45; }
-.routes .goal.on .exit { fill: var(--ink); opacity: 1; }
+.routes {
+  display: block;
+  width: calc(var(--u) * 127);
+  margin: calc(var(--u) * 0.4) 0 0 calc(var(--u) * -1);
+}
+.routes text {
+  font: 600 16px var(--body);
+  fill: var(--salt);
+}
+.routes .note {
+  fill: var(--dim);
+}
+.routes .timing rect {
+  fill: var(--ink);
+}
+.routes .how {
+  fill: var(--salt);
+  font-weight: 700;
+}
+.routes .press,
+.routes .name {
+  font-size: 20px;
+  font-weight: 700;
+}
+.routes .hit {
+  fill: transparent;
+}
+.routes .stem {
+  fill: none;
+  stroke: var(--dim);
+  stroke-width: 2;
+}
+.routes .axis {
+  stroke: color-mix(in srgb, var(--salt) 45%, transparent);
+  stroke-width: 2;
+}
+.routes .wind {
+  fill: color-mix(in srgb, var(--salt) 82%, var(--ink));
+}
+.routes .rest {
+  fill: color-mix(in srgb, var(--salt) 42%, var(--ink));
+}
+.routes .rest.cut {
+  fill: color-mix(in srgb, var(--salt) 20%, var(--ink));
+}
+.routes .tag path {
+  fill: none;
+  stroke: color-mix(in srgb, var(--salt) 60%, var(--ink));
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+.routes .pick {
+  fill: var(--gold);
+}
+.routes .arm,
+.routes .goal {
+  cursor: pointer;
+}
+.routes .off {
+  opacity: 0.26;
+}
+.routes .timing.off {
+  opacity: 1;
+}
+.routes .timing.off .note {
+  fill: color-mix(in srgb, var(--dim) 34%, var(--ink));
+}
+.routes .arm.on > .sign {
+  color: var(--ink);
+}
+.routes .on > .press,
+.routes .arm.on > .name,
+.routes .arm.on > .note,
+.routes .arm.on > .note .how,
+.routes .on > .tag .note {
+  fill: var(--ink);
+}
+.routes .on > .tag path,
+.routes .on > .stem {
+  stroke: var(--ink);
+}
+.routes .chip {
+  --c: color-mix(in srgb, var(--salt) 24%, var(--ink));
+  --rim: color-mix(in srgb, var(--salt) 60%, var(--ink));
+  --on: var(--salt);
+}
+.routes .chip.fall {
+  --c: var(--gold);
+  --rim: var(--gold);
+  --on: var(--ink);
+}
+.routes .chip.enter {
+  --c: var(--rose);
+  --rim: var(--rose);
+}
+.routes .chip.leave {
+  --c: var(--sea);
+  --rim: var(--sea);
+  --on: var(--ink);
+}
+.routes .chip path {
+  fill: var(--c);
+}
+.routes .chip text {
+  font-size: 17px;
+  font-weight: 700;
+  text-anchor: middle;
+  fill: var(--on);
+}
+.routes .chip.if path {
+  fill: var(--ink);
+  stroke: var(--rim);
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+.routes .chip.if text {
+  fill: var(--salt);
+}
+.routes .chip .terms {
+  fill: var(--dim);
+  font-weight: 600;
+}
+.routes .chip.off {
+  opacity: 1;
+}
+.routes .chip.off path {
+  fill: color-mix(in srgb, var(--c) 26%, var(--ink));
+  stroke: none;
+}
+.routes .chip.if.off path {
+  fill: var(--ink);
+  stroke: color-mix(in srgb, var(--rim) 34%, var(--ink));
+}
+.routes .chip.off text,
+.routes .chip.off .terms {
+  fill: color-mix(in srgb, var(--salt) 34%, var(--ink));
+}
+.routes .lines path {
+  fill: none;
+  stroke-width: 3.5;
+}
+.routes .lines .leave {
+  stroke: var(--sea);
+}
+.routes .lines .enter {
+  stroke: var(--rose);
+}
+.routes .lines .fall {
+  stroke: var(--gold);
+}
+.routes .lines .if {
+  stroke-dasharray: 7 6;
+}
+.routes .lines .off {
+  opacity: 0.12;
+}
+.routes .exit {
+  font:
+    700 44px "Orvelka",
+    var(--body);
+}
+.routes .leave .exit,
+.routes .leave .tip {
+  fill: var(--sea);
+}
+.routes .enter .exit,
+.routes .enter .tip {
+  fill: color-mix(in srgb, var(--rose) 80%, var(--salt));
+}
+.routes .fall .exit,
+.routes .fall .tip {
+  fill: var(--gold);
+}
+.routes .shut .exit {
+  opacity: 0.45;
+}
+.routes .goal.on .exit {
+  fill: var(--ink);
+  opacity: 1;
+}
 
-.chains .tick { stroke: color-mix(in srgb, var(--salt) 14%, transparent); stroke-width: 2; }
-.chains .beat { --c: color-mix(in srgb, var(--salt) 26%, var(--ink)); }
-.chains .beat.slash { --c: var(--rose); }
-.chains .beat.burst { --c: var(--salt); }
-.chains .beat path { fill: var(--c); }
-.chains .beat .leap { fill: var(--sea); }
-.chains .beat text { font-size: 17px; font-weight: 700; }
-.chains .beat.burst text { fill: var(--ink); }
-.chains .score { font: 700 27px "Orvelka", var(--body); paint-order: stroke; stroke: var(--ink); stroke-width: 6px; stroke-linejoin: round; }
-.chains .beat .cuts { fill: var(--ink); }
-.dossier .part .chain { grid-template: auto 1fr / calc(var(--u) * 9.8) 1fr; align-content: start; }
-.dossier .chain h2 { font-size: calc(var(--u) * 4.4); line-height: 1; }
-.panel.dossier .chain p { grid-row: 2; }
-.dossier .chain ol { grid-area: 1 / 2 / span 2 / 3; display: grid; grid-auto-flow: column; grid-template-rows: repeat(var(--n), auto); grid-auto-columns: max-content; row-gap: calc(var(--u) * 0.3); justify-content: start; margin: 0 0 0 calc(var(--u) * -2.4); padding: 0; list-style: none; }
-.dossier .chain li { grid-column: span 3; display: grid; grid-template-columns: subgrid; align-items: baseline; }
-.dossier .chain li span { padding: 0 calc(var(--u) * 1.2) 0 calc(var(--u) * 2.4); color: var(--dim); }
-.dossier .chain li em { padding-left: calc(var(--u) * 1.4); font: 700 calc(var(--u) * 2.2) / 1.1 "Orvelka", var(--body); text-align: right; }
-.dossier .peek { inset: calc(var(--u) * 18.2) auto auto calc(var(--b) * 1); display: flex; align-items: center; gap: calc(var(--u) * 1); font: 700 calc(var(--u) * 2.4) / 1 "Orvelka", var(--body); }
-.dossier .peek b { color: var(--salt); }
-.dossier .peek kbd { margin: 0; font-size: calc(var(--u) * 1.6); }
-.dossier.combo .peek { flex-direction: row-reverse; }
+.chains .tick {
+  stroke: color-mix(in srgb, var(--salt) 14%, transparent);
+  stroke-width: 2;
+}
+.chains .beat {
+  --c: color-mix(in srgb, var(--salt) 26%, var(--ink));
+}
+.chains .beat.slash {
+  --c: var(--rose);
+}
+.chains .beat.burst {
+  --c: var(--salt);
+}
+.chains .beat path {
+  fill: var(--c);
+}
+.chains .beat .leap {
+  fill: var(--sea);
+}
+.chains .beat text {
+  font-size: 17px;
+  font-weight: 700;
+}
+.chains .beat.burst text {
+  fill: var(--ink);
+}
+.chains .score {
+  font:
+    700 27px "Orvelka",
+    var(--body);
+  paint-order: stroke;
+  stroke: var(--ink);
+  stroke-width: 6px;
+  stroke-linejoin: round;
+}
+.chains .beat .cuts {
+  fill: var(--ink);
+}
+.dossier .part .chain {
+  grid-template: auto 1fr / calc(var(--u) * 9.8) 1fr;
+  align-content: start;
+}
+.dossier .chain h2 {
+  font-size: calc(var(--u) * 4.4);
+  line-height: 1;
+}
+.panel.dossier .chain p {
+  grid-row: 2;
+}
+.dossier .chain ol {
+  grid-area: 1 / 2 / span 2 / 3;
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(var(--n), auto);
+  grid-auto-columns: max-content;
+  row-gap: calc(var(--u) * 0.3);
+  justify-content: start;
+  margin: 0 0 0 calc(var(--u) * -2.4);
+  padding: 0;
+  list-style: none;
+}
+.dossier .chain li {
+  grid-column: span 3;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: baseline;
+}
+.dossier .chain li span {
+  padding: 0 calc(var(--u) * 1.2) 0 calc(var(--u) * 2.4);
+  color: var(--dim);
+}
+.dossier .chain li em {
+  padding-left: calc(var(--u) * 1.4);
+  font:
+    700 calc(var(--u) * 2.2) / 1.1 "Orvelka",
+    var(--body);
+  text-align: right;
+}
+.dossier .peek {
+  inset: calc(var(--u) * 18.2) auto auto calc(var(--b) * 1);
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 1);
+  font:
+    700 calc(var(--u) * 2.4) / 1 "Orvelka",
+    var(--body);
+}
+.dossier .peek b {
+  color: var(--salt);
+}
+.dossier .peek kbd {
+  margin: 0;
+  font-size: calc(var(--u) * 1.6);
+}
+.dossier.combo .peek {
+  flex-direction: row-reverse;
+}

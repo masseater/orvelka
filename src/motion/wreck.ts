@@ -3,7 +3,70 @@ import { groundAt } from "#/sim/index.ts";
 import type { Stage } from "#/tuning/index.ts";
 import type { MechRig } from "./rig.ts";
 
-const CUTS = new Set(["pelvis", "chest", "head", "pauldronL", "pauldronR", "shoulderL", "shoulderR", "elbowL", "elbowR", "hipL", "hipR", "kneeL", "kneeR", "skirtFL", "skirtFR", "skirtSL", "skirtSR", "skirtB", "cannonL", "cannonR", "packL", "packR", "sailL", "sailR", "jibL", "jibR", "motorL", "motorR", "crestA", "keel", "gun", "blade", "shield", "bow", "drum", "boom", "long", "short", "lens", "fan", "rack", "bugle", "piper", "shell", "tailA", "tailC", "pole", "flagR", "gunL", "rail", "pumpL", "pumpR", "bobA", "bobB", "bobC", "bobD", "boomL", "boomR", "tailL", "tailR", "floatL", "floatR"]);
+const CUTS = new Set([
+  "pelvis",
+  "chest",
+  "head",
+  "pauldronL",
+  "pauldronR",
+  "shoulderL",
+  "shoulderR",
+  "elbowL",
+  "elbowR",
+  "hipL",
+  "hipR",
+  "kneeL",
+  "kneeR",
+  "skirtFL",
+  "skirtFR",
+  "skirtSL",
+  "skirtSR",
+  "skirtB",
+  "cannonL",
+  "cannonR",
+  "packL",
+  "packR",
+  "sailL",
+  "sailR",
+  "jibL",
+  "jibR",
+  "motorL",
+  "motorR",
+  "crestA",
+  "keel",
+  "gun",
+  "blade",
+  "shield",
+  "bow",
+  "drum",
+  "boom",
+  "long",
+  "short",
+  "lens",
+  "fan",
+  "rack",
+  "bugle",
+  "piper",
+  "shell",
+  "tailA",
+  "tailC",
+  "pole",
+  "flagR",
+  "gunL",
+  "rail",
+  "pumpL",
+  "pumpR",
+  "bobA",
+  "bobB",
+  "bobC",
+  "bobD",
+  "boomL",
+  "boomR",
+  "tailL",
+  "tailR",
+  "floatL",
+  "floatR",
+]);
 export const FUSE = 9;
 const GONE = 112;
 const FADE = 22;
@@ -39,7 +102,11 @@ function lumps({ model, bones }: MechRig): Lump[] {
     root[b.name] = !up || (CUTS.has(b.name) && parts.has(b.name)) ? b.name : root[up]!;
   }
   const pos = model.solid.getAttribute("position");
-  const [p, low, high] = [new Vector3(), {} as Record<string, Vector3>, {} as Record<string, Vector3>];
+  const [p, low, high] = [
+    new Vector3(),
+    {} as Record<string, Vector3>,
+    {} as Record<string, Vector3>,
+  ];
   for (const q of model.parts) {
     const r = root[q.bone]!;
     low[r] ??= new Vector3(Infinity, Infinity, Infinity);
@@ -50,10 +117,20 @@ function lumps({ model, bones }: MechRig): Lump[] {
       high[r].max(p);
     }
   }
-  return Object.keys(low).map((n) => ({ bone: bones[n]!, mid: low[n]!.clone().add(high[n]!).multiplyScalar(0.5).sub(rest[n]!), half: high[n]!.clone().sub(low[n]!).multiplyScalar(0.5) }));
+  return Object.keys(low).map((n) => ({
+    bone: bones[n]!,
+    mid: low[n]!.clone().add(high[n]!).multiplyScalar(0.5).sub(rest[n]!),
+    half: high[n]!.clone().sub(low[n]!).multiplyScalar(0.5),
+  }));
 }
 
-const [M, S, T, U, Q] = [new Matrix4(), new Vector3(), new Vector3(), new Vector3(), new Quaternion()];
+const [M, S, T, U, Q] = [
+  new Matrix4(),
+  new Vector3(),
+  new Vector3(),
+  new Vector3(),
+  new Quaternion(),
+];
 
 export class Wreck {
   private readonly rig: MechRig;
@@ -102,7 +179,10 @@ export class Wreck {
       l.bone.matrixWorld.decompose(at, turn, S);
       const scale = S.x;
       if (scale < 0.3) continue;
-      at.copy(l.mid).multiplyScalar(scale).applyQuaternion(turn).add(U.setFromMatrixPosition(l.bone.matrixWorld));
+      at.copy(l.mid)
+        .multiplyScalar(scale)
+        .applyQuaternion(turn)
+        .add(U.setFromMatrixPosition(l.bone.matrixWorld));
       const girth = Math.cbrt(l.half.x * l.half.y * l.half.z) * scale;
       const out = at.clone().sub(core);
       out.y = Math.max(out.y * 0.5, -0.4);
@@ -110,7 +190,21 @@ export class Wreck {
       const k = this.dice(1.45, 0.75) / (0.62 + girth * 0.36);
       const v = out.multiplyScalar(k).addScaledVector(this.drift, 0.55);
       v.y += this.dice(0.75, 0.3);
-      this.pieces.push({ ...l, at, turn, was: at.clone(), spun: turn.clone(), scale, v, axis: new Vector3(this.dice(), this.dice(), this.dice()).normalize(), rate: this.dice(0.3, 0.1) / (0.7 + girth * 0.35), girth, rest: false, bump: 0, smoky: this.dice() > -0.25 });
+      this.pieces.push({
+        ...l,
+        at,
+        turn,
+        was: at.clone(),
+        spun: turn.clone(),
+        scale,
+        v,
+        axis: new Vector3(this.dice(), this.dice(), this.dice()).normalize(),
+        rate: this.dice(0.3, 0.1) / (0.7 + girth * 0.35),
+        girth,
+        rest: false,
+        bump: 0,
+        smoky: this.dice() > -0.25,
+      });
       l.bone.matrixWorldAutoUpdate = false;
     }
   }
@@ -128,13 +222,20 @@ export class Wreck {
       p.turn.premultiply(Q.setFromAxisAngle(p.axis, p.rate)).normalize();
       const e = M.makeRotationFromQuaternion(p.turn).elements;
       const lean = [e[1]!, e[5]!, e[9]!] as const;
-      const under = (Math.abs(lean[0]) * p.half.x + Math.abs(lean[1]) * p.half.y + Math.abs(lean[2]) * p.half.z) * p.scale * 0.86;
+      const under =
+        (Math.abs(lean[0]) * p.half.x +
+          Math.abs(lean[1]) * p.half.y +
+          Math.abs(lean[2]) * p.half.z) *
+        p.scale *
+        0.86;
       const floor = groundAt(stage, p.at.x, p.at.z, p.at.y + 1) + under;
       if (p.at.y > floor) continue;
       p.at.y = floor;
       const i = lean.reduce((best, v, k) => (Math.abs(v) > Math.abs(lean[best]!) ? k : best), 0);
       T.set(e[i * 4]!, e[i * 4 + 1]!, e[i * 4 + 2]!).multiplyScalar(Math.sign(lean[i]!) || 1);
-      p.turn.premultiply(Q.setFromUnitVectors(T, U.set(0, 1, 0)).slerp(new Quaternion(), 0.72)).normalize();
+      p.turn
+        .premultiply(Q.setFromUnitVectors(T, U.set(0, 1, 0)).slerp(new Quaternion(), 0.72))
+        .normalize();
       if (p.v.y < 0) {
         p.bump = Math.min(1, -p.v.y / 1.4) * Math.min(1, p.girth / 1.6);
         p.v.y *= -0.32;
@@ -153,7 +254,10 @@ export class Wreck {
     for (const p of this.pieces) {
       const s = p.scale * Math.max(0.001, k);
       Q.slerpQuaternions(p.spun, p.turn, alpha);
-      T.copy(p.mid).multiplyScalar(-s).applyQuaternion(Q).add(U.lerpVectors(p.was, p.at, alpha));
+      T.copy(p.mid)
+        .multiplyScalar(-s)
+        .applyQuaternion(Q)
+        .add(U.lerpVectors(p.was, p.at, alpha));
       p.bone.matrixWorld.compose(T, Q, S.setScalar(s));
     }
   }

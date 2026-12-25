@@ -2,7 +2,25 @@ import { fileOf } from "#/files.ts";
 import type { MechModel } from "./build.ts";
 import { fineHull, hull } from "./hull.ts";
 
-const PACKED = ["halyard", "cutwater", "bollard", "kedge", "fresnel", "fid", "sextant", "harpoon", "fender", "foghorn", "limpet", "semaphore", "ballast", "skipjack", "outrigger", "capstan", "davit"];
+const PACKED = [
+  "halyard",
+  "cutwater",
+  "bollard",
+  "kedge",
+  "fresnel",
+  "fid",
+  "sextant",
+  "harpoon",
+  "fender",
+  "foghorn",
+  "limpet",
+  "semaphore",
+  "ballast",
+  "skipjack",
+  "outrigger",
+  "capstan",
+  "davit",
+];
 
 export async function read(name: string): Promise<Uint8Array> {
   if (import.meta.env.SSR) {
@@ -20,15 +38,23 @@ const packed = new Set<string>();
 const near: Record<string, Promise<void>> = {};
 const fine: Record<string, Promise<void>> = {};
 
-const once = (list: Record<string, Promise<void>>, id: string, run: () => Promise<void>): Promise<void> => (list[id] ??= run().catch((e: unknown) => {
-  delete list[id];
-  throw e;
-}));
+const once = (
+  list: Record<string, Promise<void>>,
+  id: string,
+  run: () => Promise<void>,
+): Promise<void> =>
+  (list[id] ??= run().catch((e: unknown) => {
+    delete list[id];
+    throw e;
+  }));
 
-export const load = (id: string, force = false): Promise<void> => (!force && !PACKED.includes(id) ? Promise.resolve() : once(near, id, async () => {
-  done[id] = await hull(await read(`${id}.bin`));
-  packed.add(id);
-}));
+export const load = (id: string, force = false): Promise<void> =>
+  !force && !PACKED.includes(id)
+    ? Promise.resolve()
+    : once(near, id, async () => {
+        done[id] = await hull(await read(`${id}.bin`));
+        packed.add(id);
+      });
 
 export const mechOf = (id: string): MechModel => {
   const m = done[id];
@@ -40,9 +66,10 @@ export const hasMech = (id: string): boolean => PACKED.includes(id);
 export async function refine(id: string): Promise<void> {
   await load(id);
   const m = mechOf(id);
-  if (packed.has(id)) await once(fine, id, async () => {
-    m.levels.unshift(...await fineHull(await read(`${id}.fine.bin`)));
-  });
+  if (packed.has(id))
+    await once(fine, id, async () => {
+      m.levels.unshift(...(await fineHull(await read(`${id}.fine.bin`))));
+    });
 }
 
 if (import.meta.env.SSR) await Promise.all(PACKED.map((id) => load(id)));

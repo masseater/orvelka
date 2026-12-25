@@ -1,5 +1,13 @@
 import { Euler, Matrix4, Quaternion, Vector3 } from "three/webgpu";
-import { aspect, type BoneDef, type Craft, type Fold, type Nozzle, type Paint, type Shut } from "#/mech/index.server.ts";
+import {
+  aspect,
+  type BoneDef,
+  type Craft,
+  type Fold,
+  type Nozzle,
+  type Paint,
+  type Shut,
+} from "#/mech/index.server.ts";
 import type { V3 } from "#/vec.ts";
 import { compile, frameOf, gradient, label, paint, within, type Solid } from "./sdf.ts";
 
@@ -53,7 +61,8 @@ function settle(dist: (x: number, y: number, z: number) => number, at: V3, n: V3
     if (d < 1e-3) return [at[0] + u[0] * t, at[1] + u[1] * t, at[2] + u[2] * t];
     t -= Math.max(0.004, d * 0.7);
   }
-  const p = [...at] as [number, number, number], e = 1e-3;
+  const p = [...at] as [number, number, number],
+    e = 1e-3;
   for (let i = 0; i < 80; i++) {
     const d = dist(...p);
     if (Math.abs(d) < 1e-3) return p;
@@ -80,7 +89,12 @@ export class Blueprint {
   shut: Shut | null = null;
   lone: ReadonlySet<string> = new Set();
 
-  constructor(id: string, height: number, palette: Record<number, Paint>, rival: Record<number, Paint> = palette) {
+  constructor(
+    id: string,
+    height: number,
+    palette: Record<number, Paint>,
+    rival: Record<number, Paint> = palette,
+  ) {
     this.id = id;
     this.height = height;
     this.palette = palette;
@@ -127,7 +141,16 @@ export class Blueprint {
         s = label(s, within(at, right, up, n, m.w / 2, h / 2, m.deep ?? 0.3), this.decals.length);
       }
     }
-    this.parts.push({ bone: two ? `${bone}L` : bone, name: o.name ?? `${armor ? "a" : "f"}${this.parts.length}`, armor, mat: o.mat ?? 0, h: o.h ?? 0.025, slack: o.slack ?? 1, solid: s, twin: two ? `${bone}R` : null });
+    this.parts.push({
+      bone: two ? `${bone}L` : bone,
+      name: o.name ?? `${armor ? "a" : "f"}${this.parts.length}`,
+      armor,
+      mat: o.mat ?? 0,
+      h: o.h ?? 0.025,
+      slack: o.slack ?? 1,
+      solid: s,
+      twin: two ? `${bone}R` : null,
+    });
   }
 
   armor(bone: string, s: Solid, o: PartOptions = {}): void {
@@ -139,18 +162,37 @@ export class Blueprint {
   }
 
   nozzle(bone: string, at: V3, dir: V3, r: number, group: Nozzle["group"], craft = false): void {
-    const more = craft ? { craft } as const : {};
+    const more = craft ? ({ craft } as const) : {};
     if (!this.has(bone) && this.has(`${bone}L`)) {
       this.nozzles.push({ bone: `${bone}L`, at, dir, r, group, ...more });
-      this.nozzles.push({ bone: `${bone}R`, at: [-at[0], at[1], at[2]], dir: [-dir[0], dir[1], dir[2]], r, group, ...more });
+      this.nozzles.push({
+        bone: `${bone}R`,
+        at: [-at[0], at[1], at[2]],
+        dir: [-dir[0], dir[1], dir[2]],
+        r,
+        group,
+        ...more,
+      });
     } else this.nozzles.push({ bone, at, dir, r, group, ...more });
   }
 
   fold(bone: string, turn: V3, at: V3 = [0, 0, 0], when?: [number, number], settle = false): void {
-    const q = new Quaternion().setFromEuler(new Euler(...turn.map((d) => (d * Math.PI) / 180) as [number, number, number]));
+    const q = new Quaternion().setFromEuler(
+      new Euler(...(turn.map((d) => (d * Math.PI) / 180) as [number, number, number])),
+    );
     const put = (name: string, s: number): void => {
       if (!this.has(name)) throw new Error(`bone ${name}`);
-      const to: Fold = { turn: [q.x, q.y * s, q.z * s, q.w].map((v) => Math.round(v * 1e6) / 1e6) as [number, number, number, number], at: [at[0] * s, at[1], at[2]], ...(when ? { when } : {}), ...(settle ? { settle } : {}) };
+      const to: Fold = {
+        turn: [q.x, q.y * s, q.z * s, q.w].map((v) => Math.round(v * 1e6) / 1e6) as [
+          number,
+          number,
+          number,
+          number,
+        ],
+        at: [at[0] * s, at[1], at[2]],
+        ...(when ? { when } : {}),
+        ...(settle ? { settle } : {}),
+      };
       (this.craft ??= { pose: {} }).pose[name] = to;
     };
     if (this.has(bone)) put(bone, 1);
@@ -162,16 +204,28 @@ export class Blueprint {
 
   close(pair: string, from: readonly [dir: V3, face: V3], to: readonly [dir: V3, face: V3]): void {
     const facing = ([dir, face]: readonly [V3, V3]): Quaternion => {
-      const up = new Vector3(...dir).normalize(), out = new Vector3(...face), right = new Vector3().crossVectors(up, out).normalize();
-      return new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(right, up, out.crossVectors(right, up)));
+      const up = new Vector3(...dir).normalize(),
+        out = new Vector3(...face),
+        right = new Vector3().crossVectors(up, out).normalize();
+      return new Quaternion().setFromRotationMatrix(
+        new Matrix4().makeBasis(right, up, out.crossVectors(right, up)),
+      );
     };
     const q = facing(to).multiply(facing(from).invert());
-    for (const s of [1, -1]) (this.shut ??= {})[`${pair}${s > 0 ? "L" : "R"}`] = [q.x, q.y * s, q.z * s, q.w].map((v) => Math.round(v * 1e6) / 1e6) as [number, number, number, number];
+    for (const s of [1, -1])
+      (this.shut ??= {})[`${pair}${s > 0 ? "L" : "R"}`] = [q.x, q.y * s, q.z * s, q.w].map(
+        (v) => Math.round(v * 1e6) / 1e6,
+      ) as [number, number, number, number];
   }
 
   rest(name: string): V3 {
     const out = [0, 0, 0];
-    for (let b = this.bones.find((q) => q.name === name); b; b = this.bones.find((q) => q.name === b!.parent)) for (let k = 0; k < 3; k++) out[k]! += b.at[k]!;
+    for (
+      let b = this.bones.find((q) => q.name === name);
+      b;
+      b = this.bones.find((q) => q.name === b!.parent)
+    )
+      for (let k = 0; k < 3; k++) out[k]! += b.at[k]!;
     return out as unknown as V3;
   }
 }

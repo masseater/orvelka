@@ -1,11 +1,65 @@
 import { atan2, cos, len2, len3, sin } from "#/math.ts";
-import { DUTY, ST, accelerate, bounceOn, bySlot, climbOf, firesAt, glideOf, groundAt, homeIn, leapPace, legOf, limpOrLying, meleeOf, muzzle, plunge, radiusOf, rushLimit, rushRate, segToBody, segmentHit, spec, spotAt, stageTiming, steadiesAt, stepTime, trace, wallHeight, type Assist, type Body, type Fighter, type Flight, type World } from "#/sim/index.ts";
-import { SYSTEM, gainOf, leapStep, leaveOf, swerve, windup, type ActionDef, type MeleeDef, type MeleeStage, type ShotSpec } from "#/tuning/index.ts";
+import {
+  DUTY,
+  ST,
+  accelerate,
+  bounceOn,
+  bySlot,
+  climbOf,
+  firesAt,
+  glideOf,
+  groundAt,
+  homeIn,
+  leapPace,
+  legOf,
+  limpOrLying,
+  meleeOf,
+  muzzle,
+  plunge,
+  radiusOf,
+  rushLimit,
+  rushRate,
+  segToBody,
+  segmentHit,
+  spec,
+  spotAt,
+  stageTiming,
+  steadiesAt,
+  stepTime,
+  trace,
+  wallHeight,
+  type Assist,
+  type Body,
+  type Fighter,
+  type Flight,
+  type World,
+} from "#/sim/index.ts";
+import {
+  SYSTEM,
+  gainOf,
+  leapStep,
+  leaveOf,
+  swerve,
+  windup,
+  type ActionDef,
+  type MeleeDef,
+  type MeleeStage,
+  type ShotSpec,
+} from "#/tuning/index.ts";
 
 export const AHEAD = 72;
 const KEEP: Partial<Record<number, number>> = {
-  [ST.act]: 0.95, [ST.land]: 1 - SYSTEM.inertia.lose.land, [ST.slide]: 0.9, [ST.guard]: SYSTEM.drag.guard, [ST.guardHit]: SYSTEM.drag.guardHit, [ST.recoil]: SYSTEM.drag.recoil,
-  [ST.burst]: SYSTEM.drag.recoil, [ST.stagger]: SYSTEM.drag.stagger, [ST.stun]: SYSTEM.drag.stun, [ST.knock]: SYSTEM.drag.knock, [ST.down]: SYSTEM.drag.down,
+  [ST.act]: 0.95,
+  [ST.land]: 1 - SYSTEM.inertia.lose.land,
+  [ST.slide]: 0.9,
+  [ST.guard]: SYSTEM.drag.guard,
+  [ST.guardHit]: SYSTEM.drag.guardHit,
+  [ST.recoil]: SYSTEM.drag.recoil,
+  [ST.burst]: SYSTEM.drag.recoil,
+  [ST.stagger]: SYSTEM.drag.stagger,
+  [ST.stun]: SYSTEM.drag.stun,
+  [ST.knock]: SYSTEM.drag.knock,
+  [ST.down]: SYSTEM.drag.down,
 };
 const DROPS: ReadonlySet<number> = new Set([ST.fall, ST.stepEnd, ST.dashEnd, ST.knock, ST.ukemi]);
 
@@ -17,7 +71,8 @@ export function roadOf(w: World, me: Fighter, halt = false): Road {
   const keep = halt ? 0.86 : (KEEP[me.state] ?? 1);
   const ends = me.state === ST.step ? stepTime(me) : AHEAD;
   const drops = halt || DROPS.has(me.state);
-  const fall = (v: number, n: number): number => (me.state === ST.knock ? plunge(me, v, n) : Math.max(-sink, v - gravity));
+  const fall = (v: number, n: number): number =>
+    me.state === ST.knock ? plunge(me, v, n) : Math.max(-sink, v - gravity);
   let { x, y, z, vx, vy, vz } = me;
   return Array.from({ length: AHEAD + 1 }, (_, n) => {
     const at: Body = { state: me.state, x, y, z };
@@ -35,7 +90,12 @@ export function roadOf(w: World, me: Fighter, halt = false): Road {
 const slack = (due: number): number => 1.5 + due * 0.16;
 const { skim: SKIM, boomerang: BOOMERANG } = SYSTEM.shot;
 
-function nudge(w: World, s: Flight, goal: Body, home: Readonly<Record<"x" | "y" | "z", number>>): void {
+function nudge(
+  w: World,
+  s: Flight,
+  goal: Body,
+  home: Readonly<Record<"x" | "y" | "z", number>>,
+): void {
   const { kind } = s.spec;
   if (accelerate(s)) s.tracking = 1;
   if (kind === "lob") s.vy -= SYSTEM.shot.gravity;
@@ -43,7 +103,8 @@ function nudge(w: World, s: Flight, goal: Body, home: Readonly<Record<"x" | "y" 
   else if (kind === "boomerang" && s.age >= BOOMERANG.turn) {
     if (s.age === BOOMERANG.turn) [s.vx, s.vy, s.vz] = [-s.vx, -s.vy, -s.vz];
     homeIn(s, home, BOOMERANG.steer);
-  } else if (s.tracking && kind !== "mine") homeIn(s, { x: goal.x, y: goal.y + SYSTEM.body.center, z: goal.z });
+  } else if (s.tracking && kind !== "mine")
+    homeIn(s, { x: goal.x, y: goal.y + SYSTEM.body.center, z: goal.z });
   s.x += s.vx;
   s.y += s.vy;
   s.z += s.vz;
@@ -55,7 +116,14 @@ function nudge(w: World, s: Flight, goal: Body, home: Readonly<Record<"x" | "y" 
   bounceOn(s, s.tracking ? { x: goal.x, y: goal.y + SYSTEM.body.center, z: goal.z } : undefined);
 }
 
-export function flies(w: World, shot: Flight, road: Road, wait = 0, spare = 1, goal = road): number {
+export function flies(
+  w: World,
+  shot: Flight,
+  road: Road,
+  wait = 0,
+  spare = 1,
+  goal = road,
+): number {
   const s = { ...shot };
   const d = s.spec;
   const home = { x: shot.x - shot.vx * shot.age, y: shot.y, z: shot.z - shot.vz * shot.age };
@@ -66,16 +134,28 @@ export function flies(w: World, shot: Flight, road: Road, wait = 0, spare = 1, g
     const { x, y, z } = s;
     s.age++;
     nudge(w, s, goal[n]!, home);
-    const off = segToBody(x, y, z, s.x, s.y, s.z, road[n]!).d - Math.max(r, radiusOf(s)) - SYSTEM.body.hurt;
+    const off =
+      segToBody(x, y, z, s.x, s.y, s.z, road[n]!).d - Math.max(r, radiusOf(s)) - SYSTEM.body.hurt;
     if (off < best) [best, due] = [off, n];
     if (off <= 0 || off > best + 16) break;
   }
   if (best > slack(due) * spare) return Infinity;
-  if (d.kind !== "lob" && d.kind !== "skim" && segmentHit(w.stage, shot.x, shot.y, shot.z, s.x, s.y, s.z) >= 0) return Infinity;
+  if (
+    d.kind !== "lob" &&
+    d.kind !== "skim" &&
+    segmentHit(w.stage, shot.x, shot.y, shot.z, s.x, s.y, s.z) >= 0
+  )
+    return Infinity;
   return due;
 }
 
-export function sweeps(w: World, shot: Flight & { length: number }, road: Road, spare = 1, goal = road): number {
+export function sweeps(
+  w: World,
+  shot: Flight & { length: number },
+  road: Road,
+  spare = 1,
+  goal = road,
+): number {
   const s = { ...shot };
   const d = s.spec;
   for (let n = 1; n <= AHEAD && s.age < d.life; n++) {
@@ -84,10 +164,20 @@ export function sweeps(w: World, shot: Flight & { length: number }, road: Road, 
     if (s.tracking) homeIn(s, { x, y: y + SYSTEM.body.center, z });
     const long = Math.min(SYSTEM.shot.laserLength, shot.length + d.speed * n);
     const at = road[n]!;
-    const near = segToBody(s.x, s.y, s.z, s.x + s.vx * long, s.y + s.vy * long, s.z + s.vz * long, at);
+    const near = segToBody(
+      s.x,
+      s.y,
+      s.z,
+      s.x + s.vx * long,
+      s.y + s.vy * long,
+      s.z + s.vz * long,
+      at,
+    );
     if (near.d > d.radius + SYSTEM.body.hurt + slack(n) * spare) continue;
     const k = near.t * long;
-    return segmentHit(w.stage, s.x, s.y, s.z, s.x + s.vx * k, s.y + s.vy * k, s.z + s.vz * k) >= 0 ? Infinity : n;
+    return segmentHit(w.stage, s.x, s.y, s.z, s.x + s.vx * k, s.y + s.vy * k, s.z + s.vz * k) >= 0
+      ? Infinity
+      : n;
   }
   return Infinity;
 }
@@ -100,7 +190,12 @@ export function rolls(s: Flight & { length: number }, road: Road): number {
     const [dx, dz] = [at.x - s.x - s.vx * n, at.z - s.z - s.vz * n];
     const ahead = dx * sn + dz * cs;
     if (ahead < -SYSTEM.body.hurt - run) return Infinity;
-    if (ahead <= SYSTEM.body.hurt + run && Math.abs(dx * cs - dz * sn) <= radius + SYSTEM.body.hurt && at.y - s.y <= wallHeight(s.spec)) return n;
+    if (
+      ahead <= SYSTEM.body.hurt + run &&
+      Math.abs(dx * cs - dz * sn) <= radius + SYSTEM.body.hurt &&
+      at.y - s.y <= wallHeight(s.spec)
+    )
+      return n;
   }
   return Infinity;
 }
@@ -109,7 +204,9 @@ export interface Muzzle {
   shot: ShotSpec;
   wait: number;
   track: number;
-  x: number; y: number; z: number;
+  x: number;
+  y: number;
+  z: number;
   over?: number | undefined;
   aim?: { x: number; y: number; z: number } | number;
   apart?: true;
@@ -122,23 +219,63 @@ const FUSE = 20;
 export function shoots(w: World, m: Muzzle, road: Road): number {
   const { shot, wait, track, over = 0, aim = wait, lurk } = m;
   if (lurk) {
-    const [x, z] = [(n: number): number => m.x + lurk.vx * n, (n: number): number => m.z + lurk.vz * n];
+    const [x, z] = [
+      (n: number): number => m.x + lurk.vx * n,
+      (n: number): number => m.z + lurk.vz * n,
+    ];
     const n = road.findIndex((at, k) => k >= wait && len2(at.x - x(k), at.z - z(k)) <= lurk.near);
     return n < 0 ? Infinity : shoots(w, { shot, wait: n, track, x: x(n), y: m.y, z: z(n) }, road);
   }
   if (wait < 0 || wait >= AHEAD || (HARMLESS.has(shot.kind) && !shot.dmg)) return Infinity;
-  if (shot.kind === "mine") return shot.life < FUSE ? flies(w, { ...m, spec: { ...shot, life: AHEAD }, tracking: 0, age: 0, vx: 0, vy: 0, vz: 0 }, road, wait + shot.life) : Infinity;
+  if (shot.kind === "mine")
+    return shot.life < FUSE
+      ? flies(
+          w,
+          { ...m, spec: { ...shot, life: AHEAD }, tracking: 0, age: 0, vx: 0, vy: 0, vz: 0 },
+          road,
+          wait + shot.life,
+        )
+      : Infinity;
   const at = typeof aim === "number" ? road[aim]! : aim;
   const from = over ? { x: at.x, y: at.y + over, z: at.z } : m;
   const [dx, dy, dz] = [at.x - from.x, at.y + SYSTEM.body.center - from.y, at.z - from.z];
   const far = Math.max(0.01, len3(dx, dy, dz));
   if (shot.kind === "wall") {
     const k = shot.run! / Math.max(0.01, len2(dx, dz));
-    return wait + rolls({ ...from, spec: shot, y: from.y - SYSTEM.body.center, length: atan2(dx, dz), tracking: 0, age: 0, vx: dx * k, vy: 0, vz: dz * k }, road.slice(wait));
+    return (
+      wait +
+      rolls(
+        {
+          ...from,
+          spec: shot,
+          y: from.y - SYSTEM.body.center,
+          length: atan2(dx, dz),
+          tracking: 0,
+          age: 0,
+          vx: dx * k,
+          vy: 0,
+          vz: dz * k,
+        },
+        road.slice(wait),
+      )
+    );
   }
   const plain = shot.kind === "lob" || shot.kind === "skim";
   const v = (shot.kind === "lob" ? far / SYSTEM.shot.lobFrames : shot.speed) / far;
-  return flies(w, { ...from, spec: plain ? { ...shot, kind: "shot" } : shot, tracking: track, age: 0, vx: dx * v, vy: dy * v, vz: dz * v }, road, wait);
+  return flies(
+    w,
+    {
+      ...from,
+      spec: plain ? { ...shot, kind: "shot" } : shot,
+      tracking: track,
+      age: 0,
+      vx: dx * v,
+      vy: dy * v,
+      vz: dz * v,
+    },
+    road,
+    wait,
+  );
 }
 
 export function muzzlesOf(w: World, f: Fighter): (Muzzle & { source: string })[] {
@@ -153,7 +290,17 @@ export function muzzlesOf(w: World, f: Fighter): (Muzzle & { source: string })[]
     const foe = bySlot(w, f.moveTarget);
     const still = foe && limpOrLying(foe) ? wait : steadiesAt(a) - f.moveFrame;
     const aim = track && still > 0 ? Math.min(wait, still) : { x: f.aimX, y: f.aimY, z: f.aimZ };
-    out.push({ shot: next.shot, wait, track: aim === wait ? track : 0, x, y, z, over: next.over, aim, source: a.id });
+    out.push({
+      shot: next.shot,
+      wait,
+      track: aim === wait ? track : 0,
+      x,
+      y,
+      z,
+      over: next.over,
+      aim,
+      source: a.id,
+    });
   }
   const cue = a ? firesAt(a) - f.moveFrame : -1;
   for (const s of w.shots) {
@@ -162,12 +309,23 @@ export function muzzlesOf(w: World, f: Fighter): (Muzzle & { source: string })[]
     const { x, y, z, source } = s;
     if (relay) {
       if (s.fuse) out.push({ shot: child, wait: s.fuse, track: 1, x, y, z, source });
-      else if (a && cue > 0 && relay.includes(a.id)) out.push({ shot: child, wait: cue, track: f.tracking, x, y, z, source });
+      else if (a && cue > 0 && relay.includes(a.id))
+        out.push({ shot: child, wait: cue, track: f.tracking, x, y, z, source });
       continue;
     }
     const age = s.age - delay;
     const wait = age < 0 ? -age : wary ? 0 : every - (age % every);
-    out.push({ shot: child, wait, track: 1, x, y, z, source, apart: true, ...(wary && { lurk: { near: wary, vx: s.vx, vz: s.vz } }) });
+    out.push({
+      shot: child,
+      wait,
+      track: 1,
+      x,
+      y,
+      z,
+      source,
+      apart: true,
+      ...(wary && { lurk: { near: wary, vx: s.vx, vz: s.vz } }),
+    });
   }
   for (const q of w.assists) {
     if (q.owner !== f.slot || q.state === "go") continue;
@@ -176,15 +334,29 @@ export function muzzlesOf(w: World, f: Fighter): (Muzzle & { source: string })[]
     if (q.spec.style === "shoot" || q.phase === DUTY.open) {
       const age = q.state === "come" ? q.stateFrame - SYSTEM.assist.come : q.motionFrame;
       const shot = q.spec.spawns!.find((s) => s.at > age);
-      if (shot) out.push({ shot: shot.shot, wait: shot.at - age, track: tracking, x, y, z, source, apart: true });
-    } else if (a && cue > 0 && q.spec.with?.includes(a.id) && q.shots < (q.spec.shots ?? 0)) out.push({ shot: q.spec.shot!, wait: cue, track: f.tracking, x, y, z, source });
+      if (shot)
+        out.push({
+          shot: shot.shot,
+          wait: shot.at - age,
+          track: tracking,
+          x,
+          y,
+          z,
+          source,
+          apart: true,
+        });
+    } else if (a && cue > 0 && q.spec.with?.includes(a.id) && q.shots < (q.spec.shots ?? 0))
+      out.push({ shot: q.spec.shot!, wait: cue, track: f.tracking, x, y, z, source });
   }
   return out;
 }
 
 interface Runner {
-  x: number; y: number; z: number;
-  vx: number; vz: number;
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vz: number;
 }
 
 interface Stride {
@@ -192,15 +364,21 @@ interface Stride {
   homesFor: number;
 }
 
-const evenly = (go: number, led: boolean, frames: number): Stride[] => Array.from({ length: Math.min(AHEAD, frames) }, () => ({ go, homesFor: led ? Infinity : 0 }));
+const evenly = (go: number, led: boolean, frames: number): Stride[] =>
+  Array.from({ length: Math.min(AHEAD, frames) }, () => ({ go, homesFor: led ? Infinity : 0 }));
 
 function lunge(f: Fighter, d: MeleeDef): Stride[] {
   const [led, far] = [rushLimit(f, d, d.track), rushLimit(f, d, d.stretch)];
   const [rate, track, brace] = [rushRate(f), f.tracking > 0, d.brace ?? 0];
   const out = evenly(0, false, Math.max(0, brace - f.moveFrame));
   let [ran, pace] = [f.rushDistance, f.rushPace];
-  for (let spare = 2; spare > 0 && out.length < AHEAD; ran += pace, pace = Math.min(d.speed, pace + gainOf(d))) {
-    if (track ? ran >= far : f.moveFrame + out.length - brace >= SYSTEM.melee.rush.noTargetFrames) spare--;
+  for (
+    let spare = 2;
+    spare > 0 && out.length < AHEAD;
+    ran += pace, pace = Math.min(d.speed, pace + gainOf(d))
+  ) {
+    if (track ? ran >= far : f.moveFrame + out.length - brace >= SYSTEM.melee.rush.noTargetFrames)
+      spare--;
     out.push({ go: pace * rate, homesFor: track ? led - ran : 0 });
   }
   return out;
@@ -208,13 +386,20 @@ function lunge(f: Fighter, d: MeleeDef): Stride[] {
 
 interface Run {
   met: number;
-  x: number; z: number;
+  x: number;
+  z: number;
   way: readonly [number, number];
 }
 
 const straight = (): number => 0;
 
-function run(f: Runner, road: Road, strides: readonly Stride[], near: number, veer: (far: number, left: number) => number = straight): Run {
+function run(
+  f: Runner,
+  road: Road,
+  strides: readonly Stride[],
+  near: number,
+  veer: (far: number, left: number) => number = straight,
+): Run {
   let { x, z } = f;
   const v = len2(f.vx, f.vz);
   let way = v < 0.1 ? undefined : ([f.vx / v, f.vz / v] as const);
@@ -234,13 +419,20 @@ function run(f: Runner, road: Road, strides: readonly Stride[], near: number, ve
   return { met: Infinity, x, z, way: way ?? [0, 0] };
 }
 
-const runs = (f: Runner, road: Road, strides: readonly Stride[], near: number): number => run(f, road, strides, near).met;
+const runs = (f: Runner, road: Road, strides: readonly Stride[], near: number): number =>
+  run(f, road, strides, near).met;
 
 const during = ({ active }: MeleeStage): number[] => [0, active / 2, active - 1];
 
 function rushes(f: Fighter, road: Road, d: MeleeDef, scale: number, blade: number): number {
   const [strides, leg, first] = [lunge(f, d), legOf(d, 0), d.stages[0]!];
-  const { met, x, z, way } = run({ x: f.x, y: f.y, z: f.z, vx: f.dirX, vz: f.dirZ }, road, strides, windup(d, f.rushPace) * scale + 2, (far, left) => -f.meleeSide * swerve(d, Math.min(far, d.hold + left)));
+  const { met, x, z, way } = run(
+    { x: f.x, y: f.y, z: f.z, vx: f.dirX, vz: f.dirZ },
+    road,
+    strides,
+    windup(d, f.rushPace) * scale + 2,
+    (far, left) => -f.meleeSide * swerve(d, Math.min(far, d.hold + left)),
+  );
   const due = Math.min(met, strides.length) + first.start;
   if (met < Infinity && f.tracking) return due;
   const here = road[Math.min(AHEAD, due)]!;
@@ -269,7 +461,12 @@ function falls(w: World, f: Fighter, a: ActionDef, road: Road): number {
     x += f.dirX * go;
     y = Math.max(floor, y + q.vy);
     z += f.dirZ * go;
-    if (q.at >= start && len2(at.x - x, at.z - z) <= reach + 3 && Math.abs(at.y - y) <= SYSTEM.melee.bladeTall) return i + 1;
+    if (
+      q.at >= start &&
+      len2(at.x - x, at.z - z) <= reach + 3 &&
+      Math.abs(at.y - y) <= SYSTEM.melee.bladeTall
+    )
+      return i + 1;
     if (q.at >= start && y === floor) return Infinity;
   }
   return Infinity;
@@ -287,9 +484,16 @@ export function cuts(w: World, f: Fighter, road: Road): number {
     const due = at - f.moveFrame;
     if (due < -(s.spawns ? leaveOf(s) : s.active)) return Infinity;
     const here = road[Math.max(0, Math.min(AHEAD, due))]!;
-    const reach = !sure ? blade : s.path ? SYSTEM.melee.path.trackWithin + 3 : blade + s.lunge * SYSTEM.melee.swing.lunge * Math.max(0, due);
+    const reach = !sure
+      ? blade
+      : s.path
+        ? SYSTEM.melee.path.trackWithin + 3
+        : blade + s.lunge * SYSTEM.melee.swing.lunge * Math.max(0, due);
     const spots = sure || due <= 0 ? [f] : astray(w, f, d);
-    return spots.some((q) => len2(here.x - q.x, here.z - q.z) <= reach) && Math.abs(here.y - f.y) < SYSTEM.melee.path.trackHeight ? Math.max(0, due) : Infinity;
+    return spots.some((q) => len2(here.x - q.x, here.z - q.z) <= reach) &&
+      Math.abs(here.y - f.y) < SYSTEM.melee.path.trackHeight
+      ? Math.max(0, due)
+      : Infinity;
   }
   const a = f.action;
   const b = a?.blow;
@@ -303,7 +507,21 @@ export function cuts(w: World, f: Fighter, road: Road): number {
 
 export function rams(q: Assist, road: Road): number {
   const b = q.spec.blow!;
-  if (q.phase === DUTY.blow) return q.motionFrame > b.start + b.active ? Infinity : Math.max(0, b.start - q.motionFrame);
-  const wait = Math.min(AHEAD, (q.state === "come" ? SYSTEM.assist.come - q.stateFrame : 0) + (q.phase === DUTY.open ? q.spec.opens! - q.motionFrame : 0));
-  return runs(q, road.slice(wait), evenly(q.spec.speed!, q.tracking > 0, AHEAD - wait), q.spec.approach! + 2) + b.start + wait;
+  if (q.phase === DUTY.blow)
+    return q.motionFrame > b.start + b.active ? Infinity : Math.max(0, b.start - q.motionFrame);
+  const wait = Math.min(
+    AHEAD,
+    (q.state === "come" ? SYSTEM.assist.come - q.stateFrame : 0) +
+      (q.phase === DUTY.open ? q.spec.opens! - q.motionFrame : 0),
+  );
+  return (
+    runs(
+      q,
+      road.slice(wait),
+      evenly(q.spec.speed!, q.tracking > 0, AHEAD - wait),
+      q.spec.approach! + 2,
+    ) +
+    b.start +
+    wait
+  );
 }

@@ -1,16 +1,28 @@
 import { describe, expect, test } from "vite-plus/test";
 import { ST, firesAt, type SimEvent } from "#/sim/index.ts";
-import { CARDS, MACHINES, SYSTEM, derived, isMelee, type ActionDef, type MoveCard } from "#/tuning/index.ts";
+import {
+  CARDS,
+  MACHINES,
+  SYSTEM,
+  derived,
+  isMelee,
+  type ActionDef,
+  type MoveCard,
+} from "#/tuning/index.ts";
 import { ready, rig, type Rig } from "./drive.ts";
 
-const solo = (id: string): Rig => rig([MACHINES.findIndex((m) => m.id === id), null, 0, null], { dist: 120 });
+const solo = (id: string): Rig =>
+  rig([MACHINES.findIndex((m) => m.id === id), null, 0, null], { dist: 120 });
 const card = (id: string) => {
   const c = CARDS.get(id)!;
   return { c, slot: c.slot, def: c.def as ActionDef };
 };
 
 const deeds = (r: Rig, from: number): string[] =>
-  r.log.slice(from).filter((e) => e.a === 0 && ["step", "dash", "jump", "charge"].includes(e.t)).map((e) => (e.t === "charge" ? e.s : e.t));
+  r.log
+    .slice(from)
+    .filter((e) => e.a === 0 && ["step", "dash", "jump", "charge"].includes(e.t))
+    .map((e) => (e.t === "charge" ? e.s : e.t));
 
 describe("弾倉", () => {
   const { slot, def } = card("halyard.main");
@@ -25,7 +37,11 @@ describe("弾倉", () => {
     expect(left(def.start)).toEqual([max - 1, 1]);
   });
   test("動きで始まる技の弾は、動き出した時に減る", () => {
-    const { c, slot: at, def: { glide, start, ammo } } = card("cutwater.spmelee");
+    const {
+      c,
+      slot: at,
+      def: { glide, start, ammo },
+    } = card("cutwater.spmelee");
     const r = solo("cutwater");
     const script = ready(r.w.fighters[0]!, c);
     r.w.fighters[0]!.ammo[at] = ammo!.max;
@@ -45,7 +61,11 @@ describe("弾倉", () => {
     expect(f.ammo[slot]).toBe(1);
   });
   test("撃ち切ってから戻る弾倉は、撃ち終えてから戻り始める", () => {
-    const { c, slot: at, def: { total } } = card("halyard.spshot");
+    const {
+      c,
+      slot: at,
+      def: { total },
+    } = card("halyard.spshot");
     const r = solo("halyard");
     const f = r.w.fighters[0]!;
     const script = ready(f, c);
@@ -104,20 +124,31 @@ describe("押して装填する弾倉", () => {
 });
 
 describe("押しているあいだ撃ち続ける武装", () => {
-  const loops = [...CARDS.values()].flatMap((c) => (isMelee(c.def) || !c.def.loop ? [] : [[c.id, c, c.def.loop] as const]));
+  const loops = [...CARDS.values()].flatMap((c) =>
+    isMelee(c.def) || !c.def.loop ? [] : [[c.id, c, c.def.loop] as const],
+  );
   const volleys = (c: MoveCard, hands: string, frames: number): number => {
     const r = rig([c.machine, null, 0, null], { dist: 120 });
     const script = `${ready(r.w.fighters[0]!, c)} ${hands}`;
     r.play([script], frames);
-    return new Set(r.log.filter((e) => e.t === "shoot" && e.a === 0 && e.s.startsWith(`${c.id}|`)).map((e) => e.f)).size;
+    return new Set(
+      r.log
+        .filter((e) => e.t === "shoot" && e.a === 0 && e.s.startsWith(`${c.id}|`))
+        .map((e) => e.f),
+    ).size;
   };
-  test.each(loops)("%s: 連打しているあいだも、押したままと同じように撃ち続ける。1回だけ押せば、決めた数で止まる", (_, c, { from, to, least = 1 }) => {
-    const long = from + (to - from) * 4;
-    const [held, mashed, tapped] = [`A*${long}`, "5*5 A*4 ".repeat(Math.ceil(long / 9)), "5"].map((hands) => volleys(c, hands, 60));
-    expect(held).toBeGreaterThan(least);
-    expect(mashed).toBeGreaterThanOrEqual(held!);
-    expect(tapped).toBe(least);
-  });
+  test.each(loops)(
+    "%s: 連打しているあいだも、押したままと同じように撃ち続ける。1回だけ押せば、決めた数で止まる",
+    (_, c, { from, to, least = 1 }) => {
+      const long = from + (to - from) * 4;
+      const [held, mashed, tapped] = [`A*${long}`, "5*5 A*4 ".repeat(Math.ceil(long / 9)), "5"].map(
+        (hands) => volleys(c, hands, 60),
+      );
+      expect(held).toBeGreaterThan(least);
+      expect(mashed).toBeGreaterThanOrEqual(held!);
+      expect(tapped).toBe(least);
+    },
+  );
 });
 
 describe("技で戻る弾", () => {
@@ -178,7 +209,13 @@ describe("着地の硬直の間に押した操作", () => {
   test("どれだけ早く押しても、解けた瞬間に出る", () => {
     expect(SYSTEM.landing.base).toBeGreaterThan(SYSTEM.input.buffer + 6);
     const first = (script: string): number => after(down(), script)[0]!;
-    expect(["5", "6 5 6", "5C 5 5C", "5C", "5Z"].map(first)).toEqual([ST.ground, ST.step, ST.dash, ST.rise, ST.act]);
+    expect(["5", "6 5 6", "5C 5 5C", "5C", "5Z"].map(first)).toEqual([
+      ST.ground,
+      ST.step,
+      ST.dash,
+      ST.rise,
+      ST.act,
+    ]);
   });
   test("着地する前に押して出なかった操作は、解けたあとに出てこない", () => {
     expect(after(down("5C 5"), "5")).toEqual([ST.ground]);
@@ -242,25 +279,51 @@ describe("撃つ直前に押した移動", () => {
     for (let i = 0; i < 60 && f.action !== c.def; i++) r.play(["5"]);
     const due = firesAt(c.def as ActionDef);
     r.play([`5*${due - f.moveFrame - left - 2} ${keys} 5*${due}`]);
-    const at = (...kinds: SimEvent["t"][]): number => r.log.find((e) => e.a === 0 && kinds.includes(e.t))?.f ?? -1;
-    return { out: at("shoot", "call", "mode", "tow"), move: at("dash", "step"), kept: f.ammo.every((n, i) => n >= stock[i]!) };
+    const at = (...kinds: SimEvent["t"][]): number =>
+      r.log.find((e) => e.a === 0 && kinds.includes(e.t))?.f ?? -1;
+    return {
+      out: at("shoot", "call", "mode", "tow"),
+      move: at("dash", "step"),
+      kept: f.ammo.every((n, i) => n >= stock[i]!),
+    };
   };
-  const cards = [...CARDS.values()].filter((c) => !isMelee(c.def) && !derived(c) && !c.fly && !c.def.noDash && !c.def.blow && !c.def.dive);
+  const cards = [...CARDS.values()].filter(
+    (c) => !isMelee(c.def) && !derived(c) && !c.fly && !c.def.noDash && !c.def.blow && !c.def.dive,
+  );
   const lasts = (c: MoveCard): boolean => {
     const { spawns, assist, mode, aid } = c.def as ActionDef;
     return spawns ? spawns[0]!.shot.kind === "laser" : !assist && !mode && !aid;
   };
-  const moves = (c: MoveCard): boolean => (c.def as ActionDef).glide !== undefined || (c.def as ActionDef).evade !== undefined;
+  const moves = (c: MoveCard): boolean =>
+    (c.def as ActionDef).glide !== undefined || (c.def as ActionDef).evade !== undefined;
   const room = (c: MoveCard): number => firesAt(c.def as ActionDef) - 4;
-  test.each(cards.filter((c) => !lasts(c)).map((c) => [c.id, c] as const))("%s は、すぐにダッシュへ移りながら、決まったコマに出る", (_, c) => {
-    const { out } = run(c, room(c), "5*3");
-    expect(out).toBeGreaterThan(0);
-    for (const left of [1, 4, within]) if (left <= room(c)) expect([left, run(c, left, dash)]).toMatchObject([left, { out, move: out - left + 1 }]);
-    if (room(c) > within) expect(run(c, within + 1, dash)).toMatchObject({ out: -1, move: out - within, kept: !moves(c) || expect.any(Boolean) });
-  });
-  test.each(cards.filter(lasts).map((c) => [c.id, c] as const))("動くと続かない %s は、ダッシュで止めれば、弾を使わない", (_, c) => {
-    for (const left of [1, within]) if (left <= room(c)) expect(run(c, left, dash)).toMatchObject({ out: -1, kept: !moves(c) || expect.any(Boolean) });
-  });
+  test.each(cards.filter((c) => !lasts(c)).map((c) => [c.id, c] as const))(
+    "%s は、すぐにダッシュへ移りながら、決まったコマに出る",
+    (_, c) => {
+      const { out } = run(c, room(c), "5*3");
+      expect(out).toBeGreaterThan(0);
+      for (const left of [1, 4, within])
+        if (left <= room(c))
+          expect([left, run(c, left, dash)]).toMatchObject([left, { out, move: out - left + 1 }]);
+      if (room(c) > within)
+        expect(run(c, within + 1, dash)).toMatchObject({
+          out: -1,
+          move: out - within,
+          kept: !moves(c) || expect.any(Boolean),
+        });
+    },
+  );
+  test.each(cards.filter(lasts).map((c) => [c.id, c] as const))(
+    "動くと続かない %s は、ダッシュで止めれば、弾を使わない",
+    (_, c) => {
+      for (const left of [1, within])
+        if (left <= room(c))
+          expect(run(c, left, dash)).toMatchObject({
+            out: -1,
+            kept: !moves(c) || expect.any(Boolean),
+          });
+    },
+  );
   test("どの機体の主射も、ステップしながら出て、続けて押した次の主射も出る", () => {
     for (const c of cards.filter((q) => q.key === "main" && (q.def as ActionDef).move === "free")) {
       const { out } = run(c, room(c), "5*3");
@@ -278,7 +341,8 @@ describe("斬って止まっている間に押した操作", () => {
   const then = (lever: string, stage: number, script: string): string[] => {
     const r = rig([MACHINES.findIndex((m) => m.id === "halyard"), null, 0, null], { dist: 14 });
     const f = r.w.fighters[0]!;
-    for (let i = 0; i < 200 && !(f.hitstop && f.meleeStage === stage); i++) r.play([i < 4 ? `${lever}B` : stage && i % 8 < 4 ? "5B" : "5"]);
+    for (let i = 0; i < 200 && !(f.hitstop && f.meleeStage === stage); i++)
+      r.play([i < 4 ? `${lever}B` : stage && i % 8 < 4 ? "5B" : "5"]);
     const from = r.log.length;
     r.play([script]);
     expect(f.hitstop).toBeGreaterThan(0);
@@ -308,22 +372,30 @@ describe("1段で終わる格闘に続けて押した格闘", () => {
     expect(r.w.fighters[0]!.meleeKey).toBe("d");
     return r;
   };
-  test.each(names)("%s: 当たる前に押しても、押したときのレバーのまま、当たったあとに出る", (_, id) => {
-    const r = swung(id, 60);
-    r.play(["6 6B 6 5*40"]);
-    expect(r.w.fighters[0]!.hitsLanded + r.log.filter((e) => e.t === "hit" && e.a === 2).length).toBeGreaterThan(0);
-    expect(deeds(r, 0).slice(-2)).toEqual([`${id}.d`, `${id}.s`]);
-  });
-  test.each(names)("%s: 宙で空振りすれば続かない。終わり際に押した分は、終わった瞬間に最初から出る", (_, id) => {
-    const r = swung(id, 400, 80);
-    const f = r.w.fighters[0]!;
-    const { total } = MACHINES[f.machine]!.melee.d.stages[0]!;
-    const rest = (): number => total - f.moveFrame;
-    r.play([`6 6B 6 5*${rest() - buffer - 6}`]);
-    expect(deeds(r, 0).slice(-1)).toEqual([`${id}.d`]);
-    r.play([`6*${rest() - buffer + 2} 6B 6*${buffer + 2}`]);
-    expect(deeds(r, 0).slice(-1)).toEqual([`${id}.s`]);
-  });
+  test.each(names)(
+    "%s: 当たる前に押しても、押したときのレバーのまま、当たったあとに出る",
+    (_, id) => {
+      const r = swung(id, 60);
+      r.play(["6 6B 6 5*40"]);
+      expect(
+        r.w.fighters[0]!.hitsLanded + r.log.filter((e) => e.t === "hit" && e.a === 2).length,
+      ).toBeGreaterThan(0);
+      expect(deeds(r, 0).slice(-2)).toEqual([`${id}.d`, `${id}.s`]);
+    },
+  );
+  test.each(names)(
+    "%s: 宙で空振りすれば続かない。終わり際に押した分は、終わった瞬間に最初から出る",
+    (_, id) => {
+      const r = swung(id, 400, 80);
+      const f = r.w.fighters[0]!;
+      const { total } = MACHINES[f.machine]!.melee.d.stages[0]!;
+      const rest = (): number => total - f.moveFrame;
+      r.play([`6 6B 6 5*${rest() - buffer - 6}`]);
+      expect(deeds(r, 0).slice(-1)).toEqual([`${id}.d`]);
+      r.play([`6*${rest() - buffer + 2} 6B 6*${buffer + 2}`]);
+      expect(deeds(r, 0).slice(-1)).toEqual([`${id}.s`]);
+    },
+  );
 });
 
 describe("2つの同時押し", () => {
@@ -333,8 +405,16 @@ describe("2つの同時押し", () => {
     r.play([script]);
     return f.action?.id ?? f.meleeKey;
   };
-  test.each([["5A", "5AB", "sub"], ["5B", "5AB", "sub"], ["5A", "5AC", "spshot"], ["5C", "5AC", "spshot"], ["5B", "5BC", "spmelee"], ["5C", "5BC", "spmelee"]])("%s が3コマ早くても、%s は %s になる", (one, two, key) => {
-    for (const late of [1, 2, 3]) expect(out("halyard", `${one}*${late} ${two}*3`)).toBe(`halyard.${key}`);
+  test.each([
+    ["5A", "5AB", "sub"],
+    ["5B", "5AB", "sub"],
+    ["5A", "5AC", "spshot"],
+    ["5C", "5AC", "spshot"],
+    ["5B", "5BC", "spmelee"],
+    ["5C", "5BC", "spmelee"],
+  ])("%s が3コマ早くても、%s は %s になる", (one, two, key) => {
+    for (const late of [1, 2, 3])
+      expect(out("halyard", `${one}*${late} ${two}*3`)).toBe(`halyard.${key}`);
   });
   test("それより遅れた2つ目は、先に出た動作を消さない", () => {
     expect(out("halyard", "5A*4 5AB*3")).toBe("halyard.main");
@@ -343,11 +423,16 @@ describe("2つの同時押し", () => {
 });
 
 describe("覚醒の3つ同時押し", () => {
-  const out = (script: string, was: { ex?: number; burstLeft?: number; superUsed?: number } = {}): string[] => {
+  const out = (
+    script: string,
+    was: { ex?: number; burstLeft?: number; superUsed?: number } = {},
+  ): string[] => {
     const r = solo("halyard");
     Object.assign(r.w.fighters[0]!, { ex: 100, ...was });
     r.play([`${script} 5*4`]);
-    return r.log.filter((e) => e.a === 0 && ["burst", "super", "charge"].includes(e.t)).map((e) => (e.t === "charge" ? e.s : e.t));
+    return r.log
+      .filter((e) => e.a === 0 && ["burst", "super", "charge"].includes(e.t))
+      .map((e) => (e.t === "charge" ? e.s : e.t));
   };
   const spread = (n: number, order = "CBA"): string => {
     const [a, b] = [Math.ceil(n / 2), Math.floor(n / 2)];

@@ -4,23 +4,51 @@ import { alive, endAction, isReacting } from "#/sim/condition.ts";
 import { swingHit, type Hit } from "#/sim/hit/index.ts";
 import { PRESS, gripped } from "#/sim/input.ts";
 import { regainAmmo } from "#/sim/magazine.ts";
-import { aimAt, chase, cutHoming, drag, landingFrames, lever, roomBefore, roomShare, speedRate, spend, toGoal, toNeutral } from "#/sim/move/index.ts";
+import {
+  aimAt,
+  chase,
+  cutHoming,
+  drag,
+  landingFrames,
+  lever,
+  roomBefore,
+  roomShare,
+  speedRate,
+  spend,
+  toGoal,
+  toNeutral,
+} from "#/sim/move/index.ts";
 import { bearing, fire, goalOf, lockOn, relay } from "#/sim/shots/index.ts";
 import { groundAt } from "#/sim/stage.ts";
 import { ST, allyOf, ammoSlot, bySlot, emit, spec, type Fighter, type World } from "#/sim/state.ts";
 import { finalHitOf, firesAt, steadiesAt } from "#/sim/timing.ts";
 import { cleave } from "#/sim/walls.ts";
-import { CARDS, SLIDES, SYSTEM, actionsOf, formAfter, type ActionDef, type MeleeStage, type MoveKey, type Weapon } from "#/tuning/index.ts";
+import {
+  CARDS,
+  SLIDES,
+  SYSTEM,
+  actionsOf,
+  formAfter,
+  type ActionDef,
+  type MeleeStage,
+  type MoveKey,
+  type Weapon,
+} from "#/tuning/index.ts";
 import { leap } from "./leap.ts";
 
-const firstEffectFrame = (a: ActionDef): number => Math.min(a.start, a.glide?.from ?? a.start, a.evade?.from ?? a.start);
+const firstEffectFrame = (a: ActionDef): number =>
+  Math.min(a.start, a.glide?.from ?? a.start, a.evade?.from ?? a.start);
 
 function loopsAgain(w: World, f: Fighter, a: ActionDef): boolean {
   const r = a.loop!;
   const c = CARDS.get(a.id)!;
   const button = c.weapon === "branch" ? c.forks[0]!.press : (c.weapon as Weapon);
   const mashed = PRESS[f.input.cmd] === button;
-  if ((!mashed && !gripped(f.input.btn, button) && f.rounds + 1 >= (r.least ?? 1)) || (r.max !== undefined && f.rounds + 1 >= r.max)) return false;
+  if (
+    (!mashed && !gripped(f.input.btn, button) && f.rounds + 1 >= (r.least ?? 1)) ||
+    (r.max !== undefined && f.rounds + 1 >= r.max)
+  )
+    return false;
   if (actionsOf(spec(f))[c.slot]?.ammo) {
     if (f.ammo[c.slot]! < 1) return false;
     f.ammo[c.slot]!--;
@@ -46,16 +74,23 @@ function kickBack(f: Fighter, kick: number, yaw: number): void {
   f.kickZ -= cos(yaw) * kick;
 }
 
-const quickened = (f: Fighter, a: ActionDef, was: number): boolean => f.burstLeft > 0 && was < a.start && was > 0 && was % SYSTEM.ex.quickenEvery === 0 && !a.noDash;
+const quickened = (f: Fighter, a: ActionDef, was: number): boolean =>
+  f.burstLeft > 0 && was < a.start && was > 0 && was % SYSTEM.ex.quickenEvery === 0 && !a.noDash;
 
 function warnOfBlow(w: World, f: Fighter, a: ActionDef, blow: MeleeStage, was: number): void {
   const from = Math.max(1, blow.start - SYSTEM.melee.swing.warn);
   const every = blow.every ?? Infinity;
   const turn = (af: number): number => Math.floor((af - from) / every);
-  if (f.moveFrame < from || f.moveFrame >= from + blow.active || (was >= from && turn(f.moveFrame) === turn(was))) return;
+  if (
+    f.moveFrame < from ||
+    f.moveFrame >= from + blow.active ||
+    (was >= from && turn(f.moveFrame) === turn(was))
+  )
+    return;
   const lands = blow.start + (turn(f.moveFrame) && turn(f.moveFrame) * every);
   let left = 0;
-  for (let moveFrame = f.moveFrame; moveFrame < lands; left++) moveFrame += quickened(f, a, moveFrame) ? 2 : 1;
+  for (let moveFrame = f.moveFrame; moveFrame < lands; left++)
+    moveFrame += quickened(f, a, moveFrame) ? 2 : 1;
   emit(w, "swing", f, left, a.id);
 }
 
@@ -66,14 +101,27 @@ export function updateAction(w: World, f: Fighter, hits: Hit[]): void {
   f.moveFrame += quick ? 2 : 1;
   const begins = f.moveFrame >= a.start && was < a.start;
   const slot = ammoSlot(a);
-  if (!f.rounds && was < firstEffectFrame(a) && f.moveFrame >= firstEffectFrame(a) && actionsOf(spec(f))[slot]?.ammo) f.ammo[slot]!--;
-  if (a.loop && f.moveFrame >= a.loop.to && was < a.loop.to && loopsAgain(w, f, a)) f.moveFrame = a.loop.from;
+  if (
+    !f.rounds &&
+    was < firstEffectFrame(a) &&
+    f.moveFrame >= firstEffectFrame(a) &&
+    actionsOf(spec(f))[slot]?.ammo
+  )
+    f.ammo[slot]!--;
+  if (a.loop && f.moveFrame >= a.loop.to && was < a.loop.to && loopsAgain(w, f, a))
+    f.moveFrame = a.loop.from;
   const d = a.dive;
   const diving = d !== undefined && was === d.from + 1;
-  if (diving) f.moveFrame = f.grounded ? a.total - landingFrames(f) : f.stateFrame < SYSTEM.dive.maxFrames ? was : a.total;
+  if (diving)
+    f.moveFrame = f.grounded
+      ? a.total - landingFrames(f)
+      : f.stateFrame < SYSTEM.dive.maxFrames
+        ? was
+        : a.total;
   if (a.evade && f.moveFrame >= a.evade.from && f.moveFrame <= a.evade.to) cutHoming(w, f);
   const still = steadiesAt(a);
-  const foe = f.tracking && was < still && f.moveFrame >= still ? bySlot(w, f.moveTarget) : undefined;
+  const foe =
+    f.tracking && was < still && f.moveFrame >= still ? bySlot(w, f.moveTarget) : undefined;
   if (foe && alive(foe)) aimAt(f, foe);
   for (const s of a.spawns ?? []) {
     if (f.moveFrame === s.at || (quick && f.moveFrame === s.at + 1)) {
@@ -86,7 +134,8 @@ export function updateAction(w: World, f: Fighter, hits: Hit[]): void {
         echoShots(w, f, a.id, live);
         relay(w, f, a.id, live);
       }
-      if (a.kick && s.at !== a.spawns![a.spawns!.indexOf(s) - 1]?.at) kickBack(f, a.kick, s.nose === undefined && g.slot >= 0 ? bearing(f, g) : f.yaw);
+      if (a.kick && s.at !== a.spawns![a.spawns!.indexOf(s) - 1]?.at)
+        kickBack(f, a.kick, s.nose === undefined && g.slot >= 0 ? bearing(f, g) : f.yaw);
     }
   }
   if (begins && (a.assist || !a.spawns?.length)) {
@@ -101,7 +150,11 @@ export function updateAction(w: World, f: Fighter, hits: Hit[]): void {
     if (m && alive(m)) {
       m.boost = Math.min(SYSTEM.boostMax, m.boost + SYSTEM.boostMax * a.aid.boost);
       actionsOf(spec(m)).forEach((q, i) => {
-        if (q?.ammo) m.ammo[i] = Math.min(q.ammo.max, m.ammo[i]! + (CARDS.get(q.id)!.weapon === "main" ? a.aid!.ammo : 1));
+        if (q?.ammo)
+          m.ammo[i] = Math.min(
+            q.ammo.max,
+            m.ammo[i]! + (CARDS.get(q.id)!.weapon === "main" ? a.aid!.ammo : 1),
+          );
       });
       emit(w, "tow", f, 2, "", m.slot);
       emit(w, "mode", m, 0, "aid");
@@ -126,10 +179,21 @@ export function updateAction(w: World, f: Fighter, hits: Hit[]): void {
   }
   const blow = a.blow;
   const most = blow?.hits ?? 1;
-  const slam = d !== undefined && f.grounded === 1 && (diving || (was > d.from + 1 && len2(f.vx, f.vz) > SYSTEM.dive.slamSpeed));
+  const slam =
+    d !== undefined &&
+    f.grounded === 1 &&
+    (diving || (was > d.from + 1 && len2(f.vx, f.vz) > SYSTEM.dive.slamSpeed));
   if (blow && f.hitsLanded < most) warnOfBlow(w, f, a, blow, was);
-  if (blow && f.hitsLanded < most && (slam || (f.moveFrame >= blow.start && f.moveFrame < blow.start + blow.active && (!blow.hits || (f.moveFrame - blow.start) % (blow.every ?? 99) === 0)))) {
-    if ((slam && diving) || blow.hits || was < blow.start) cleave(w, f, blow, { by: f.slot, source: a.id });
+  if (
+    blow &&
+    f.hitsLanded < most &&
+    (slam ||
+      (f.moveFrame >= blow.start &&
+        f.moveFrame < blow.start + blow.active &&
+        (!blow.hits || (f.moveFrame - blow.start) % (blow.every ?? 99) === 0)))
+  ) {
+    if ((slam && diving) || blow.hits || was < blow.start)
+      cleave(w, f, blow, { by: f.slot, source: a.id });
     if (swingHit(w, f, f, finalHitOf(f, blow, blow.start), hits, true, a.id)) {
       f.hitsLanded++;
       if (blow.hits) f.tracking = 1;
@@ -141,8 +205,14 @@ export function updateAction(w: World, f: Fighter, hits: Hit[]): void {
     const aim = mark.slot >= 0 ? bearing(f, mark) : f.yaw;
     const g = a.glide;
     const struck = blow !== undefined && f.hitsLanded >= most;
-    if (d && f.moveFrame <= d.from + 1 && (f.moveFrame < d.from ? g !== undefined : !f.grounded)) leap(w, f, a, was);
-    else if (g && (!struck || g.from > blow.start) && f.moveFrame >= g.from && f.moveFrame <= g.to) {
+    if (d && f.moveFrame <= d.from + 1 && (f.moveFrame < d.from ? g !== undefined : !f.grounded))
+      leap(w, f, a, was);
+    else if (
+      g &&
+      (!struck || g.from > blow.start) &&
+      f.moveFrame >= g.from &&
+      f.moveFrame <= g.to
+    ) {
       if (g.toward === "ally") {
         const m = allyOf(w, f);
         if (m && alive(m) && !(f.dirX === 0 && f.dirZ === 0)) {
@@ -180,13 +250,34 @@ export function updateAction(w: World, f: Fighter, hits: Hit[]): void {
         const rise = f.vy;
         const v = g.speed * speedRate(f);
         const upon = f.tracking === 1 && len2(mark.x - f.x, mark.z - f.z) <= SYSTEM.glide.foe.stop;
-        chase(w, f, v, upon ? SYSTEM.glide.turn : blow?.hits && f.hitsLanded > 0 ? SYSTEM.melee.swing.turn : g.bend ?? SYSTEM.glide.bend);
-        const ahead = f.tracking ? (mark.x - f.x) * f.dirX + (mark.z - f.z) * f.dirZ : roomBefore(f, bySlot(w, f.moveTarget), f.dirX, f.dirZ, SYSTEM.glide.foe.stop);
-        drag(f, clamp((ahead - SYSTEM.glide.foe.stop) / v, upon && blow && f.moveFrame < blow.start ? 0 : SYSTEM.glide.foe.brake, 1));
+        chase(
+          w,
+          f,
+          v,
+          upon
+            ? SYSTEM.glide.turn
+            : blow?.hits && f.hitsLanded > 0
+              ? SYSTEM.melee.swing.turn
+              : (g.bend ?? SYSTEM.glide.bend),
+        );
+        const ahead = f.tracking
+          ? (mark.x - f.x) * f.dirX + (mark.z - f.z) * f.dirZ
+          : roomBefore(f, bySlot(w, f.moveTarget), f.dirX, f.dirZ, SYSTEM.glide.foe.stop);
+        drag(
+          f,
+          clamp(
+            (ahead - SYSTEM.glide.foe.stop) / v,
+            upon && blow && f.moveFrame < blow.start ? 0 : SYSTEM.glide.foe.brake,
+            1,
+          ),
+        );
         if (g.lift) {
           const k = (f.moveFrame - g.from) / (g.to - g.from);
           const top = v * SYSTEM.melee.rush.climbMax;
-          f.vy = !f.tracking ? g.lift * (1 - k * SYSTEM.glide.leap) : clamp((mark.y - f.y) / (g.to - f.moveFrame + 1), -top, top) + (g.lift * SYSTEM.glide.leap * (1 - k)) / 2;
+          f.vy = !f.tracking
+            ? g.lift * (1 - k * SYSTEM.glide.leap)
+            : clamp((mark.y - f.y) / (g.to - f.moveFrame + 1), -top, top) +
+              (g.lift * SYSTEM.glide.leap * (1 - k)) / 2;
           f.grounded = 0;
         } else if (!f.tracking) f.vy = rise * SYSTEM.glide.float;
       }
@@ -194,9 +285,17 @@ export function updateAction(w: World, f: Fighter, hits: Hit[]): void {
       const slip = 1 - SYSTEM.move.stopGrip / SLIDES[a.slip ?? SYSTEM.move.stopSlip].coast;
       drag(f, Math.min(struck ? SYSTEM.melee.brake : slip, roomShare(w, f)));
       const left = a.start - SYSTEM.move.toGround.ahead - f.moveFrame;
-      if (a.ground && !f.grounded && (left < 0 || !g)) f.vy = Math.max(-Math.max(SYSTEM.move.toGround.sink, left > 0 ? (f.y - groundAt(w.stage, f.x, f.z, f.y)) / left : 0), f.vy - SYSTEM.move.toGround.gravity);
+      if (a.ground && !f.grounded && (left < 0 || !g))
+        f.vy = Math.max(
+          -Math.max(
+            SYSTEM.move.toGround.sink,
+            left > 0 ? (f.y - groundAt(w.stage, f.x, f.z, f.y)) / left : 0,
+          ),
+          f.vy - SYSTEM.move.toGround.gravity,
+        );
       else f.vy *= SYSTEM.move.stopSink;
-      if ((a.face === "follow" || f.turnedAround) && f.moveFrame <= a.start) f.yaw = turnTo(f.yaw, aim, SYSTEM.move.stopTurn);
+      if ((a.face === "follow" || f.turnedAround) && f.moveFrame <= a.start)
+        f.yaw = turnTo(f.yaw, aim, SYSTEM.move.stopTurn);
     }
     if (!f.grounded) spend(f, SYSTEM.boost.stopActionDrain);
   }

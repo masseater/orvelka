@@ -23,13 +23,17 @@ const deep = (s: Solid, x: number, z: number): number => {
   return lx > 0 && lz > 0 ? -Math.hypot(lx, lz) : -Math.max(lx, lz);
 };
 
-const rim = (s: Extract<Solid, { y1: number }>): [number, number][] => Array.from({ length: 400 }, (_, i) => {
-  const a = (i / 400) * Math.PI * 2;
-  if (s.t === "cyl") return [s.x + Math.cos(a) * s.r, s.z + Math.sin(a) * s.r];
-  const k = 1 / Math.max(Math.abs(Math.cos(a)) / s.hx, Math.abs(Math.sin(a)) / s.hz);
-  const [lx, lz] = [Math.cos(a) * k, Math.sin(a) * k];
-  return [s.x + lx * Math.cos(s.yaw) + lz * Math.sin(s.yaw), s.z - lx * Math.sin(s.yaw) + lz * Math.cos(s.yaw)];
-});
+const rim = (s: Extract<Solid, { y1: number }>): [number, number][] =>
+  Array.from({ length: 400 }, (_, i) => {
+    const a = (i / 400) * Math.PI * 2;
+    if (s.t === "cyl") return [s.x + Math.cos(a) * s.r, s.z + Math.sin(a) * s.r];
+    const k = 1 / Math.max(Math.abs(Math.cos(a)) / s.hx, Math.abs(Math.sin(a)) / s.hz);
+    const [lx, lz] = [Math.cos(a) * k, Math.sin(a) * k];
+    return [
+      s.x + lx * Math.cos(s.yaw) + lz * Math.sin(s.yaw),
+      s.z - lx * Math.sin(s.yaw) + lz * Math.cos(s.yaw),
+    ];
+  });
 
 test("上の面へ速く落ちれば横へ押し出されずに乗り、下から昇れば梁の下で止まる", () => {
   const stage = STAGES.find((s) => s.solids.some((q) => q.tag === "beam"))!;
@@ -67,17 +71,25 @@ describe.each(stages)("%s", (_, stage) => {
       const hits = each.map((s) => segmentHit(s, x, y, z, ...b)).filter((v) => v >= 0);
       const all = segmentHit(stage, x, y, z, ...b);
       expect(all >= 0).toBe(hits.length > 0);
-      if (hits.length) expect(Math.abs(all - Math.min(...hits)) * Math.hypot(b[0] - x, b[1] - y, b[2] - z)).toBeLessThan(1.6);
+      if (hits.length)
+        expect(
+          Math.abs(all - Math.min(...hits)) * Math.hypot(b[0] - x, b[1] - y, b[2] - z),
+        ).toBeLessThan(1.6);
     }
   });
   test("機体が挟まる細い隙間がない", () => {
-    const solid = stage.solids.filter((s) => s.t === "box" || s.t === "cyl") as Extract<Solid, { y1: number }>[];
+    const solid = stage.solids.filter((s) => s.t === "box" || s.t === "cyl") as Extract<
+      Solid,
+      { y1: number }
+    >[];
     const tight: string[] = [];
-    for (const [i, p] of solid.entries()) for (const q of solid.slice(i + 1)) {
-      if (p.y0 >= q.y1 || q.y0 >= p.y1) continue;
-      const gap = Math.min(...rim(p).map(([x, z]) => -deep(q, x, z)));
-      if (gap > 1 && gap < SYSTEM.body.radius * 2.4) tight.push(`${p.tag}(${p.x},${p.z}) ${q.tag}(${q.x},${q.z}) ${gap.toFixed(1)}`);
-    }
+    for (const [i, p] of solid.entries())
+      for (const q of solid.slice(i + 1)) {
+        if (p.y0 >= q.y1 || q.y0 >= p.y1) continue;
+        const gap = Math.min(...rim(p).map(([x, z]) => -deep(q, x, z)));
+        if (gap > 1 && gap < SYSTEM.body.radius * 2.4)
+          tight.push(`${p.tag}(${p.x},${p.z}) ${q.tag}(${q.x},${q.z}) ${gap.toFixed(1)}`);
+      }
     expect(tight).toEqual([]);
   });
   test("どの向きから坂や箱へ入っても、1コマで段差より高くは持ち上がらない", () => {
@@ -88,14 +100,16 @@ describe.each(stages)("%s", (_, stage) => {
       for (let i = 0; i < 48; i++) {
         const a = (i / 48) * Math.PI * 2;
         const [vx, vz] = [-Math.cos(a) * 2, -Math.sin(a) * 2];
-        const p = { x: s.x - vx * reach / 2, y: 0, z: s.z - vz * reach / 2, vx, vy: 0, vz };
+        const p = { x: s.x - (vx * reach) / 2, y: 0, z: s.z - (vz * reach) / 2, vx, vy: 0, vz };
         p.y = groundAt(stage, p.x, p.z, "y0" in s ? s.y0 : 0);
         for (let n = 0; n < reach; n++) {
           const from = p.y;
           Object.assign(p, { x: p.x + vx, z: p.z + vz, vx, vz });
           pushOut(stage, p, i % 2 === 0);
           p.y = Math.max(p.y, groundAt(stage, p.x, p.z, p.y));
-          expect(p.y - from, `${s.t} ${s.tag} (${s.x},${s.z}) ${i} ${n}`).toBeLessThan(stepUp + vaultRise);
+          expect(p.y - from, `${s.t} ${s.tag} (${s.x},${s.z}) ${i} ${n}`).toBeLessThan(
+            stepUp + vaultRise,
+          );
         }
       }
     }
@@ -103,11 +117,16 @@ describe.each(stages)("%s", (_, stage) => {
   test("撃破されたあとは、相方の近くで、敵から離れた、低い所へ戻る", () => {
     const r = dice(3);
     for (let i = 0; i < 120; i++) {
-      const w = createWorld({ stage: STAGES.indexOf(stage), seed: i, slots: [0, 1, 2, 3].map((machine) => ({ machine, burst: 0 })) });
+      const w = createWorld({
+        stage: STAGES.indexOf(stage),
+        seed: i,
+        slots: [0, 1, 2, 3].map((machine) => ({ machine, burst: 0 })),
+      });
       const [me, mate, a, b] = w.fighters;
       const spot = (): number => r(-0.95, 0.95) * stage.half;
       Object.assign(mate!, { x: spot(), z: spot() });
-      for (const f of [a!, b!]) Object.assign(f, { x: mate!.x + r(-120, 120), z: mate!.z + r(-120, 120) });
+      for (const f of [a!, b!])
+        Object.assign(f, { x: mate!.x + r(-120, 120), z: mate!.z + r(-120, 120) });
       Object.assign(me!, { state: ST.dead, stateFrame: 0, stateLength: 1 });
       stepWorld(w, [NEUTRAL, NEUTRAL, NEUTRAL, NEUTRAL]);
       expect(me!.state).toBe(ST.enter);
@@ -115,7 +134,9 @@ describe.each(stages)("%s", (_, stage) => {
       expect(to(mate!)).toBeLessThan(SYSTEM.respawn.apart + 5);
       expect(Math.min(to(a!), to(b!))).toBeGreaterThan(50);
       expect(Math.max(Math.abs(me!.x), Math.abs(me!.z))).toBeLessThan(stage.half);
-      expect(groundAt(stage, me!.x, me!.z, SYSTEM.respawn.height)).toBeLessThanOrEqual(SYSTEM.respawn.roof);
+      expect(groundAt(stage, me!.x, me!.z, SYSTEM.respawn.height)).toBeLessThanOrEqual(
+        SYSTEM.respawn.roof,
+      );
     }
   });
 });

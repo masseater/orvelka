@@ -6,7 +6,17 @@ import { SYSTEM, type MeleeStage } from "#/tuning/index.ts";
 import { hurtAssist, hurtShot } from "./broken.ts";
 import type { Hit } from "./hit.ts";
 
-export function swingHit(w: World, o: Pose, by: Fighter, s: MeleeStage, hits: Hit[], heavy: boolean, source: string, scale = 1, remote = false): number {
+export function swingHit(
+  w: World,
+  o: Pose,
+  by: Fighter,
+  s: MeleeStage,
+  hits: Hit[],
+  heavy: boolean,
+  source: string,
+  scale = 1,
+  remote = false,
+): number {
   let n = 0;
   const reach = s.reach * scale;
   const whirl = remote ? 0 : spinOf(w, by);
@@ -26,11 +36,45 @@ export function swingHit(w: World, o: Pose, by: Fighter, s: MeleeStage, hits: Hi
     const [ax, az] = whirl && v.grippedBy === by.slot ? [sin(o.yaw), cos(o.yaw)] : [nx, nz];
     const [dirX, dirZ] = whirl > 0 ? [az, -ax] : whirl < 0 ? [-az, ax] : [nx, nz];
     hits.push({
-      victim: v, attacker: by, dmg: s.dmg, corr: s.corr, down: s.down, hit: swept ? "knock" : s.hit, stop: s.stop, grip: s.grip, fells: s.fells, flinch: 1, slow: 0, fromX: o.x, fromZ: o.z, above: false, dirX, dirZ,
-      push: swept ? SYSTEM.melee.swept.push : s.launch[0], lift: swept ? SYSTEM.melee.swept.lift : s.launch[1], melee: true, rate: 1, heavy, remote, source, shot: 0, x: o.x + ax * Math.max(3, d - 2), y: o.y + 11, z: o.z + az * Math.max(3, d - 2),
+      victim: v,
+      attacker: by,
+      dmg: s.dmg,
+      corr: s.corr,
+      down: s.down,
+      hit: swept ? "knock" : s.hit,
+      stop: s.stop,
+      grip: s.grip,
+      fells: s.fells,
+      flinch: 1,
+      slow: 0,
+      fromX: o.x,
+      fromZ: o.z,
+      above: false,
+      dirX,
+      dirZ,
+      push: swept ? SYSTEM.melee.swept.push : s.launch[0],
+      lift: swept ? SYSTEM.melee.swept.lift : s.launch[1],
+      melee: true,
+      rate: 1,
+      heavy,
+      remote,
+      source,
+      shot: 0,
+      x: o.x + ax * Math.max(3, d - 2),
+      y: o.y + 11,
+      z: o.z + az * Math.max(3, d - 2),
     });
   }
-  for (const q of w.assists) if (q.team !== by.team && q.state === "work" && inside(q.x, q.y, q.z, 0) >= 0) hurtAssist(w, q, s.dmg);
-  for (const q of w.shots) if (q.team !== by.team && q.hp > 0 && q.spec.kind === "drone" && inside(q.x, q.y - 9, q.z, q.spec.radius) >= 0) hurtShot(w, q, s.dmg);
+  for (const q of w.assists)
+    if (q.team !== by.team && q.state === "work" && inside(q.x, q.y, q.z, 0) >= 0)
+      hurtAssist(w, q, s.dmg);
+  for (const q of w.shots)
+    if (
+      q.team !== by.team &&
+      q.hp > 0 &&
+      q.spec.kind === "drone" &&
+      inside(q.x, q.y - 9, q.z, q.spec.radius) >= 0
+    )
+      hurtShot(w, q, s.dmg);
   return n;
 }

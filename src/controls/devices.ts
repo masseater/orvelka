@@ -2,27 +2,102 @@ import { BTN, NEUTRAL, packPad, type Pad } from "#/sim/index.ts";
 import { buttonName, keyName, learnKey, makeOf, type Make } from "./keynames.ts";
 import type { Knock } from "./rumble.ts";
 
-export const ACTIONS = ["up", "down", "left", "right", "shot", "melee", "jump", "search", "sub", "spShot", "spMelee", "burst", "order", "pause"] as const;
+export const ACTIONS = [
+  "up",
+  "down",
+  "left",
+  "right",
+  "shot",
+  "melee",
+  "jump",
+  "search",
+  "sub",
+  "spShot",
+  "spMelee",
+  "burst",
+  "order",
+  "pause",
+] as const;
 export type Action = (typeof ACTIONS)[number];
 export const ACTION_NAME: Record<Action, string> = {
-  up: "レバー 上", down: "レバー 下", left: "レバー 左", right: "レバー 右", shot: "射撃 A", melee: "格闘 B", jump: "ジャンプ C", search: "サーチ D",
-  sub: "サブ A+B", spShot: "特射 A+C", spMelee: "特格 B+C", burst: "覚醒 A+B+C", order: "相方への指示", pause: "ポーズ",
+  up: "レバー 上",
+  down: "レバー 下",
+  left: "レバー 左",
+  right: "レバー 右",
+  shot: "射撃 A",
+  melee: "格闘 B",
+  jump: "ジャンプ C",
+  search: "サーチ D",
+  sub: "サブ A+B",
+  spShot: "特射 A+C",
+  spMelee: "特格 B+C",
+  burst: "覚醒 A+B+C",
+  order: "相方への指示",
+  pause: "ポーズ",
 };
 const LEVER: ReadonlySet<Action> = new Set(["up", "down", "left", "right"]);
 
 export type DeviceId = "keysA" | "keysB" | "pad0" | "pad1";
 export const DEVICES: readonly DeviceId[] = ["keysA", "keysB", "pad0", "pad1"];
-export const DEVICE_NAME: Record<DeviceId, string> = { keysA: "キーボード 左", keysB: "キーボード 右", pad0: "パッド 1", pad1: "パッド 2" };
+export const DEVICE_NAME: Record<DeviceId, string> = {
+  keysA: "キーボード 左",
+  keysB: "キーボード 右",
+  pad0: "パッド 1",
+  pad1: "パッド 2",
+};
 export type Bindings = Record<DeviceId, Record<Action, string>>;
 export const isPad = (id: DeviceId): boolean => id === "pad0" || id === "pad1";
 
 const PAD: Record<Action, string> = {
-  up: "b12", down: "b13", left: "b14", right: "b15", shot: "b2", melee: "b3", jump: "b0", search: "b1", sub: "b5", spShot: "b7", spMelee: "b4", burst: "b6", order: "b8", pause: "b9",
+  up: "b12",
+  down: "b13",
+  left: "b14",
+  right: "b15",
+  shot: "b2",
+  melee: "b3",
+  jump: "b0",
+  search: "b1",
+  sub: "b5",
+  spShot: "b7",
+  spMelee: "b4",
+  burst: "b6",
+  order: "b8",
+  pause: "b9",
 };
 
 export const defaultBindings = (): Bindings => ({
-  keysA: { up: "KeyW", down: "KeyS", left: "KeyA", right: "KeyD", shot: "KeyJ", melee: "KeyK", jump: "Space", search: "KeyL", sub: "KeyU", spShot: "KeyI", spMelee: "KeyO", burst: "KeyP", order: "KeyH", pause: "Escape" },
-  keysB: { up: "ArrowUp", down: "ArrowDown", left: "ArrowLeft", right: "ArrowRight", shot: "Numpad1", melee: "Numpad2", jump: "Numpad0", search: "Numpad3", sub: "Numpad4", spShot: "Numpad5", spMelee: "Numpad6", burst: "NumpadAdd", order: "Numpad7", pause: "NumpadEnter" },
+  keysA: {
+    up: "KeyW",
+    down: "KeyS",
+    left: "KeyA",
+    right: "KeyD",
+    shot: "KeyJ",
+    melee: "KeyK",
+    jump: "Space",
+    search: "KeyL",
+    sub: "KeyU",
+    spShot: "KeyI",
+    spMelee: "KeyO",
+    burst: "KeyP",
+    order: "KeyH",
+    pause: "Escape",
+  },
+  keysB: {
+    up: "ArrowUp",
+    down: "ArrowDown",
+    left: "ArrowLeft",
+    right: "ArrowRight",
+    shot: "Numpad1",
+    melee: "Numpad2",
+    jump: "Numpad0",
+    search: "Numpad3",
+    sub: "Numpad4",
+    spShot: "Numpad5",
+    spMelee: "Numpad6",
+    burst: "NumpadAdd",
+    order: "Numpad7",
+    pause: "NumpadEnter",
+  },
   pad0: { ...PAD },
   pad1: { ...PAD },
 });
@@ -35,7 +110,15 @@ export function assign(set: Record<Action, string>, action: Action, code: string
 }
 
 const BITS: Partial<Record<Action, number>> = {
-  shot: BTN.shot, melee: BTN.melee, jump: BTN.jump, search: BTN.search, sub: BTN.sub, spShot: BTN.spShot, spMelee: BTN.spMelee, burst: BTN.burst, order: BTN.order,
+  shot: BTN.shot,
+  melee: BTN.melee,
+  jump: BTN.jump,
+  search: BTN.search,
+  sub: BTN.sub,
+  spShot: BTN.spShot,
+  spMelee: BTN.spMelee,
+  burst: BTN.burst,
+  order: BTN.order,
 };
 
 export type Way = "up" | "down" | "left" | "right";
@@ -45,8 +128,27 @@ export interface Cue {
   again: boolean;
 }
 
-const FIXED: Record<string, Intent> = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", Enter: "ok", NumpadEnter: "ok", Escape: "back", Backspace: "back" };
-const MEANS: Partial<Record<Action, Intent>> = { up: "up", down: "down", left: "left", right: "right", shot: "ok", jump: "ok", melee: "back", pause: "back", search: "more" };
+const FIXED: Record<string, Intent> = {
+  ArrowUp: "up",
+  ArrowDown: "down",
+  ArrowLeft: "left",
+  ArrowRight: "right",
+  Enter: "ok",
+  NumpadEnter: "ok",
+  Escape: "back",
+  Backspace: "back",
+};
+const MEANS: Partial<Record<Action, Intent>> = {
+  up: "up",
+  down: "down",
+  left: "left",
+  right: "right",
+  shot: "ok",
+  jump: "ok",
+  melee: "back",
+  pause: "back",
+  search: "more",
+};
 const FIRST = 380;
 const EACH = 80;
 
@@ -60,7 +162,10 @@ export interface PadLike {
   readonly vibrationActuator?: Motor | null;
 }
 interface Motor {
-  playEffect(kind: "dual-rumble", how: { duration: number; strongMagnitude: number; weakMagnitude: number }): Promise<unknown>;
+  playEffect(
+    kind: "dual-rumble",
+    how: { duration: number; strongMagnitude: number; weakMagnitude: number },
+  ): Promise<unknown>;
 }
 export interface KeyPress {
   code: string;
@@ -77,7 +182,10 @@ export interface KeyPress {
   preventDefault(): void;
 }
 export interface Port {
-  listen(type: "keydown" | "keyup" | "blur" | "pointerdown" | "paste", f: (e: KeyPress) => void): void;
+  listen(
+    type: "keydown" | "keyup" | "blur" | "pointerdown" | "paste",
+    f: (e: KeyPress) => void,
+  ): void;
   pads(): readonly (PadLike | null)[];
   readonly motors?: boolean;
 }
@@ -111,8 +219,12 @@ interface Held {
   way: Way | null;
 }
 
-const letterOf = ({ key, code }: KeyPress): string | undefined => (key.length === 1 || key === "Backspace" || key === "Delete" ? key : /^(?:Key|Digit|Numpad)([A-Z\d])$/.exec(code)?.[1]);
-export const barred = (code: string): boolean => /^(Control|Meta|F\d|OS|Fn|ContextMenu|PrintScreen)/.test(code) || code === "";
+const letterOf = ({ key, code }: KeyPress): string | undefined =>
+  key.length === 1 || key === "Backspace" || key === "Delete"
+    ? key
+    : /^(?:Key|Digit|Numpad)([A-Z\d])$/.exec(code)?.[1];
+export const barred = (code: string): boolean =>
+  /^(Control|Meta|F\d|OS|Fn|ContextMenu|PrintScreen)/.test(code) || code === "";
 
 function codesOf(p: PadLike): Set<string> {
   const out = new Set<string>();
@@ -135,7 +247,11 @@ function stickOf(p: PadLike, codes: ReadonlySet<string>): [number, number] {
   return Math.hypot(x, y) > 0.45 ? [x, y] : [0, 0];
 }
 
-function wayOf(codes: ReadonlySet<string>, [sx, sy]: [number, number], was: Way | null): Way | null {
+function wayOf(
+  codes: ReadonlySet<string>,
+  [sx, sy]: [number, number],
+  was: Way | null,
+): Way | null {
   const digital = (n: number): number => (codes.has(`b${n}`) ? 1 : 0);
   const x = digital(15) - digital(14) || sx;
   const y = digital(13) - digital(12) || sy;
@@ -230,9 +346,14 @@ export class Devices {
 
   private press(e: KeyPress): void {
     if (this.writing) return this.write(e);
-    const alt = e.altKey && !(e.code.startsWith("Alt") && this.bound(e.code)) && !this.bound("AltLeft") && !this.bound("AltRight");
+    const alt =
+      e.altKey &&
+      !(e.code.startsWith("Alt") && this.bound(e.code)) &&
+      !this.bound("AltLeft") &&
+      !this.bound("AltRight");
     if (e.ctrlKey || e.metaKey || alt || /^F\d/.test(e.code)) {
-      if (this.asking && !e.repeat && !isPad(this.asking.id) && barred(e.code)) this.refuse("barred");
+      if (this.asking && !e.repeat && !isPad(this.asking.id) && barred(e.code))
+        this.refuse("barred");
       return;
     }
     e.preventDefault();
@@ -262,14 +383,16 @@ export class Devices {
     const go = this.meaning(e);
     if (!go) return;
     this.pending.push({ go, again: false });
-    if (go === "up" || go === "down" || go === "left" || go === "right") this.run = { from: e.code, go, next: Infinity };
+    if (go === "up" || go === "down" || go === "left" || go === "right")
+      this.run = { from: e.code, go, next: Infinity };
   }
 
   private meaning(e: KeyPress): Intent | null {
     if (e.code === "Tab") return e.shiftKey ? "up" : "down";
     const fixed = FIXED[e.code];
     if (fixed) return fixed;
-    for (const id of ["keysA", "keysB"] as const) for (const a of ACTIONS) if (this.bindings[id][a] === e.code && MEANS[a]) return MEANS[a];
+    for (const id of ["keysA", "keysB"] as const)
+      for (const a of ACTIONS) if (this.bindings[id][a] === e.code && MEANS[a]) return MEANS[a];
     return e.code === "Space" ? "ok" : null;
   }
 
@@ -322,7 +445,16 @@ export class Devices {
         this.touch();
         const swap = makeOf(pad.id, pad.mapping) === "nintendo";
         for (const c of hits) {
-          const go: Intent | null = c === (swap ? "b1" : "b0") ? "ok" : c === (swap ? "b0" : "b1") ? "back" : c === "b9" ? "start" : c === "b3" ? "more" : null;
+          const go: Intent | null =
+            c === (swap ? "b1" : "b0")
+              ? "ok"
+              : c === (swap ? "b0" : "b1")
+                ? "back"
+                : c === "b9"
+                  ? "start"
+                  : c === "b3"
+                    ? "more"
+                    : null;
           if (go) cues.push({ go, again: false });
         }
       }
@@ -351,7 +483,8 @@ export class Devices {
       this.lost = [...this.lost, k ? "pad1" : "pad0"];
     }
     this.pads.delete(i);
-    for (const set of [this.muted, this.fresh]) for (const c of set) if (c.startsWith(`${i}/`)) set.delete(c);
+    for (const set of [this.muted, this.fresh])
+      for (const c of set) if (c.startsWith(`${i}/`)) set.delete(c);
     if (this.run?.from === `pad${i}`) this.run = null;
   }
 
@@ -378,18 +511,27 @@ export class Devices {
     if (!this.force) return;
     const last = this.lastKind === "pad" ? this.last() : null;
     for (const id of ids.every(isPad) ? ids : ids.filter((d) => d === last)) {
-      void this.seat(id)?.pad.vibrationActuator?.playEffect("dual-rumble", { duration: ms, strongMagnitude: strong * this.force, weakMagnitude: weak * this.force }).catch(() => undefined);
+      void this.seat(id)
+        ?.pad.vibrationActuator?.playEffect("dual-rumble", {
+          duration: ms,
+          strongMagnitude: strong * this.force,
+          weakMagnitude: weak * this.force,
+        })
+        .catch(() => undefined);
     }
   }
 
   hush(): void {
-    const levers = (id: DeviceId): Set<string> => new Set([...LEVER].map((a) => this.bindings[id][a]));
+    const levers = (id: DeviceId): Set<string> =>
+      new Set([...LEVER].map((a) => this.bindings[id][a]));
     const own = new Set([...levers("keysA"), ...levers("keysB")]);
     for (const c of this.keys) if (!own.has(c)) this.muted.add(c);
     for (const [i, h] of this.pads) {
       const id = this.seats[1] === i ? "pad1" : "pad0";
       const free = levers(id);
-      for (const c of h.codes) if (!free.has(c) && !c.startsWith("x9") && !/^x[01][+-]/.test(c)) this.muted.add(`${i}/${c}`);
+      for (const c of h.codes)
+        if (!free.has(c) && !c.startsWith("x9") && !/^x[01][+-]/.test(c))
+          this.muted.add(`${i}/${c}`);
     }
     this.fresh.clear();
     this.pending = [];
@@ -404,12 +546,18 @@ export class Devices {
   hit(a: Action): boolean {
     for (const id of ["keysA", "keysB"] as const) {
       const c = this.bindings[id][a];
-      if (c && this.edges.has(c) && (id === "keysA" || !ACTIONS.some((x) => x !== a && this.bindings.keysA[x] === c))) return true;
+      if (
+        c &&
+        this.edges.has(c) &&
+        (id === "keysA" || !ACTIONS.some((x) => x !== a && this.bindings.keysA[x] === c))
+      )
+        return true;
     }
     for (const [i] of this.pads) {
       const set = this.bindings[this.seats[1] === i ? "pad1" : "pad0"];
       if (set[a] && this.edges.has(`${i}/${set[a]}`)) return true;
-      if (a === "pause" && this.edges.has(`${i}/b9`) && !ACTIONS.some((x) => set[x] === "b9")) return true;
+      if (a === "pause" && this.edges.has(`${i}/b9`) && !ACTIONS.some((x) => set[x] === "b9"))
+        return true;
     }
     return a === "pause" && this.edges.has("Escape");
   }
@@ -419,22 +567,46 @@ export class Devices {
   }
 
   get marked(): boolean {
-    return this.tapped("KeyM") || [...this.pads.keys()].some((i) => this.edges.has(`${i}/b11`) && !Object.values(this.bindings[this.seats[1] === i ? "pad1" : "pad0"]).includes("b11"));
+    return (
+      this.tapped("KeyM") ||
+      [...this.pads.keys()].some(
+        (i) =>
+          this.edges.has(`${i}/b11`) &&
+          !Object.values(this.bindings[this.seats[1] === i ? "pad1" : "pad0"]).includes("b11"),
+      )
+    );
   }
 
   private on(id: DeviceId, a: Action, shadow: ReadonlySet<string> | null): boolean {
     const code = this.bindings[id][a];
-    if (!isPad(id)) return code !== "" && !this.muted.has(code) && !shadow?.has(code) && (this.keys.has(code) || this.fresh.has(code));
+    if (!isPad(id))
+      return (
+        code !== "" &&
+        !this.muted.has(code) &&
+        !shadow?.has(code) &&
+        (this.keys.has(code) || this.fresh.has(code))
+      );
     const s = this.seat(id);
     if (!s) return false;
     const key = `${s.pad.index}/${code}`;
     if (code && !this.muted.has(key) && (s.codes.has(code) || this.fresh.has(key))) return true;
-    return a === "left" ? s.x < -0.38 : a === "right" ? s.x > 0.38 : a === "up" ? s.y < -0.38 : a === "down" ? s.y > 0.38 : false;
+    return a === "left"
+      ? s.x < -0.38
+      : a === "right"
+        ? s.x > 0.38
+        : a === "up"
+          ? s.y < -0.38
+          : a === "down"
+            ? s.y > 0.38
+            : false;
   }
 
   read(ids: readonly DeviceId[]): number {
     if (this.away) return NEUTRAL;
-    const shadow = ids.includes("keysA") && ids.includes("keysB") ? new Set(ACTIONS.map((a) => this.bindings.keysA[a])) : null;
+    const shadow =
+      ids.includes("keysA") && ids.includes("keysB")
+        ? new Set(ACTIONS.map((a) => this.bindings.keysA[a]))
+        : null;
     let btn = 0;
     let x = 0;
     let y = 0;
@@ -449,14 +621,25 @@ export class Devices {
     return packPad({ x: Math.sign(x) as Pad["x"], y: Math.sign(y) as Pad["y"], btn });
   }
 
-  ask(id: DeviceId, action: Action, done: (code: string) => void, fail: (why: Refusal) => void, wait = 10000): void {
+  ask(
+    id: DeviceId,
+    action: Action,
+    done: (code: string) => void,
+    fail: (why: Refusal) => void,
+    wait = 10000,
+  ): void {
     this.refuse("cancel");
     this.hush();
     this.asking = { id, action, done, fail, until: this.now + wait, rest: null };
   }
 
   get waiting(): { action: Action; left: number } | null {
-    return this.asking && { action: this.asking.action, left: Math.max(0, Math.ceil((this.asking.until - this.now) / 1000)) };
+    return (
+      this.asking && {
+        action: this.asking.action,
+        left: Math.max(0, Math.ceil((this.asking.until - this.now) / 1000)),
+      }
+    );
   }
 
   refuse(why: Refusal): void {
@@ -481,7 +664,11 @@ export class Devices {
     a.rest ??= new Set(s.codes);
     for (const c of a.rest) if (!s.codes.has(c)) a.rest.delete(c);
     const near = LEVER.has(a.action);
-    const code = [...s.codes].find((c) => !a.rest!.has(c) && (near || !(c.startsWith("x9:") || (s.pad.mapping === "standard" && /^x[01][+-]/.test(c)))));
+    const code = [...s.codes].find(
+      (c) =>
+        !a.rest!.has(c) &&
+        (near || !(c.startsWith("x9:") || (s.pad.mapping === "standard" && /^x[01][+-]/.test(c)))),
+    );
     if (!code) return;
     for (const c of s.codes) this.muted.add(`${s.pad.index}/${c}`);
     this.grant(code);
@@ -499,14 +686,36 @@ export class Devices {
 
   padName(id: DeviceId): string {
     const s = this.seat(id);
-    return s ? s.pad.id.replace(/\s*\((STANDARD|XInput|Vendor).*$/i, "").replace(/^[0-9a-f]{4}-[0-9a-f]{4}-/i, "").trim() || "名前の無いパッド" : "";
+    return s
+      ? s.pad.id
+          .replace(/\s*\((STANDARD|XInput|Vendor).*$/i, "")
+          .replace(/^[0-9a-f]{4}-[0-9a-f]{4}-/i, "")
+          .trim() || "名前の無いパッド"
+      : "";
   }
 
   prompt(): Prompt {
-    if (this.lastKind === "keys") return { kind: "keys", move: "↑↓", side: "←→", ok: "Enter", back: "Esc", start: "", more: this.label("keysA", "search") };
+    if (this.lastKind === "keys")
+      return {
+        kind: "keys",
+        move: "↑↓",
+        side: "←→",
+        ok: "Enter",
+        back: "Esc",
+        start: "",
+        more: this.label("keysA", "search"),
+      };
     const p = this.pads.get(this.lastPad)?.pad;
     const make = p ? makeOf(p.id, p.mapping) : "xbox";
     const [ok, back] = make === "nintendo" ? ["b1", "b0"] : ["b0", "b1"];
-    return { kind: "pad", move: "↑↓", side: "←→", ok: buttonName(ok, make), back: buttonName(back, make), start: buttonName("b9", make), more: buttonName("b3", make) };
+    return {
+      kind: "pad",
+      move: "↑↓",
+      side: "←→",
+      ok: buttonName(ok, make),
+      back: buttonName(back, make),
+      start: buttonName("b9", make),
+      more: buttonName("b3", make),
+    };
   }
 }

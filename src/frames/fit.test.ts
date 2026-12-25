@@ -2,12 +2,39 @@ import { describe, expect, it } from "vite-plus/test";
 import { Fit } from "./fit.ts";
 
 const QHD = 2560 * 1440;
-interface Rig { gpu: number; base?: number; cpu?: number; driver?: number; cap?: number; strict?: boolean; seconds?: number; full?: number; timer?: boolean; load?: (ms: number) => number; noise?: () => number }
-const play = (fit: Fit, { gpu, base = 0, cpu = 4, driver = 0, cap = 1000 / 60, strict = false, seconds = 20, full = QHD, timer = false, load = () => 1, noise = () => 1 }: Rig): number[] => {
+interface Rig {
+  gpu: number;
+  base?: number;
+  cpu?: number;
+  driver?: number;
+  cap?: number;
+  strict?: boolean;
+  seconds?: number;
+  full?: number;
+  timer?: boolean;
+  load?: (ms: number) => number;
+  noise?: () => number;
+}
+const play = (
+  fit: Fit,
+  {
+    gpu,
+    base = 0,
+    cpu = 4,
+    driver = 0,
+    cap = 1000 / 60,
+    strict = false,
+    seconds = 20,
+    full = QHD,
+    timer = false,
+    load = () => 1,
+    noise = () => 1,
+  }: Rig,
+): number[] => {
   const out: number[] = [];
   const told: { at: number; ms: number }[] = [];
   fit.blind = !timer;
-  for (let t = 0, back = 0; t < seconds * 1000; ) {
+  for (let t = 0, back = 0; t < seconds * 1000;) {
     const s = fit.scale(full);
     if (out.at(-1) !== s) out.push(s);
     const ms = load(t) * (base + gpu * ((full * s * s) / QHD));
@@ -23,8 +50,9 @@ const play = (fit: Fit, { gpu, base = 0, cpu = 4, driver = 0, cap = 1000 / 60, s
 };
 const rough = (seed: number): (() => number) => {
   let x = seed;
-  const roll = (): number => ((x = (x * 48271) % 2147483647) / 2147483647);
-  return () => Math.exp(0.35 * Math.sqrt(-2 * Math.log(roll())) * Math.cos(2 * Math.PI * roll()) - 0.06);
+  const roll = (): number => (x = (x * 48271) % 2147483647) / 2147483647;
+  return () =>
+    Math.exp(0.35 * Math.sqrt(-2 * Math.log(roll())) * Math.cos(2 * Math.PI * roll()) - 0.06);
 };
 
 describe("描画の細かさのおまかせ", () => {
@@ -69,12 +97,22 @@ describe("描画の細かさのおまかせ", () => {
     expect(play(new Fit(0), { gpu: 10, cap: 1000 / 30, seconds: 60 })).toEqual([1, 0.7, 1]);
   });
   it("遅いのが画素のせいでなければ、100% に戻して、もう試さない", () => {
-    for (const timer of [false, true]) expect(play(new Fit(0), { gpu: 2, base: 28, timer, seconds: 60 })).toEqual([1, timer ? 0.6 : 0.7, 1]);
+    for (const timer of [false, true])
+      expect(play(new Fit(0), { gpu: 2, base: 28, timer, seconds: 60 })).toEqual([
+        1,
+        timer ? 0.6 : 0.7,
+        1,
+      ]);
   });
   it("コマの間隔が大きく揺れる PC でも、たまたま速かっただけの所で止まらない", () => {
     for (const timer of [false, true]) {
-      const ends = Array.from({ length: 60 }, (_, k) => play(new Fit(0), { gpu: 8, driver: 28, timer, noise: rough(k + 1), seconds: 60 }).at(-1));
-      expect(ends.filter((s) => s !== 1).length, timer ? "GPU の時間あり" : "GPU の時間なし").toBeLessThanOrEqual(1);
+      const ends = Array.from({ length: 60 }, (_, k) =>
+        play(new Fit(0), { gpu: 8, driver: 28, timer, noise: rough(k + 1), seconds: 60 }).at(-1),
+      );
+      expect(
+        ends.filter((s) => s !== 1).length,
+        timer ? "GPU の時間あり" : "GPU の時間なし",
+      ).toBeLessThanOrEqual(1);
     }
   });
   it("GPU の時間が分かり、それが短ければ、間隔が遅くても試さない", () => {

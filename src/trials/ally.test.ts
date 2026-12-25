@@ -4,8 +4,14 @@ import { CARDS, SYSTEM, machineIndex, type ActionDef } from "#/tuning/index.ts";
 import { rig, type Rig } from "./drive.ts";
 
 const spawn = (id: string): ActionDef["spawns"] => (CARDS.get(id)!.def as ActionDef).spawns;
-function lined(machine: string, o: Partial<Fighter> = {}, ally = "fender"): Rig & { me: Fighter; ally: Fighter; foe: Fighter } {
-  const r = rig([machineIndex(machine), machineIndex(ally), machineIndex("halyard"), null], { dist: 160 });
+function lined(
+  machine: string,
+  o: Partial<Fighter> = {},
+  ally = "fender",
+): Rig & { me: Fighter; ally: Fighter; foe: Fighter } {
+  const r = rig([machineIndex(machine), machineIndex(ally), machineIndex("halyard"), null], {
+    dist: 160,
+  });
   const [me, mate, foe] = r.w.fighters as [Fighter, Fighter, Fighter];
   Object.assign(mate, { x: 0, z: 20, yaw: Math.PI, ...o });
   return { ...r, me, ally: mate, foe };

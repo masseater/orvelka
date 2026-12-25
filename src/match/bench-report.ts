@@ -43,7 +43,11 @@ export class Bench {
     this.last = now;
     const t = performance.now();
     m.step(true);
-    if (this.seen > warm) this.stopwatch.time(() => m.draw(1), ({ delta }) => this.gpu.push(delta));
+    if (this.seen > warm)
+      this.stopwatch.time(
+        () => m.draw(1),
+        ({ delta }) => this.gpu.push(delta),
+      );
     else m.draw(1);
     this.cpu.push(performance.now() - t);
     return this.seen >= this.frames + warm || m.ended !== null;
@@ -51,16 +55,35 @@ export class Bench {
 
   report(): BenchReport {
     const mean = (a: number[]): number => a.reduce((x, y) => x + y, 0) / Math.max(1, a.length);
-    const worst = this.gaps.slice().sort((a, b) => b - a).slice(0, Math.max(1, Math.round(this.gaps.length / 100)));
+    const worst = this.gaps
+      .slice()
+      .sort((a, b) => b - a)
+      .slice(0, Math.max(1, Math.round(this.gaps.length / 100)));
     const meanFps = 1000 / mean(this.gaps);
     const lowFps = 1000 / mean(worst);
     const gpuMs = this.gpu.length ? mean(this.gpu) : null;
-    const info = (this.renderer.backend as unknown as { device?: { adapterInfo?: { vendor?: string; architecture?: string; description?: string } } }).device?.adapterInfo;
-    const adapter = info ? [info.vendor, info.architecture, info.description].filter(Boolean).join(" ") : "不明";
+    const info = (
+      this.renderer.backend as unknown as {
+        device?: { adapterInfo?: { vendor?: string; architecture?: string; description?: string } };
+      }
+    ).device?.adapterInfo;
+    const adapter = info
+      ? [info.vendor, info.architecture, info.description].filter(Boolean).join(" ")
+      : "不明";
     return {
-      meanFps, lowFps, gpuMs, frames: this.gaps.length, adapter,
+      meanFps,
+      lowFps,
+      gpuMs,
+      frames: this.gaps.length,
+      adapter,
       steady: meanFps >= 58 && lowFps >= 50,
-      rows: [["平均", `${meanFps.toFixed(1)} FPS`], ["下位1%", `${lowFps.toFixed(1)} FPS`], ["GPU", gpuMs === null ? "測れない" : `${gpuMs.toFixed(1)} MS`], ["CPU", `${mean(this.cpu).toFixed(1)} MS`], ["コマ数", String(this.gaps.length)]],
+      rows: [
+        ["平均", `${meanFps.toFixed(1)} FPS`],
+        ["下位1%", `${lowFps.toFixed(1)} FPS`],
+        ["GPU", gpuMs === null ? "測れない" : `${gpuMs.toFixed(1)} MS`],
+        ["CPU", `${mean(this.cpu).toFixed(1)} MS`],
+        ["コマ数", String(this.gaps.length)],
+      ],
     };
   }
 }

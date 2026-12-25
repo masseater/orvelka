@@ -17,7 +17,12 @@ export function restart(w: World): void {
 export function* rerun({ setup, words, frames, mode, drill, turns = [] }: Log): Generator<World> {
   const w = createWorld(setup);
   const tracks = unpackWords(words, frames);
-  const lesson = drill ? new Drill(DRILLS.find((d) => d.id === drill)!, () => "") : null;
+  const lesson = drill
+    ? new Drill(
+        DRILLS.find((d) => d.id === drill)!,
+        () => "",
+      )
+    : null;
   const training = mode === "training" ? new Training(0, 2) : null;
   lesson?.place(w);
   for (let i = 0; i <= frames; i++) {
@@ -29,7 +34,10 @@ export function* rerun({ setup, words, frames, mode, drill, turns = [] }: Log): 
     }
     if (i === frames) return;
     lesson?.before(w);
-    stepWorld(w, tracks.map((t) => t[i] ?? NEUTRAL));
+    stepWorld(
+      w,
+      tracks.map((t) => t[i] ?? NEUTRAL),
+    );
     lesson?.after(w);
     training?.after(w);
     yield w;

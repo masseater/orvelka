@@ -31,7 +31,10 @@ describe("ステージを区画に分け、遠い区画は粗い形で描く", (
         return at + p.count;
       }, 0);
       expect(end, stage.name).toBe(rock.shape.index!.count);
-      expect(rock.near.drawRange, stage.name).toEqual({ start: 0, count: rock.plots.low[0]!.start });
+      expect(rock.near.drawRange, stage.name).toEqual({
+        start: 0,
+        count: rock.plots.low[0]!.start,
+      });
     }
   });
 
@@ -40,8 +43,13 @@ describe("ステージを区画に分け、遠い区画は粗い形で描く", (
       const index = rock.shape.index!.array;
       const owner = rock.shape.getAttribute("aHost").array;
       for (const { host, start, count } of rock.hosts) {
-        for (let i = start; i < start + count; i++) if (owner[index[i]!] !== host) throw new Error(`${stage.name} の ${host} 番に、別の物の面が混ざる`);
-        expect(rock.plots.near.some((p) => p.start <= start && start + count <= p.start + p.count), `${stage.name} ${host}`).toBe(true);
+        for (let i = start; i < start + count; i++)
+          if (owner[index[i]!] !== host)
+            throw new Error(`${stage.name} の ${host} 番に、別の物の面が混ざる`);
+        expect(
+          rock.plots.near.some((p) => p.start <= start && start + count <= p.start + p.count),
+          `${stage.name} ${host}`,
+        ).toBe(true);
       }
     }
   });
@@ -64,11 +72,15 @@ describe("ステージを区画に分け、遠い区画は粗い形で描く", (
     const camera = new PerspectiveCamera(56, 16 / 9, 0.6, 5200);
     camera.position.set(0, 20, 0);
     camera.updateMatrixWorld();
-    const [fine, rough] = [rock.plots.near, rock.plots.low].map((plots) => new Set(plots.map((p) => p.start)));
+    const [fine, rough] = [rock.plots.near, rock.plots.low].map(
+      (plots) => new Set(plots.map((p) => p.start)),
+    );
     const near = [1440, 1080, 540].map((tall) => {
       fit(camera, tall);
       const shown = pick(camera);
-      const away = shown.map(({ ball }) => ball.center.distanceTo(camera.position) - ball.radius / 2);
+      const away = shown.map(
+        ({ ball }) => ball.center.distanceTo(camera.position) - ball.radius / 2,
+      );
       expect(away).toEqual(away.toSorted((a, b) => a - b));
       expect(new Set(shown.map((p) => p.ball.center.toArray().join())).size).toBe(shown.length);
       expect(shown).toHaveLength(rock.plots.near.length + rock.plots.far.length);
@@ -83,20 +95,30 @@ describe("ステージを区画に分け、遠い区画は粗い形で描く", (
   test("カメラに映る区画だけを描き、何も映らなくても1枚は描いて、絵の準備を試合の前に済ませる", () => {
     const { rock } = made[0]!;
     let list: readonly Patch[] = [];
-    const quilt = new Quilt(rock.shape, {} as Material, rock.plots.near.length + rock.plots.far.length, (camera) => (list = nearby(rock.plots)(camera)));
+    const quilt = new Quilt(
+      rock.shape,
+      {} as Material,
+      rock.plots.near.length + rock.plots.far.length,
+      (camera) => (list = nearby(rock.plots)(camera)),
+    );
     const camera = new PerspectiveCamera(56, 16 / 9, 0.6, 5200);
     const drawn = (): number[] => {
       camera.updateMatrixWorld();
       quilt.onBeforeRender(null, null, camera);
       expect(quilt._multiDrawCount).toBe(quilt._mergedDrawCount);
-      return Array.from(quilt._mergedDrawStarts.subarray(0, quilt._mergedDrawCount), (at) => at / quilt._multiDrawBytesPerElement);
+      return Array.from(
+        quilt._mergedDrawStarts.subarray(0, quilt._mergedDrawCount),
+        (at) => at / quilt._multiDrawBytesPerElement,
+      );
     };
     camera.position.set(0, 20, 0);
     const ahead = drawn();
     camera.rotation.y = Math.PI;
     const behind = drawn();
     expect(ahead.length).toBeLessThan(list.length);
-    expect(new Set([...ahead, ...behind]).size).toBeGreaterThan(Math.max(ahead.length, behind.length));
+    expect(new Set([...ahead, ...behind]).size).toBeGreaterThan(
+      Math.max(ahead.length, behind.length),
+    );
     camera.position.y = 4000;
     camera.rotation.set(Math.PI / 2, 0, 0);
     expect(drawn()).toEqual([0]);

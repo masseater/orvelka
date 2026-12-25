@@ -1,5 +1,15 @@
 import { clamp, wrap } from "#/math.ts";
-import { ST, bySlot, cloneWorld, createWorld, groundAt, type Fighter, type MatchSetup, type SimEvent, type World } from "#/sim/index.ts";
+import {
+  ST,
+  bySlot,
+  cloneWorld,
+  createWorld,
+  groundAt,
+  type Fighter,
+  type MatchSetup,
+  type SimEvent,
+  type World,
+} from "#/sim/index.ts";
 import { SYSTEM } from "#/tuning/index.ts";
 import type { Timeline } from "./timeline.ts";
 
@@ -15,10 +25,47 @@ const YAW_TOO_SMALL_TO_SEE = 0.01;
 const ON_FOOT_WITHIN = 0.05;
 const STEP_HEIGHT = 0.5;
 const WAITS_FOR: Record<SimEvent["t"], "settled" | "input" | "nothing"> = {
-  kill: "settled", spawn: "settled", over: "settled",
-  jump: "input", land: "input", charge: "input", mode: "input", swing: "input", cancel: "input", wake: "input", empty: "input", call: "input", morph: "input", skip: "input", ukemi: "input", load: "input",
-  shoot: "nothing", seek: "nothing", hit: "nothing", guard: "nothing", deflect: "nothing", blast: "nothing", wall: "nothing", step: "nothing", dash: "nothing", clash: "nothing", down: "nothing", forced: "nothing", burst: "nothing", burstEnd: "nothing", search: "nothing",
-  counter: "nothing", tow: "nothing", order: "nothing", cut: "nothing", super: "nothing", fizzle: "nothing", leave: "nothing", recall: "nothing", chip: "nothing", crumble: "nothing",
+  kill: "settled",
+  spawn: "settled",
+  over: "settled",
+  jump: "input",
+  land: "input",
+  charge: "input",
+  mode: "input",
+  swing: "input",
+  cancel: "input",
+  wake: "input",
+  empty: "input",
+  call: "input",
+  morph: "input",
+  skip: "input",
+  ukemi: "input",
+  load: "input",
+  shoot: "nothing",
+  seek: "nothing",
+  hit: "nothing",
+  guard: "nothing",
+  deflect: "nothing",
+  blast: "nothing",
+  wall: "nothing",
+  step: "nothing",
+  dash: "nothing",
+  clash: "nothing",
+  down: "nothing",
+  forced: "nothing",
+  burst: "nothing",
+  burstEnd: "nothing",
+  search: "nothing",
+  counter: "nothing",
+  tow: "nothing",
+  order: "nothing",
+  cut: "nothing",
+  super: "nothing",
+  fizzle: "nothing",
+  leave: "nothing",
+  recall: "nothing",
+  chip: "nothing",
+  crumble: "nothing",
 };
 
 interface Offset {
@@ -37,9 +84,16 @@ interface ShownEvent {
 type PressedUntil = (slot: number) => number;
 
 const identityOf = (e: SimEvent): string => `${e.t} ${e.a} ${e.b} ${e.s}`;
-const withFramesUntilItLands = (e: SimEvent, framesLate: number): SimEvent => (e.t === "swing" ? { ...e, v: Math.max(0, e.v - framesLate) } : e);
-const distanceBetween = (a: Offset, b: Offset): number => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
-const offsetFrom = (truth: Fighter, shown: Fighter): Offset => ({ x: shown.x - truth.x, y: shown.y - truth.y, z: shown.z - truth.z, yaw: wrap(shown.yaw - truth.yaw) });
+const withFramesUntilItLands = (e: SimEvent, framesLate: number): SimEvent =>
+  e.t === "swing" ? { ...e, v: Math.max(0, e.v - framesLate) } : e;
+const distanceBetween = (a: Offset, b: Offset): number =>
+  Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+const offsetFrom = (truth: Fighter, shown: Fighter): Offset => ({
+  x: shown.x - truth.x,
+  y: shown.y - truth.y,
+  z: shown.z - truth.z,
+  yaw: wrap(shown.yaw - truth.yaw),
+});
 
 function shrink({ x, y, z, yaw }: Offset): Offset | null {
   const distance = Math.hypot(x, y, z);
@@ -65,7 +119,8 @@ export class ShownWorld {
     const { settledWorld } = timeline;
     const next = cloneWorld(timeline.worldAt(to) ?? settledWorld);
     const truth = jumped ? undefined : timeline.worldAt(at);
-    const staysStopped = this.world.halt > 0 && (next.halt === 0 || next.haltBy === this.world.haltBy);
+    const staysStopped =
+      this.world.halt > 0 && (next.halt === 0 || next.haltBy === this.world.haltBy);
     if (next.halt > 0) this.stoppedFrom = next.frame + next.halt - SYSTEM.ex.halt;
     const revealed = staysStopped ? this.world : settledWorld;
     let hidesDeath = false;
@@ -107,42 +162,59 @@ export class ShownWorld {
   }
 
   private framesMovedBetween(from: number, to: number): number {
-    const stopped = Math.min(to, this.stoppedFrom + SYSTEM.ex.halt) - Math.max(from, this.stoppedFrom);
+    const stopped =
+      Math.min(to, this.stoppedFrom + SYSTEM.ex.halt) - Math.max(from, this.stoppedFrom);
     return to - from - Math.max(0, stopped);
   }
 
-  private eventsToShow(timeline: Timeline, to: number, pressedUntil: PressedUntil, jumped: boolean, staysStopped: boolean): SimEvent[] {
+  private eventsToShow(
+    timeline: Timeline,
+    to: number,
+    pressedUntil: PressedUntil,
+    jumped: boolean,
+    staysStopped: boolean,
+  ): SimEvent[] {
     const redoneFrom = timeline.takeRedoneFrom();
     const from = jumped ? to - 1 : Math.min(redoneFrom, this.heldBackFrom);
     if (jumped) this.shownEvents = [];
     this.heldBackFrom = Number.POSITIVE_INFINITY;
     const unmatched = new Set(this.shownEvents.filter((s) => s.withdrawn || s.frame >= from));
-    const takeMatch = (key: string, withinFrames: number, frame: number): ShownEvent | undefined => {
-      for (const s of unmatched) if (s.key === key && Math.abs(s.frame - frame) <= withinFrames) {
-        unmatched.delete(s);
-        return Object.assign(s, { frame, withdrawn: false });
-      }
+    const takeMatch = (
+      key: string,
+      withinFrames: number,
+      frame: number,
+    ): ShownEvent | undefined => {
+      for (const s of unmatched)
+        if (s.key === key && Math.abs(s.frame - frame) <= withinFrames) {
+          unmatched.delete(s);
+          return Object.assign(s, { frame, withdrawn: false });
+        }
       return undefined;
     };
     const notShown: { e: SimEvent; key: string; frame: number }[] = [];
-    for (let frame = from; frame < to; frame++) for (const e of timeline.eventsAt(frame)) {
-      const key = identityOf(e);
-      if (!takeMatch(key, 0, frame)) notShown.push({ e, key, frame });
-    }
+    for (let frame = from; frame < to; frame++)
+      for (const e of timeline.eventsAt(frame)) {
+        const key = identityOf(e);
+        if (!takeMatch(key, 0, frame)) notShown.push({ e, key, frame });
+      }
     for (const s of unmatched) s.withdrawn = true;
     const out: SimEvent[] = [];
     for (const { e, key, frame } of notShown) {
       if (takeMatch(key, SAME_EVENT_WITHIN_FRAMES, frame)) continue;
       const waitsFor = WAITS_FOR[e.t];
       const isUnsettled = waitsFor === "settled" && frame >= timeline.settledFrame;
-      const mayBeTakenBack = waitsFor === "input" && to - frame < WAIT_FOR_INPUT_AT_MOST_FRAMES && pressedUntil(e.a) <= frame;
+      const mayBeTakenBack =
+        waitsFor === "input" &&
+        to - frame < WAIT_FOR_INPUT_AT_MOST_FRAMES &&
+        pressedUntil(e.a) <= frame;
       const isFromBeforeTheStop = staysStopped && frame < this.stoppedFrom;
       if (isUnsettled || mayBeTakenBack || isFromBeforeTheStop) {
         this.heldBackFrom = Math.min(this.heldBackFrom, frame);
         continue;
       }
       this.shownEvents.push({ key, frame, withdrawn: false });
-      if (waitsFor === "settled" || this.framesMovedBetween(frame, to) <= TOO_LATE_TO_SHOW_FRAMES) out.push(withFramesUntilItLands(e, this.framesMovedBetween(frame + 1, to)));
+      if (waitsFor === "settled" || this.framesMovedBetween(frame, to) <= TOO_LATE_TO_SHOW_FRAMES)
+        out.push(withFramesUntilItLands(e, this.framesMovedBetween(frame + 1, to)));
     }
     this.shownEvents = this.shownEvents.filter((s) => s.frame > to - SHOWN_EVENTS_KEPT_FRAMES);
     return out;

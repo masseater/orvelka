@@ -1,4 +1,16 @@
-import { attribute, cross, dot, int, ivec2, normalGeometry, normalize, positionGeometry, textureLoad, vec3, vec4 } from "three/tsl";
+import {
+  attribute,
+  cross,
+  dot,
+  int,
+  ivec2,
+  normalGeometry,
+  normalize,
+  positionGeometry,
+  textureLoad,
+  vec3,
+  vec4,
+} from "three/tsl";
 import { DataTexture, FloatType, RGBAFormat, type Matrix4 } from "three/webgpu";
 import { f1, f3, f4, type F1, type F3, type F4 } from "#/render/index.ts";
 
@@ -28,7 +40,8 @@ export class Poses {
 
   lay(i: number, pose?: Matrix4): void {
     const at = this.cell(i, 0);
-    for (let k = 0; k < STILL.length; k++) this.data[at + k] = pose ? pose.elements[(k >> 2) + (k & 3) * 4]! : STILL[k]!;
+    for (let k = 0; k < STILL.length; k++)
+      this.data[at + k] = pose ? pose.elements[(k >> 2) + (k & 3) * 4]! : STILL[k]!;
     this.map.needsUpdate = true;
   }
 
@@ -56,7 +69,15 @@ export class Poses {
     const n = normalGeometry;
     return {
       at: f3(vec3(dot(x, from), dot(y, from), dot(z, from))),
-      normal: f3(normalize(vec3(dot(cross(y.xyz, z.xyz), n), dot(cross(z.xyz, x.xyz), n), dot(cross(x.xyz, y.xyz), n)))),
+      normal: f3(
+        normalize(
+          vec3(
+            dot(cross(y.xyz, z.xyz), n),
+            dot(cross(z.xyz, x.xyz), n),
+            dot(cross(x.xyz, y.xyz), n),
+          ),
+        ),
+      ),
     };
   }
 }

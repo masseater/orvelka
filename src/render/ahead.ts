@@ -8,8 +8,20 @@ interface Reckoning {
 
 interface Backend {
   createRenderPipeline: (this: Backend, drawn: unknown, waits: Waits | null) => void;
-  createComputePipeline: (this: Backend, pipeline: Reckoning, bindings: unknown, waits: Waits | null) => void;
-  compute: (this: Backend, group: unknown, node: unknown, bindings: unknown, pipeline: object, size: unknown) => void;
+  createComputePipeline: (
+    this: Backend,
+    pipeline: Reckoning,
+    bindings: unknown,
+    waits: Waits | null,
+  ) => void;
+  compute: (
+    this: Backend,
+    group: unknown,
+    node: unknown,
+    bindings: unknown,
+    pipeline: object,
+    size: unknown,
+  ) => void;
   get(pipeline: object): { pipeline?: unknown };
 }
 
@@ -29,14 +41,21 @@ function withoutWaiting<T>(backend: Backend, waits: Waits, draw: () => T): T {
     createComputePipeline(pipeline, bindings, to) {
       const { computeProgram } = pipeline;
       const first = firsts.get(computeProgram);
-      if (first) return void (to ?? waits).push(first.then((same) => void Object.assign(backend.get(pipeline), same)));
+      if (first)
+        return void (to ?? waits).push(
+          first.then((same) => void Object.assign(backend.get(pipeline), same)),
+        );
       const own: Waits = [];
       createComputePipeline.call(backend, pipeline, bindings, own);
-      firsts.set(computeProgram, Promise.all(own).then(() => ({ ...backend.get(pipeline) })));
+      firsts.set(
+        computeProgram,
+        Promise.all(own).then(() => ({ ...backend.get(pipeline) })),
+      );
       (to ?? waits).push(...own);
     },
     compute(group, node, bindings, pipeline, size) {
-      if (backend.get(pipeline).pipeline) compute.call(backend, group, node, bindings, pipeline, size);
+      if (backend.get(pipeline).pipeline)
+        compute.call(backend, group, node, bindings, pipeline, size);
     },
   };
   Object.assign(backend, patient);
@@ -54,10 +73,16 @@ export function sketch(renderer: WebGPURenderer, draw: () => void): Waits {
   return waits;
 }
 
-export function drawAhead<T>(renderer: WebGPURenderer, draw: (drawn: T | null) => T, sweep?: () => void): T {
+export function drawAhead<T>(
+  renderer: WebGPURenderer,
+  draw: (drawn: T | null) => T,
+  sweep?: () => void,
+): T {
   const load = loads.get(renderer) ?? { waits: [], draws: [], sweeps: [] };
   loads.set(renderer, load);
-  const drawn = withoutWaiting(renderer.backend as unknown as Backend, load.waits, () => draw(null));
+  const drawn = withoutWaiting(renderer.backend as unknown as Backend, load.waits, () =>
+    draw(null),
+  );
   load.draws.push(() => void draw(drawn));
   if (sweep) load.sweeps.push(sweep);
   return drawn;

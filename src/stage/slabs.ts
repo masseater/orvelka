@@ -24,7 +24,14 @@ export type Slabs = Of<PackedGeometry> & Plain;
 
 const HORIZON = 900;
 
-const stand = (rock: Of<BufferGeometry> & Plain): Rock => ({ ...rock, near: share(rock.shape, 0, rock.plots.near.reduce((n, p) => n + p.count, 0)) });
+const stand = (rock: Of<BufferGeometry> & Plain): Rock => ({
+  ...rock,
+  near: share(
+    rock.shape,
+    0,
+    rock.plots.near.reduce((n, p) => n + p.count, 0),
+  ),
+});
 
 export function cut(stage: Stage): Rock {
   const { near, far, hosts } = buildStage(stage);
@@ -33,13 +40,39 @@ export function cut(stage: Stage): Rock {
   const [low, horizon] = [thin(near, inner.plots, GRAIN.low), thin(far, outer.plots, GRAIN.far)];
   const { shape, starts } = join([near, low.shape, horizon.shape].map(lean));
   const [, second, third] = starts as [number, number, number];
-  const after = (plots: Span[], n: number): Span[] => plots.map((p) => ({ ...p, start: p.start + n }));
+  const after = (plots: Span[], n: number): Span[] =>
+    plots.map((p) => ({ ...p, start: p.start + n }));
   const brittle = buildBrittle(stage);
-  return stand({ shape, ground: buildGround(stage), brittle: { ...brittle, shape: lean(brittle.shape) }, hosts: inner.hosts, plots: { near: inner.plots, low: after(low.plots, second), far: after(horizon.plots, third) }, site: survey(stage, huesOf(stage)) });
+  return stand({
+    shape,
+    ground: buildGround(stage),
+    brittle: { ...brittle, shape: lean(brittle.shape) },
+    hosts: inner.hosts,
+    plots: { near: inner.plots, low: after(low.plots, second), far: after(horizon.plots, third) },
+    site: survey(stage, huesOf(stage)),
+  });
 }
 
-export const slabsOf = ({ shape, ground, brittle, hosts, plots, site }: Rock): Slabs => ({ shape: packGeometry(shape), ground: packGeometry(ground), brittle: { ...brittle, shape: packGeometry(brittle.shape) }, hosts, plots, site });
+export const slabsOf = ({ shape, ground, brittle, hosts, plots, site }: Rock): Slabs => ({
+  shape: packGeometry(shape),
+  ground: packGeometry(ground),
+  brittle: { ...brittle, shape: packGeometry(brittle.shape) },
+  hosts,
+  plots,
+  site,
+});
 
-export const rockFrom = ({ shape, ground, brittle, hosts, plots, site }: Slabs): Rock => stand({ shape: unpackGeometry(shape), ground: unpackGeometry(ground), brittle: { ...brittle, shape: unpackGeometry(brittle.shape) }, hosts, plots, site });
+export const rockFrom = ({ shape, ground, brittle, hosts, plots, site }: Slabs): Rock =>
+  stand({
+    shape: unpackGeometry(shape),
+    ground: unpackGeometry(ground),
+    brittle: { ...brittle, shape: unpackGeometry(brittle.shape) },
+    hosts,
+    plots,
+    site,
+  });
 
-export const buffers = (s: Slabs): ArrayBuffer[] => [...buffersOf([s.shape, s.ground, s.brittle.shape]), s.site.buffer as ArrayBuffer];
+export const buffers = (s: Slabs): ArrayBuffer[] => [
+  ...buffersOf([s.shape, s.ground, s.brittle.shape]),
+  s.site.buffer as ArrayBuffer,
+];

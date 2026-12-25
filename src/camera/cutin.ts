@@ -18,11 +18,16 @@ const BROW = 1.6;
 const out = (x: number): number => 1 - (1 - clamp(x, 0, 1)) ** 3;
 const shut = (t: number): number => 1 - ease((t - CUT.shut) / (CUT.clear - CUT.shut));
 
-const lofty = (stage: Stage): Stage => ({ ...stage, solids: [{ t: "box", tag: "loft", x: 0, z: 0, hx: DECK, hz: DECK, yaw: 0, y0: 0, y1: LOFT }] });
+const lofty = (stage: Stage): Stage => ({
+  ...stage,
+  solids: [{ t: "box", tag: "loft", x: 0, z: 0, hx: DECK, hz: DECK, yaw: 0, y0: 0, y1: LOFT }],
+});
 
 function eyeOf({ model }: MechRig): Vector3 {
   const far = model.levels.at(-1)!;
-  const [at, bone, surf] = ["position", "skinIndex", "aSurf"].map((n) => far.getAttribute(n) as BufferAttribute) as [BufferAttribute, BufferAttribute, BufferAttribute];
+  const [at, bone, surf] = ["position", "skinIndex", "aSurf"].map(
+    (n) => far.getAttribute(n) as BufferAttribute,
+  ) as [BufferAttribute, BufferAttribute, BufferAttribute];
   const head = model.bones.findIndex((b) => b.name === "head");
   const sum = new Vector3();
   let n = 0;
@@ -55,7 +60,14 @@ class Studio {
     this.motion = new Motion(actor.rig, actor.slot);
     this.eye = eyeOf(actor.rig);
     this.f = { ...bySlot(w, actor.slot)! };
-    this.w = { ...w, stage: lofty(w.stage), events: [], shots: [], assists: [], fighters: [this.f] };
+    this.w = {
+      ...w,
+      stage: lofty(w.stage),
+      events: [],
+      shots: [],
+      assists: [],
+      fighters: [this.f],
+    };
     this.start(w, this.f);
     for (let t = 1; t <= CUT.click + 10; t++) this.tick(t);
     this.pose(1);
@@ -64,7 +76,28 @@ class Studio {
   }
 
   start(w: World, f: Fighter): void {
-    Object.assign(this.f, f, { x: 0, y: LOFT, z: 0, vx: 0, vy: 0, vz: 0, yaw: this.yaw, target: -1, moveTarget: -1, grounded: 1, state: ST.ground, stateFrame: 0, stateLength: 0, action: null, meleeKey: "", hitstop: 0, fold: 0, grip: null, grippedBy: -1, burstLeft: 1 });
+    Object.assign(this.f, f, {
+      x: 0,
+      y: LOFT,
+      z: 0,
+      vx: 0,
+      vy: 0,
+      vz: 0,
+      yaw: this.yaw,
+      target: -1,
+      moveTarget: -1,
+      grounded: 1,
+      state: ST.ground,
+      stateFrame: 0,
+      stateLength: 0,
+      action: null,
+      meleeKey: "",
+      hitstop: 0,
+      fold: 0,
+      grip: null,
+      grippedBy: -1,
+      burstLeft: 1,
+    });
     this.w.frame = w.frame;
     this.motion.reset();
   }
@@ -129,10 +162,13 @@ export class Cutin {
     this.round++;
     this.by = w.haltBy;
     this.studio.start(w, bySlot(w, this.by)!);
-    for (const { actor: { rig, slot } } of this.studios) for (const { layers } of [rig.mesh, rig.sight]) {
-      if (slot === this.by) layers.enable(STUDIO);
-      else layers.disable(STUDIO);
-    }
+    for (const {
+      actor: { rig, slot },
+    } of this.studios)
+      for (const { layers } of [rig.mesh, rig.sight]) {
+        if (slot === this.by) layers.enable(STUDIO);
+        else layers.disable(STUDIO);
+      }
   }
 
   told(w: World): World {
@@ -149,10 +185,19 @@ export class Cutin {
 
   at(alpha: number): Shown | null {
     const t = SYSTEM.ex.halt - this.left + alpha - 1;
-    return (this.now = this.on ? { t, slot: this.by, open: Math.min(out((t - CUT.open) / 5), shut(t)) } : null);
+    return (this.now = this.on
+      ? { t, slot: this.by, open: Math.min(out((t - CUT.open) / 5), shut(t)) }
+      : null);
   }
 
-  shoot(cam: PerspectiveCamera, cut: Insert, kind: number, own: boolean, aspect: number, alpha: number): Vector3 {
+  shoot(
+    cam: PerspectiveCamera,
+    cut: Insert,
+    kind: number,
+    own: boolean,
+    aspect: number,
+    alpha: number,
+  ): Vector3 {
     const { studio, v } = this;
     const { t, open } = this.now!;
     const side = own ? 1 : -1;
@@ -176,7 +221,21 @@ export class Cutin {
     studio.gaze(v).project(cam);
     cut.eye.value.set((v.x / 2) * aspect * side, v.y / 2);
     cut.dye(BURST[kind]!, SIDE[own ? 0 : 1]);
-    const set = { side, kind, foe: own ? 0 : 1, time: t, spot, line: -aspect / 2 + aspect * ease(t / 3.4), open, mute: Math.min(clamp(t / 3, 0, 1), shut(t)), bare: ease((click - 0.4) / 1.2), leap: Math.min(ease((click + 1) / 2), 1 - ease((t - CUT.shut + 2) / 3)), grow: out(click / 9), flash: click < -1 ? 0 : 1 - ease((click - 0.4) / 1.6), glint: click < 0 ? ease((click + 3) / 3) : Math.max(0.12, 1 - click / 11) } as const;
+    const set = {
+      side,
+      kind,
+      foe: own ? 0 : 1,
+      time: t,
+      spot,
+      line: -aspect / 2 + aspect * ease(t / 3.4),
+      open,
+      mute: Math.min(clamp(t / 3, 0, 1), shut(t)),
+      bare: ease((click - 0.4) / 1.2),
+      leap: Math.min(ease((click + 1) / 2), 1 - ease((t - CUT.shut + 2) / 3)),
+      grow: out(click / 9),
+      flash: click < -1 ? 0 : 1 - ease((click - 0.4) / 1.6),
+      glint: click < 0 ? ease((click + 3) / 3) : Math.max(0.12, 1 - click / 11),
+    } as const;
     for (const k of Object.keys(set) as (keyof typeof set)[]) cut[k].value = set[k];
     return studio.aim;
   }

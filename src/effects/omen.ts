@@ -30,7 +30,9 @@ export interface Omen {
 
 export function omenOf(f: Fighter): Omen | null {
   const sp = f.action?.spawns?.find((q) => q.shot.look === "pulse" || massive(q.shot));
-  return sp && f.moveFrame < sp.at ? { id: f.action!.id, sp, k: f.moveFrame / sp.at, left: sp.at - f.moveFrame } : null;
+  return sp && f.moveFrame < sp.at
+    ? { id: f.action!.id, sp, k: f.moveFrame / sp.at, left: sp.at - f.moveFrame }
+    : null;
 }
 
 const add = (a: V, b: V, k: number): V => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
@@ -42,16 +44,53 @@ function gather(kit: Kit, stage: Stage, f: Fighter, { k, left }: Omen): void {
     const r = kit.r(21, 11);
     const at: V = [heart[0] + d[0] * r, heart[1] + Math.abs(d[1]) * r - 3, heart[2] + d[2] * r];
     const v = (r - 3) / 11;
-    kit.glows.add(GLOW.streak, { at, vel: [-d[0] * v, (heart[1] - at[1]) / 11, -d[2] * v], size: 0.17, color: i % 3 ? kit.sides.tone(f.team, 1.5, 0.25) : [3.4, 3, 2.2], life: 11, drag: 1, stretch: 2.2, hold: 0.85 });
+    kit.glows.add(GLOW.streak, {
+      at,
+      vel: [-d[0] * v, (heart[1] - at[1]) / 11, -d[2] * v],
+      size: 0.17,
+      color: i % 3 ? kit.sides.tone(f.team, 1.5, 0.25) : [3.4, 3, 2.2],
+      life: 11,
+      drag: 1,
+      stretch: 2.2,
+      hold: 0.85,
+    });
   }
   if (f.moveFrame % 2 === 0) {
     const a = kit.r(Math.PI);
     const r = kit.r(30, 19);
     const [x, z] = [f.x + Math.sin(a) * r, f.z + Math.cos(a) * r];
-    kit.clouds.add({ at: [x, groundAt(stage, x, z, f.y + 4) + 1.4, z], vel: [-Math.sin(a) * 1.5, 0.05, -Math.cos(a) * 1.5], size: kit.r(2.2, 1.4), grow: 0.05, life: 26, tint: kit.dust, alpha: 0.3 + 0.4 * k, drag: 0.95, lit: kit.lit(stage, x, f.y, z), from: 6 });
+    kit.clouds.add({
+      at: [x, groundAt(stage, x, z, f.y + 4) + 1.4, z],
+      vel: [-Math.sin(a) * 1.5, 0.05, -Math.cos(a) * 1.5],
+      size: kit.r(2.2, 1.4),
+      grow: 0.05,
+      life: 26,
+      tint: kit.dust,
+      alpha: 0.3 + 0.4 * k,
+      drag: 0.95,
+      lit: kit.lit(stage, x, f.y, z),
+      from: 6,
+    });
   }
-  kit.glows.add(GLOW.orb, { at: heart, size: 4 + 9 * k, color: kit.sides.tone(f.team, 1.5 + k, 0.35), life: 2, alpha: 0.35 + 0.45 * k, hold: 0.55, spin: 0 });
-  if (left === LAST) kit.glows.add(GLOW.star, { at: heart, size: 11, grow: -1.2, color: kit.sides.tone(f.team, 5, 0.55), life: 7, hold: 0.6, front: 9 });
+  kit.glows.add(GLOW.orb, {
+    at: heart,
+    size: 4 + 9 * k,
+    color: kit.sides.tone(f.team, 1.5 + k, 0.35),
+    life: 2,
+    alpha: 0.35 + 0.45 * k,
+    hold: 0.55,
+    spin: 0,
+  });
+  if (left === LAST)
+    kit.glows.add(GLOW.star, {
+      at: heart,
+      size: 11,
+      grow: -1.2,
+      color: kit.sides.tone(f.team, 5, 0.55),
+      life: 7,
+      hold: 0.6,
+      front: 9,
+    });
 }
 
 function charge(kit: Kit, f: Fighter, at: V, way: V, { sp, k, left }: Omen): void {
@@ -61,13 +100,51 @@ function charge(kit: Kit, f: Fighter, at: V, way: V, { sp, k, left }: Omen): voi
     const ahead = d[0] * way[0] + d[1] * way[1] + d[2] * way[2];
     const out = add(d, way, ahead < 0 ? -1.7 * ahead : 0.2);
     const far = (5 + r * 0.6) * kit.r(1.2, 0.8);
-    kit.glows.add(GLOW.streak, { at: add(at, out, far), vel: [f.vx - (out[0] * far) / PULL, f.vy - (out[1] * far) / PULL, f.vz - (out[2] * far) / PULL], size: 0.13, color: i % 3 ? kit.sides.tone(f.team, 1.6, 0.25) : [4, 3.4, 2.4], life: PULL, drag: 1, stretch: 2.2, hold: 0.85 });
+    kit.glows.add(GLOW.streak, {
+      at: add(at, out, far),
+      vel: [
+        f.vx - (out[0] * far) / PULL,
+        f.vy - (out[1] * far) / PULL,
+        f.vz - (out[2] * far) / PULL,
+      ],
+      size: 0.13,
+      color: i % 3 ? kit.sides.tone(f.team, 1.6, 0.25) : [4, 3.4, 2.4],
+      life: PULL,
+      drag: 1,
+      stretch: 2.2,
+      hold: 0.85,
+    });
   }
   const swell = k ** 0.8 * (left < LAST ? 0.45 + (0.55 * left) / LAST : 1);
-  kit.glows.add(GLOW.orb, { at, size: 1.6 + r * 0.7 * swell, color: kit.sides.tone(f.team, 1.7 + k, 0.3), life: 2, alpha: 0.5 + 0.4 * k, hold: 0.6, spin: 0 });
-  kit.glows.add(GLOW.star, { at, size: 1.2 + r * 0.5 * swell * (f.moveFrame % 2 ? 1.12 : 0.9), color: [6, 5.2, 3.8], life: 1, alpha: 0.9, hold: 0.5, front: 3 });
+  kit.glows.add(GLOW.orb, {
+    at,
+    size: 1.6 + r * 0.7 * swell,
+    color: kit.sides.tone(f.team, 1.7 + k, 0.3),
+    life: 2,
+    alpha: 0.5 + 0.4 * k,
+    hold: 0.6,
+    spin: 0,
+  });
+  kit.glows.add(GLOW.star, {
+    at,
+    size: 1.2 + r * 0.5 * swell * (f.moveFrame % 2 ? 1.12 : 0.9),
+    color: [6, 5.2, 3.8],
+    life: 1,
+    alpha: 0.9,
+    hold: 0.5,
+    front: 3,
+  });
   kit.lamps.flash(add(at, way, 3), kit.sides.rgb(f.team), 60 + 360 * k * k, 2);
-  if (left === LAST) kit.glows.add(GLOW.star, { at, size: 2 + r * 0.95, grow: -r * 0.13, color: kit.sides.tone(f.team, 5, 0.6), life: 7, hold: 0.6, front: 5 });
+  if (left === LAST)
+    kit.glows.add(GLOW.star, {
+      at,
+      size: 2 + r * 0.95,
+      grow: -r * 0.13,
+      color: kit.sides.tone(f.team, 5, 0.6),
+      life: 7,
+      hold: 0.6,
+      front: 5,
+    });
 }
 
 export function brew(kit: Kit, stage: Stage, f: Fighter, omen: Omen, at: V, goal: V | null): void {
@@ -82,7 +159,14 @@ function girdle(kit: Kit, stage: Stage, at: V, { sp, k }: Omen, team: number, ey
   kit.hoop(stage, at, reach, Math.max(0.42, eye * 0.0035), tone, (0.45 + 0.5 * k) * on);
   for (let i = 0; i < HOOPS; i++) {
     const u = (k * 1.7 + i / HOOPS) % 1;
-    kit.hoop(stage, at, mix(reach, 5, u ** 0.8), Math.max(0.3 + 0.6 * u, eye * 0.003), tone, u ** 0.5 * (1 - u ** 6) * on * 0.9);
+    kit.hoop(
+      stage,
+      at,
+      mix(reach, 5, u ** 0.8),
+      Math.max(0.3 + 0.6 * u, eye * 0.003),
+      tone,
+      u ** 0.5 * (1 - u ** 6) * on * 0.9,
+    );
   }
 }
 
@@ -94,7 +178,15 @@ function aimOf({ sp }: Omen, [x, y, z]: V, yaw: number, side: number, goal: V | 
   return [dx / far, dy / far, dz / far];
 }
 
-function rails(kit: Kit, stage: Stage, from: V, way: V, { sp, k }: Omen, team: number, eye: Vector3): void {
+function rails(
+  kit: Kit,
+  stage: Stage,
+  from: V,
+  way: V,
+  { sp, k }: Omen,
+  team: number,
+  eye: Vector3,
+): void {
   const r = sp.shot.radius;
   const tip = add(from, way, SYSTEM.shot.laserLength);
   const hit = segmentHit(stage, ...from, ...tip);
@@ -106,12 +198,22 @@ function rails(kit: Kit, stage: Stage, from: V, way: V, { sp, k }: Omen, team: n
     const pts = Array.from({ length: RAIL }, (_, i) => {
       const p = add(from, way, long * (i / (RAIL - 1)) ** 1.7);
       const v: V = [eye.x - p[0], eye.y - p[1], eye.z - p[2]];
-      const out: V = [way[1] * v[2] - way[2] * v[1], way[2] * v[0] - way[0] * v[2], way[0] * v[1] - way[1] * v[0]];
+      const out: V = [
+        way[1] * v[2] - way[2] * v[1],
+        way[2] * v[0] - way[0] * v[2],
+        way[0] * v[1] - way[1] * v[0],
+      ];
       const [x, y, z] = add(p, out, (s * r) / Math.max(0.001, Math.hypot(...out)));
       return { x, y, z, eye: Math.hypot(...v) };
     });
     const at = (t: number): number => pts[Math.round(t * (RAIL - 1))]!.eye;
-    kit.trails.add(pts, (t) => Math.max(thick, at(t) * 0.002), tone, (t) => bright * on * clamp((at(t) - 9) / 14, 0, 1) * clamp((1 - t) * 6 + (hit < 0 ? 0 : 1), 0, 1));
+    kit.trails.add(
+      pts,
+      (t) => Math.max(thick, at(t) * 0.002),
+      tone,
+      (t) =>
+        bright * on * clamp((at(t) - 9) / 14, 0, 1) * clamp((1 - t) * 6 + (hit < 0 ? 0 : 1), 0, 1),
+    );
   };
   const tone = kit.sides.tone(team, 1.35);
   line(0, 0.14 + 0.2 * k, kit.sides.tone(team, 1.6, 0.5), 0.55 + 0.45 * k);
@@ -122,12 +224,46 @@ function rails(kit: Kit, stage: Stage, from: V, way: V, { sp, k }: Omen, team: n
     if (far > long) continue;
     const p = add(from, way, far);
     const u = far / (RIBS * RIB);
-    kit.loop(p, side, up, r, Math.max(0.2, gone(p) * 0.002), tone, on * (0.3 + 0.7 * k) * Math.min(1, far / 8) * (1 - u) ** 0.8 * clamp((gone(p) - 12) / 16, 0, 1));
+    kit.loop(
+      p,
+      side,
+      up,
+      r,
+      Math.max(0.2, gone(p) * 0.002),
+      tone,
+      on *
+        (0.3 + 0.7 * k) *
+        Math.min(1, far / 8) *
+        (1 - u) ** 0.8 *
+        clamp((gone(p) - 12) / 16, 0, 1),
+    );
   }
 }
 
-export function foretell(kit: Kit, stage: Stage, f: Fighter, omen: Omen, holes: readonly V[], from: V, at: V, yaw: number, goal: V | null, eye: Vector3): void {
-  if (omen.sp.shot.look === "pulse") return girdle(kit, stage, at, omen, f.team, eye.distanceTo({ x: at[0], y: at[1], z: at[2] }));
-  if (holes.length > 1) for (const p of holes) kit.beams.put(p, from, 0.12 + 0.3 * omen.k, kit.sides.tone(f.team, 1.3), SHAFT.blade, 0.8, 0.3);
+export function foretell(
+  kit: Kit,
+  stage: Stage,
+  f: Fighter,
+  omen: Omen,
+  holes: readonly V[],
+  from: V,
+  at: V,
+  yaw: number,
+  goal: V | null,
+  eye: Vector3,
+): void {
+  if (omen.sp.shot.look === "pulse")
+    return girdle(kit, stage, at, omen, f.team, eye.distanceTo({ x: at[0], y: at[1], z: at[2] }));
+  if (holes.length > 1)
+    for (const p of holes)
+      kit.beams.put(
+        p,
+        from,
+        0.12 + 0.3 * omen.k,
+        kit.sides.tone(f.team, 1.3),
+        SHAFT.blade,
+        0.8,
+        0.3,
+      );
   rails(kit, stage, from, aimOf(omen, at, yaw, f.side, goal), omen, f.team, eye);
 }

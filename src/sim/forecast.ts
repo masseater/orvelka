@@ -27,7 +27,17 @@ export function courseOf(w: World, f: Fighter): Course | undefined {
   const [last, end] = [stage === d.stages.length - 1, stageTiming(f).end];
   const next = cloneWorld(w);
   const [mine, foe] = [bySlot(next, f.slot)!, bySlot(next, f.moveTarget) ?? bySlot(next, f.slot)!];
-  const course = { id: d.id, stage, last, way, side: f.meleeSide, hits: [] as number[], end, me: [spot(mine)], foe: [spot(foe)] };
+  const course = {
+    id: d.id,
+    stage,
+    last,
+    way,
+    side: f.meleeSide,
+    hits: [] as number[],
+    end,
+    me: [spot(mine)],
+    foe: [spot(foe)],
+  };
   for (let i = 1; i <= LIMIT; i++) {
     const had = mine.hitsLanded;
     stepWorld(next, []);

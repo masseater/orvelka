@@ -25,7 +25,10 @@ export class Opening {
 
   constructor(q: URLSearchParams) {
     this.q = q;
-    this.form = formOf({ ...this.save.last, ...Object.fromEntries([...q].map(([k, v]) => [k, Number(v)])) });
+    this.form = formOf({
+      ...this.save.last,
+      ...Object.fromEntries([...q].map(([k, v]) => [k, Number(v)])),
+    });
     this.lots = new Lots(() => this.save.lots, dice(q.get("seed")));
     void quarry(STAGES[this.scene]!);
     this.foundry.make(this.own).catch(() => undefined);

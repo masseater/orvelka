@@ -1,5 +1,16 @@
 import { OPENING } from "#/camera/index.ts";
-import { FRAME_MS, Playback, Room, SEATS, seatOf, type BoutPlan, type Connection, type Member, type RefusingSide, type Request } from "#/net/index.ts";
+import {
+  FRAME_MS,
+  Playback,
+  Room,
+  SEATS,
+  seatOf,
+  type BoutPlan,
+  type Connection,
+  type Member,
+  type RefusingSide,
+  type Request,
+} from "#/net/index.ts";
 import type { Slot } from "#/sim/index.ts";
 import type { MemberSignal } from "./panel.ts";
 
@@ -36,7 +47,8 @@ export interface News {
 
 type Whereabouts = "here" | "lost" | "left";
 
-export const nameOf = (m: Member, hand = -1): string => `${m.name || `ゲスト${m.no}`}${hand >= 0 && m.hands.length > 1 ? ` ${hand + 1}P` : ""}`;
+export const nameOf = (m: Member, hand = -1): string =>
+  `${m.name || `ゲスト${m.no}`}${hand >= 0 && m.hands.length > 1 ? ` ${hand + 1}P` : ""}`;
 
 const framesAway = (room: Room, no: number): number => {
   const link = room.link(no);
@@ -44,7 +56,8 @@ const framesAway = (room: Room, no: number): number => {
 };
 
 export const isRematch = (plan: BoutPlan): boolean => plan.nthBout > 1;
-const leadTime = (plan: BoutPlan): number => START_MARGIN_MS + (isRematch(plan) ? OPENING.brief : OPENING.full) * FRAME_MS;
+const leadTime = (plan: BoutPlan): number =>
+  START_MARGIN_MS + (isRematch(plan) ? OPENING.brief : OPENING.full) * FRAME_MS;
 
 export function fairInputDelay(room: Room): number {
   const t = room.table!;
@@ -52,7 +65,9 @@ export function fairInputDelay(room: Room): number {
   const others = seated.filter((no): no is number => no !== null && no !== room.no);
   if (!others.length) return 0;
   const farthest = Math.max(...others.map((no) => framesAway(room, no)));
-  return Number.isNaN(farthest) ? INPUT_DELAY_AT_MOST : Math.max(1, Math.min(INPUT_DELAY_AT_MOST, Math.ceil(farthest) + 1));
+  return Number.isNaN(farthest)
+    ? INPUT_DELAY_AT_MOST
+    : Math.max(1, Math.min(INPUT_DELAY_AT_MOST, Math.ceil(farthest) + 1));
 }
 
 export class Party {
@@ -76,10 +91,13 @@ export class Party {
     this.options = options;
     this.code = options.code;
     this.hands = options.hands.map((h) => ({ ...h }));
-    options.connect(options.code, options.founder).then((connection) => this.enterRoom(connection), (e: unknown) => {
-      console.warn(e);
-      this.failed = true;
-    });
+    options.connect(options.code, options.founder).then(
+      (connection) => this.enterRoom(connection),
+      (e: unknown) => {
+        console.warn(e);
+        this.failed = true;
+      },
+    );
   }
 
   private enterRoom(connection: Connection): void {
@@ -87,7 +105,17 @@ export class Party {
     const { rev, name, openAfterMs, inputDelay, now, wallClock, random } = this.options;
     this.connection = connection;
     this.connectedAt = now();
-    this.room = new Room(connection, { rev, name, hands: this.hands, openAfterMs, leadTime, inputDelay: (room) => inputDelay || fairInputDelay(room), now, wallClock, random });
+    this.room = new Room(connection, {
+      rev,
+      name,
+      hands: this.hands,
+      openAfterMs,
+      leadTime,
+      inputDelay: (room) => inputDelay || fairInputDelay(room),
+      now,
+      wallClock,
+      random,
+    });
   }
 
   close(): void {
@@ -105,12 +133,14 @@ export class Party {
     this.resultOverturned = !!this.playback?.resultOverturned(this.options.now());
     const { me, table } = room;
     if (!me || !table) return [];
-    if (this.boutUnderwayOnArrival === undefined) this.boutUnderwayOnArrival = table.bout?.id ?? null;
+    if (this.boutUnderwayOnArrival === undefined)
+      this.boutUnderwayOnArrival = table.bout?.id ?? null;
     if (this.sitsOutNext && !table.bout) {
       this.sitsOutNext = false;
       me.hands.forEach((_, hand) => this.request({ do: "watch", hand }));
     }
-    if (!room.hasOpenRequests) me.hands.forEach(({ machine, burst }, i) => (this.hands[i] = { machine, burst }));
+    if (!room.hasOpenRequests)
+      me.hands.forEach(({ machine, burst }, i) => (this.hands[i] = { machine, burst }));
     return this.newsOf(room, table.members);
   }
 
@@ -125,10 +155,12 @@ export class Party {
     const justArrived = !this.whereabouts.size;
     for (const m of members) {
       const was = this.whereabouts.get(m.id)?.at;
-      const isHeard = was === "lost" ? room.silentFor(m.no) < BACK_WHEN_HEARD_WITHIN_MS : room.isHeard(m.no);
+      const isHeard =
+        was === "lost" ? room.silentFor(m.no) < BACK_WHEN_HEARD_WITHIN_MS : room.isHeard(m.no);
       const at = room.hasLeft(m.no) ? "left" : isHeard ? "here" : "lost";
       const name = nameOf(m);
-      if (was !== at && !justArrived) news.push({ what: at !== "here" ? at : was === "lost" ? "back" : "join", name });
+      if (was !== at && !justArrived)
+        news.push({ what: at !== "here" ? at : was === "lost" ? "back" : "join", name });
       this.whereabouts.set(m.id, { name, at });
     }
     for (const [id, { name, at }] of this.whereabouts) {
@@ -152,9 +184,12 @@ export class Party {
     if (!connection || !room) return null;
     const waited = this.options.now() - this.connectedAt;
     if (waited > RELAYS_SILENT_AFTER_MS && !connection.relays.open) return "relay";
-    const reachedThroughOthers = room.table?.members.filter((m) => m.no !== room.no && !room.link(m.no)).length ?? 0;
+    const reachedThroughOthers =
+      room.table?.members.filter((m) => m.no !== room.no && !room.link(m.no)).length ?? 0;
     if (connection.unconnected > reachedThroughOthers) return connection.refusingSide ?? "direct";
-    return stage === "seeking" && waited > NOBODY_FOUND_AFTER_MS && !this.foundSomeone ? "nobody" : null;
+    return stage === "seeking" && waited > NOBODY_FOUND_AFTER_MS && !this.foundSomeone
+      ? "nobody"
+      : null;
   }
 
   get foundSomeone(): boolean {
@@ -171,7 +206,16 @@ export class Party {
 
   get displayState(): string {
     const { room } = this;
-    return [this.stage, this.trouble, this.foundSomeone, this.secondsUntilReady, room?.table?.revision, room?.hasOpenRequests, room?.isHost, ...(room?.table?.members ?? []).map((m) => `${m.no}:${this.bars(m.no)}`)].join();
+    return [
+      this.stage,
+      this.trouble,
+      this.foundSomeone,
+      this.secondsUntilReady,
+      room?.table?.revision,
+      room?.hasOpenRequests,
+      room?.isHost,
+      ...(room?.table?.members ?? []).map((m) => `${m.no}:${this.bars(m.no)}`),
+    ].join();
   }
 
   get secondsUntilReady(): number {
@@ -196,12 +240,14 @@ export class Party {
   }
 
   names(plan: BoutPlan, onlyHeard = false): Record<number, string> {
-    return Object.fromEntries(SEATS.flatMap((slot) => {
-      if (!plan.setup.slots[slot]) return [];
-      const no = plan.seats[slot] ?? null;
-      const m = no === null ? undefined : this.room!.member(no);
-      return [[slot, m && (!onlyHeard || this.bars(m.no)) ? nameOf(m, plan.hands[slot]) : "CPU"]];
-    }));
+    return Object.fromEntries(
+      SEATS.flatMap((slot) => {
+        if (!plan.setup.slots[slot]) return [];
+        const no = plan.seats[slot] ?? null;
+        const m = no === null ? undefined : this.room!.member(no);
+        return [[slot, m && (!onlyHeard || this.bars(m.no)) ? nameOf(m, plan.hands[slot]) : "CPU"]];
+      }),
+    );
   }
 
   signals(): MemberSignal[] {
@@ -209,7 +255,13 @@ export class Party {
     if (!playback || !room) return [];
     const { seats } = playback.plan;
     const ownSide = (playback.seats[0] ?? 0) >> 1;
-    return room.table!.members.filter((m) => m.no !== room.no && seats.includes(m.no)).map((m) => ({ name: nameOf(m), bars: this.bars(m.no), own: seats.indexOf(m.no) >> 1 === ownSide }));
+    return room
+      .table!.members.filter((m) => m.no !== room.no && seats.includes(m.no))
+      .map((m) => ({
+        name: nameOf(m),
+        bars: this.bars(m.no),
+        own: seats.indexOf(m.no) >> 1 === ownSide,
+      }));
   }
 
   request(request: Request): void {
@@ -220,7 +272,8 @@ export class Party {
   showMachines(hands: readonly Slot[]): void {
     hands.forEach((pick, hand) => {
       const { machine, burst } = this.hands[hand]!;
-      if (machine !== pick.machine || burst !== pick.burst) this.request({ do: "pick", hand, pick });
+      if (machine !== pick.machine || burst !== pick.burst)
+        this.request({ do: "pick", hand, pick });
     });
   }
 
@@ -276,13 +329,18 @@ export class Party {
 
   get calledOff(): "stopped" | "missed" | null {
     const { playback, room } = this;
-    if (!playback || playback.over || playback.bout || this.plan?.id === playback.plan.id) return null;
+    if (!playback || playback.over || playback.bout || this.plan?.id === playback.plan.id)
+      return null;
     return (room?.table?.boutCount ?? 0) > playback.plan.nthBout ? "missed" : "stopped";
   }
 
   get isCutOff(): boolean {
     const { plan, room } = this;
-    const others = this.playing ? room!.table!.members.filter((m) => m.no !== room!.no && plan!.seats.includes(m.no) && !room!.hasLeft(m.no)) : [];
+    const others = this.playing
+      ? room!.table!.members.filter(
+          (m) => m.no !== room!.no && plan!.seats.includes(m.no) && !room!.hasLeft(m.no),
+        )
+      : [];
     if (!others.length || others.some((m) => room!.isHeard(m.no))) return false;
     const theyMayBeCutInstead = room!.siteReached ?? others.length < 2;
     return !theyMayBeCutInstead;
@@ -292,6 +350,8 @@ export class Party {
     const { plan } = this;
     const t = this.room?.table;
     if (!plan || !t) return [];
-    return t.members.filter((m) => plan.seats.includes(m.no) && !t.loaded.includes(m.no)).map((m) => nameOf(m));
+    return t.members
+      .filter((m) => plan.seats.includes(m.no) && !t.loaded.includes(m.no))
+      .map((m) => nameOf(m));
   }
 }

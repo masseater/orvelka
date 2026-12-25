@@ -7,7 +7,10 @@ export const STROKES: Record<string, [number, string]> = {
   "5": [5, "5,8 0.2,8 0.2,4.7 3.8,4.7 5,3.5 5,1.2 3.8,0 1.2,0 0,1.2"],
   "6": [5, "4.4,8 2.6,8 0,4.6 0,1.2 1.2,0 3.8,0 5,1.2 5,3.4 3.8,4.6 0,4.6"],
   "7": [5, "0,8 5,8 5,7 1.8,0"],
-  "8": [5, "1.3,4.3 0.4,5.2 0.4,7 1.4,8 3.6,8 4.6,7 4.6,5.2 3.7,4.3 1.3,4.3 0,3.2 0,1.2 1.2,0 3.8,0 5,1.2 5,3.2 3.7,4.3"],
+  "8": [
+    5,
+    "1.3,4.3 0.4,5.2 0.4,7 1.4,8 3.6,8 4.6,7 4.6,5.2 3.7,4.3 1.3,4.3 0,3.2 0,1.2 1.2,0 3.8,0 5,1.2 5,3.2 3.7,4.3",
+  ],
   "9": [5, "0.6,0 2.4,0 5,3.4 5,6.8 3.8,8 1.2,8 0,6.8 0,4.6 1.2,3.4 5,3.4"],
   A: [5.4, "0,0 0,5.6 2.1,8 3.3,8 5.4,5.6 5.4,0/1.5,2.7 3.9,2.7"],
   B: [5, "0,3.6 0,0 3.8,0 5,1.2 5,3 3.8,4.2 1.4,4.2/3.4,4.2 4.5,5.2 4.5,7 3.6,8 0,8 0,4.9"],
@@ -25,7 +28,10 @@ export const STROKES: Record<string, [number, string]> = {
   N: [5.4, "0,0 0,8 5.4,0 5.4,8"],
   O: [5.4, "0,4.6 0,6.4 1.6,8 3.8,8 5.4,6.4 5.4,4.6/0,3.4 0,1.6 1.6,0 3.8,0 5.4,1.6 5.4,3.4"],
   P: [5, "0,2.4 0,0/0,3.8 0,8 3.8,8 5,6.8 5,4.4 3.8,3.2 1.4,3.2"],
-  Q: [5.6, "0,4.6 0,6.4 1.6,8 3.8,8 5.4,6.4 5.4,4.6/3.2,0 1.6,0 0,1.6 0,3.4/5.4,3.4 5.4,2 3,2/3.4,2 5.8,-0.8"],
+  Q: [
+    5.6,
+    "0,4.6 0,6.4 1.6,8 3.8,8 5.4,6.4 5.4,4.6/3.2,0 1.6,0 0,1.6 0,3.4/5.4,3.4 5.4,2 3,2/3.4,2 5.8,-0.8",
+  ],
   R: [5.2, "0,2.4 0,0/0,3.9 0,8 3.8,8 5,6.8 5,4.6 3.8,3.5 1.4,3.5/3,3.5 5.2,0"],
   S: [5, "5,6.6 5,6.8 3.8,8 1.2,8 0,6.8 0,5.5 1.2,4.4 3.8,3.6 5,2.5 5,1.2 3.8,0 1.2,0 0,1.2 0,1.4"],
   T: [5, "0,8 5,8/2.5,6.7 2.5,0"],
@@ -46,7 +52,7 @@ export const STROKES: Record<string, [number, string]> = {
   "?": [4.6, "0,6.6 1.2,8 3.4,8 4.6,6.8 4.6,5.2 2.3,3.6 2.3,2.5/2.3,0 2.3,1"],
   "×": [4, "0,2 4,6/0,6 4,2"],
   "→": [6, "0,4 5.4,4/3.4,6.4 5.8,4 3.4,1.6"],
-  "ー": [6.4, "0.2,4 6.2,4"],
+  ー: [6.4, "0.2,4 6.2,4"],
   "・": [3, "1.5,3.4 1.5,4.8"],
   ア: [6.4, "0.2,7.4 6,7.4 6,6.6 4,4.4/2.9,5.6 2.9,3 0.8,0"],
   イ: [6.2, "5.6,8 0.2,3.4/3.4,5.2 3.4,0"],
@@ -97,11 +103,40 @@ export const STROKES: Record<string, [number, string]> = {
 };
 
 const DAKU: Record<string, string> = {
-  ガ: "カ", ギ: "キ", グ: "ク", ゲ: "ケ", ゴ: "コ", ザ: "サ", ジ: "シ", ズ: "ス", ゼ: "セ", ゾ: "ソ", ダ: "タ", ヂ: "チ", ヅ: "ツ", デ: "テ", ド: "ト",
-  バ: "ハ", ビ: "ヒ", ブ: "フ", ベ: "ヘ", ボ: "ホ", ヴ: "ウ",
+  ガ: "カ",
+  ギ: "キ",
+  グ: "ク",
+  ゲ: "ケ",
+  ゴ: "コ",
+  ザ: "サ",
+  ジ: "シ",
+  ズ: "ス",
+  ゼ: "セ",
+  ゾ: "ソ",
+  ダ: "タ",
+  ヂ: "チ",
+  ヅ: "ツ",
+  デ: "テ",
+  ド: "ト",
+  バ: "ハ",
+  ビ: "ヒ",
+  ブ: "フ",
+  ベ: "ヘ",
+  ボ: "ホ",
+  ヴ: "ウ",
 };
 const HANDAKU: Record<string, string> = { パ: "ハ", ピ: "ヒ", プ: "フ", ペ: "ヘ", ポ: "ホ" };
-const SMALL: Record<string, string> = { ァ: "ア", ィ: "イ", ゥ: "ウ", ェ: "エ", ォ: "オ", ッ: "ツ", ャ: "ヤ", ュ: "ユ", ョ: "ヨ" };
+const SMALL: Record<string, string> = {
+  ァ: "ア",
+  ィ: "イ",
+  ゥ: "ウ",
+  ェ: "エ",
+  ォ: "オ",
+  ッ: "ツ",
+  ャ: "ヤ",
+  ュ: "ユ",
+  ョ: "ヨ",
+};
 
 export interface Glyph {
   code: number;
@@ -110,7 +145,13 @@ export interface Glyph {
   thin: number;
 }
 
-export const linesOf = (s: string): [number, number][][] => s.split("/").map((q) => q.trim().split(" ").map((p) => p.split(",").map(Number) as [number, number]));
+export const linesOf = (s: string): [number, number][][] =>
+  s.split("/").map((q) =>
+    q
+      .trim()
+      .split(" ")
+      .map((p) => p.split(",").map(Number) as [number, number]),
+  );
 
 export function glyphs(): Glyph[] {
   const out: Glyph[] = [];
@@ -126,16 +167,50 @@ export function glyphs(): Glyph[] {
   }
   for (const [c, from] of Object.entries(DAKU)) {
     const b = base(from);
-    out.push({ code: c.codePointAt(0)!, width: b.w + 1.1, strokes: [...b.s.map((l) => l.map(([x, y]) => [x * 0.94, y * 0.95] as [number, number])), [[b.w - 0.9, 9.3], [b.w - 0.3, 7.7]], [[b.w + 0.6, 9.7], [b.w + 1.2, 8.1]]], thin: 2 });
+    out.push({
+      code: c.codePointAt(0)!,
+      width: b.w + 1.1,
+      strokes: [
+        ...b.s.map((l) => l.map(([x, y]) => [x * 0.94, y * 0.95] as [number, number])),
+        [
+          [b.w - 0.9, 9.3],
+          [b.w - 0.3, 7.7],
+        ],
+        [
+          [b.w + 0.6, 9.7],
+          [b.w + 1.2, 8.1],
+        ],
+      ],
+      thin: 2,
+    });
   }
   for (const [c, from] of Object.entries(HANDAKU)) {
     const b = base(from);
     const x = b.w + 0.2;
-    out.push({ code: c.codePointAt(0)!, width: b.w + 1.1, strokes: [...b.s.map((l) => l.map(([px, y]) => [px * 0.94, y * 0.95] as [number, number])), [[x - 0.8, 7.8], [x - 0.8, 9.5], [x + 0.9, 9.5], [x + 0.9, 7.8], [x - 0.8, 7.8]]], thin: 1 });
+    out.push({
+      code: c.codePointAt(0)!,
+      width: b.w + 1.1,
+      strokes: [
+        ...b.s.map((l) => l.map(([px, y]) => [px * 0.94, y * 0.95] as [number, number])),
+        [
+          [x - 0.8, 7.8],
+          [x - 0.8, 9.5],
+          [x + 0.9, 9.5],
+          [x + 0.9, 7.8],
+          [x - 0.8, 7.8],
+        ],
+      ],
+      thin: 1,
+    });
   }
   for (const [c, from] of Object.entries(SMALL)) {
     const b = base(from);
-    out.push({ code: c.codePointAt(0)!, width: b.w * 0.74, strokes: b.s.map((l) => l.map(([x, y]) => [x * 0.74, y * 0.72] as [number, number])), thin: 0 });
+    out.push({
+      code: c.codePointAt(0)!,
+      width: b.w * 0.74,
+      strokes: b.s.map((l) => l.map(([x, y]) => [x * 0.74, y * 0.72] as [number, number])),
+      thin: 0,
+    });
   }
   return out;
 }

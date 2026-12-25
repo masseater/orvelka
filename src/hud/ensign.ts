@@ -42,14 +42,22 @@ export class Ensign {
     const peril = grade > 0 && !on && me.hp <= me.hpMax * PERIL;
     const caught = isReacting(me);
     const thrown = caught && me.state !== ST.down && me.state !== ST.getUp;
-    this.able = grade > 0 && burstReady(me) && (!caught || (!on && me.ex >= BURSTS[me.burstType]!.escapeAt));
+    this.able =
+      grade > 0 && burstReady(me) && (!caught || (!on && me.ex >= BURSTS[me.burstType]!.escapeAt));
     this.urgent = this.able && !on && (peril || thrown);
     const calls = !on && (grade > this.grade || (peril && !this.peril));
     [this.grade, this.peril] = [grade, peril];
     this.frames++;
     this.raised = calls ? 0 : this.raised + 1;
     this.phase += this.urgent ? 0.34 : 0.13;
-    this.size += ((!this.urgent ? (this.able || on ? 1 : 0.8) : 1.4 + (thrown ? 0.3 : 0) + (peril && thrown ? 0.3 : 0)) - this.size) * 0.2;
+    this.size +=
+      ((!this.urgent
+        ? this.able || on
+          ? 1
+          : 0.8
+        : 1.4 + (thrown ? 0.3 : 0) + (peril && thrown ? 0.3 : 0)) -
+        this.size) *
+      0.2;
     return calls;
   }
 
@@ -75,7 +83,11 @@ export class Ensign {
     g.globalAlpha = this.veil * (able || on ? 1 : 0.55);
     const swell = (u: number): number => Math.sin(this.phase - u * 4.4) * (urgent ? 11 : 7) * u;
     const hem = (v: number): [number, number][] => HEM.map((u) => [-u * WIDE, v * TALL + swell(u)]);
-    const flag: [number, number][] = [...hem(0), [NOTCH - WIDE, TALL / 2 + swell(1 - NOTCH / WIDE)], ...hem(1).reverse()];
+    const flag: [number, number][] = [
+      ...hem(0),
+      [NOTCH - WIDE, TALL / 2 + swell(1 - NOTCH / WIDE)],
+      ...hem(1).reverse(),
+    ];
     this.ripple(flag, tint, urgent ? 28 : 110);
     b.shape(flag);
     g.lineWidth = 12;
@@ -83,7 +95,9 @@ export class Ensign {
     g.stroke();
     g.fillStyle = INK;
     g.fill();
-    const level = on ? Math.min(1, me.burstLeft / (me.burstLeft > kind.half ? kind.full : kind.half)) : 1;
+    const level = on
+      ? Math.min(1, me.burstLeft / (me.burstLeft > kind.half ? kind.full : kind.half))
+      : 1;
     const beat = able && frames % (urgent ? 12 : 60) < (urgent ? 5 : 8);
     const letter = (color: string): void => {
       g.save();
@@ -102,7 +116,13 @@ export class Ensign {
     g.fillRect(-WIDE - 4, -40, WIDE + 8, TALL + 80);
     letter(INK);
     g.restore();
-    if (able && raised > HOIST + 4) this.keys(on ? "覚醒技" : me.ex >= 100 ? "全覚醒" : "半覚醒", TALL + 16, urgent && beat ? SALT : tint, urgent);
+    if (able && raised > HOIST + 4)
+      this.keys(
+        on ? "覚醒技" : me.ex >= 100 ? "全覚醒" : "半覚醒",
+        TALL + 16,
+        urgent && beat ? SALT : tint,
+        urgent,
+      );
     g.restore();
   }
 

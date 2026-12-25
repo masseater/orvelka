@@ -22,11 +22,20 @@ const cuts = screenplay(cast, [places[0]!, places[1]!]);
 const clips = edit(cuts, SCORE);
 
 test("機体の定義だけから、武装、変形、派生、コンボ、覚醒技の場面ができる", () => {
-  expect([...new Set(cuts.map((c) => c.kind))]).toEqual(["arm", "craft", "branch", "combo", "super"]);
+  expect([...new Set(cuts.map((c) => c.kind))]).toEqual([
+    "arm",
+    "craft",
+    "branch",
+    "combo",
+    "super",
+  ]);
   const shown = new Set(cuts.flatMap((c) => c.bout.moves.map((m) => m.id)));
-  const hidden = [...CARDS.values()].filter((c) => c.machine === hero && !shown.has(c.id)).map((c) => c.id);
+  const hidden = [...CARDS.values()]
+    .filter((c) => c.machine === hero && !shown.has(c.id))
+    .map((c) => c.id);
   expect(hidden.length).toBeLessThan(4);
-  for (const { kind, bout } of cuts) if (kind !== "arm") expect(bout.blows.length).toBeGreaterThan(kind === "combo" ? 3 : 0);
+  for (const { kind, bout } of cuts)
+    if (kind !== "arm") expect(bout.blows.length).toBeGreaterThan(kind === "combo" ? 3 : 0);
 });
 
 test("場面の入力を流し直すと、台本を作ったときと同じダメージになる", () => {
@@ -34,7 +43,10 @@ test("場面の入力を流し直すと、台本を作ったときと同じダ�
     const w = cloneWorld(bout.start);
     let dealt = 0;
     for (let t = 0; t < bout.words[HERO]!.length; t++) {
-      stepWorld(w, bout.words.map((list) => list[t]!));
+      stepWorld(
+        w,
+        bout.words.map((list) => list[t]!),
+      );
       dealt += w.events.reduce((n, e) => n + (e.t === "hit" && e.a === FOE ? e.v : 0), 0);
     }
     expect(dealt).toBeCloseTo(bout.dealt);
@@ -45,7 +57,8 @@ test("場面の入力を流し直すと、台本を作ったときと同じダ�
 test("最初のコンボが、曲のいちばん盛り上がる所の頭に重なる", () => {
   const first = clips.find((s) => s.kind === "combo")!;
   expect(cueIn(clips, SCORE) + first.at / 60).toBeCloseTo(SCORE.hot[0], 1);
-  for (const s of clips) expect(Math.abs(s.at / beatOf(SCORE) - Math.round(s.at / beatOf(SCORE)))).toBeLessThan(0.05);
+  for (const s of clips)
+    expect(Math.abs(s.at / beatOf(SCORE) - Math.round(s.at / beatOf(SCORE)))).toBeLessThan(0.05);
 });
 
 test("続けて押す格闘の字は、B を足していくだけにする", () => {
@@ -58,17 +71,34 @@ test("カメラが、高く跳んでも吹き飛んでも、写す2機を画面�
   clips.forEach((s, i) => {
     if (!s.cut || s.cut.live) return;
     const { bout } = s.cut;
-    const { verdict, views } = choose(follow(bout, s.from, s.frames, [SIZE, SIZE, SIZE], s.alone), places[i % 2]!, STAGES[0]!, bare, SUN, null, i);
+    const { verdict, views } = choose(
+      follow(bout, s.from, s.frames, [SIZE, SIZE, SIZE], s.alone),
+      places[i % 2]!,
+      STAGES[0]!,
+      bare,
+      SUN,
+      null,
+      i,
+    );
     expect(verdict.tall).toBeGreaterThan(0.2);
     const w = cloneWorld(bout.start);
     let lost = 0;
     for (let t = 0; t < s.from + s.frames; t++) {
-      stepWorld(w, bout.words.map((list) => list[t] ?? list.at(-1)!));
+      stepWorld(
+        w,
+        bout.words.map((list) => list[t] ?? list.at(-1)!),
+      );
       const view = views[t - s.from];
-      if (view && (s.alone ? [HERO] : [HERO, FOE]).map((slot) => bySlot(w, slot)!).some((f) => {
-        const { x, y } = onScreen(view, f.x, f.y + SIZE.tall / 2, f.z);
-        return Math.max(Math.abs(x), Math.abs(y)) > 1;
-      })) lost++;
+      if (
+        view &&
+        (s.alone ? [HERO] : [HERO, FOE])
+          .map((slot) => bySlot(w, slot)!)
+          .some((f) => {
+            const { x, y } = onScreen(view, f.x, f.y + SIZE.tall / 2, f.z);
+            return Math.max(Math.abs(x), Math.abs(y)) > 1;
+          })
+      )
+        lost++;
     }
     expect(lost / s.frames).toBeLessThan(0.1);
   });
@@ -87,7 +117,9 @@ test("決めポーズのカメラが、掲げた武器の先まで画面に入�
 
 test("カメラが、機体を隠す物も、画面の隅へ入り込む手前の物も避ける", () => {
   const w = setting(cast, places[1]!, 60);
-  const track = Array.from({ length: 120 }, () => [HERO, FOE].map((slot) => ({ ...bySlot(w, slot)!, size: SIZE })));
+  const track = Array.from({ length: 120 }, () =>
+    [HERO, FOE].map((slot) => ({ ...bySlot(w, slot)!, size: SIZE })),
+  );
   const plain = { ...STAGES[0]!, solids: [] };
   const pick = (solid: Obstacle) => choose(track, places[1]!, plain, solid, SUN, null, 0);
   const open = pick(bare);
@@ -100,9 +132,15 @@ test("カメラが、機体を隠す物も、画面の隅へ入り込む手前�
     return p.far > 10 && p.far < 50 && p.x > 0.8 && p.y < -0.5;
   };
   expect(judge(track, open.views, plain, pillar, SUN).hidden).toBeGreaterThan(0.1);
-  expect(judge([track[half]!], [mid], plain, corner, SUN)).toMatchObject({ hidden: 0, worst: expect.closeTo(0.05) });
+  expect(judge([track[half]!], [mid], plain, corner, SUN)).toMatchObject({
+    hidden: 0,
+    worst: expect.closeTo(0.05),
+  });
   expect(pick(pillar).verdict.hidden).toBeLessThan(0.05);
-  for (const solid of [pillar, corner]) expect(pick(solid).verdict.worst).toBeLessThan(judge(track, open.views, plain, solid, SUN).worst);
+  for (const solid of [pillar, corner])
+    expect(pick(solid).verdict.worst).toBeLessThan(
+      judge(track, open.views, plain, solid, SUN).worst,
+    );
 });
 
 test("カメラが1コマだけ通り抜ける小さな物も、見落とさない", () => {
@@ -120,7 +158,14 @@ test("隠れる長さの合計が同じなら、続けて見えなくなるカ�
   const body = (x: number) => ({ x, y: high, z: 0, yaw: 0, size: SIZE });
   const track = Array.from({ length: 240 }, (_, t) => [body(t / 4 - 30), body(60)]);
   const view = { eye: [0, high + 10, 200], look: [0, high + 10, 0], fov: 34 } as const;
-  const behind = (...walls: readonly (readonly [number, number])[]) => judge(track, track.map(() => view), STAGES[0]!, (x, _, z) => Math.abs(z - 100) < 3 && walls.some(([a, b]) => x > a && x < b), SUN);
+  const behind = (...walls: readonly (readonly [number, number])[]) =>
+    judge(
+      track,
+      track.map(() => view),
+      STAGES[0]!,
+      (x, _, z) => Math.abs(z - 100) < 3 && walls.some(([a, b]) => x > a && x < b),
+      SUN,
+    );
   const [once, twice] = [behind([-10, -5]), behind([-10, -7.5], [0, 2.5])];
   expect(once.hidden).toBeCloseTo(twice.hidden);
   expect(once.score).toBeLessThan(twice.score - 0.5);
@@ -131,7 +176,13 @@ test("機体が画面に残るかは、実際に飛んだ高さで測る", () =>
   const w = cloneWorld(cut!.bout.start);
   const track = follow(cut!.bout, from, frames, [SIZE, SIZE, SIZE]);
   for (let t = 0; t < from + frames; t++) {
-    stepWorld(w, cut!.bout.words.map((list) => list[t] ?? list.at(-1)!));
-    if (t >= from) expect(track[t - from]!.slice(0, 2).map((b) => b.y)).toEqual([HERO, FOE].map((slot) => bySlot(w, slot)!.y));
+    stepWorld(
+      w,
+      cut!.bout.words.map((list) => list[t] ?? list.at(-1)!),
+    );
+    if (t >= from)
+      expect(track[t - from]!.slice(0, 2).map((b) => b.y)).toEqual(
+        [HERO, FOE].map((slot) => bySlot(w, slot)!.y),
+      );
   }
 });

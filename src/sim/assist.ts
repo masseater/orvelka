@@ -13,28 +13,76 @@ export function dismissAll(w: World, slot: number, gone: "done" | "lost"): void 
   for (const q of w.assists) if (q.owner === slot) dismiss(w, q, gone);
 }
 
-function seat(f: Fighter, s: AssistSpec, side: number, t: { x: number; z: number } | undefined): { x: number; y: number; z: number; yaw: number } {
+function seat(
+  f: Fighter,
+  s: AssistSpec,
+  side: number,
+  t: { x: number; z: number } | undefined,
+): { x: number; y: number; z: number; yaw: number } {
   const yaw = t ? bearing(f, t) : f.yaw;
-  const [x, y, z] = muzzle({ x: f.x, y: f.y, z: f.z, yaw }, [s.from[0] * side, s.from[1], s.from[2]]);
+  const [x, y, z] = muzzle({ x: f.x, y: f.y, z: f.z, yaw }, [
+    s.from[0] * side,
+    s.from[1],
+    s.from[2],
+  ]);
   return { x, y, z, yaw };
 }
 
-export function callAssists(w: World, f: Fighter, source: string, list: readonly AssistSpec[], g: Goal, join = false): void {
+export function callAssists(
+  w: World,
+  f: Fighter,
+  source: string,
+  list: readonly AssistSpec[],
+  g: Goal,
+  join = false,
+): void {
   if (!join) dismissAll(w, f.slot, "done");
   for (const s of list) {
     const at = seat(f, s, f.side, g.slot < 0 ? undefined : g);
     const q: Assist = {
-      id: nextId(f), spec: s, source, owner: f.slot, team: f.team, machine: machineIndex(s.unit), side: f.side, motion: s.style === "rush" ? (s.draw ?? s.act) : "", motionFrame: 0, phase: s.opens ? DUTY.open : DUTY.run,
-      target: g.slot, tracking: g.track ? 1 : 0, x: at.x, y: at.y, z: at.z, vx: 0, vy: 0, vz: 0, yaw: at.yaw, hp: s.hp, state: "come", stateFrame: 0, gone: "", shots: 0,
+      id: nextId(f),
+      spec: s,
+      source,
+      owner: f.slot,
+      team: f.team,
+      machine: machineIndex(s.unit),
+      side: f.side,
+      motion: s.style === "rush" ? (s.draw ?? s.act) : "",
+      motionFrame: 0,
+      phase: s.opens ? DUTY.open : DUTY.run,
+      target: g.slot,
+      tracking: g.track ? 1 : 0,
+      x: at.x,
+      y: at.y,
+      z: at.z,
+      vx: 0,
+      vy: 0,
+      vz: 0,
+      yaw: at.yaw,
+      hp: s.hp,
+      state: "come",
+      stateFrame: 0,
+      gone: "",
+      shots: 0,
     };
     w.assists.push(q);
-    emit(w, "call", f, f.side, `${source}|${s.unit}`, q.id, { x: q.x, y: q.y + SYSTEM.body.center, z: q.z });
+    emit(w, "call", f, f.side, `${source}|${s.unit}`, q.id, {
+      x: q.x,
+      y: q.y + SYSTEM.body.center,
+      z: q.z,
+    });
   }
 }
 
 export function echoShots(w: World, f: Fighter, source: string, g: Goal): void {
   for (const q of w.assists) {
-    if (q.owner !== f.slot || q.state !== "work" || !q.spec.with?.includes(source) || q.shots >= (q.spec.shots ?? 0)) continue;
+    if (
+      q.owner !== f.slot ||
+      q.state !== "work" ||
+      !q.spec.with?.includes(source) ||
+      q.shots >= (q.spec.shots ?? 0)
+    )
+      continue;
     if (g.live) q.yaw = bearing(q, g);
     q.shots++;
     q.motion = q.spec.act;
@@ -43,7 +91,14 @@ export function echoShots(w: World, f: Fighter, source: string, g: Goal): void {
   }
 }
 
-function floatTo(q: Assist, x: number, y: number, z: number, speed: number, base: { vx: number; vy: number; vz: number }): void {
+function floatTo(
+  q: Assist,
+  x: number,
+  y: number,
+  z: number,
+  speed: number,
+  base: { vx: number; vy: number; vz: number },
+): void {
   const dx = x - q.x;
   const dy = y - q.y;
   const dz = z - q.z;
@@ -57,7 +112,9 @@ function floatTo(q: Assist, x: number, y: number, z: number, speed: number, base
 function fireSpawns(w: World, q: Assist, f: Fighter, t: Fighter | undefined): void {
   if (t && alive(t)) q.yaw = turnTo(q.yaw, bearing(q, t), SYSTEM.assist.turn);
   q.motionFrame++;
-  for (const s of q.spec.spawns!) if (q.motionFrame === s.at) fire(w, f, s, q.source, 1, goalAt(q.target, t, q.tracking === 1), q);
+  for (const s of q.spec.spawns!)
+    if (q.motionFrame === s.at)
+      fire(w, f, s, q.source, 1, goalAt(q.target, t, q.tracking === 1), q);
 }
 
 function shoot(w: World, q: Assist, f: Fighter, t: Fighter | undefined): void {
@@ -83,7 +140,14 @@ function rush(w: World, q: Assist, f: Fighter, t: Fighter | undefined, hits: Hit
     if (live && q.tracking) q.yaw = turnTo(q.yaw, bearing(q, t), s.bend!);
     q.vx = sin(q.yaw) * s.speed!;
     q.vz = cos(q.yaw) * s.speed!;
-    q.vy = live && q.tracking ? clamp((t.y - q.y) * SYSTEM.melee.rush.climb, -s.speed! * SYSTEM.melee.rush.climbMax, s.speed! * SYSTEM.melee.rush.climbMax) : 0;
+    q.vy =
+      live && q.tracking
+        ? clamp(
+            (t.y - q.y) * SYSTEM.melee.rush.climb,
+            -s.speed! * SYSTEM.melee.rush.climbMax,
+            s.speed! * SYSTEM.melee.rush.climbMax,
+          )
+        : 0;
     if (q.motionFrame >= s.stay || (live && len2(t.x - q.x, t.z - q.z) <= s.approach!)) {
       q.phase = DUTY.blow;
       q.motionFrame = 0;
@@ -92,18 +156,38 @@ function rush(w: World, q: Assist, f: Fighter, t: Fighter | undefined, hits: Hit
   }
   if (q.motionFrame < b.start && t && alive(t) && q.tracking) {
     q.yaw = turnTo(q.yaw, bearing(q, t), SYSTEM.melee.swing.turn);
-    const close = clamp((len2(t.x - q.x, t.z - q.z) - s.approach! * SYSTEM.assist.near) / (b.start - q.motionFrame + 1), -SYSTEM.melee.swing.backSpeed, b.lunge * SYSTEM.melee.swing.lunge);
+    const close = clamp(
+      (len2(t.x - q.x, t.z - q.z) - s.approach! * SYSTEM.assist.near) /
+        (b.start - q.motionFrame + 1),
+      -SYSTEM.melee.swing.backSpeed,
+      b.lunge * SYSTEM.melee.swing.lunge,
+    );
     q.vx = sin(q.yaw) * close;
     q.vz = cos(q.yaw) * close;
-    q.vy = clamp((t.y - q.y) * SYSTEM.melee.swing.climb, -SYSTEM.melee.swing.climbMax, SYSTEM.melee.swing.climbMax);
+    q.vy = clamp(
+      (t.y - q.y) * SYSTEM.melee.swing.climb,
+      -SYSTEM.melee.swing.climbMax,
+      SYSTEM.melee.swing.climbMax,
+    );
   } else {
     q.vx *= SYSTEM.melee.swing.drag;
     q.vy *= SYSTEM.melee.sink;
     q.vz *= SYSTEM.melee.swing.drag;
   }
-  if (q.motionFrame === Math.max(1, b.start - SYSTEM.melee.swing.warn)) emit(w, "swing", null, b.start - q.motionFrame, q.source, q.owner, { x: q.x, y: q.y + SYSTEM.body.center, z: q.z });
+  if (q.motionFrame === Math.max(1, b.start - SYSTEM.melee.swing.warn))
+    emit(w, "swing", null, b.start - q.motionFrame, q.source, q.owner, {
+      x: q.x,
+      y: q.y + SYSTEM.body.center,
+      z: q.z,
+    });
   if (q.motionFrame === b.start) cleave(w, q, b, { by: q.owner, source: q.source });
-  if (!q.shots && q.motionFrame >= b.start && q.motionFrame < b.start + b.active && swingHit(w, q, f, b, hits, false, q.source, 1, true)) q.shots = 1;
+  if (
+    !q.shots &&
+    q.motionFrame >= b.start &&
+    q.motionFrame < b.start + b.active &&
+    swingHit(w, q, f, b, hits, false, q.source, 1, true)
+  )
+    q.shots = 1;
   if (q.motionFrame >= b.total) dismiss(w, q, "done");
 }
 
@@ -131,7 +215,11 @@ export function stepAssists(w: World, hits: Hit[]): void {
       q.yaw = turnTo(q.yaw, at.yaw, SYSTEM.assist.turn);
       q.motionFrame++;
       if (q.spec.style === "guard") q.motion = q.spec.act;
-      if (q.stateFrame >= q.spec.stay || (q.spec.shots && q.shots >= q.spec.shots && q.motionFrame >= SYSTEM.assist.go)) dismiss(w, q, "done");
+      if (
+        q.stateFrame >= q.spec.stay ||
+        (q.spec.shots && q.shots >= q.spec.shots && q.motionFrame >= SYSTEM.assist.go)
+      )
+        dismiss(w, q, "done");
     }
     q.x += q.vx;
     q.y += q.vy;

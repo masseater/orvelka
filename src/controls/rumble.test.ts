@@ -1,10 +1,37 @@
 import { describe, expect, it } from "vite-plus/test";
 import { Cpu } from "#/ai/index.ts";
-import { BTN, createWorld, packPad, spec, stepWorld, type SimEvent, type World } from "#/sim/index.ts";
+import {
+  BTN,
+  createWorld,
+  packPad,
+  spec,
+  stepWorld,
+  type SimEvent,
+  type World,
+} from "#/sim/index.ts";
 import { Rumble, heft, knockOf } from "./rumble.ts";
 
-const event = (t: SimEvent["t"], a: number, b: number, v = 0, s = ""): SimEvent => ({ t, a, b, v, s, x: 0, y: 0, z: 0 });
-const fight = (seed = 1): World => createWorld({ stage: 0, seed, slots: [{ machine: 0, burst: 0 }, { machine: 1, burst: 1 }, { machine: 2, burst: 0 }, { machine: 3, burst: 1 }] });
+const event = (t: SimEvent["t"], a: number, b: number, v = 0, s = ""): SimEvent => ({
+  t,
+  a,
+  b,
+  v,
+  s,
+  x: 0,
+  y: 0,
+  z: 0,
+});
+const fight = (seed = 1): World =>
+  createWorld({
+    stage: 0,
+    seed,
+    slots: [
+      { machine: 0, burst: 0 },
+      { machine: 1, burst: 1 },
+      { machine: 2, burst: 0 },
+      { machine: 3, burst: 1 },
+    ],
+  });
 
 describe("パッドの震え方", () => {
   it("自分が当てたか受けた出来事だけで震える", () => {
@@ -17,13 +44,26 @@ describe("パッドの震え方", () => {
     const [light, heavy] = [20, 130].map((v) => knockOf(event("hit", 0, 2, v), 0)!);
     expect(heft(heavy!)).toBeGreaterThan(heft(light!) * 2);
     expect(heavy!.ms).toBeGreaterThan(light!.ms * 2);
-    for (const v of [20, 70, 130]) expect(heft(knockOf(event("hit", 0, 2, v), 0)!)).toBeGreaterThan(heft(knockOf(event("hit", 2, 0, v), 0)!));
+    for (const v of [20, 70, 130])
+      expect(heft(knockOf(event("hit", 0, 2, v), 0)!)).toBeGreaterThan(
+        heft(knockOf(event("hit", 2, 0, v), 0)!),
+      );
   });
   it("障害物を崩した人だけが震える", () => {
-    expect([event("crumble", 5, 0, 120), event("crumble", 0, 1, 120), event("chip", 5, 0, 120)].map((e) => knockOf(e, 0) !== null)).toEqual([true, false, false]);
+    expect(
+      [event("crumble", 5, 0, 120), event("crumble", 0, 1, 120), event("chip", 5, 0, 120)].map(
+        (e) => knockOf(e, 0) !== null,
+      ),
+    ).toEqual([true, false, false]);
   });
   it("反動で震えるのは、重い一発かチャージ射撃を撃ったときだけ", () => {
-    for (const [source, felt] of [["halyard.shot|beam", true], ["kedge.cs|beam", true], ["halyard.main|beam", false], ["ballast.main|tracer", false], ["halyard.spshot|laser", false]] as const) {
+    for (const [source, felt] of [
+      ["halyard.shot|beam", true],
+      ["kedge.cs|beam", true],
+      ["halyard.main|beam", false],
+      ["ballast.main|tracer", false],
+      ["halyard.spshot|laser", false],
+    ] as const) {
       expect(knockOf(event("shoot", 0, 9, 0, source), 0) !== null, source).toBe(felt);
     }
     expect(knockOf(event("shoot", 1, 9, 0, "halyard.shot|beam"), 0)).toBeNull();
@@ -58,7 +98,10 @@ describe("パッドの震え方", () => {
     let until = 0;
     let felt = 0;
     while (!w.over) {
-      stepWorld(w, minds.map((m) => m.think(w)));
+      stepWorld(
+        w,
+        minds.map((m) => m.think(w)),
+      );
       const at = w.frame * (1000 / 60);
       until = Math.max(until, at + (r.feel(w, at)?.ms ?? 0));
       if (until > at) felt++;

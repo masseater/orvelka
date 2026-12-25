@@ -14,7 +14,14 @@ export interface Pressed extends Omit<PackedGeometry, "index" | "attributes"> {
   vertices: number;
   corners: number;
   index: Part;
-  attributes: { name: string; kind: keyof typeof KINDS; size: number; normalized: boolean; snapped: boolean; part: Part }[];
+  attributes: {
+    name: string;
+    kind: keyof typeof KINDS;
+    size: number;
+    normalized: boolean;
+    snapped: boolean;
+    part: Part;
+  }[];
 }
 export interface RockHead extends Omit<Slabs, "shape" | "ground" | "brittle" | "site"> {
   shape: Pressed;
@@ -24,22 +31,48 @@ export interface RockHead extends Omit<Slabs, "shape" | "ground" | "brittle" | "
 }
 
 export async function openRock(stage: Stage, file: Uint8Array): Promise<Slabs> {
-  const { head: { shape, brittle, cells, site, hosts, plots }, body } = await open<RockHead>(file);
+  const {
+    head: { shape, brittle, cells, site, hosts, plots },
+    body,
+  } = await open<RockHead>(file);
   const cut = ([from, length]: Part): Uint8Array => body.subarray(from, from + length);
-  const opened = ({ vertices, corners, index, attributes, at, radius }: Pressed): PackedGeometry => {
+  const opened = ({
+    vertices,
+    corners,
+    index,
+    attributes,
+    at,
+    radius,
+  }: Pressed): PackedGeometry => {
     const order = new Uint32Array(corners);
     MeshoptDecoder.decodeIndexSequence(new Uint8Array(order.buffer), corners, 4, cut(index));
     return {
-      index: order, at, radius,
+      index: order,
+      at,
+      radius,
       attributes: attributes.map(({ name, kind, size, normalized, snapped, part }) => {
         const array = new KINDS[kind](vertices * size);
-        MeshoptDecoder.decodeVertexBuffer(new Uint8Array(array.buffer), vertices, size * array.BYTES_PER_ELEMENT, cut(part));
-        if (snapped) for (let i = 0, steps = new Int32Array(array.buffer); i < steps.length; i++) array[i] = steps[i]! / SNAP;
+        MeshoptDecoder.decodeVertexBuffer(
+          new Uint8Array(array.buffer),
+          vertices,
+          size * array.BYTES_PER_ELEMENT,
+          cut(part),
+        );
+        if (snapped)
+          for (let i = 0, steps = new Int32Array(array.buffer); i < steps.length; i++)
+            array[i] = steps[i]! / SNAP;
         return [name, array, size, normalized];
       }),
     };
   };
   const map = new Uint8Array(cells * TEXEL);
   MeshoptDecoder.decodeVertexBuffer(map, cells, TEXEL, cut(site));
-  return { shape: opened(shape), ground: packGeometry(buildGround(stage)), brittle: { ...brittle, shape: opened(brittle.shape) }, hosts, plots, site: map };
+  return {
+    shape: opened(shape),
+    ground: packGeometry(buildGround(stage)),
+    brittle: { ...brittle, shape: opened(brittle.shape) },
+    hosts,
+    plots,
+    site: map,
+  };
 }

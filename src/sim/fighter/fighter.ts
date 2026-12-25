@@ -11,7 +11,8 @@ import { CMD, SYSTEM } from "#/tuning/index.ts";
 import { command } from "./command.ts";
 import { runNext } from "./planned.ts";
 
-const mashesBurst = (w: World, f: Fighter): boolean => f.input.cmd === CMD.burst && w.haltBy === f.slot && w.halt > SYSTEM.ex.halt - SYSTEM.ex.superMash;
+const mashesBurst = (w: World, f: Fighter): boolean =>
+  f.input.cmd === CMD.burst && w.haltBy === f.slot && w.halt > SYSTEM.ex.halt - SYSTEM.ex.superMash;
 
 export function readSignals(w: World, f: Fighter): void {
   const i = f.input;
@@ -70,7 +71,13 @@ export function stepFighter(w: World, f: Fighter, hits: Hit[]): boolean {
     if (f.sinceHurt > SYSTEM.react.flinchFrames) f.flinch = 0;
   }
   if (!isReacting(f)) f.ukemiPress = 0;
-  else if (f.ukemiPress > 0 && !(i.btn & BTN.jump)) f.ukemiPress = f.ukemiPress === SYSTEM.input.ukemiBuffer && f.state === ST.knock && f.stateFrame < SYSTEM.input.ukemiAfter ? 0 : f.ukemiPress - 1;
+  else if (f.ukemiPress > 0 && !(i.btn & BTN.jump))
+    f.ukemiPress =
+      f.ukemiPress === SYSTEM.input.ukemiBuffer &&
+      f.state === ST.knock &&
+      f.stateFrame < SYSTEM.input.ukemiAfter
+        ? 0
+        : f.ukemiPress - 1;
   if (f.hitstop > 0) {
     f.hitstop--;
     if (i.cmd === CMD.burst) command(w, f);
@@ -80,8 +87,15 @@ export function stepFighter(w: World, f: Fighter, hits: Hit[]): boolean {
   if (f.airborneOver < SYSTEM.move.overheatPenalty) command(w, f);
   runNext(w, f);
   updateBody(w, f);
-  if (f.stepRest > 0 && f.state !== ST.step) f.stepRest = !f.meleeKey && !f.action && (f.state === ST.stepEnd || f.state === ST.ground || f.state === ST.fall) ? f.stepRest - 1 : 0;
-  if (f.hop && ++f.hopAge === SYSTEM.input.hopSettled) emit(w, "jump", f, f.hop === HOP.low ? 2 : 1);
+  if (f.stepRest > 0 && f.state !== ST.step)
+    f.stepRest =
+      !f.meleeKey &&
+      !f.action &&
+      (f.state === ST.stepEnd || f.state === ST.ground || f.state === ST.fall)
+        ? f.stepRest - 1
+        : 0;
+  if (f.hop && ++f.hopAge === SYSTEM.input.hopSettled)
+    emit(w, "jump", f, f.hop === HOP.low ? 2 : 1);
   if (f.meleeKey) updateMelee(w, f, hits);
   else if (f.action) updateAction(w, f, hits);
   return true;

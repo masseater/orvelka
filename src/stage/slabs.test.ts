@@ -14,9 +14,12 @@ const bytesOf = (a: TypedArray): Buffer => Buffer.from(a.buffer, a.byteOffset, a
 
 function expectSame(got: PackedGeometry, want: PackedGeometry): void {
   expect([got.at, got.radius]).toEqual([want.at, want.radius]);
-  expect(got.attributes.map(([name, array, ...rest]) => [name, array.constructor, ...rest])).toEqual(want.attributes.map(([name, array, ...rest]) => [name, array.constructor, ...rest]));
+  expect(
+    got.attributes.map(([name, array, ...rest]) => [name, array.constructor, ...rest]),
+  ).toEqual(want.attributes.map(([name, array, ...rest]) => [name, array.constructor, ...rest]));
   expect(Buffer.compare(bytesOf(got.index), bytesOf(want.index))).toBe(0);
-  for (const [i, [name, array]] of want.attributes.entries()) expect(Buffer.compare(bytesOf(got.attributes[i]![1]), bytesOf(array)), name).toBe(0);
+  for (const [i, [name, array]] of want.attributes.entries())
+    expect(Buffer.compare(bytesOf(got.attributes[i]![1]), bytesOf(array)), name).toBe(0);
 }
 
 function expectSameStage(got: Slabs, want: Slabs): void {

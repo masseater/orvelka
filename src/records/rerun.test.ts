@@ -15,8 +15,17 @@ function ending(log: Log): { hash: number; steps: number } {
   return { hash, steps };
 }
 
-function trained(frames: number, resets: readonly number[], changes: Record<number, Partial<TrainingOptions>>): Log {
-  const setup: MatchSetup = { stage: 1, seed: 4, training: true, slots: [{ machine: 5, burst: 0 }, null, { machine: 2, burst: 1 }, null] };
+function trained(
+  frames: number,
+  resets: readonly number[],
+  changes: Record<number, Partial<TrainingOptions>>,
+): Log {
+  const setup: MatchSetup = {
+    stage: 1,
+    seed: 4,
+    training: true,
+    slots: [{ machine: 5, burst: 0 }, null, { machine: 2, burst: 1 }, null],
+  };
   const w = createWorld(setup);
   const training = new Training(0, 2);
   const human = new Masher(9);
@@ -48,13 +57,22 @@ describe("対戦ログの再計算", () => {
     expect(ending(log)).toEqual({ hash: log.hash, steps: 1500 });
   });
   test("トレーニングは、位置を戻しても、相手と耐久の設定を変えても、同じ結果になる", () => {
-    const log = trained(2400, [700, 701, 1500], { 300: { dummy: "shoot" }, 900: { heal: false, dummy: "cpu" }, 1800: { ex: true, dummy: "melee" } });
+    const log = trained(2400, [700, 701, 1500], {
+      300: { dummy: "shoot" },
+      900: { heal: false, dummy: "cpu" },
+      1800: { ex: true, dummy: "melee" },
+    });
     expect(ending(log)).toEqual({ hash: log.hash, steps: 2400 });
     expect(ending({ ...log, turns: [] }).hash).not.toBe(log.hash);
   });
   test("ケイコは、立ち位置の戻りも含めて同じ結果になる", () => {
     for (const spec of DRILLS) {
-      const setup: MatchSetup = { stage: 0, seed: 11, training: true, slots: spec.slots.map((m) => (m === null ? null : { machine: m, burst: 0 })) };
+      const setup: MatchSetup = {
+        stage: 0,
+        seed: 11,
+        training: true,
+        slots: spec.slots.map((m) => (m === null ? null : { machine: m, burst: 0 })),
+      };
       const w = createWorld(setup);
       const lesson = new Drill(spec, () => "");
       const human = new Masher(21);

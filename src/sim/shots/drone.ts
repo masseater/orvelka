@@ -28,7 +28,8 @@ export function stepDrone(w: World, s: Shot): void {
   if (near && alive(near)) {
     const a = near.yaw + ((serial(s.id) * 5) % 8) * 0.785398 + s.age * SYSTEM.shot.drone.spin;
     const gx = near.x + sin(a) * d.seek! - s.x;
-    const gy = near.y + SYSTEM.shot.drone.height + ((serial(s.id) * 3) % 5) * SYSTEM.shot.drone.layer - s.y;
+    const gy =
+      near.y + SYSTEM.shot.drone.height + ((serial(s.id) * 3) % 5) * SYSTEM.shot.drone.layer - s.y;
     const gz = near.z + cos(a) * d.seek! - s.z;
     const far = Math.max(0.01, len3(gx, gy, gz));
     const v = Math.min(d.speed, far * SYSTEM.shot.drone.rate);
@@ -54,7 +55,18 @@ export function stepDrone(w: World, s: Shot): void {
     const lock = lockOn(w, o, bySlot(w, s.target));
     if (lock.target && alive(lock.target)) {
       s.length = bearing(s, lock.target);
-      launch(w, o, d.child, [s.x, s.y, s.z], s.length, 0, 0, s.source, s.damageRate, goalAt(s.target, lock.target, lock.red));
+      launch(
+        w,
+        o,
+        d.child,
+        [s.x, s.y, s.z],
+        s.length,
+        0,
+        0,
+        s.source,
+        s.damageRate,
+        goalAt(s.target, lock.target, lock.red),
+      );
     }
   }
 }

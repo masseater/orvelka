@@ -46,7 +46,13 @@ const RECOIL = knock(0.45, 0.25, 100);
 const RAZED = knock(0.6, 0.3, 240);
 const BEAM = knock(0.25, 0.35, 130);
 const READY = knock(0, 0.5, 80);
-const HEAVY: ReadonlySet<string> = new Set([...CARDS.values()].filter(({ key, def }) => shotsOf(def).some((s) => s.dmg >= KICK || (key === "chargeShot" && s.kind !== "laser"))).map(({ id }) => id));
+const HEAVY: ReadonlySet<string> = new Set(
+  [...CARDS.values()]
+    .filter(({ key, def }) =>
+      shotsOf(def).some((s) => s.dmg >= KICK || (key === "chargeShot" && s.kind !== "laser")),
+    )
+    .map(({ id }) => id),
+);
 
 export const heft = (k: Knock): number => k.strong + k.weak * 0.5;
 
@@ -76,11 +82,18 @@ export class Rumble {
     const f = bySlot(w, this.slot)!;
     const { charge, actions } = spec(f);
     const { shotHold, meleeHold } = f.input;
-    const all = w.events.filter((e) => e.a === this.slot || !isStray(w, e)).map((e) => knockOf(e, this.slot, thump(w, e))).filter((k) => k !== null);
+    const all = w.events
+      .filter((e) => e.a === this.slot || !isStray(w, e))
+      .map((e) => knockOf(e, this.slot, thump(w, e)))
+      .filter((k) => k !== null);
     const full = shotHold >= charge.shot || (!!actions.chargeMelee && meleeHold >= charge.melee);
     if (full && !this.full) all.push(READY);
     this.full = full;
-    if (this.until - at < TREMBLE && w.shots.some((s) => s.owner === this.slot && s.spec.kind === "laser" && !s.dead)) all.push(BEAM);
+    if (
+      this.until - at < TREMBLE &&
+      w.shots.some((s) => s.owner === this.slot && s.spec.kind === "laser" && !s.dead)
+    )
+      all.push(BEAM);
     const best = all.reduce<Knock | null>((a, b) => (a && heft(a) >= heft(b) ? a : b), null);
     const left = Math.max(0, this.until - at) / this.last.ms;
     if (!best || heft(best) < heft(this.last) * left) return null;

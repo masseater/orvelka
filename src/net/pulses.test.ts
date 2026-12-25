@@ -6,7 +6,15 @@ import type { Member } from "./table.ts";
 const REIGN = 9;
 const HOST_BEAT = 5;
 
-const member = (id: string, no: number): Member => ({ id, no, name: id, hands: [], wins: 0, losses: 0, grantedUntil: 0 });
+const member = (id: string, no: number): Member => ({
+  id,
+  no,
+  name: id,
+  hands: [],
+  wins: 0,
+  losses: 0,
+  grantedUntil: 0,
+});
 const listeningTo = (others: readonly Member[], now: number, pageOpenedAt = 0): Pulses => {
   const pulses = new Pulses(pageOpenedAt);
   pulses.listenTo(others, now);
@@ -17,7 +25,13 @@ const beatOf = (pulses: Pulses, now: number, relayed: readonly Member[] = []): R
   pulses.write(w, now, true, relayed, (id) => pulses.hasHeardHost(id, REIGN, HOST_BEAT));
   return new Reader(w.done());
 };
-const from = (sender: string, knownByNumber: readonly Member[] = []): Beat => ({ sender, isNewest: true, knownByNumber, reign: REIGN, hostBeat: HOST_BEAT });
+const from = (sender: string, knownByNumber: readonly Member[] = []): Beat => ({
+  sender,
+  isNewest: true,
+  knownByNumber,
+  reign: REIGN,
+  hostBeat: HOST_BEAT,
+});
 
 const far = member("far", 7);
 const between = member("between", 2);
@@ -34,7 +48,8 @@ test("直接の声が届かない人の脈は、同じ部屋の人を通して�
 
 test("直接の声が届かない人がページを読み直して、その時計が0に戻っても、脈は新しいものとして数える", () => {
   const [ours, theirs] = [listeningTo([between, far], 0), listeningTo([far], 0)];
-  const relay = (now: number): void => ours.read(beatOf(theirs, now, [far]), now, from("between", [between, far]));
+  const relay = (now: number): void =>
+    ours.read(beatOf(theirs, now, [far]), now, from("between", [between, far]));
   theirs.read(beatOf(new Pulses(1.8e12), 3600000), 1000, from("far"));
   relay(1000);
   theirs.read(beatOf(new Pulses(1.8e12 + 3603000), 500), 5000, from("far"));

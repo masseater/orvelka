@@ -20,7 +20,10 @@ export class ScreenWakeLock {
       this.lock = null;
     } else if (this.lock?.released !== false && now - this.requestedAt > RETRY_AFTER_MS) {
       this.requestedAt = now;
-      void navigator.wakeLock?.request("screen").then((lock) => (this.lock = lock), () => undefined);
+      void navigator.wakeLock?.request("screen").then(
+        (lock) => (this.lock = lock),
+        () => undefined,
+      );
     }
   }
 }

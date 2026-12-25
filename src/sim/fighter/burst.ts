@@ -19,12 +19,16 @@ export function tryBurst(w: World, f: Fighter): boolean {
   const full = f.ex >= 100;
   const base = full ? type.full : type.half;
   f.burstLeft = Math.round(base * (escaping ? b.escapeTimeRate : 1));
-  f.boost = Math.min(SYSTEM.boostMax, f.boost + SYSTEM.boostMax * (full && !escaping ? type.boostFull : type.boostHalf));
+  f.boost = Math.min(
+    SYSTEM.boostMax,
+    f.boost + SYSTEM.boostMax * (full && !escaping ? type.boostFull : type.boostHalf),
+  );
   f.ex = 0;
   f.superUsed = 0;
   endAction(f);
   actionsOf(spec(f)).forEach((a, i) => {
-    if (a?.ammo && a.weapon !== "melee" && !NO_REFILL.has(CARDS.get(a.id)!.weapon)) f.ammo[i] = a.ammo.max;
+    if (a?.ammo && a.weapon !== "melee" && !NO_REFILL.has(CARDS.get(a.id)!.weapon))
+      f.ammo[i] = a.ammo.max;
   });
   if (escaping) {
     f.invincibleLeft = b.escapeInvincible;
@@ -34,12 +38,15 @@ export function tryBurst(w: World, f: Fighter): boolean {
     f.comboDamage = 0;
     f.downValue = 0;
     setState(f, ST.burst, b.escapeLock);
-    f.vx = 0; f.vy = b.escapeLift; f.vz = 0;
+    f.vx = 0;
+    f.vy = b.escapeLift;
+    f.vz = 0;
   } else {
     f.invincibleLeft = Math.max(f.invincibleLeft, b.startLock);
     setState(f, ST.burst, b.startLock);
     f.vy = 0;
-    for (const v of w.fighters) if (v.team !== f.team && v.lastHitBy === f.slot) hoist(w, f, v, b.startLock + b.foeHeld);
+    for (const v of w.fighters)
+      if (v.team !== f.team && v.lastHitBy === f.slot) hoist(w, f, v, b.startLock + b.foeHeld);
   }
   cutHoming(w, f);
   emit(w, "burst", f, full ? 1 : 0, type.key);
@@ -54,5 +61,12 @@ export function startSuper(w: World, f: Fighter): void {
   if (isMelee(a)) startRush(w, f, "super", a, LINK.none);
   else startAction(w, f, a);
   const foe = bySlot(w, f.moveTarget);
-  if (foe) hoist(w, f, foe, (isMelee(a) ? arrival(a, len2(foe.x - f.x, foe.z - f.z), rushRate(f), a.speed) : firesAt(a)) + SYSTEM.react.superHold);
+  if (foe)
+    hoist(
+      w,
+      f,
+      foe,
+      (isMelee(a) ? arrival(a, len2(foe.x - f.x, foe.z - f.z), rushRate(f), a.speed) : firesAt(a)) +
+        SYSTEM.react.superHold,
+    );
 }

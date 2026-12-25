@@ -20,7 +20,8 @@ function mixAny(h: number, v: unknown): number {
   if (v && typeof v === "object") {
     const id = (v as { id?: unknown }).id;
     if (typeof id === "string") return mixAny(h, id);
-    for (const k of Object.keys(v)) if (k !== "spec") h = mixAny(h, (v as Record<string, unknown>)[k]);
+    for (const k of Object.keys(v))
+      if (k !== "spec") h = mixAny(h, (v as Record<string, unknown>)[k]);
   }
   return h;
 }
@@ -48,7 +49,12 @@ export function cloneWorld(w: World): World {
     events: [],
     walls: w.walls.slice(),
     gauge: [w.gauge[0], w.gauge[1]],
-    fighters: w.fighters.map((f) => ({ ...f, input: { ...f.input }, ammo: f.ammo.slice(), reload: f.reload.slice() })),
+    fighters: w.fighters.map((f) => ({
+      ...f,
+      input: { ...f.input },
+      ammo: f.ammo.slice(),
+      reload: f.reload.slice(),
+    })),
     shots: w.shots.map((s) => ({ ...s })),
     assists: w.assists.map((q) => ({ ...q })),
   };

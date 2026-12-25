@@ -1,4 +1,12 @@
-import { CylinderGeometry, Group, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PerspectiveCamera, Vector3 } from "three/webgpu";
+import {
+  CylinderGeometry,
+  Group,
+  Mesh,
+  MeshBasicNodeMaterial,
+  MeshStandardNodeMaterial,
+  PerspectiveCamera,
+  Vector3,
+} from "three/webgpu";
 import { fold, load, mechOf, munition, refine, stock } from "#/mech/index.ts";
 import { Motion, createRig, mechMaterial } from "#/motion/index.ts";
 import { createWorld } from "#/sim/index.ts";
@@ -17,7 +25,10 @@ export async function model(q: URLSearchParams): Promise<void> {
   sun.position.y += 8;
   sun.target.position.set(0, 8, 0);
   scene.add(sun, sun.target);
-  const floor = new Mesh(new CylinderGeometry(60, 60, 0.4, 96), new MeshStandardNodeMaterial({ color: 0xa89a7c, roughness: 0.95 }));
+  const floor = new Mesh(
+    new CylinderGeometry(60, 60, 0.4, 96),
+    new MeshStandardNodeMaterial({ color: 0xa89a7c, roughness: 0.95 }),
+  );
   floor.position.y = -0.2;
   floor.receiveShadow = true;
   floor.visible = !q.has("cols");
@@ -50,35 +61,53 @@ export async function model(q: URLSearchParams): Promise<void> {
       mesh.castShadow = mesh.receiveShadow = true;
       const g = new Group();
       g.add(mesh);
-      g.position.set(((i % cols) - (Math.min(cols, names.length) - 1) / 2) * gap, num("up", 4) - Math.floor(i / cols) * drop, 0);
+      g.position.set(
+        ((i % cols) - (Math.min(cols, names.length) - 1) / 2) * gap,
+        num("up", 4) - Math.floor(i / cols) * drop,
+        0,
+      );
       scene.add(g);
       stands.push(g);
     });
-  } else angles.forEach((a, i) => {
-    const model = mechOf(ids[Math.floor(i / turns.length)] ?? m.id);
-    const r = createRig(model);
-    r.sight.pin(2 - level);
-    if (black) r.mesh.material = black;
-    const g = new Group();
-    g.add(r.mesh);
-    g.rotation.y = (-a * Math.PI) / 180;
-    g.position.set(((i % cols) - (Math.min(cols, angles.length) - 1) / 2) * gap, -Math.floor(i / cols) * drop, 0);
-    if (q.has("live")) {
-      const w = createWorld({ stage: 0, seed: 1, slots: [{ machine: MACHINES.findIndex((o) => o.id === model.id), burst: 0 }, null, { machine: 0, burst: 0 }], training: true });
-      const f = w.fighters[0]!;
-      Object.assign(f, { x: 0, z: 130, y: 0, yaw: Math.PI, grounded: 1, state: 0 });
-      Object.assign(w.fighters[1]!, { x: 0, z: -100, y: 0 });
-      const act = new Motion(r, 0);
-      for (let k = 0; k < 90; k++) act.tick(w, f);
-      act.apply(1);
-    }
-    fold(model, folds[i % folds.length]!, r.bones);
-    const pose = JSON.parse(q.get("pose") ?? "{}") as Record<string, [number, number, number]>;
-    for (const [k, v] of Object.entries(pose)) r.bones[k]?.rotation.set(...v);
-    for (const k of (q.get("hide") ?? "").split(",")) r.bones[k]?.scale.setScalar(0.0001);
-    scene.add(g);
-    stands.push(g);
-  });
+  } else
+    angles.forEach((a, i) => {
+      const model = mechOf(ids[Math.floor(i / turns.length)] ?? m.id);
+      const r = createRig(model);
+      r.sight.pin(2 - level);
+      if (black) r.mesh.material = black;
+      const g = new Group();
+      g.add(r.mesh);
+      g.rotation.y = (-a * Math.PI) / 180;
+      g.position.set(
+        ((i % cols) - (Math.min(cols, angles.length) - 1) / 2) * gap,
+        -Math.floor(i / cols) * drop,
+        0,
+      );
+      if (q.has("live")) {
+        const w = createWorld({
+          stage: 0,
+          seed: 1,
+          slots: [
+            { machine: MACHINES.findIndex((o) => o.id === model.id), burst: 0 },
+            null,
+            { machine: 0, burst: 0 },
+          ],
+          training: true,
+        });
+        const f = w.fighters[0]!;
+        Object.assign(f, { x: 0, z: 130, y: 0, yaw: Math.PI, grounded: 1, state: 0 });
+        Object.assign(w.fighters[1]!, { x: 0, z: -100, y: 0 });
+        const act = new Motion(r, 0);
+        for (let k = 0; k < 90; k++) act.tick(w, f);
+        act.apply(1);
+      }
+      fold(model, folds[i % folds.length]!, r.bones);
+      const pose = JSON.parse(q.get("pose") ?? "{}") as Record<string, [number, number, number]>;
+      for (const [k, v] of Object.entries(pose)) r.bones[k]?.rotation.set(...v);
+      for (const k of (q.get("hide") ?? "").split(",")) r.bones[k]?.scale.setScalar(0.0001);
+      scene.add(g);
+      stands.push(g);
+    });
   const cam = new PerspectiveCamera(num("fov", 26), W / H, 0.5, 600);
   const look = (x: number, y: number, z: number, far: number, tilt: number): void => {
     const c = new Vector3(x, y, z);
@@ -88,7 +117,10 @@ export async function model(q: URLSearchParams): Promise<void> {
     renderer.render(scene, cam);
   };
   look(at[0]!, at[1]!, at[2]!, dist, el);
-  const views = (q.get("views") ?? "").split(";").filter(Boolean).map((v) => v.split(",").map(Number));
+  const views = (q.get("views") ?? "")
+    .split(";")
+    .filter(Boolean)
+    .map((v) => v.split(",").map(Number));
   window.benchViews = views.length;
   window.benchView = (i) => {
     const [a = 0, far = 60, y = 9, tilt = 6, x = 0, z = 0] = views[i]!;
@@ -96,5 +128,8 @@ export async function model(q: URLSearchParams): Promise<void> {
     for (const g of stands) g.rotation.y = (-a * Math.PI) / 180;
     look(turned.x, y, turned.z, far, (tilt * Math.PI) / 180);
   };
-  window.benchInfo = { tris: m.levels.map((g) => g.index!.count / 3).join("/"), verts: m.levels.map((g) => g.getAttribute("position").count).join("/") };
+  window.benchInfo = {
+    tris: m.levels.map((g) => g.index!.count / 3).join("/"),
+    verts: m.levels.map((g) => g.getAttribute("position").count).join("/"),
+  };
 }

@@ -1,8 +1,27 @@
-import { AmbientLight, BufferAttribute, BufferGeometry, Color, DirectionalLight, EdgesGeometry, Group, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, MeshLambertMaterial, OrthographicCamera, Scene, WebGPURenderer } from "three/webgpu";
+import {
+  AmbientLight,
+  BufferAttribute,
+  BufferGeometry,
+  Color,
+  DirectionalLight,
+  EdgesGeometry,
+  Group,
+  LineBasicMaterial,
+  LineSegments,
+  Mesh,
+  MeshBasicMaterial,
+  MeshLambertMaterial,
+  OrthographicCamera,
+  Scene,
+  WebGPURenderer,
+} from "three/webgpu";
 import { BLUEPRINTS, bake } from "#/mech/index.ts";
 
 export async function sheet(q: URLSearchParams): Promise<void> {
-  const list = q.get("m") === "all" ? BLUEPRINTS : BLUEPRINTS.filter((b) => b.id === (q.get("m") ?? "halyard"));
+  const list =
+    q.get("m") === "all"
+      ? BLUEPRINTS
+      : BLUEPRINTS.filter((b) => b.id === (q.get("m") ?? "halyard"));
   const shadow = q.has("shadow");
   const W = innerWidth;
   const H = innerHeight;
@@ -17,7 +36,12 @@ export async function sheet(q: URLSearchParams): Promise<void> {
   const sun = new DirectionalLight(0xffffff, 2.4);
   sun.position.set(-3, 6, 9);
   scene.add(sun);
-  const views: [string, number, number][] = [["正面", 0, 0], ["側面", -Math.PI / 2, 0], ["背面", Math.PI, 0], ["斜め", -0.65, 0.22]];
+  const views: [string, number, number][] = [
+    ["正面", 0, 0],
+    ["側面", -Math.PI / 2, 0],
+    ["背面", Math.PI, 0],
+    ["斜め", -0.65, 0.22],
+  ];
   const perM = 1 / 1;
   const total = list.length * (shadow ? 1 : 4);
   const cell = 21;
@@ -37,8 +61,21 @@ export async function sheet(q: URLSearchParams): Promise<void> {
           geo.setAttribute("position", new BufferAttribute(new Float32Array(k.pos), 3));
           geo.setIndex(k.idx);
           geo.computeVertexNormals();
-          g.add(new Mesh(geo, shadow ? new MeshBasicMaterial({ color: 0x2a2226 }) : new MeshLambertMaterial({ color: m.color, flatShading: true })));
-          if (!shadow) g.add(new LineSegments(new EdgesGeometry(geo, 30), new LineBasicMaterial({ color: 0x2a2226 })));
+          g.add(
+            new Mesh(
+              geo,
+              shadow
+                ? new MeshBasicMaterial({ color: 0x2a2226 })
+                : new MeshLambertMaterial({ color: m.color, flatShading: true }),
+            ),
+          );
+          if (!shadow)
+            g.add(
+              new LineSegments(
+                new EdgesGeometry(geo, 30),
+                new LineBasicMaterial({ color: 0x2a2226 }),
+              ),
+            );
         }
       }
       return g;
@@ -49,7 +86,11 @@ export async function sheet(q: URLSearchParams): Promise<void> {
       g.position.y = -9;
       pivot.add(g);
       pivot.rotation.set(v[2], v[1], 0, "XYZ");
-      pivot.position.set((col - (total - 1) / 2) * cell, shadow ? -high * 0.02 : 12.4 - high / 2, 0);
+      pivot.position.set(
+        (col - (total - 1) / 2) * cell,
+        shadow ? -high * 0.02 : 12.4 - high / 2,
+        0,
+      );
       scene.add(pivot);
       const t = document.createElement("div");
       t.textContent = shadow ? b.name : v[0];

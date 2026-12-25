@@ -35,7 +35,26 @@ export interface Form {
   site: number;
 }
 
-const FIRST: Form = { me: 0, meBurst: 0, mate: 2, mateBurst: 1, foeA: 1, foeB: 6, stage: 0, level: 2, two: 0, devA: 0, devB: 1, oneA: ANY, oneB: ANY, mindA: 4, twoA: ANY, twoB: ANY, mindB: 4, site: ANY };
+const FIRST: Form = {
+  me: 0,
+  meBurst: 0,
+  mate: 2,
+  mateBurst: 1,
+  foeA: 1,
+  foeB: 6,
+  stage: 0,
+  level: 2,
+  two: 0,
+  devA: 0,
+  devB: 1,
+  oneA: ANY,
+  oneB: ANY,
+  mindA: 4,
+  twoA: ANY,
+  twoB: ANY,
+  mindB: 4,
+  site: ANY,
+};
 
 export function formOf(raw: Readonly<Record<string, unknown>>): Form {
   const f = { ...FIRST };
@@ -68,7 +87,8 @@ export interface Order {
   course?: { id: string; leg: number };
 }
 
-const anywhere = (seed: number): number => ((Math.imul(seed ^ (seed >>> 15), 0x2c1b3c6d) ^ 0x297a2d39) >>> 8) % STAGES.length;
+const anywhere = (seed: number): number =>
+  ((Math.imul(seed ^ (seed >>> 15), 0x2c1b3c6d) ^ 0x297a2d39) >>> 8) % STAGES.length;
 
 export function sortie(kind: Exclude<Kind, "endless">, f: Cast, o: Order): MatchConfig {
   const lots = f.lots ? { lots: true } : {};
@@ -77,7 +97,14 @@ export function sortie(kind: Exclude<Kind, "endless">, f: Cast, o: Order): Match
   const stage = place === ANY ? anywhere(o.seed | 0 || 1) : place;
   if (kind === "watch") {
     const slots = WATCHED.map((k, i) => slot(f[k], (o.seed >>> (i * 2)) % BURSTS.length));
-    return { setup: { stage, seed: o.seed, slots }, humans: [], levels: [f.mindA, f.mindA, f.mindB, f.mindB], mode: "battle", kind, ...lots };
+    return {
+      setup: { stage, seed: o.seed, slots },
+      humans: [],
+      levels: [f.mindA, f.mindA, f.mindB, f.mindB],
+      mode: "battle",
+      kind,
+      ...lots,
+    };
   }
   const me = slot(f.me, f.meBurst);
   const ally = slot(f.mate, f.mateBurst);
@@ -86,13 +113,42 @@ export function sortie(kind: Exclude<Kind, "endless">, f: Cast, o: Order): Match
   if (kind === "course") {
     const { id, leg } = o.course!;
     const to = COURSES.find((c) => c.id === id)!.legs[leg]!;
-    return { setup: { stage: to.stage, seed: o.seed, slots: [me, ally, slot(to.foes[0], 0), slot(to.foes[1], 1)] }, humans: [{ slot: 0, devices: EVERY }], levels: [2, Math.max(3, to.level), to.level, to.level], mode: "course", title: COURSES.find((c) => c.id === id)!.name, course: o.course!, ...lots };
+    return {
+      setup: {
+        stage: to.stage,
+        seed: o.seed,
+        slots: [me, ally, slot(to.foes[0], 0), slot(to.foes[1], 1)],
+      },
+      humans: [{ slot: 0, devices: EVERY }],
+      levels: [2, Math.max(3, to.level), to.level, to.level],
+      mode: "course",
+      title: COURSES.find((c) => c.id === id)!.name,
+      course: o.course!,
+      ...lots,
+    };
   }
   if (kind === "pair") {
     const versus = f.two === 1;
     const slots = versus ? [me, slot(f.foeA, 1), ally, foeB] : [me, ally, foeA, foeB];
-    return { setup: { stage, seed: o.seed, slots }, humans: [{ slot: 0, devices: [DEVICES[f.devA]!] }, { slot: versus ? 2 : 1, devices: [DEVICES[f.devB]!] }], levels: [f.level, f.level, f.level, f.level], mode: "battle", kind, ...lots };
+    return {
+      setup: { stage, seed: o.seed, slots },
+      humans: [
+        { slot: 0, devices: [DEVICES[f.devA]!] },
+        { slot: versus ? 2 : 1, devices: [DEVICES[f.devB]!] },
+      ],
+      levels: [f.level, f.level, f.level, f.level],
+      mode: "battle",
+      kind,
+      ...lots,
+    };
   }
   const slots = alone ? [me, null, foeA, null] : [me, ally, foeA, foeB];
-  return { setup: { stage, seed: o.seed, slots, training: kind === "training" }, humans: o.cpu ? [] : [{ slot: 0, devices: EVERY }], levels: [o.cpu ? f.level : 2, helper, f.level, f.level], mode: kind === "training" ? "training" : "battle", kind, ...lots };
+  return {
+    setup: { stage, seed: o.seed, slots, training: kind === "training" },
+    humans: o.cpu ? [] : [{ slot: 0, devices: EVERY }],
+    levels: [o.cpu ? f.level : 2, helper, f.level, f.level],
+    mode: kind === "training" ? "training" : "battle",
+    kind,
+    ...lots,
+  };
 }

@@ -31,26 +31,48 @@ function measure(cut: Cut, beat: number): { beats: number; from: number } {
   const { kind, press, last, bout } = cut;
   const sync = kind === "arm" ? (bout.blows.find((b) => b.at >= press)?.at ?? press) : last;
   const lead = Math.ceil((PRE + sync - press) / beat - 1e-6) * beat;
-  return { beats: Math.max(LEAST[kind], even((lead + last - sync + REST[kind]) / beat)), from: Math.max(0, Math.round(sync - lead)) };
+  return {
+    beats: Math.max(LEAST[kind], even((lead + last - sync + REST[kind]) / beat)),
+    from: Math.max(0, Math.round(sync - lead)),
+  };
 }
 
 export const beatOf = ({ bar }: Score): number => (bar / 4) * FPS;
 
 type Plot = Omit<Clip, "at" | "frames">;
 
-const still = (kind: "enter" | "face" | "win", beats: number, from: number): Plot => ({ kind, cut: null, beats, from, alone: true });
+const still = (kind: "enter" | "face" | "win", beats: number, from: number): Plot => ({
+  kind,
+  cut: null,
+  beats,
+  from,
+  alone: true,
+});
 function clipsOf(cut: Cut, beat: number): Plot[] {
   const { beats, from } = measure(cut, beat);
   const whole = { kind: cut.kind, cut, beats, from, alone: false };
-  return cut.kind === "super" ? [{ ...whole, beats: FLARE, alone: true }, { ...whole, beats: beats - FLARE, from: from + Math.round(FLARE * beat) }] : [whole];
+  return cut.kind === "super"
+    ? [
+        { ...whole, beats: FLARE, alone: true },
+        { ...whole, beats: beats - FLARE, from: from + Math.round(FLARE * beat) },
+      ]
+    : [whole];
 }
 
 export function edit(cuts: readonly Cut[], score: Score, only: readonly string[] = []): Clip[] {
   const beat = beatOf(score);
-  const whole = [still("enter", ENTER.beats, 0), ...FACES.map((beats, i) => still("face", beats, Math.round((ENTER.beats + i * beats) * beat))), ...cuts.flatMap((cut) => clipsOf(cut, beat)), still("win", WIN, 0)];
+  const whole = [
+    still("enter", ENTER.beats, 0),
+    ...FACES.map((beats, i) => still("face", beats, Math.round((ENTER.beats + i * beats) * beat))),
+    ...cuts.flatMap((cut) => clipsOf(cut, beat)),
+    still("win", WIN, 0),
+  ];
   const turn = whole.findIndex((s) => s.kind === "combo");
-  if (turn > 0 && whole.slice(0, turn).reduce((n, s) => n + s.beats, 0) % 4) whole[turn - 1]!.beats += 2;
-  const list = only.length ? whole.filter((s) => only.some((q) => q === s.kind || s.cut?.heads.includes(q))) : whole;
+  if (turn > 0 && whole.slice(0, turn).reduce((n, s) => n + s.beats, 0) % 4)
+    whole[turn - 1]!.beats += 2;
+  const list = only.length
+    ? whole.filter((s) => only.some((q) => q === s.kind || s.cut?.heads.includes(q)))
+    : whole;
   let sum = 0;
   return list.map((s) => {
     const at = Math.round(sum * beat);
@@ -60,6 +82,15 @@ export function edit(cuts: readonly Cut[], score: Score, only: readonly string[]
 }
 
 export function cueIn(clips: readonly Clip[], { start, bar, hot }: Score): number {
-  const lead = clips.slice(0, Math.max(0, clips.findIndex((s) => s.kind === "combo"))).reduce((n, s) => n + s.beats, 0) / 4;
+  const lead =
+    clips
+      .slice(
+        0,
+        Math.max(
+          0,
+          clips.findIndex((s) => s.kind === "combo"),
+        ),
+      )
+      .reduce((n, s) => n + s.beats, 0) / 4;
   return Math.max(start, hot[0] - lead * bar);
 }

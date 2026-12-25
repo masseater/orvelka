@@ -9,8 +9,11 @@ const FADE = 4;
 const CURL: Curl = { ahead: [0.06, 0.42, 0.7], up: [0.6, 1.16, 1.12], sink: 0.4 };
 
 export interface Keel {
-  x: number; y: number; z: number;
-  dx: number; dz: number;
+  x: number;
+  y: number;
+  z: number;
+  dx: number;
+  dz: number;
   wide: number;
   tall: number;
   lead: number;
@@ -43,8 +46,21 @@ export class Sand {
     const gone = last ? Math.hypot(keel.x - last.x, keel.z - last.z) : 0;
     if (gone > 14 || (last && last.age > 1)) rows.length = 0;
     if (!rows.length && Math.max(...keel.deep) < 0.05) return;
-    const low = ([1, -1] as const).map((s) => groundAt(stage, keel.x + keel.dz * s * (keel.wide + 3), keel.z - keel.dx * s * (keel.wide + 3), keel.y + 3)) as [number, number];
-    rows.push({ ...keel, low, run: (rows.at(-1)?.run ?? slot * 71) + gone, age: 0, lit: this.kit.lit(stage, keel.x, low[0], keel.z) });
+    const low = ([1, -1] as const).map((s) =>
+      groundAt(
+        stage,
+        keel.x + keel.dz * s * (keel.wide + 3),
+        keel.z - keel.dx * s * (keel.wide + 3),
+        keel.y + 3,
+      ),
+    ) as [number, number];
+    rows.push({
+      ...keel,
+      low,
+      run: (rows.at(-1)?.run ?? slot * 71) + gone,
+      age: 0,
+      lit: this.kit.lit(stage, keel.x, low[0], keel.z),
+    });
   }
 
   draw(slot: number, alpha: number): void {
@@ -58,10 +74,20 @@ export class Sand {
         const deep = r.deep[i]!;
         const t = clamp(age / LIFE, 0, 1);
         return {
-          x: r.x, z: r.z, way: [r.dz * s, -r.dx * s] as const, low: r.low[i]! - 0.3, lit: r.lit, run: r.run, worn: 1 - t, flop: 0.4 + 0.9 * t,
+          x: r.x,
+          z: r.z,
+          way: [r.dz * s, -r.dx * s] as const,
+          low: r.low[i]! - 0.3,
+          lit: r.lit,
+          run: r.run,
+          worn: 1 - t,
+          flop: 0.4 + 0.9 * t,
           tall: r.tall * deep * (1 - Math.exp(-age / (1.4 + r.tall * 0.4))) * (1 - 0.62 * t * t),
           out: r.wide + r.tall * 1.7 * deep * (1 - Math.exp(-age / 12)),
-          alpha: clamp(deep * 2.4, 0, 1) * clamp(n / FADE, 0, 1) * clamp((rows.length - 1 - n) / 2, 0, 1),
+          alpha:
+            clamp(deep * 2.4, 0, 1) *
+            clamp(n / FADE, 0, 1) *
+            clamp((rows.length - 1 - n) / 2, 0, 1),
         };
       });
       billow(arcs, air, crests, CURL, dust, (slot * 0.37 + i * 0.53) % 7);

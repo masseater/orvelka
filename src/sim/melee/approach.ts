@@ -10,11 +10,19 @@ export function targetIsFloored(w: World, f: Fighter): boolean {
   return foe !== undefined && floored(foe);
 }
 
-const climbsBy = (f: Fighter, s: MeleeStage): number => (s.path ? SYSTEM.melee.path.trackHeight : SYSTEM.melee.bladeTall + SYSTEM.melee.swing.climbMax * (strikeFrame(f, s) - 1));
+const climbsBy = (f: Fighter, s: MeleeStage): number =>
+  s.path
+    ? SYSTEM.melee.path.trackHeight
+    : SYSTEM.melee.bladeTall + SYSTEM.melee.swing.climbMax * (strikeFrame(f, s) - 1);
 
 export function inReach(w: World, f: Fighter, d: MeleeDef, scale: number): boolean {
   const t = bySlot(w, f.moveTarget);
-  return t !== undefined && alive(t) && Math.abs(t.y - f.y) < climbsBy(f, d.stages[0]!) && len2(t.x - f.x - f.vx, t.z - f.z - f.vz) <= windup(d, f.rushPace) * scale;
+  return (
+    t !== undefined &&
+    alive(t) &&
+    Math.abs(t.y - f.y) < climbsBy(f, d.stages[0]!) &&
+    len2(t.x - f.x - f.vx, t.z - f.z - f.vz) <= windup(d, f.rushPace) * scale
+  );
 }
 
 export function fleeing(w: World, f: Fighter): number {
@@ -24,7 +32,8 @@ export function fleeing(w: World, f: Fighter): number {
   return Math.max(0, (t.vx * dx + t.vz * dz) / Math.max(1, len2(dx, dz)));
 }
 
-export const rushLimit = (f: Fighter, d: MeleeDef, far: number): number => (far - windup(d)) * (burstOf(f)?.chase ?? 1) + f.rushFled;
+export const rushLimit = (f: Fighter, d: MeleeDef, far: number): number =>
+  (far - windup(d)) * (burstOf(f)?.chase ?? 1) + f.rushFled;
 
 export function waitBraced(w: World, f: Fighter): void {
   const { fx, fz } = toGoal(w, f);
@@ -37,5 +46,9 @@ export function waitBraced(w: World, f: Fighter): void {
 
 export function targetInFront(w: World, f: Fighter): boolean {
   const t = bySlot(w, f.moveTarget);
-  return t !== undefined && Math.abs(wrap(atan2(t.x - f.x, t.z - f.z) - atan2(f.dirX, f.dirZ))) <= SYSTEM.melee.rush.frontCone * DEG;
+  return (
+    t !== undefined &&
+    Math.abs(wrap(atan2(t.x - f.x, t.z - f.z) - atan2(f.dirX, f.dirZ))) <=
+      SYSTEM.melee.rush.frontCone * DEG
+  );
 }

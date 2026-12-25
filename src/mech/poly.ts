@@ -44,13 +44,14 @@ export class Poly {
   }
 
   cell(ring: number, side: number): Face {
-    return this.faces[ring * this.sides + ((side % this.sides) + this.sides) % this.sides]!;
+    return this.faces[ring * this.sides + (((side % this.sides) + this.sides) % this.sides)]!;
   }
 
   normal(f: Face): V3 {
     let n: V3 = [0, 0, 0];
     const p0 = this.pos[f.v[0]!]!;
-    for (let i = 1; i + 1 < f.v.length; i++) n = add(n, cross(sub(this.pos[f.v[i]!]!, p0), sub(this.pos[f.v[i + 1]!]!, p0)));
+    for (let i = 1; i + 1 < f.v.length; i++)
+      n = add(n, cross(sub(this.pos[f.v[i]!]!, p0), sub(this.pos[f.v[i + 1]!]!, p0)));
     return norm(n);
   }
 
@@ -144,7 +145,8 @@ export class Poly {
     this.inset(f, margin);
     const wall = this.faces.length;
     this.inset(f, depth * 0.12, -depth);
-    if (mat !== undefined && depth > 0.09) for (let i = wall; i < this.faces.length; i++) this.faces[i]!.mat = mat;
+    if (mat !== undefined && depth > 0.09)
+      for (let i = wall; i < this.faces.length; i++) this.faces[i]!.mat = mat;
     f.cav = 0.55;
     if (mat !== undefined) f.mat = mat;
     f.tag = "recess";
@@ -217,12 +219,25 @@ export class Poly {
       }
     }
     f.v = next.filter((q) => q.s >= 0).map((q) => q.id);
-    const g: Face = { v: next.filter((q) => q.s <= 0).map((q) => q.id), mat: f.mat, cav: f.cav, rnd: f.rnd, tag: f.tag, soft: f.soft };
+    const g: Face = {
+      v: next.filter((q) => q.s <= 0).map((q) => q.id),
+      mat: f.mat,
+      cav: f.cav,
+      rnd: f.rnd,
+      tag: f.tag,
+      soft: f.soft,
+    };
     this.faces.push(g);
     return [f, g];
   }
 
-  seam(point: V3, planeNormal: V3, width = 0.035, mat?: number, filter?: (n: V3, f: Face) => boolean): this {
+  seam(
+    point: V3,
+    planeNormal: V3,
+    width = 0.035,
+    mat?: number,
+    filter?: (n: V3, f: Face) => boolean,
+  ): this {
     const d = norm(planeNormal);
     for (const f of this.faces.slice()) {
       if (f.cav > 0 || (filter && !filter(this.normal(f), f))) continue;
@@ -290,7 +305,10 @@ export class Poly {
   }
 
   turn(x: number, y = 0, z = 0): this {
-    const m = new Matrix4().makeRotationZ(z).multiply(new Matrix4().makeRotationY(y)).multiply(new Matrix4().makeRotationX(x));
+    const m = new Matrix4()
+      .makeRotationZ(z)
+      .multiply(new Matrix4().makeRotationY(y))
+      .multiply(new Matrix4().makeRotationX(x));
     const v = new Vector3();
     this.pos = this.pos.map((p) => {
       v.set(p[0], p[1], p[2]).applyMatrix4(m);
@@ -339,7 +357,8 @@ export function loft(rings: V3[][], mat: number, caps: [boolean, boolean] = [tru
 function area(p: Poly, f: Face): number {
   let a: V3 = [0, 0, 0];
   const o = p.pos[f.v[0]!]!;
-  for (let i = 1; i + 1 < f.v.length; i++) a = add(a, cross(sub(p.pos[f.v[i]!]!, o), sub(p.pos[f.v[i + 1]!]!, o)));
+  for (let i = 1; i + 1 < f.v.length; i++)
+    a = add(a, cross(sub(p.pos[f.v[i]!]!, o), sub(p.pos[f.v[i + 1]!]!, o)));
   return len(a) / 2;
 }
 
@@ -364,7 +383,14 @@ export function octagon(r: Ring): V3[] {
   const fw = w * (r.front ?? 1);
   const at = (px: number, pz: number): V3 => [x + px, r.y + (r.tilt ?? 0) * pz, z + pz];
   return [
-    at(fw - fr, d), at(-fw + fl, d), at(-w, d - fl), at(-w, -d + bl), at(-w + bl, -d), at(w - br, -d), at(w, -d + br), at(w, d - fr),
+    at(fw - fr, d),
+    at(-fw + fl, d),
+    at(-w, d - fl),
+    at(-w, -d + bl),
+    at(-w + bl, -d),
+    at(w - br, -d),
+    at(w, -d + br),
+    at(w, d - fr),
   ];
 }
 
@@ -373,7 +399,10 @@ export const hull = (rings: Ring[], mat: number): Poly => loft(rings.map(octagon
 export function sym(y: number, half: readonly V2[], tilt = 0): V3[] {
   const at = (x: number, z: number): V3 => [x, y + tilt * z, z];
   const right = half.map(([x, z]) => at(x, z));
-  const left = half.filter(([x]) => x > 1e-6).map(([x, z]) => at(-x, z)).reverse();
+  const left = half
+    .filter(([x]) => x > 1e-6)
+    .map(([x, z]) => at(-x, z))
+    .reverse();
   return [...right, ...left];
 }
 
@@ -406,23 +435,38 @@ export interface SlabOptions {
   axis?: "x" | "y" | "z";
 }
 
-export function slab(profile: readonly V2[], thick: number, mat: number, o: SlabOptions = {}): Poly {
+export function slab(
+  profile: readonly V2[],
+  thick: number,
+  mat: number,
+  o: SlabOptions = {},
+): Poly {
   const inset = o.inset ?? thick * 0.3;
   const sh = o.shoulder ?? thick * 0.3;
   const back = o.back ?? inset;
   const bs = o.backShoulder ?? sh;
   const h = thick / 2;
   const axis = o.axis ?? "x";
-  const place = (p: V2, k: number): V3 => (axis === "x" ? [k, p[1], p[0]] : axis === "z" ? [p[0], p[1], k] : [p[0], k, p[1]]);
+  const place = (p: V2, k: number): V3 =>
+    axis === "x" ? [k, p[1], p[0]] : axis === "z" ? [p[0], p[1], k] : [p[0], k, p[1]];
   const layers: [readonly V2[], number][] = [];
   if (back > 0) layers.push([offset2(profile, back), -h]);
   layers.push([profile, back > 0 ? -h + bs : -h]);
   layers.push([profile, inset > 0 ? h - sh : h]);
   if (inset > 0) layers.push([offset2(profile, inset), h]);
-  return loft(layers.map(([p, k]) => p.map((q) => place(q, k))), mat);
+  return loft(
+    layers.map(([p, k]) => p.map((q) => place(q, k))),
+    mat,
+  );
 }
 
-export function lathe(profile: readonly V2[], n: number, mat: number, axis: "x" | "y" | "z" = "y", caps: [boolean, boolean] = [true, true]): Poly {
+export function lathe(
+  profile: readonly V2[],
+  n: number,
+  mat: number,
+  axis: "x" | "y" | "z" = "y",
+  caps: [boolean, boolean] = [true, true],
+): Poly {
   const rings = profile.map(([r, h]) =>
     Array.from({ length: n }, (_, i): V3 => {
       const a = (i / n) * Math.PI * 2;

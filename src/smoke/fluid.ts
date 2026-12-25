@@ -41,14 +41,27 @@ export class Fluid {
   private next: Trio;
   private spare: Field;
   private readonly spin: [Field, Field, Field, Field];
-  private readonly wave: { side: Float32Array; high: Float32Array; ls: Float64Array; lh: Float64Array };
+  private readonly wave: {
+    side: Float32Array;
+    high: Float32Array;
+    ls: Float64Array;
+    lh: Float64Array;
+  };
 
   constructor(n: number, set: Tuning) {
     this.n = n;
     this.size = n * n * n;
     this.set = set;
     const make = (): Field => new Float32Array(this.size);
-    [this.u, this.v, this.w, this.dust, this.heat, this.push, this.spare] = [make(), make(), make(), make(), make(), make(), make()];
+    [this.u, this.v, this.w, this.dust, this.heat, this.push, this.spare] = [
+      make(),
+      make(),
+      make(),
+      make(),
+      make(),
+      make(),
+      make(),
+    ];
     this.from = [make(), make(), make()];
     this.back = [make(), make(), make()];
     this.temp = [make(), make(), make()];
@@ -66,7 +79,10 @@ export class Fluid {
     for (let k = 0; k < m; k++) {
       const a = shut ? ((2 * k + 1) * Math.PI) / (2 * m + 1) : ((k + 1) * Math.PI) / (m + 1);
       l[k] = 2 - 2 * Math.cos(a);
-      for (let j = 0; j < m; j++) q[k * m + j] = shut ? (2 / Math.sqrt(2 * m + 1)) * Math.cos((j + 0.5) * a) : Math.sqrt(2 / (m + 1)) * Math.sin((j + 1) * a);
+      for (let j = 0; j < m; j++)
+        q[k * m + j] = shut
+          ? (2 / Math.sqrt(2 * m + 1)) * Math.cos((j + 0.5) * a)
+          : Math.sqrt(2 / (m + 1)) * Math.sin((j + 1) * a);
     }
     return { q, l };
   }
@@ -89,21 +105,23 @@ export class Fluid {
       return blend(f, i + n * j + nn * k, n, a, b, z - k);
     };
     let o = 0;
-    for (let k = 0; k < n; k++) for (let j = 0; j < n; j++) for (let i = 0; i < n; i++, o++) {
-      const x = i + ox;
-      const y = j + oy;
-      const z = k + oz;
-      const h = 0.5 * sign;
-      const mx = x - h * read(u, x + 0.5, y, z);
-      const my = y - h * read(v, x, y + 0.5, z);
-      const mz = z - h * read(w, x, y, z + 0.5);
-      const ex = x - sign * read(u, mx + 0.5, my, mz) - ox;
-      const ey = y - sign * read(v, mx, my + 0.5, mz) - oy;
-      const ez = z - sign * read(w, mx, my, mz + 0.5) - oz;
-      px[o] = ex < 0 ? 0 : ex > top ? top : ex;
-      py[o] = ey < 0 ? 0 : ey > top ? top : ey;
-      pz[o] = ez < 0 ? 0 : ez > top ? top : ez;
-    }
+    for (let k = 0; k < n; k++)
+      for (let j = 0; j < n; j++)
+        for (let i = 0; i < n; i++, o++) {
+          const x = i + ox;
+          const y = j + oy;
+          const z = k + oz;
+          const h = 0.5 * sign;
+          const mx = x - h * read(u, x + 0.5, y, z);
+          const my = y - h * read(v, x, y + 0.5, z);
+          const mz = z - h * read(w, x, y, z + 0.5);
+          const ex = x - sign * read(u, mx + 0.5, my, mz) - ox;
+          const ey = y - sign * read(v, mx, my + 0.5, mz) - oy;
+          const ez = z - sign * read(w, mx, my, mz + 0.5) - oz;
+          px[o] = ex < 0 ? 0 : ex > top ? top : ex;
+          py[o] = ey < 0 ? 0 : ey > top ? top : ey;
+          pz[o] = ez < 0 ? 0 : ez > top ? top : ez;
+        }
   }
 
   private lookup(f: Field, at: Trio, out: Field): void {
@@ -154,33 +172,37 @@ export class Fluid {
     const mx = (o: number): number => 0.5 * (u[o]! + u[o + 1]!);
     const my = (o: number): number => 0.5 * (v[o]! + v[o + n]!);
     const mz = (o: number): number => 0.5 * (w[o]! + w[o + nn]!);
-    for (let k = 1; k < n - 2; k++) for (let j = 1; j < n - 2; j++) for (let i = 1; i < n - 2; i++) {
-      const o = i + n * j + nn * k;
-      const x = 0.5 * (mz(o + n) - mz(o - n) - my(o + nn) + my(o - nn));
-      const y = 0.5 * (mx(o + nn) - mx(o - nn) - mz(o + 1) + mz(o - 1));
-      const z = 0.5 * (my(o + 1) - my(o - 1) - mx(o + n) + mx(o - n));
-      cx[o] = x;
-      cy[o] = y;
-      cz[o] = z;
-      m[o] = Math.sqrt(x * x + y * y + z * z);
-    }
-    for (let k = 2; k < n - 3; k++) for (let j = 2; j < n - 3; j++) for (let i = 2; i < n - 3; i++) {
-      const o = i + n * j + nn * k;
-      if (m[o]! < 1e-4) continue;
-      const gx = m[o + 1]! - m[o - 1]!;
-      const gy = m[o + n]! - m[o - n]!;
-      const gz = m[o + nn]! - m[o - nn]!;
-      const l = (0.5 * set.curl) / (Math.sqrt(gx * gx + gy * gy + gz * gz) + 1e-5);
-      const x = l * (gy * cz[o]! - gz * cy[o]!);
-      const y = l * (gz * cx[o]! - gx * cz[o]!);
-      const z = l * (gx * cy[o]! - gy * cx[o]!);
-      u[o]! += x;
-      u[o + 1]! += x;
-      v[o]! += y;
-      v[o + n]! += y;
-      w[o]! += z;
-      w[o + nn]! += z;
-    }
+    for (let k = 1; k < n - 2; k++)
+      for (let j = 1; j < n - 2; j++)
+        for (let i = 1; i < n - 2; i++) {
+          const o = i + n * j + nn * k;
+          const x = 0.5 * (mz(o + n) - mz(o - n) - my(o + nn) + my(o - nn));
+          const y = 0.5 * (mx(o + nn) - mx(o - nn) - mz(o + 1) + mz(o - 1));
+          const z = 0.5 * (my(o + 1) - my(o - 1) - mx(o + n) + mx(o - n));
+          cx[o] = x;
+          cy[o] = y;
+          cz[o] = z;
+          m[o] = Math.sqrt(x * x + y * y + z * z);
+        }
+    for (let k = 2; k < n - 3; k++)
+      for (let j = 2; j < n - 3; j++)
+        for (let i = 2; i < n - 3; i++) {
+          const o = i + n * j + nn * k;
+          if (m[o]! < 1e-4) continue;
+          const gx = m[o + 1]! - m[o - 1]!;
+          const gy = m[o + n]! - m[o - n]!;
+          const gz = m[o + nn]! - m[o - nn]!;
+          const l = (0.5 * set.curl) / (Math.sqrt(gx * gx + gy * gy + gz * gz) + 1e-5);
+          const x = l * (gy * cz[o]! - gz * cy[o]!);
+          const y = l * (gz * cx[o]! - gx * cz[o]!);
+          const z = l * (gx * cy[o]! - gy * cx[o]!);
+          u[o]! += x;
+          u[o + 1]! += x;
+          v[o]! += y;
+          v[o + n]! += y;
+          w[o]! += z;
+          w[o + nn]! += z;
+        }
   }
 
   private turn(src: Field, dst: Field, q: Float32Array, axis: number, back: boolean): void {
@@ -201,14 +223,15 @@ export class Fluid {
     const step = axis === 1 ? m : mm;
     const outer = axis === 1 ? mm : m;
     const slabs = axis === 1 ? m : m;
-    for (let s = 0; s < slabs; s++) for (let k = 0; k < m; k++) {
-      const to = s * outer + k * step;
-      for (let j = 0; j < m; j++) {
-        const c = back ? q[j * m + k]! : q[k * m + j]!;
-        const at = s * outer + j * step;
-        for (let i = 0; i < m; i++) dst[to + i]! += c * src[at + i]!;
+    for (let s = 0; s < slabs; s++)
+      for (let k = 0; k < m; k++) {
+        const to = s * outer + k * step;
+        for (let j = 0; j < m; j++) {
+          const c = back ? q[j * m + k]! : q[k * m + j]!;
+          const at = s * outer + j * step;
+          for (let i = 0; i < m; i++) dst[to + i]! += c * src[at + i]!;
+        }
       }
-    }
   }
 
   private solve(): void {
@@ -217,39 +240,68 @@ export class Fluid {
     const m = n - 2;
     const mm = m * m;
     const [a, b, p] = this.temp;
-    if (set.floor) for (let k = 0; k < n; k++) for (let i = 0; i < n; i++) v[i + n + nn * k] = v[i + nn * k] = 0;
-    for (let k = 0; k < m; k++) for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) {
-      const o = i + 1 + n * (j + 1) + nn * (k + 1);
-      a[i + m * j + mm * k] = -(u[o + 1]! - u[o]! + v[o + n]! - v[o]! + w[o + nn]! - w[o]! - push[o]!);
-    }
+    if (set.floor)
+      for (let k = 0; k < n; k++) for (let i = 0; i < n; i++) v[i + n + nn * k] = v[i + nn * k] = 0;
+    for (let k = 0; k < m; k++)
+      for (let j = 0; j < m; j++)
+        for (let i = 0; i < m; i++) {
+          const o = i + 1 + n * (j + 1) + nn * (k + 1);
+          a[i + m * j + mm * k] = -(
+            u[o + 1]! -
+            u[o]! +
+            v[o + n]! -
+            v[o]! +
+            w[o + nn]! -
+            w[o]! -
+            push[o]!
+          );
+        }
     const { side, high, ls, lh } = this.wave;
     this.turn(a, b, side, 0, false);
     this.turn(b, a, high, 1, false);
     this.turn(a, b, side, 2, false);
-    for (let k = 0; k < m; k++) for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) b[i + m * j + mm * k]! /= ls[i]! + lh[j]! + ls[k]!;
+    for (let k = 0; k < m; k++)
+      for (let j = 0; j < m; j++)
+        for (let i = 0; i < m; i++) b[i + m * j + mm * k]! /= ls[i]! + lh[j]! + ls[k]!;
     this.turn(b, a, side, 2, true);
     this.turn(a, b, high, 1, true);
     this.turn(b, a, side, 0, true);
     p.fill(0);
-    for (let k = 0; k < m; k++) for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) p[i + 1 + n * (j + 1) + nn * (k + 1)] = a[i + m * j + mm * k]!;
-    if (set.floor) for (let k = 0; k < n; k++) for (let i = 0; i < n; i++) p[i + nn * k] = p[i + n + nn * k]!;
-    for (let k = 1; k < n; k++) for (let j = 1; j < n; j++) for (let i = 1; i < n; i++) {
-      const o = i + n * j + nn * k;
-      const c = p[o]!;
-      u[o]! -= c - p[o - 1]!;
-      v[o]! -= c - p[o - n]!;
-      w[o]! -= c - p[o - nn]!;
-    }
+    for (let k = 0; k < m; k++)
+      for (let j = 0; j < m; j++)
+        for (let i = 0; i < m; i++) p[i + 1 + n * (j + 1) + nn * (k + 1)] = a[i + m * j + mm * k]!;
+    if (set.floor)
+      for (let k = 0; k < n; k++) for (let i = 0; i < n; i++) p[i + nn * k] = p[i + n + nn * k]!;
+    for (let k = 1; k < n; k++)
+      for (let j = 1; j < n; j++)
+        for (let i = 1; i < n; i++) {
+          const o = i + n * j + nn * k;
+          const c = p[o]!;
+          u[o]! -= c - p[o - 1]!;
+          v[o]! -= c - p[o - n]!;
+          w[o]! -= c - p[o - nn]!;
+        }
   }
 
   private soak(k: number): void {
     const { n, heat, spare } = this;
     const nn = n * n;
     spare.fill(0);
-    for (let z = 1; z < n - 1; z++) for (let y = 1; y < n - 1; y++) for (let x = 1; x < n - 1; x++) {
-      const o = x + n * y + nn * z;
-      spare[o] = heat[o]! + k * (heat[o - 1]! + heat[o + 1]! + heat[o - n]! + heat[o + n]! + heat[o - nn]! + heat[o + nn]! - 6 * heat[o]!);
-    }
+    for (let z = 1; z < n - 1; z++)
+      for (let y = 1; y < n - 1; y++)
+        for (let x = 1; x < n - 1; x++) {
+          const o = x + n * y + nn * z;
+          spare[o] =
+            heat[o]! +
+            k *
+              (heat[o - 1]! +
+                heat[o + 1]! +
+                heat[o - n]! +
+                heat[o + n]! +
+                heat[o - nn]! +
+                heat[o + nn]! -
+                6 * heat[o]!);
+        }
     this.spare = heat;
     this.heat = spare;
   }
@@ -281,7 +333,11 @@ export class Fluid {
     for (let o = size - 1; o >= 0; o--) {
       u[o]! *= keep;
       w[o]! *= keep;
-      v[o] = v[o]! * keep + (o >= n ? 0.5 * (set.lift * (heat[o]! + heat[o - n]!) - set.weigh * (dust[o]! + dust[o - n]!)) : 0);
+      v[o] =
+        v[o]! * keep +
+        (o >= n
+          ? 0.5 * (set.lift * (heat[o]! + heat[o - n]!) - set.weigh * (dust[o]! + dust[o - n]!))
+          : 0);
     }
     for (let o = 0; o < size; o++) {
       const t = heat[o]!;

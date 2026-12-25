@@ -1,4 +1,12 @@
-import { DataArrayTexture, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, RGBAFormat, UnsignedByteType, type WebGPURenderer } from "three/webgpu";
+import {
+  DataArrayTexture,
+  LinearFilter,
+  LinearMipmapLinearFilter,
+  NoColorSpace,
+  RGBAFormat,
+  UnsignedByteType,
+  type WebGPURenderer,
+} from "three/webgpu";
 import { Errands } from "#/errand.ts";
 import { fileOf } from "#/files.ts";
 import { FRAMES, RES, unroll } from "./unroll.ts";
@@ -44,20 +52,31 @@ function printed(renderer: WebGPURenderer, t: DataArrayTexture, drawn: Uint8Arra
 async function poured({ queue }: GPUDevice, texture: GPUTexture, levels: Levels): Promise<void> {
   const pour = (mipLevel: number, from: number, pages: number): Promise<void> => {
     const size = RES >> mipLevel;
-    queue.writeTexture({ texture, mipLevel, origin: [0, 0, from] }, levels[mipLevel]!, { offset: from * size * size * 4, bytesPerRow: size * 4, rowsPerImage: size }, [size, size, pages]);
+    queue.writeTexture(
+      { texture, mipLevel, origin: [0, 0, from] },
+      levels[mipLevel]!,
+      { offset: from * size * size * 4, bytesPerRow: size * 4, rowsPerImage: size },
+      [size, size, pages],
+    );
     return new Promise((r) => setTimeout(r, SIP));
   };
   for (let from = 0; from < PAGES; from += FRAMES) await pour(0, from, FRAMES);
   await Promise.all(levels.slice(1).map((_, i) => pour(i + 1, 0, PAGES)));
 }
 
-const errands = new Errands(() => new Worker(new URL("./plume.worker.ts", import.meta.url), { type: "module" }));
+const errands = new Errands(
+  () => new Worker(new URL("./plume.worker.ts", import.meta.url), { type: "module" }),
+);
 let sheets: [DataArrayTexture, DataArrayTexture] | null = null;
 let coming: Promise<void> | null = null;
 
 async function draw(renderer: WebGPURenderer): Promise<void> {
   const books = await Promise.all(NAMES.map(fetched));
-  const drawn = await errands.run<Levels[], Levels[]>(books, (sent) => sent, () => unroll(books));
+  const drawn = await errands.run<Levels[], Levels[]>(
+    books,
+    (sent) => sent,
+    () => unroll(books),
+  );
   const backend = renderer.backend as unknown as Backend;
   for (const [i, t] of plumeSheets().entries()) {
     renderer.initTexture(t);

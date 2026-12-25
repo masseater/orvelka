@@ -6,7 +6,8 @@ import { press, ready, rig, type Rig } from "./drive.ts";
 const HALYARD = machineIndex("halyard");
 const RED = MACHINES[HALYARD]!.lock;
 
-const duel = (machine: number, dist: number): Rig => rig([machine, null, HALYARD, HALYARD], { dist });
+const duel = (machine: number, dist: number): Rig =>
+  rig([machine, null, HALYARD, HALYARD], { dist });
 const mine = (w: World): Shot[] => w.shots.filter((s) => s.owner === 0);
 const place = (r: Rig, slot: number, x: number, z: number): void => {
   const f = r.w.fighters.find((q) => q.slot === slot)!;
@@ -14,7 +15,13 @@ const place = (r: Rig, slot: number, x: number, z: number): void => {
   f.z = z;
 };
 const heading = (s: Shot): number => Math.atan2(s.vx, s.vz);
-const toward = (s: Shot, x: number, z: number): number => Math.abs(Math.atan2(Math.sin(Math.atan2(x - s.prevX, z - s.prevZ) - heading(s)), Math.cos(Math.atan2(x - s.prevX, z - s.prevZ) - heading(s))));
+const toward = (s: Shot, x: number, z: number): number =>
+  Math.abs(
+    Math.atan2(
+      Math.sin(Math.atan2(x - s.prevX, z - s.prevZ) - heading(s)),
+      Math.cos(Math.atan2(x - s.prevX, z - s.prevZ) - heading(s)),
+    ),
+  );
 
 describe("ロックは技を出した瞬間に決まる", () => {
   test("赤ロックで撃ち始めれば、発射までに射程の外へ逃げられても誘導する", () => {
@@ -27,7 +34,10 @@ describe("ロックは技を出した瞬間に決まる", () => {
   });
   test("緑ロックで撃ち始めれば、発射までに射程へ入られても、押した時の場所へ飛ぶ", () => {
     const r = duel(HALYARD, 240);
-    const [x, z] = [r.w.fighters.find((f) => f.slot === 2)!.x, r.w.fighters.find((f) => f.slot === 2)!.z];
+    const [x, z] = [
+      r.w.fighters.find((f) => f.slot === 2)!.x,
+      r.w.fighters.find((f) => f.slot === 2)!.z,
+    ];
     r.play(["A 5*6"]);
     place(r, 2, 70, r.w.fighters[0]!.z - 90);
     r.play(["5*12"]);
@@ -54,23 +64,32 @@ describe("ロックは技を出した瞬間に決まる", () => {
     expect(fins.length).toBe(2);
     expect(fins.every((s) => s.tracking === 0)).toBe(true);
   });
-  test.each([[160, RED + 60, 0], [240, 90, 1]])("チャージショットは引き継がない。%im で撃ち始め、%im で打ち切ると、誘導は%i", (dist, next, track) => {
-    const r = duel(HALYARD, dist);
-    r.w.fighters[0]!.input.shotHold = MACHINES[HALYARD]!.charge.shot;
-    r.play(["S 5*13"]);
-    place(r, 2, 0, r.w.fighters[0]!.z - next);
-    r.w.fighters[0]!.input.shotHold = MACHINES[HALYARD]!.charge.shot;
-    r.play(["A 5*18"]);
-    const lance = mine(r.w).find((s) => s.spec.look === "lance")!;
-    expect(lance.tracking).toBe(track);
-  });
+  test.each([
+    [160, RED + 60, 0],
+    [240, 90, 1],
+  ])(
+    "チャージショットは引き継がない。%im で撃ち始め、%im で打ち切ると、誘導は%i",
+    (dist, next, track) => {
+      const r = duel(HALYARD, dist);
+      r.w.fighters[0]!.input.shotHold = MACHINES[HALYARD]!.charge.shot;
+      r.play(["S 5*13"]);
+      place(r, 2, 0, r.w.fighters[0]!.z - next);
+      r.w.fighters[0]!.input.shotHold = MACHINES[HALYARD]!.charge.shot;
+      r.play(["A 5*18"]);
+      const lance = mine(r.w).find((s) => s.spec.look === "lance")!;
+      expect(lance.tracking).toBe(track);
+    },
+  );
 });
 
 describe("ステップは、出ている技の狙いも切る", () => {
   test("撃つ前に切られた弾は、切られた時の場所へ飛び、曲がらない", () => {
     const r = duel(HALYARD, 130);
     r.play(["A 5*7", undefined, "5*5 6 5 6"]);
-    const old = { x: r.w.fighters.find((f) => f.slot === 2)!.x, z: r.w.fighters.find((f) => f.slot === 2)!.z };
+    const old = {
+      x: r.w.fighters.find((f) => f.slot === 2)!.x,
+      z: r.w.fighters.find((f) => f.slot === 2)!.z,
+    };
     r.play(["5*10", undefined, "6*10"]);
     const s = mine(r.w)[0]!;
     expect(s.tracking).toBe(0);
@@ -81,7 +100,11 @@ describe("ステップは、出ている技の狙いも切る", () => {
     r.play(["A 5*20", undefined, "5*5 6 5 6*14"]);
     expect(mine(r.w)[0]!.tracking).toBe(0);
     r.play(["S 5*16"]);
-    expect(mine(r.w).filter((s) => s.spec.look === "fin").every((s) => s.tracking === 1)).toBe(true);
+    expect(
+      mine(r.w)
+        .filter((s) => s.spec.look === "fin")
+        .every((s) => s.tracking === 1),
+    ).toBe(true);
   });
   test("派生は切られた狙いを引き継ぎ、狙い直さない", () => {
     const kedge = machineIndex("kedge");
@@ -135,7 +158,11 @@ describe("撃っている最中にロックを替えても、狙いは最初の�
     sides(r);
     r.play(["A 5*18 D 5*2 S 5*16"]);
     expect(target(r)).toBe(3);
-    expect(mine(r.w).filter((s) => s.spec.look === "fin").every((s) => s.target === 2)).toBe(true);
+    expect(
+      mine(r.w)
+        .filter((s) => s.spec.look === "fin")
+        .every((s) => s.target === 2),
+    ).toBe(true);
   });
   test("チャージショットで打ち切れば、替えた相手へ撃つ", () => {
     const r = duel(HALYARD, 130);
@@ -196,33 +223,39 @@ describe("撃っている最中にロックを替えても、狙いは最初の�
 });
 
 describe("撃つ手前で狙いを固める射撃", () => {
-  const SNIPES = [...CARDS.values()].flatMap((c) => (!isMelee(c.def) && c.def.steady !== undefined ? [[c.id, c, c.def] as const] : []));
+  const SNIPES = [...CARDS.values()].flatMap((c) =>
+    !isMelee(c.def) && c.def.steady !== undefined ? [[c.id, c, c.def] as const] : [],
+  );
   const wait = (r: Rig, done: () => boolean): void => {
     while (!done()) r.play(["5"]);
   };
   test("狙いを固める射撃が1つはある", () => expect(SNIPES.length).toBeGreaterThan(0));
-  test.each(SNIPES)("%s は、固める瞬間まで敵を追い、そのあと動かれても、固めた所へまっすぐ飛ぶ", (_id, c, def) => {
-    const r = duel(c.machine, 130);
-    const me = r.w.fighters[0]!;
-    r.play([ready(me, c)]);
-    wait(r, () => me.moveFrame === steadiesAt(def) - 1);
-    place(r, 2, 40, 0);
-    r.play(["5"]);
-    place(r, 2, -40, 0);
-    wait(r, () => mine(r.w).length > 0);
-    const s = mine(r.w)[0]!;
-    const { vx, vz } = s;
-    expect(s.tracking).toBe(0);
-    expect(toward(s, 40, 0)).toBeLessThan(0.03);
-    r.play(["5*4"]);
-    expect([s.vx, s.vz]).toEqual([vx, vz]);
-  });
-  test.each(SNIPES)("%s は、横へ歩く相手には当たらず、着地の隙は撃つ間合いが広い", (_id, c) => {
-    const caught = (foe: string): number => Array.from({ length: 48 }, (_, lag) => {
+  test.each(SNIPES)(
+    "%s は、固める瞬間まで敵を追い、そのあと動かれても、固めた所へまっすぐ飛ぶ",
+    (_id, c, def) => {
       const r = duel(c.machine, 130);
-      r.play([`5*${lag + 1} ${ready(r.w.fighters[0]!, c)}`, undefined, foe], 60);
-      return r.log.some((e) => e.t === "hit" && e.a === 2 && e.s === c.id);
-    }).filter(Boolean).length;
+      const me = r.w.fighters[0]!;
+      r.play([ready(me, c)]);
+      wait(r, () => me.moveFrame === steadiesAt(def) - 1);
+      place(r, 2, 40, 0);
+      r.play(["5"]);
+      place(r, 2, -40, 0);
+      wait(r, () => mine(r.w).length > 0);
+      const s = mine(r.w)[0]!;
+      const { vx, vz } = s;
+      expect(s.tracking).toBe(0);
+      expect(toward(s, 40, 0)).toBeLessThan(0.03);
+      r.play(["5*4"]);
+      expect([s.vx, s.vz]).toEqual([vx, vz]);
+    },
+  );
+  test.each(SNIPES)("%s は、横へ歩く相手には当たらず、着地の隙は撃つ間合いが広い", (_id, c) => {
+    const caught = (foe: string): number =>
+      Array.from({ length: 48 }, (_, lag) => {
+        const r = duel(c.machine, 130);
+        r.play([`5*${lag + 1} ${ready(r.w.fighters[0]!, c)}`, undefined, foe], 60);
+        return r.log.some((e) => e.t === "hit" && e.a === 2 && e.s === c.id);
+      }).filter(Boolean).length;
     expect(caught("6*120")).toBe(0);
     expect(caught("5C*26 5*90")).toBeGreaterThan(8);
   });
@@ -233,7 +266,9 @@ describe("撃つ手前で狙いを固める射撃", () => {
     wait(r, () => me.moveFrame === steadiesAt(CARDS.get("sextant.main")!.def as ActionDef));
     place(r, 2, -40, 0);
     wait(r, () => mine(r.w).some((s) => s.source === "sextant.sub.back" && s.spec.look === "beam"));
-    const relayed = mine(r.w).filter((s) => s.source === "sextant.sub.back" && s.spec.look === "beam");
+    const relayed = mine(r.w).filter(
+      (s) => s.source === "sextant.sub.back" && s.spec.look === "beam",
+    );
     expect(relayed.map((s) => s.tracking)).toEqual([1, 1]);
     for (const s of relayed) expect(toward(s, -40, 0)).toBeLessThan(0.08);
   });

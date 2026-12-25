@@ -8,13 +8,17 @@ const RELEASE = 0.985;
 const FADE = { head: 0.04, tail: 0.6 } as const;
 const gainFor = (want: number, have: number): number => 10 ** ((want - have) / 20);
 
-async function render(seconds: number, wire: (c: OfflineAudioContext) => void): Promise<AudioBuffer> {
+async function render(
+  seconds: number,
+  wire: (c: OfflineAudioContext) => void,
+): Promise<AudioBuffer> {
   const c = new OfflineAudioContext(2, Math.ceil(seconds * RATE), RATE);
   wire(c);
   return c.startRendering();
 }
 
-const play = (c: OfflineAudioContext, buffer: AudioBuffer): AudioBufferSourceNode => Object.assign(c.createBufferSource(), { buffer });
+const play = (c: OfflineAudioContext, buffer: AudioBuffer): AudioBufferSourceNode =>
+  Object.assign(c.createBufferSource(), { buffer });
 
 async function loudness(b: AudioBuffer): Promise<number> {
   const heard = await render(b.duration, (c) => {
@@ -29,9 +33,17 @@ async function loudness(b: AudioBuffer): Promise<number> {
   });
   const hop = Math.round(RATE * 0.1);
   const list = [0, 1].map((n) => heard.getChannelData(n));
-  const power = Array.from({ length: Math.floor(heard.length / hop) }, (_, i) => list.reduce((n, d) => n + d.subarray(i * hop, (i + 1) * hop).reduce((q, v) => q + v * v, 0) / hop, 0));
-  const blocks = power.slice(3).map((_, i) => (power[i]! + power[i + 1]! + power[i + 2]! + power[i + 3]!) / 4);
-  const mean = (l: readonly number[]): number => l.reduce((n, v) => n + v, 0) / Math.max(1, l.length);
+  const power = Array.from({ length: Math.floor(heard.length / hop) }, (_, i) =>
+    list.reduce(
+      (n, d) => n + d.subarray(i * hop, (i + 1) * hop).reduce((q, v) => q + v * v, 0) / hop,
+      0,
+    ),
+  );
+  const blocks = power
+    .slice(3)
+    .map((_, i) => (power[i]! + power[i + 1]! + power[i + 2]! + power[i + 3]!) / 4);
+  const mean = (l: readonly number[]): number =>
+    l.reduce((n, v) => n + v, 0) / Math.max(1, l.length);
   const loud = (v: number): number => -0.691 + 10 * Math.log10(Math.max(1e-12, v));
   const open = blocks.filter((v) => loud(v) > -70);
   const gate = loud(mean(open)) - 10;
@@ -43,21 +55,28 @@ function tame(b: AudioBuffer): AudioBuffer {
   const n = Math.ceil(b.length / STEP);
   const need = Array.from({ length: n }, (_, i) => {
     let top = 0;
-    for (const d of data) for (let k = i * STEP; k < Math.min(b.length, (i + 1) * STEP); k++) top = Math.max(top, Math.abs(d[k]!));
+    for (const d of data)
+      for (let k = i * STEP; k < Math.min(b.length, (i + 1) * STEP); k++)
+        top = Math.max(top, Math.abs(d[k]!));
     return Math.min(1, ROOF / Math.max(top, 1e-6));
   });
   const ahead = need.map((_, i) => Math.min(...need.slice(Math.max(0, i - 2), i + 5)));
   let held = 1;
   const gain = ahead.map((v) => (held = Math.min(v, 1 - (1 - held) * RELEASE)));
-  for (const d of data) for (let k = 0; k < b.length; k++) {
-    const i = Math.floor(k / STEP);
-    const f = (k % STEP) / STEP;
-    d[k]! *= Math.min(gain[i]!, gain[i]! + ((gain[i + 1] ?? gain[i]!) - gain[i]!) * f);
-  }
+  for (const d of data)
+    for (let k = 0; k < b.length; k++) {
+      const i = Math.floor(k / STEP);
+      const f = (k % STEP) / STEP;
+      d[k]! *= Math.min(gain[i]!, gain[i]! + ((gain[i + 1] ?? gain[i]!) - gain[i]!) * f);
+    }
   return b;
 }
 
-export async function blend(voice: AudioBuffer, tune: AudioBuffer, from: number): Promise<AudioBuffer> {
+export async function blend(
+  voice: AudioBuffer,
+  tune: AudioBuffer,
+  from: number,
+): Promise<AudioBuffer> {
   const { duration } = voice;
   const part = await render(duration, (c) => {
     const src = play(c, tune);
@@ -65,21 +84,26 @@ export async function blend(voice: AudioBuffer, tune: AudioBuffer, from: number)
     src.start(0, from);
   });
   const [music, shots] = [await loudness(part), await loudness(voice)];
-  const both = (k: number) => (c: OfflineAudioContext): void => {
-    const out = c.createGain();
-    out.gain.setValueAtTime(0, 0);
-    out.gain.linearRampToValueAtTime(k, FADE.head);
-    out.gain.setValueAtTime(k, duration - FADE.tail);
-    out.gain.linearRampToValueAtTime(0, duration);
-    out.connect(c.destination);
-    for (const [b, g] of [[part, gainFor(LEVEL.music, music)], [voice, Math.min(MOST, gainFor(LEVEL.voice, shots))]] as const) {
-      const src = play(c, b);
-      const gain = c.createGain();
-      gain.gain.value = g;
-      src.connect(gain).connect(out);
-      src.start();
-    }
-  };
+  const both =
+    (k: number) =>
+    (c: OfflineAudioContext): void => {
+      const out = c.createGain();
+      out.gain.setValueAtTime(0, 0);
+      out.gain.linearRampToValueAtTime(k, FADE.head);
+      out.gain.setValueAtTime(k, duration - FADE.tail);
+      out.gain.linearRampToValueAtTime(0, duration);
+      out.connect(c.destination);
+      for (const [b, g] of [
+        [part, gainFor(LEVEL.music, music)],
+        [voice, Math.min(MOST, gainFor(LEVEL.voice, shots))],
+      ] as const) {
+        const src = play(c, b);
+        const gain = c.createGain();
+        gain.gain.value = g;
+        src.connect(gain).connect(out);
+        src.start();
+      }
+    };
   const draft = await render(duration, both(1));
   return tame(await render(duration, both(gainFor(LEVEL.whole, await loudness(draft)))));
 }

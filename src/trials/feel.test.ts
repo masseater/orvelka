@@ -6,7 +6,8 @@ import { rig } from "./drive.ts";
 const RIFLE = MACHINES[0]!.actions.main[0]!.spawns![0]!.shot.dmg;
 const cut = (rate: number): number => Math.ceil(RIFLE * rate - 1e-6);
 
-const solo = (m: number, target = 0, dist = 100, o = {}) => rig([m, null, target, null], { dist, ...o });
+const solo = (m: number, target = 0, dist = 100, o = {}) =>
+  rig([m, null, target, null], { dist, ...o });
 
 describe("着地とブースト", () => {
   const landing = (m: number, prep: string): number => {
@@ -42,7 +43,12 @@ describe("着地とブースト", () => {
     expect(n).toBeGreaterThanOrEqual(148);
     expect(n).toBeLessThanOrEqual(151);
   });
-  test.each([[0, 8], [1, 7], [2, 6], [3, 6]])("機体%iのブーストダッシュは%i回続く", (m, count) => {
+  test.each([
+    [0, 8],
+    [1, 7],
+    [2, 6],
+    [3, 6],
+  ])("機体%iのブーストダッシュは%i回続く", (m, count) => {
     const r = solo(m, 0, 700);
     r.play([Array(12).fill("C 5 C 5*11").join(" ")]);
     let n = 0;
@@ -120,7 +126,8 @@ describe("誘導", () => {
   };
   test("赤ロックで撃った弾は歩く相手に当たる", () => expect(shoot(130, "6*90")).toBe(1));
   test("緑ロックで撃った弾は歩く相手に当たらない", () => expect(shoot(260, "6*90")).toBe(0));
-  test("赤ロックで撃った弾もステップで誘導が切れる", () => expect(shoot(130, "5*22 6 5 6 6*60")).toBe(0));
+  test("赤ロックで撃った弾もステップで誘導が切れる", () =>
+    expect(shoot(130, "5*22 6 5 6 6*60")).toBe(0));
   test("ステップの後に撃たれた弾は誘導する", () => {
     const r = solo(0, 0, 130);
     r.play(["5*30 A", undefined, "6 5 6 5*20 6*80"], 40);
@@ -143,7 +150,8 @@ describe("規則の組み合わせから出る動き", () => {
     const x0 = r.w.fighters[0]!.x;
     r.play([script], extra, (w) => {
       const f = w.fighters[0]!;
-      if (f.state !== ST.ground && f.state !== ST.land) used = Math.max(used, SYSTEM.boostMax - f.boost);
+      if (f.state !== ST.ground && f.state !== ST.land)
+        used = Math.max(used, SYSTEM.boostMax - f.boost);
       far = Math.abs(f.x - x0);
     });
     return { far, used };
@@ -195,7 +203,9 @@ describe("被弾", () => {
     const wake = (after: string) => {
       const r = solo(0, 0, 90);
       const v = r.w.fighters[1]!;
-      v.state = ST.down; v.stateFrame = 0; v.yellowLock = 1;
+      v.state = ST.down;
+      v.stateFrame = 0;
+      v.yellowLock = 1;
       let free = -1;
       let end = -1;
       r.play([undefined, undefined, `5*50 8 5*31 ${after}`], 120, (w) => {
@@ -223,7 +233,11 @@ describe("被弾", () => {
       return r.log.filter((e) => e.t === "hit" || e.t === "clash");
     };
     const even = meet("5");
-    expect(even.slice(0, 3).map((e) => [e.t, e.f - even[0]!.f])).toEqual([["hit", 0], ["hit", 0], ["clash", 0]]);
+    expect(even.slice(0, 3).map((e) => [e.t, e.f - even[0]!.f])).toEqual([
+      ["hit", 0],
+      ["hit", 0],
+      ["clash", 0],
+    ]);
     const beaten = meet("8");
     expect(beaten.map((e) => [e.t, e.a])).toEqual([["hit", 0]]);
   });

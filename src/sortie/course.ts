@@ -14,7 +14,10 @@ export interface Course {
 
 const PLAN: readonly Course[] = [
   {
-    id: "shoal", name: "アサセ", sub: "浅瀬", legs: [
+    id: "shoal",
+    name: "アサセ",
+    sub: "浅瀬",
+    legs: [
       { stage: 0, foes: [3, 3], level: 0 },
       { stage: 0, foes: [7, 10], level: 0 },
       { stage: 1, foes: [2, 11], level: 1 },
@@ -24,7 +27,10 @@ const PLAN: readonly Course[] = [
     ],
   },
   {
-    id: "offing", name: "ガイヨウ", sub: "外洋", legs: [
+    id: "offing",
+    name: "ガイヨウ",
+    sub: "外洋",
+    legs: [
       { stage: 2, foes: [1, 7], level: 1 },
       { stage: 0, foes: [2, 6], level: 2 },
       { stage: 1, foes: [4, 10], level: 2 },
@@ -35,7 +41,10 @@ const PLAN: readonly Course[] = [
     ],
   },
   {
-    id: "abyss", name: "フカミ", sub: "深み", legs: [
+    id: "abyss",
+    name: "フカミ",
+    sub: "深み",
+    legs: [
       { stage: 1, foes: [3, 5], level: 3 },
       { stage: 2, foes: [8, 4], level: 3 },
       { stage: 0, foes: [7, 0], level: 3 },
@@ -46,7 +55,10 @@ const PLAN: readonly Course[] = [
     ],
   },
   {
-    id: "trench", name: "カイコウ", sub: "海溝", legs: [
+    id: "trench",
+    name: "カイコウ",
+    sub: "海溝",
+    legs: [
       { stage: 1, foes: [13, 5], level: 5 },
       { stage: 2, foes: [14, 1], level: 5 },
       { stage: 0, foes: [15, 3], level: 5 },
@@ -58,4 +70,7 @@ const PLAN: readonly Course[] = [
   },
 ];
 
-export const COURSES: readonly Course[] = PLAN.map((c) => ({ ...c, legs: c.legs.filter((l) => l.foes.every((i) => !MACHINES[i]!.draft)) }));
+export const COURSES: readonly Course[] = PLAN.map((c) => ({
+  ...c,
+  legs: c.legs.filter((l) => l.foes.every((i) => !MACHINES[i]!.draft)),
+}));

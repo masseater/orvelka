@@ -1,7 +1,32 @@
-import { HEAVY, RAM, charge, cut, finish, reveal, wide, type Make, type Tweak } from "#/camera/cue-kit.ts";
+import {
+  HEAVY,
+  RAM,
+  charge,
+  cut,
+  finish,
+  reveal,
+  wide,
+  type Make,
+  type Tweak,
+} from "#/camera/cue-kit.ts";
 import type { MachineCues } from "#/camera/machine-cues.ts";
 
-const whip = (o: Tweak = {}): Make => () => [{ from: 0, to: 60, hit: true, ease: 16, back: 34, orbit: 14, dolly: 1.25, rise: 14, fov: 4, ...o }];
+const whip =
+  (o: Tweak = {}): Make =>
+  () => [
+    {
+      from: 0,
+      to: 60,
+      hit: true,
+      ease: 16,
+      back: 34,
+      orbit: 14,
+      dolly: 1.25,
+      rise: 14,
+      fov: 4,
+      ...o,
+    },
+  ];
 
 export const davit: MachineCues = {
   shots: {

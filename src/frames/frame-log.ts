@@ -22,7 +22,8 @@ const MOST = 65535;
 const THOUSAND = 1000;
 
 const tenths = (ms: number): number => Math.min(MOST, Math.max(0, Math.round((ms || 0) * PER_MS)));
-const zero = (): Record<Part, number> => Object.fromEntries(PARTS.map((p) => [p, 0])) as Record<Part, number>;
+const zero = (): Record<Part, number> =>
+  Object.fromEntries(PARTS.map((p) => [p, 0])) as Record<Part, number>;
 
 class Brush extends InspectorBase {
   private readonly stroke: (begins: boolean) => void;
@@ -51,7 +52,10 @@ export class FrameLog {
   private readonly load: Load;
   private rows = 0;
   private readonly began = Date.now();
-  private readonly table = Object.fromEntries(COLUMNS.map((c) => [c, []])) as unknown as Record<Column, number[]>;
+  private readonly table = Object.fromEntries(COLUMNS.map((c) => [c, []])) as unknown as Record<
+    Column,
+    number[]
+  >;
   private readonly turns: number[] = [];
   private readonly looks: Frames["looks"] = [];
   private readonly seats: Frames["seats"] = [];
@@ -82,7 +86,9 @@ export class FrameLog {
       this.turnTo(begins ? "render" : from);
     });
     renderer.inspector = this.brush;
-    this.watcher = PerformanceObserver.supportedEntryTypes.includes(LONG) ? new PerformanceObserver((list) => this.linger(list.getEntries() as LongAnimationFrame[])) : null;
+    this.watcher = PerformanceObserver.supportedEntryTypes.includes(LONG)
+      ? new PerformanceObserver((list) => this.linger(list.getEntries() as LongAnimationFrame[]))
+      : null;
     this.watcher?.observe({ type: LONG });
     this.plant();
   }
@@ -116,7 +122,10 @@ export class FrameLog {
     const { rows } = this;
     let drawn = false;
     const run = (): void => void (drawn = this.keep(turn));
-    const whole = rows % SAMPLED ? run : (): void => stopwatch.split(run, (list) => drawn && this.sample(rows, list));
+    const whole =
+      rows % SAMPLED
+        ? run
+        : (): void => stopwatch.split(run, (list) => drawn && this.sample(rows, list));
     stopwatch.time(whole, (p) => drawn && this.paint(rows, p));
   }
 
@@ -137,8 +146,14 @@ export class FrameLog {
     const { drawCalls, triangles } = renderer.info.render;
     const gap = tenths(now - this.drawnAt);
     const row: Record<Column, number> = {
-      gap, steps: frame - this.reached, js, ...(Object.fromEntries(PARTS.map((p) => [p, tenths(spent[p])])) as Record<Part, number>),
-      gpuGap: 0, gpu: 0, calls: drawCalls, triangles: Math.round(triangles / THOUSAND),
+      gap,
+      steps: frame - this.reached,
+      js,
+      ...(Object.fromEntries(PARTS.map((p) => [p, tenths(spent[p])])) as Record<Part, number>),
+      gpuGap: 0,
+      gpu: 0,
+      calls: drawCalls,
+      triangles: Math.round(triangles / THOUSAND),
     };
     for (const c of COLUMNS) table[c].push(row[c]);
     load.pass(gap);
@@ -148,10 +163,18 @@ export class FrameLog {
     this.reached = frame;
     const { x: width, y: height } = renderer.getDrawingBufferSize(size);
     const look = this.looks.at(-1);
-    if (look?.width !== width || look.height !== height || look.scale !== scale || look.quality !== quality) this.looks.push({ row: rows, width, height, scale, quality });
+    if (
+      look?.width !== width ||
+      look.height !== height ||
+      look.scale !== scale ||
+      look.quality !== quality
+    )
+      this.looks.push({ row: rows, width, height, scale, quality });
     if (this.seats.at(-1)?.slot !== seat) this.seats.push({ row: rows, slot: seat });
     const { resources } = renderer.info;
-    if (resources.size > this.held) for (const { type, name } of [...resources].slice(this.held - resources.size)) this.made.push({ row: rows, type, name });
+    if (resources.size > this.held)
+      for (const { type, name } of [...resources].slice(this.held - resources.size))
+        this.made.push({ row: rows, type, name });
     this.held = resources.size;
     this.rows++;
   }
@@ -168,13 +191,32 @@ export class FrameLog {
 
   private sample(row: number, list: readonly PaintedPass[]): void {
     const first = Math.min(...list.map((p) => p.start!));
-    this.passes.push({ row, list: list.map(({ name, width, height, start, delta }) => ({ name, width, height, from: tenths(start! - first), ms: tenths(delta) })) });
+    this.passes.push({
+      row,
+      list: list.map(({ name, width, height, start, delta }) => ({
+        name,
+        width,
+        height,
+        from: tenths(start! - first),
+        ms: tenths(delta),
+      })),
+    });
   }
 
   private linger(list: readonly LongAnimationFrame[]): void {
     for (const { startTime, duration, scripts } of list) {
       const row = this.turns.findLastIndex((at) => at <= startTime + duration);
-      if (row >= 0 && this.turns[row]! >= startTime) this.long.push({ row, ms: Math.round(duration), scripts: scripts.map((s) => ({ invoker: s.invoker, file: s.sourceURL.split("/").at(-1)!, char: s.sourceCharPosition, ms: Math.round(s.duration) })) });
+      if (row >= 0 && this.turns[row]! >= startTime)
+        this.long.push({
+          row,
+          ms: Math.round(duration),
+          scripts: scripts.map((s) => ({
+            invoker: s.invoker,
+            file: s.sourceURL.split("/").at(-1)!,
+            char: s.sourceCharPosition,
+            ms: Math.round(s.duration),
+          })),
+        });
     }
   }
 
@@ -190,10 +232,23 @@ export class FrameLog {
 
   sheet(): Frames {
     const { began, rows, table, looks, seats, made, sweeps, long, passes, renderer } = this;
-    const { vendor, architecture, description } = (renderer.backend as { device?: { adapterInfo?: Partial<GPUAdapterInfo> } }).device?.adapterInfo ?? {};
+    const { vendor, architecture, description } =
+      (renderer.backend as { device?: { adapterInfo?: Partial<GPUAdapterInfo> } }).device
+        ?.adapterInfo ?? {};
     return {
-      began, rows, looks, seats, made, sweeps, long, passes, gpu: [vendor, architecture, description].filter(Boolean).join(" "), browser: navigator.userAgent,
-      table: Object.fromEntries(COLUMNS.map((c) => [c, Uint16Array.from(table[c])])) as Frames["table"],
+      began,
+      rows,
+      looks,
+      seats,
+      made,
+      sweeps,
+      long,
+      passes,
+      gpu: [vendor, architecture, description].filter(Boolean).join(" "),
+      browser: navigator.userAgent,
+      table: Object.fromEntries(
+        COLUMNS.map((c) => [c, Uint16Array.from(table[c])]),
+      ) as Frames["table"],
     };
   }
 

@@ -4,23 +4,51 @@ import { groundAt } from "./stage.ts";
 import { ST, type Fighter } from "./state.ts";
 
 export const rouseIn = (f: Fighter): number =>
-  f.state !== ST.knock || helpless(f) ? Infinity : Math.max(0, SYSTEM.react.knockLock - f.stateFrame, f.stateLength - f.stateFrame, Math.ceil(f.vy / SYSTEM.react.knockGravity));
+  f.state !== ST.knock || helpless(f)
+    ? Infinity
+    : Math.max(
+        0,
+        SYSTEM.react.knockLock - f.stateFrame,
+        f.stateLength - f.stateFrame,
+        Math.ceil(f.vy / SYSTEM.react.knockGravity),
+      );
 
 export const plunge = (f: Fighter, vy = f.vy, ahead = 0): number =>
-  Math.max(f.stateFrame + ahead < f.stateLength && !helpless(f) ? -SYSTEM.react.launched.sink : -SYSTEM.react.knockSink, vy - SYSTEM.react.knockGravity);
+  Math.max(
+    f.stateFrame + ahead < f.stateLength && !helpless(f)
+      ? -SYSTEM.react.launched.sink
+      : -SYSTEM.react.knockSink,
+    vy - SYSTEM.react.knockGravity,
+  );
 
 type Speed = Pick<Fighter, "vx" | "vy" | "vz">;
 
 export function flail(f: Fighter, v: Speed = f, ahead = 0): void {
-  const keep = f.state === ST.knock ? SYSTEM.drag.knock : f.state === ST.stun ? SYSTEM.drag.stun : SYSTEM.drag.stagger;
+  const keep =
+    f.state === ST.knock
+      ? SYSTEM.drag.knock
+      : f.state === ST.stun
+        ? SYSTEM.drag.stun
+        : SYSTEM.drag.stagger;
   v.vx *= keep;
   v.vz *= keep;
   if (f.state === ST.knock) v.vy = plunge(f, v.vy, ahead);
   else if (f.grounded) v.vy = 0;
-  else v.vy = f.state === ST.stun ? v.vy * SYSTEM.sink.stun.keep - SYSTEM.sink.stun.gravity : Math.max(SYSTEM.sink.stagger.terminal, v.vy * SYSTEM.sink.stagger.keep - SYSTEM.sink.stagger.gravity);
+  else
+    v.vy =
+      f.state === ST.stun
+        ? v.vy * SYSTEM.sink.stun.keep - SYSTEM.sink.stun.gravity
+        : Math.max(
+            SYSTEM.sink.stagger.terminal,
+            v.vy * SYSTEM.sink.stagger.keep - SYSTEM.sink.stagger.gravity,
+          );
 }
 
-export function flung(stage: Stage, f: Fighter, frames: number): { x: number; y: number; z: number } {
+export function flung(
+  stage: Stage,
+  f: Fighter,
+  frames: number,
+): { x: number; y: number; z: number } {
   const v = { vx: f.vx, vy: f.vy, vz: f.vz };
   let { x, y, z } = f;
   let floor = groundAt(stage, x, z, y);

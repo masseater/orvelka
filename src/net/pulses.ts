@@ -27,7 +27,12 @@ export class Pulses {
   }
 
   listenTo(others: readonly Member[], now: number): void {
-    this.pulses = new Map(others.map(({ id }) => [id, this.pulses.get(id) ?? { count: 0, heardAt: now, heardFromHost: null }]));
+    this.pulses = new Map(
+      others.map(({ id }) => [
+        id,
+        this.pulses.get(id) ?? { count: 0, heardAt: now, heardFromHost: null },
+      ]),
+    );
   }
 
   heardAt(id: string): number {
@@ -43,8 +48,15 @@ export class Pulses {
     for (const p of this.pulses.values()) p.heardAt = Math.min(now, p.heardAt + ms);
   }
 
-  write(w: Writer, now: number, iHearHost: boolean, relayed: readonly Member[], hearsHost: (id: string) => boolean): void {
-    const writePulse = (count: number, heardHost: boolean): void => w.count(count * 2 + Number(heardHost));
+  write(
+    w: Writer,
+    now: number,
+    iHearHost: boolean,
+    relayed: readonly Member[],
+    hearsHost: (id: string) => boolean,
+  ): void {
+    const writePulse = (count: number, heardHost: boolean): void =>
+      w.count(count * 2 + Number(heardHost));
     writePulse(Math.floor((this.pageOpenedAt + now) / COUNT_EVERY_MS) % COUNT_WRAPS_AT, iHearHost);
     w.byte(relayed.length);
     for (const { no, id } of relayed) {
@@ -56,7 +68,11 @@ export class Pulses {
   read(r: Reader, now: number, { sender, isNewest, knownByNumber, reign, hostBeat }: Beat): void {
     const readPulse = (): Pulse => {
       const packed = r.count();
-      return { count: packed >>> 1, heardAt: now, heardFromHost: packed & 1 ? { reign, beat: hostBeat } : null };
+      return {
+        count: packed >>> 1,
+        heardAt: now,
+        heardFromHost: packed & 1 ? { reign, beat: hostBeat } : null,
+      };
     };
     const own = readPulse();
     if (isNewest && this.pulses.has(sender)) this.pulses.set(sender, own);

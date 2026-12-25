@@ -1,6 +1,8 @@
 import type { Rules, Strings, WordName, Words, Written } from "./schema.ts";
 
-const word = <K extends WordName>(name: K) => (o: Written<K>): { readonly _tag: K } & Written<K> => ({ _tag: name, ...o });
+const word =
+  <K extends WordName>(name: K) =>
+  (o: Written<K>): { readonly _tag: K } & Written<K> => ({ _tag: name, ...o });
 export const rules = (o: Written<"rules">): Rules => ({ _tag: "rules", ...o });
 export const strings = (o: Written<"strings">): Strings => ({ _tag: "strings", ...o });
 export const words = (o: Written<"words">): Words => ({ _tag: "words", ...o });

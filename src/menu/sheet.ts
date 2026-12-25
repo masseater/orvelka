@@ -31,7 +31,10 @@ function fitPanel(panel: HTMLElement, fleet: HTMLElement): void {
   panel.removeAttribute("data-brief");
   const [p, f] = [panel.getBoundingClientRect(), fleet.getBoundingClientRect()];
   if (f.width && f.right > p.left) panel.style.bottom = `${p.bottom - f.top}px`;
-  const legible = Math.min(1, Math.max(0.66, LEGIBLE / (SMALL * parseFloat(getComputedStyle(panel).fontSize))));
+  const legible = Math.min(
+    1,
+    Math.max(0.66, LEGIBLE / (SMALL * parseFloat(getComputedStyle(panel).fontSize))),
+  );
   fit(panel, panel, legible);
   if (!over(panel)) return;
   panel.setAttribute("data-brief", "");
@@ -44,14 +47,18 @@ function valueHtml(r: Row, caret: number, start: string): string {
   if (r.go && start) return `<span class="value"><kbd>${esc(start)}</kbd></span>`;
   if (r.entry?.free) {
     const size = `class="field" style="--n:${r.entry.size}"`;
-    return caret < 0 ? `<span ${size}>${esc(r.entry.at())}</span>` : `<input ${size} aria-label="${esc(r.label)}" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done">`;
+    return caret < 0
+      ? `<span ${size}>${esc(r.entry.at())}</span>`
+      : `<input ${size} aria-label="${esc(r.label)}" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done">`;
   }
   if (r.entry) {
     const text = r.entry.at();
     return `<span class="code">${Array.from({ length: r.entry.size }, (_, i) => `<i${i === caret ? ' class="on"' : ""}>${esc(text[i] ?? "")}</i>`).join("")}</span>`;
   }
-  if (r.gauge) return `<span class="value"><em>${esc(v)}</em><s class="gauge" style="--v:${(r.gauge.at() * 100).toFixed(0)}%"></s></span>`;
-  if (turns(r)) return `<span class="value"><i class="less"></i><em>${esc(v)}</em><i class="more"></i></span>`;
+  if (r.gauge)
+    return `<span class="value"><em>${esc(v)}</em><s class="gauge" style="--v:${(r.gauge.at() * 100).toFixed(0)}%"></s></span>`;
+  if (turns(r))
+    return `<span class="value"><i class="less"></i><em>${esc(v)}</em><i class="more"></i></span>`;
   if (r.value) return `<span class="value">${esc(v)}</span>`;
   return r.sub ? `<small>${esc(r.sub)}</small>` : "<span></span>";
 }
@@ -59,7 +66,12 @@ function valueHtml(r: Row, caret: number, start: string): string {
 function tableHtml(t: Grid): string {
   const at = t.at();
   const hit = t.hit?.() ?? null;
-  return t.columns.map((c, k) => `<ul>${t.heads ? `<li class="draft">${t.heads[k]}</li>` : ""}${c.map((v) => `<li data-v="${v}"${v === at ? ' aria-current="true"' : ""}${v === hit ? ' class="hit"' : ""}>${esc(t.name(v))}</li>`).join("")}</ul>`).join("");
+  return t.columns
+    .map(
+      (c, k) =>
+        `<ul>${t.heads ? `<li class="draft">${t.heads[k]}</li>` : ""}${c.map((v) => `<li data-v="${v}"${v === at ? ' aria-current="true"' : ""}${v === hit ? ' class="hit"' : ""}>${esc(t.name(v))}</li>`).join("")}</ul>`,
+    )
+    .join("");
 }
 
 export class Sheet {
@@ -116,7 +128,10 @@ export class Sheet {
       this.composing = false;
       menu.write((e.target as HTMLInputElement).value);
     });
-    root.addEventListener("input", (e) => this.composing || menu.write((e.target as HTMLInputElement).value));
+    root.addEventListener(
+      "input",
+      (e) => this.composing || menu.write((e.target as HTMLInputElement).value),
+    );
     root.addEventListener("focusout", () => setTimeout(() => this.pen()));
   }
 
@@ -179,21 +194,35 @@ export class Sheet {
     const fresh = menu.loaded !== this.loaded;
     this.loaded = menu.loaded;
     if (fresh) this.shownAt = performance.now();
-    const panel = s ? (menu.row?.panel ?? s.panel)?.() ?? null : null;
-    const beside = !!s && s.kind !== "wide" && s.kind !== "title" && !!(s.panel || s.rows.some((r) => r.panel));
+    const panel = s ? ((menu.row?.panel ?? s.panel)?.() ?? null) : null;
+    const beside =
+      !!s && s.kind !== "wide" && s.kind !== "title" && !!(s.panel || s.rows.some((r) => r.panel));
     const side = panel?.kind.split(" ")[0] ?? "spec";
-    this.root.className = !s ? "none" : `${s.kind ?? "page-home"}${beside ? ` beside ${side}-side` : ""}${menu.cell || menu.typing ? " browsing" : ""}${menu.armed ? " armed" : ""}`;
+    this.root.className = !s
+      ? "none"
+      : `${s.kind ?? "page-home"}${beside ? ` beside ${side}-side` : ""}${menu.cell || menu.typing ? " browsing" : ""}${menu.armed ? " armed" : ""}`;
     if (!s) return this.clear();
     if (fresh) {
       this.el.className = `sheet${s.fine ? " fine" : ""}`;
       this.el.getAnimations().forEach((a) => a.cancel());
-      if (!matchMedia("(prefers-reduced-motion: reduce)").matches) this.el.animate([{ transform: "translateX(calc(var(--b) * -2))", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 150, easing: "cubic-bezier(0.2, 0.9, 0.3, 1)" });
+      if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
+        this.el.animate(
+          [
+            { transform: "translateX(calc(var(--b) * -2))", opacity: 0 },
+            { transform: "none", opacity: 1 },
+          ],
+          { duration: 150, easing: "cubic-bezier(0.2, 0.9, 0.3, 1)" },
+        );
       this.list.scrollTop = 0;
     }
     if (s.kind === "title") {
       this.edge = 0;
-      put(this.top, `<h1 class="draft">${s.title}</h1><p>何かキーかボタンを押す</p><small>${icon("pad")}キーボードかパッドが要る</small>`);
-      for (const e of [this.lead, this.body, this.list, this.help, this.panel, this.fleet]) put(e, "");
+      put(
+        this.top,
+        `<h1 class="draft">${s.title}</h1><p>何かキーかボタンを押す</p><small>${icon("pad")}キーボードかパッドが要る</small>`,
+      );
+      for (const e of [this.lead, this.body, this.list, this.help, this.panel, this.fleet])
+        put(e, "");
       this.items = [];
       return;
     }
@@ -202,25 +231,38 @@ export class Sheet {
     grown = put(this.body, s.body ?? "") || grown;
     grown = this.rows(s.rows, fresh, s.start ? p.start : "") || grown;
     this.pen();
-    put(this.help, menu.hints().filter((h) => !h.pad || p.kind === "pad").map((h) => this.hint(h, p)).join(""));
+    put(
+      this.help,
+      menu
+        .hints()
+        .filter((h) => !h.pad || p.kind === "pad")
+        .map((h) => this.hint(h, p))
+        .join(""),
+    );
     const table = menu.row?.table;
     const relisted = put(this.fleet, table ? tableHtml(table) : "");
     this.fleet.style.setProperty("--n", String(table?.columns.length ?? 1));
     this.panel.className = `panel ${panel?.kind ?? ""}`;
     const more = panel ? menu.more : null;
-    const peek = more?.text ? `<span class="peek" data-on="more">${more.now ? `<b>${esc(more.now)}</b>` : ""}<kbd>${esc(p.more)}</kbd>${esc(more.text)}</span>` : "";
-    if (put(this.panel, `${panel?.html ?? ""}${peek}`) || relisted || fresh) fitPanel(this.panel, this.fleet);
+    const peek = more?.text
+      ? `<span class="peek" data-on="more">${more.now ? `<b>${esc(more.now)}</b>` : ""}<kbd>${esc(p.more)}</kbd>${esc(more.text)}</span>`
+      : "";
+    if (put(this.panel, `${panel?.html ?? ""}${peek}`) || relisted || fresh)
+      fitPanel(this.panel, this.fleet);
     if (grown || fresh) fit(this.el, this.list, 0.8);
     if (fresh) this.span();
     this.items.forEach((li, i) => li.setAttribute("aria-selected", String(i === menu.at)));
     this.reveal();
-    if (table && menu.cell) this.fleet.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest" });
+    if (table && menu.cell)
+      this.fleet.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest" });
   }
 
   private note(): string {
     const { armed, word, done, row } = this.menu;
     const grave = armed && row?.sure ? row.sure : word || (row?.entry ? "" : (row?.off ?? ""));
-    return grave ? `${icon(!armed && word && done ? "done" : "warn")}<span>${esc(grave)}</span>` : "";
+    return grave
+      ? `${icon(!armed && word && done ? "done" : "warn")}<span>${esc(grave)}</span>`
+      : "";
   }
 
   private rows(list: readonly Row[], fresh: boolean, start: string): boolean {
@@ -231,27 +273,34 @@ export class Sheet {
       grown = true;
       const two = list.some((r) => r.col !== undefined);
       this.list.classList.toggle("two", two);
-      this.list.style.setProperty("--lines", String(Math.max(1, list.filter((r) => r.col === 0).length)));
+      this.list.style.setProperty(
+        "--lines",
+        String(Math.max(1, list.filter((r) => r.col === 0).length)),
+      );
       this.items = [];
-      this.list.replaceChildren(...list.flatMap((r, i) => {
-        const li = document.createElement("li");
-        li.setAttribute("role", "option");
-        li.dataset["i"] = String(i);
-        this.items.push(li);
-        if (!r.head) return [li];
-        const h = document.createElement("li");
-        h.className = "part";
-        h.setAttribute("role", "presentation");
-        h.textContent = r.head;
-        return [h, li];
-      }));
+      this.list.replaceChildren(
+        ...list.flatMap((r, i) => {
+          const li = document.createElement("li");
+          li.setAttribute("role", "option");
+          li.dataset["i"] = String(i);
+          this.items.push(li);
+          if (!r.head) return [li];
+          const h = document.createElement("li");
+          h.className = "part";
+          h.setAttribute("role", "presentation");
+          h.textContent = r.head;
+          return [h, li];
+        }),
+      );
     }
     list.forEach((r, i) => {
       const li = this.items[i]!;
       const armed = !!r.sure && this.menu.armed && i === this.menu.at;
       li.className = [r.go && "go", r.apart && "apart", armed && "sure"].filter(Boolean).join(" ");
       li.toggleAttribute("aria-disabled", !!r.off && !r.entry);
-      const label = armed ? `<b>${esc(r.label)}</b><small>もう一度押す</small>` : `<b>${esc(r.label)}</b>${valueHtml(r, i === this.menu.at && this.menu.typing ? this.menu.typing.caret : -1, start)}`;
+      const label = armed
+        ? `<b>${esc(r.label)}</b><small>もう一度押す</small>`
+        : `<b>${esc(r.label)}</b>${valueHtml(r, i === this.menu.at && this.menu.typing ? this.menu.typing.caret : -1, start)}`;
       put(li, label);
     });
     return grown;
@@ -272,7 +321,9 @@ export class Sheet {
   }
 
   private hint(h: Hint, p: Prompt): string {
-    const key = h.key ?? { move: p.move, all: `${p.move}${p.side}`, side: p.side, ok: p.ok, back: p.back }[h.on];
+    const key =
+      h.key ??
+      { move: p.move, all: `${p.move}${p.side}`, side: p.side, ok: p.ok, back: p.back }[h.on];
     return `<span data-on="${h.on}"><kbd>${esc(key)}</kbd>${h.text}</span>`;
   }
 

@@ -1,5 +1,12 @@
 import type { Scene } from "three/webgpu";
-import { ST, createFighter, type Assist, type Fighter, type Shot, type World } from "#/sim/index.ts";
+import {
+  ST,
+  createFighter,
+  type Assist,
+  type Fighter,
+  type Shot,
+  type World,
+} from "#/sim/index.ts";
 import { CARDS, MACHINES, SYSTEM, isMelee, unitsOf } from "#/tuning/index.ts";
 import { Actor } from "./actor.ts";
 import type { Heed } from "./motion.ts";
@@ -13,7 +20,23 @@ interface Helper {
 }
 
 function take(q: Assist, f: Fighter): void {
-  Object.assign(f, { x: q.x, y: q.y, z: q.z, vx: q.vx, vy: q.vy, vz: q.vz, yaw: q.yaw, target: q.target, grounded: 0, action: null, meleeKey: "", meleePhase: 0, meleeStage: 0, stateFrame: q.stateFrame, hp: f.hpMax });
+  Object.assign(f, {
+    x: q.x,
+    y: q.y,
+    z: q.z,
+    vx: q.vx,
+    vy: q.vy,
+    vz: q.vz,
+    yaw: q.yaw,
+    target: q.target,
+    grounded: 0,
+    action: null,
+    meleeKey: "",
+    meleePhase: 0,
+    meleeStage: 0,
+    stateFrame: q.stateFrame,
+    hp: f.hpMax,
+  });
   const card = q.state === "work" ? CARDS.get(q.motion) : undefined;
   f.state = card ? ST.act : q.state === "go" ? ST.rise : ST.fall;
   if (!card) return;
@@ -51,7 +74,11 @@ export class Helpers {
     for (const h of this.list) if (h.body.state !== ST.dead) run(h.actor, h.team);
   }
 
-  tick(w: World, other: (slot: number) => Actor["motion"] | undefined, heed: (a: Actor) => Heed): void {
+  tick(
+    w: World,
+    other: (slot: number) => Actor["motion"] | undefined,
+    heed: (a: Actor) => Heed,
+  ): void {
     for (const h of this.list) {
       const q = w.assists.find((a) => a.owner === h.owner && a.machine === h.body.machine);
       const fresh = h.body.state === ST.dead;
@@ -60,7 +87,12 @@ export class Helpers {
         continue;
       }
       take(q, h.body);
-      h.lift = q.state === "come" ? (1 - q.stateFrame / SYSTEM.assist.come) ** 2 * 40 : q.state === "go" ? (q.stateFrame / SYSTEM.assist.go) ** 2 * 60 : 0;
+      h.lift =
+        q.state === "come"
+          ? (1 - q.stateFrame / SYSTEM.assist.come) ** 2 * 40
+          : q.state === "go"
+            ? (q.stateFrame / SYSTEM.assist.go) ** 2 * 60
+            : 0;
       h.body.y += h.lift;
       if (fresh) h.actor.snap(h.body);
       h.actor.motion.heed = heed(h.actor);
@@ -77,7 +109,39 @@ export class Helpers {
 }
 
 export const barges = (w: World): Shot[] =>
-  w.assists.filter((q) => q.machine < 0).map((q): Shot => ({
-    id: q.id, spec: { ...q.spec.shot!, look: "drone", kind: "drone", radius: 2.4, life: 1000 }, owner: q.owner, team: q.team, target: q.target, tracking: 0, x: q.x, y: q.y, z: q.z, prevX: q.x, prevY: q.y, prevZ: q.z,
-    vx: q.vx, vy: q.vy, vz: q.vz, age: q.state === "come" ? q.stateFrame : q.state === "go" ? 992 + (q.stateFrame / SYSTEM.assist.go) * 8 : 100, dead: 0, hitMask: 0, hits: 0, hp: q.hp, damageRate: 1, length: q.yaw, source: q.source, spawnIndex: 0, mirroredLength: 0, fuse: 0, bearer: -1,
-  }));
+  w.assists
+    .filter((q) => q.machine < 0)
+    .map((q): Shot => ({
+      id: q.id,
+      spec: { ...q.spec.shot!, look: "drone", kind: "drone", radius: 2.4, life: 1000 },
+      owner: q.owner,
+      team: q.team,
+      target: q.target,
+      tracking: 0,
+      x: q.x,
+      y: q.y,
+      z: q.z,
+      prevX: q.x,
+      prevY: q.y,
+      prevZ: q.z,
+      vx: q.vx,
+      vy: q.vy,
+      vz: q.vz,
+      age:
+        q.state === "come"
+          ? q.stateFrame
+          : q.state === "go"
+            ? 992 + (q.stateFrame / SYSTEM.assist.go) * 8
+            : 100,
+      dead: 0,
+      hitMask: 0,
+      hits: 0,
+      hp: q.hp,
+      damageRate: 1,
+      length: q.yaw,
+      source: q.source,
+      spawnIndex: 0,
+      mirroredLength: 0,
+      fuse: 0,
+      bearer: -1,
+    }));

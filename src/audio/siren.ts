@@ -30,7 +30,12 @@ export class Siren {
       const stage = !wait && due <= DODGE[kind] + (kept || returns(key) ? 0 : NIGH) ? 2 : 1;
       this.told.set(key, { stage: Math.max(kept, stage), seen: t, turn });
       const voice = `${kind}${by}${stage}`;
-      if (stage <= kept || (stage === 1 && returns(key)) || t - (this.rung.get(voice) ?? -SPENT) < HUSH) continue;
+      if (
+        stage <= kept ||
+        (stage === 1 && returns(key)) ||
+        t - (this.rung.get(voice) ?? -SPENT) < HUSH
+      )
+        continue;
       this.rung.set(voice, t);
       out.push({ threat, now: stage === 2 });
     }

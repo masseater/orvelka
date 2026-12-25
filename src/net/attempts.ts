@@ -20,8 +20,14 @@ export class Attempts {
     return class extends RTCPeerConnection {
       constructor(config?: RTCConfiguration) {
         super(config);
-        setTimeout(() => this.dispatchEvent(new RTCPeerConnectionIceEvent("icecandidate")), GATHER_AT_MOST_MS);
-        this.addEventListener("connectionstatechange", () => this.connectionState === "connected" && startedAt.delete(this));
+        setTimeout(
+          () => this.dispatchEvent(new RTCPeerConnectionIceEvent("icecandidate")),
+          GATHER_AT_MOST_MS,
+        );
+        this.addEventListener(
+          "connectionstatechange",
+          () => this.connectionState === "connected" && startedAt.delete(this),
+        );
       }
 
       override setRemoteDescription(d: RTCSessionDescriptionInit): Promise<void> {
@@ -53,7 +59,10 @@ export class Attempts {
   }
 
   private refusingSideNow(): RefusingSide | null {
-    const sides = [...this.startedAt.keys()].map(({ localDescription: own, remoteDescription: far }) => own && far && refusingSide(own.sdp, far.sdp));
+    const sides = [...this.startedAt.keys()].map(
+      ({ localDescription: own, remoteDescription: far }) =>
+        own && far && refusingSide(own.sdp, far.sdp),
+    );
     return sides.includes("own") ? "own" : sides.includes("far") ? "far" : null;
   }
 

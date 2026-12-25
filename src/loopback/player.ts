@@ -1,6 +1,22 @@
 import { Cpu } from "#/ai/index.ts";
-import { CPU_PLAYS, Playback, Room, SEATS, type Bout, type Request, type Transport } from "#/net/index.ts";
-import { NEUTRAL, bySlot, createWorld, hashWorld, stepWorld, type SimEvent, type World } from "#/sim/index.ts";
+import {
+  CPU_PLAYS,
+  Playback,
+  Room,
+  SEATS,
+  type Bout,
+  type Request,
+  type Transport,
+} from "#/net/index.ts";
+import {
+  NEUTRAL,
+  bySlot,
+  createWorld,
+  hashWorld,
+  stepWorld,
+  type SimEvent,
+  type World,
+} from "#/sim/index.ts";
 import { MACHINES, type BurstId } from "#/tuning/index.ts";
 import type { Network } from "./network.ts";
 
@@ -20,7 +36,15 @@ export interface Traits {
 export interface ShownFrame {
   frame: number;
   events: SimEvent[];
-  fighters: { slot: number; x: number; y: number; z: number; movedInMatch: number; state: number; deaths: number }[];
+  fighters: {
+    slot: number;
+    x: number;
+    y: number;
+    z: number;
+    movedInMatch: number;
+    state: number;
+    deaths: number;
+  }[];
   gauge: number[];
   over: number;
 }
@@ -80,7 +104,13 @@ export class Player {
   }
 
   clock(): number {
-    return this.network.now * (this.traits.clockSpeed ?? 1) + (this.traits.clockOffset ?? 0) + 1e6 - this.sleptMs - this.clockBeforeReload;
+    return (
+      this.network.now * (this.traits.clockSpeed ?? 1) +
+      (this.traits.clockOffset ?? 0) +
+      1e6 -
+      this.sleptMs -
+      this.clockBeforeReload
+    );
   }
 
   sleep(ms: number): void {
@@ -92,20 +122,41 @@ export class Player {
     const letter = this.id.charCodeAt(0);
     const { hands = 1, machine = letter * 5, inputDelay = 2 } = this.traits;
     return new Room(this.transport(), {
-      rev: 1, name: this.id, hands: Array.from({ length: hands }, (_, i) => ({ machine: (machine + i * 3) % MACHINES.length, burst: ((letter + i) % 4) as BurstId })), openAfterMs, leadTime: () => 1500, inputDelay: () => inputDelay,
-      now: () => this.clock(), wallClock: () => WALL_CLOCK_START + this.network.now + (this.traits.clockOffset ?? 0) + this.wallClockError, random: () => this.network.random(),
+      rev: 1,
+      name: this.id,
+      hands: Array.from({ length: hands }, (_, i) => ({
+        machine: (machine + i * 3) % MACHINES.length,
+        burst: ((letter + i) % 4) as BurstId,
+      })),
+      openAfterMs,
+      leadTime: () => 1500,
+      inputDelay: () => inputDelay,
+      now: () => this.clock(),
+      wallClock: () =>
+        WALL_CLOCK_START + this.network.now + (this.traits.clockOffset ?? 0) + this.wallClockError,
+      random: () => this.network.random(),
     });
   }
 
   private transport(): Transport {
     const transport = this.network.transport(this.id);
-    const unlessFrozen = <A extends unknown[]>(run: (...a: A) => void) => (...a: A): void => {
-      if (this.network.now < this.frozenUntil || this.heldWhileFrozen.length) this.heldWhileFrozen.push(() => run(...a));
-      else run(...a);
+    const unlessFrozen =
+      <A extends unknown[]>(run: (...a: A) => void) =>
+      (...a: A): void => {
+        if (this.network.now < this.frozenUntil || this.heldWhileFrozen.length)
+          this.heldWhileFrozen.push(() => run(...a));
+        else run(...a);
+      };
+    return {
+      ...transport,
+      listen: ({ connected, disconnected, receiveLossy, receiveReliable }) =>
+        transport.listen({
+          connected: unlessFrozen(connected),
+          disconnected: unlessFrozen(disconnected),
+          receiveLossy: unlessFrozen(receiveLossy),
+          receiveReliable: unlessFrozen(receiveReliable),
+        }),
     };
-    return { ...transport, listen: ({ connected, disconnected, receiveLossy, receiveReliable }) => transport.listen({
-      connected: unlessFrozen(connected), disconnected: unlessFrozen(disconnected), receiveLossy: unlessFrozen(receiveLossy), receiveReliable: unlessFrozen(receiveReliable),
-    }) };
   }
 
   reload(): void {
@@ -176,26 +227,34 @@ export class Player {
     const { room, loading } = this;
     const called = room.table?.bout;
     if (!called || room.no < 0 || room.table!.loaded.includes(room.no)) return;
-    if (loading.bout !== called.id) this.loading = { bout: called.id, doneAt: this.network.now + (this.traits.loadingMs ?? 400) };
+    if (loading.bout !== called.id)
+      this.loading = { bout: called.id, doneAt: this.network.now + (this.traits.loadingMs ?? 400) };
     else if (this.network.now > loading.doneAt) room.reportLoaded(called.id);
   }
 
   private getReady(): void {
     const { room, traits } = this;
-    const waitsForMe = room.table && !room.table.bout && room.table.seats.some((seat) => seat.no === room.no && !seat.ready);
-    if (waitsForMe && (traits.getsReady ?? true) && !this.endings.length) room.request({ do: "ready", ready: true });
+    const waitsForMe =
+      room.table &&
+      !room.table.bout &&
+      room.table.seats.some((seat) => seat.no === room.no && !seat.ready);
+    if (waitsForMe && (traits.getsReady ?? true) && !this.endings.length)
+      room.request({ do: "ready", ready: true });
   }
 
   private measureRewind(bout: Bout | null): void {
     if (!bout) return;
-    if (this.decidedAtMost.bout !== bout.plan.id) this.decidedAtMost = { bout: bout.plan.id, frames: 0 };
+    if (this.decidedAtMost.bout !== bout.plan.id)
+      this.decidedAtMost = { bout: bout.plan.id, frames: 0 };
     this.rewound = Math.max(this.rewound, this.decidedAtMost.frames - bout.decidedUntil);
     this.decidedAtMost.frames = Math.max(this.decidedAtMost.frames, bout.decidedUntil);
   }
 
   private playBack(bout: Bout): void {
     if (this.playback?.plan.id !== bout.plan.id) {
-      this.playback = new Playback(this.room, bout.plan, (slot) => this.read(this.playback!.world, slot));
+      this.playback = new Playback(this.room, bout.plan, (slot) =>
+        this.read(this.playback!.world, slot),
+      );
       this.endingToCome = null;
     }
     const { playback } = this;
@@ -203,8 +262,25 @@ export class Player {
       const w = playback.world;
       const { timeline } = playback.bout!;
       const [before, now] = [w.frame - 1, w.frame].map((frame) => timeline.worldAt(frame));
-      const movedInMatch = (slot: number): number => (before && now ? distance(bySlot(before, slot)!, bySlot(now, slot)!) : Number.NaN);
-      this.shown.push({ frame: w.frame, events: w.events, gauge: [...w.gauge], over: w.over, fighters: w.fighters.map(({ slot, x, y, z, state, deaths }): ShownFrame["fighters"][number] => ({ slot, x, y, z, movedInMatch: movedInMatch(slot), state: state, deaths })) });
+      const movedInMatch = (slot: number): number =>
+        before && now ? distance(bySlot(before, slot)!, bySlot(now, slot)!) : Number.NaN;
+      this.shown.push({
+        frame: w.frame,
+        events: w.events,
+        gauge: [...w.gauge],
+        over: w.over,
+        fighters: w.fighters.map(
+          ({ slot, x, y, z, state, deaths }): ShownFrame["fighters"][number] => ({
+            slot,
+            x,
+            y,
+            z,
+            movedInMatch: movedInMatch(slot),
+            state: state,
+            deaths,
+          }),
+        ),
+      });
     });
     if (playback.over) this.endingToCome ??= { ...bout.result(), frames: bout.timeline.end!.frame };
     if (playback.world.over > RESULT_SCREEN_AFTER_FRAMES) this.endings.push(this.endingToCome!);

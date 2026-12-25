@@ -7,19 +7,32 @@ import { Lookout, threatsTo, type Threat } from "./threats.ts";
 
 const FLYING = MACHINES.flatMap((m, i) => (m.draft ? [] : [[m.name, i] as const]));
 const attacks = (list: readonly Threat[]): Threat[] => list.filter((t) => t.kind !== "lock");
-const duel = (id: string, dist: number): Rig => rig([MACHINES.findIndex((m) => m.id === id.split(".")[0]), null, 0, null], { dist, training: true });
-
-describe("警告", () => {
-  test.each(FLYING)("%s の攻撃は、止まっている相手に当たる前に、避ける間を残して知らせる", (_name, machine) => {
-    const late = FIRED.filter((c) => c.machine === machine).flatMap((c) => [24, 60, 120].flatMap((dist) => {
-      const q = noticeOf(c, dist);
-      return q && q.lead < Math.min(SOON, q.span - 3) ? [`${c.id} ${dist}m ${q.lead}コマ前`] : [];
-    }));
-    expect(late).toEqual([]);
+const duel = (id: string, dist: number): Rig =>
+  rig([MACHINES.findIndex((m) => m.id === id.split(".")[0]), null, 0, null], {
+    dist,
+    training: true,
   });
 
+describe("警告", () => {
+  test.each(FLYING)(
+    "%s の攻撃は、止まっている相手に当たる前に、避ける間を残して知らせる",
+    (_name, machine) => {
+      const late = FIRED.filter((c) => c.machine === machine).flatMap((c) =>
+        [24, 60, 120].flatMap((dist) => {
+          const q = noticeOf(c, dist);
+          return q && q.lead < Math.min(SOON, q.span - 3)
+            ? [`${c.id} ${dist}m ${q.lead}コマ前`]
+            : [];
+        }),
+      );
+      expect(late).toEqual([]);
+    },
+  );
+
   test.each(FLYING)("%s の連続技を受けている間は、続きの段を知らせない", (_name, machine) => {
-    for (const c of FIRED.filter((q) => q.machine === machine && isMelee(q.def) && q.def.stages.length > 1 && !q.fly)) {
+    for (const c of FIRED.filter(
+      (q) => q.machine === machine && isMelee(q.def) && q.def.stages.length > 1 && !q.fly,
+    )) {
       const r = rig([machine, null, 0, null], { dist: 24, training: true });
       const [f, foe] = r.w.fighters;
       const look = new Lookout();
@@ -41,7 +54,9 @@ describe("警告", () => {
     const [f, foe] = r.w.fighters;
     const look = new Lookout();
     const seen: number[] = [];
-    r.play([ready(f!, CARDS.get("halyard.main")!), undefined, "5*22 6 5 6*2"], 40, (w) => seen.push(attacks(look.list(w, foe!)).filter((t) => !t.wait).length));
+    r.play([ready(f!, CARDS.get("halyard.main")!), undefined, "5*22 6 5 6*2"], 40, (w) =>
+      seen.push(attacks(look.list(w, foe!)).filter((t) => !t.wait).length),
+    );
     const cut = r.log.find((e) => e.t === "cut" && e.a === foe!.slot)!.f - r.log[0]!.f;
     expect(seen.slice(0, cut).some((q) => q > 0)).toBe(true);
     expect(seen.slice(cut + 1).every((q) => q === 0)).toBe(true);
@@ -54,21 +69,33 @@ describe("警告", () => {
     const past = duel("halyard.main", 110);
     const foe = past.w.fighters[1]!;
     past.play(["A", undefined, "5*2 6C 6 6C 6*60"], 0, (w) => {
-      if (foe.state === ST.dash && !w.shots.some((s) => s.tracking)) expect(attacks(threatsTo(w, foe)).filter((t) => !t.wait)).toEqual([]);
+      if (foe.state === ST.dash && !w.shots.some((s) => s.tracking))
+        expect(attacks(threatsTo(w, foe)).filter((t) => !t.wait)).toEqual([]);
     });
   });
 
   test("狙いを固めた狙撃は、そこに留まる相手へは赤で知らせ、横へ歩いて外れる相手へは知らせない", () => {
     const snipes = FIRED.filter((c) => !isMelee(c.def) && c.def.steady !== undefined);
     expect(snipes.length).toBeGreaterThan(0);
-    for (const c of snipes) for (const [walk, lands] of [["5*90", true], ["6*90", false]] as const) {
-      const r = duel(c.id, 130);
-      const [f, foe] = r.w.fighters;
-      const red: boolean[] = [];
-      r.play([`5*20 ${ready(f!, c)}`, undefined, walk], 40, (w) => {
-        if (steadied(f!) || w.shots.length) red.push(attacks(threatsTo(w, foe!)).some((q) => !q.wait));
-      });
-      expect([c.id, walk, red.length > 0, red.some(Boolean), r.log.some((e) => e.t === "hit")]).toEqual([c.id, walk, true, lands, lands]);
-    }
+    for (const c of snipes)
+      for (const [walk, lands] of [
+        ["5*90", true],
+        ["6*90", false],
+      ] as const) {
+        const r = duel(c.id, 130);
+        const [f, foe] = r.w.fighters;
+        const red: boolean[] = [];
+        r.play([`5*20 ${ready(f!, c)}`, undefined, walk], 40, (w) => {
+          if (steadied(f!) || w.shots.length)
+            red.push(attacks(threatsTo(w, foe!)).some((q) => !q.wait));
+        });
+        expect([
+          c.id,
+          walk,
+          red.length > 0,
+          red.some(Boolean),
+          r.log.some((e) => e.t === "hit"),
+        ]).toEqual([c.id, walk, true, lands, lands]);
+      }
   });
 });

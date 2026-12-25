@@ -1,21 +1,107 @@
-.panel.scores { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.panel.scores small { font-size: max(9.5px, 0.85em); color: var(--dim); }
-.panel.scores .pace { display: grid; grid-template-columns: max-content max-content 1fr; gap: calc(var(--u) * 0.5) calc(var(--u) * 0.8); margin-top: calc(var(--u) * 1.2); }
-.panel.scores .pace dt { padding-right: calc(var(--u) * 1); color: var(--salt); font-weight: 700; }
-.panel.scores .pace dd { margin: 0; text-align: right; }
-.panel.scores .pace dd + dd { font: inherit; font-size: max(9.5px, 0.85em); text-align: left; color: var(--dim); }
-.panel.scores section { position: relative; display: flex; justify-content: space-between; margin-top: calc(var(--u) * 1.4); padding-bottom: calc(var(--u) * 1.2); }
-.panel.scores section::before, .panel.scores section::after { content: ""; position: absolute; bottom: 0; height: calc(var(--u) * 0.7); }
-.panel.scores section::before { left: 0; width: calc(var(--v) - 1px); background: var(--own); }
-.panel.scores section::after { right: 0; width: calc(100% - var(--v) - 1px); background: var(--foe); }
-.panel.scores section div { display: flex; align-items: baseline; gap: calc(var(--u) * 0.8); }
-.panel.scores section .foe { flex-direction: row-reverse; }
-.panel.scores section span { font-size: 1.25em; }
-.panel.scores p { color: var(--dim); }
-.panel.scores ul { display: grid; grid-template-columns: max-content max-content 1fr max-content; column-gap: calc(var(--u) * 1); margin-top: calc(var(--u) * 1.6); }
-.panel.scores ul li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; padding: calc(var(--u) * 0.35) 0; border-bottom: 2px solid var(--line); color: var(--salt); }
-.panel.scores li small, .panel.scores li span { text-align: right; }
-.panel.scores li i { position: relative; justify-self: end; width: min(100%, calc(var(--u) * 13)); height: calc(var(--u) * 1.1); background: linear-gradient(var(--dim), var(--dim)) center / 2px 100% no-repeat; }
-.panel.scores li i::after { content: ""; position: absolute; inset-block: calc(var(--u) * 0.15); width: var(--v); background: var(--dim); }
-.panel.scores li.ahead i::after { left: 50%; background: var(--gold); }
-.panel.scores li.behind i::after { right: 50%; }
+.panel.scores {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.panel.scores small {
+  font-size: max(9.5px, 0.85em);
+  color: var(--dim);
+}
+.panel.scores .pace {
+  display: grid;
+  grid-template-columns: max-content max-content 1fr;
+  gap: calc(var(--u) * 0.5) calc(var(--u) * 0.8);
+  margin-top: calc(var(--u) * 1.2);
+}
+.panel.scores .pace dt {
+  padding-right: calc(var(--u) * 1);
+  color: var(--salt);
+  font-weight: 700;
+}
+.panel.scores .pace dd {
+  margin: 0;
+  text-align: right;
+}
+.panel.scores .pace dd + dd {
+  font: inherit;
+  font-size: max(9.5px, 0.85em);
+  text-align: left;
+  color: var(--dim);
+}
+.panel.scores section {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  margin-top: calc(var(--u) * 1.4);
+  padding-bottom: calc(var(--u) * 1.2);
+}
+.panel.scores section::before,
+.panel.scores section::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  height: calc(var(--u) * 0.7);
+}
+.panel.scores section::before {
+  left: 0;
+  width: calc(var(--v) - 1px);
+  background: var(--own);
+}
+.panel.scores section::after {
+  right: 0;
+  width: calc(100% - var(--v) - 1px);
+  background: var(--foe);
+}
+.panel.scores section div {
+  display: flex;
+  align-items: baseline;
+  gap: calc(var(--u) * 0.8);
+}
+.panel.scores section .foe {
+  flex-direction: row-reverse;
+}
+.panel.scores section span {
+  font-size: 1.25em;
+}
+.panel.scores p {
+  color: var(--dim);
+}
+.panel.scores ul {
+  display: grid;
+  grid-template-columns: max-content max-content 1fr max-content;
+  column-gap: calc(var(--u) * 1);
+  margin-top: calc(var(--u) * 1.6);
+}
+.panel.scores ul li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  padding: calc(var(--u) * 0.35) 0;
+  border-bottom: 2px solid var(--line);
+  color: var(--salt);
+}
+.panel.scores li small,
+.panel.scores li span {
+  text-align: right;
+}
+.panel.scores li i {
+  position: relative;
+  justify-self: end;
+  width: min(100%, calc(var(--u) * 13));
+  height: calc(var(--u) * 1.1);
+  background: linear-gradient(var(--dim), var(--dim)) center / 2px 100% no-repeat;
+}
+.panel.scores li i::after {
+  content: "";
+  position: absolute;
+  inset-block: calc(var(--u) * 0.15);
+  width: var(--v);
+  background: var(--dim);
+}
+.panel.scores li.ahead i::after {
+  left: 50%;
+  background: var(--gold);
+}
+.panel.scores li.behind i::after {
+  right: 50%;
+}

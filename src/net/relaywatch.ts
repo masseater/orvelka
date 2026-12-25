@@ -4,7 +4,10 @@ const ANSWER_WITHIN_MS = 4000;
 const SLOWER_EACH_RETRY = 1.25;
 const SILENT_TOO_LONG_MS = 130000;
 
-type RelayControls = Pick<typeof import("@trystero-p2p/nostr"), "getRelaySockets" | "setRelayConnectivity">;
+type RelayControls = Pick<
+  typeof import("@trystero-p2p/nostr"),
+  "getRelaySockets" | "setRelayConnectivity"
+>;
 
 export class RelayWatch {
   private readonly relays: RelayControls;
@@ -56,9 +59,12 @@ export class RelayWatch {
     if (sinceCheck < CHECK_EVERY_MS) return;
     this.checkedAt = now;
     this.listen();
-    const answerCouldNotArrive = !navigator.onLine || (this.awaitsAnswer && sinceCheck > PAGE_WAS_FROZEN_MS);
+    const answerCouldNotArrive =
+      !navigator.onLine || (this.awaitsAnswer && sinceCheck > PAGE_WAS_FROZEN_MS);
     if (answerCouldNotArrive) this.askedAt = now;
-    const reopenAt = this.awaitsAnswer ? this.askedAt + this.answerWithin : this.heardAt + SILENT_TOO_LONG_MS;
+    const reopenAt = this.awaitsAnswer
+      ? this.askedAt + this.answerWithin
+      : this.heardAt + SILENT_TOO_LONG_MS;
     if (now < reopenAt) return;
     this.askedAt = now;
     this.answerWithin *= SLOWER_EACH_RETRY;

@@ -14,14 +14,23 @@ afterEach(() => {
 });
 
 const askSite = (headers: Record<string, string> | null): Promise<boolean> => {
-  vi.stubGlobal("fetch", () => (headers ? Promise.resolve(new Response(null, { headers })) : Promise.reject(new Error("届かない"))));
+  vi.stubGlobal("fetch", () =>
+    headers
+      ? Promise.resolve(new Response(null, { headers }))
+      : Promise.reject(new Error("届かない")),
+  );
   return reachSite();
 };
 const pcIsBehindBy = (): number => siteTime() - Date.now();
 
 describe("PC の時計", () => {
-  it.each([["遅れた", 47], ["進んだ", -47]])("%s PC でも、ページの置き場所の時刻で話す", async (_, minutes) => {
-    expect(await askSite({ date: new Date(Date.now() + minutes * MINUTES).toUTCString() })).toBe(true);
+  it.each([
+    ["遅れた", 47],
+    ["進んだ", -47],
+  ])("%s PC でも、ページの置き場所の時刻で話す", async (_, minutes) => {
+    expect(await askSite({ date: new Date(Date.now() + minutes * MINUTES).toUTCString() })).toBe(
+      true,
+    );
     expect(pcIsBehindBy()).toBe(minutes * MINUTES);
   });
 

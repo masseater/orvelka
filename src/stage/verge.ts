@@ -1,6 +1,42 @@
-import { abs, attribute, cameraPosition, clamp, dot, exp, float, length, mix, positionWorld, smoothstep, texture, uniform, uniformArray, vec2, vec3, vec4 } from "three/tsl";
-import { BufferAttribute, BufferGeometry, Group, Mesh, Vector4, type MeshBasicNodeMaterial } from "three/webgpu";
-import { f1, f3, grainTexture, lin, shining, type Air, type F1, type F3, type F4, type V } from "#/render/index.ts";
+import {
+  abs,
+  attribute,
+  cameraPosition,
+  clamp,
+  dot,
+  exp,
+  float,
+  length,
+  mix,
+  positionWorld,
+  smoothstep,
+  texture,
+  uniform,
+  uniformArray,
+  vec2,
+  vec3,
+  vec4,
+} from "three/tsl";
+import {
+  BufferAttribute,
+  BufferGeometry,
+  Group,
+  Mesh,
+  Vector4,
+  type MeshBasicNodeMaterial,
+} from "three/webgpu";
+import {
+  f1,
+  f3,
+  grainTexture,
+  lin,
+  shining,
+  type Air,
+  type F1,
+  type F3,
+  type F4,
+  type V,
+} from "#/render/index.ts";
 import { ST, groundAt, type World } from "#/sim/index.ts";
 import { SYSTEM, type Stage } from "#/tuning/index.ts";
 
@@ -16,7 +52,12 @@ const BEAT = 15;
 const LINE = { half: 0.85, up: 0.16, fin: 5.5 };
 const RED = lin(0xff3c14);
 const HOT: V = [2.7, 1.45, 0.85];
-const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
+const SIDES = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+] as const;
 
 interface Ring {
   at: V;
@@ -32,7 +73,13 @@ export interface Graze {
   speed: number;
 }
 
-type Row = (x: number, z: number, low: number, nx: number, nz: number) => readonly (readonly [number, number, number, number])[];
+type Row = (
+  x: number,
+  z: number,
+  low: number,
+  nx: number,
+  nz: number,
+) => readonly (readonly [number, number, number, number])[];
 
 function fence(stage: Stage, row: Row): BufferGeometry {
   const n = Math.round((stage.half * 2) / STEP);
@@ -50,7 +97,16 @@ function fence(stage: Stage, row: Row): BufferGeometry {
         pos.push(a, b, c);
         edge.push(nx, nz, low, k);
       }
-      if (i) for (let j = 0; j < points.length; j += 2) idx.push(at + j - points.length, at + j - points.length + 1, at + j, at + j - points.length + 1, at + j + 1, at + j);
+      if (i)
+        for (let j = 0; j < points.length; j += 2)
+          idx.push(
+            at + j - points.length,
+            at + j - points.length + 1,
+            at + j,
+            at + j - points.length + 1,
+            at + j + 1,
+            at + j,
+          );
     }
   }
   const g = new BufferGeometry();
@@ -74,11 +130,22 @@ export class Verge {
 
   constructor(stage: Stage, air: Air) {
     this.stage = stage;
-    this.wall = new Mesh(fence(stage, (x, z, low) => [[x, low - 1, z, 0], [x, TOP, z, 1]]), this.curtain(air));
-    const line = new Mesh(fence(stage, (x, z, low, nx, nz) => [
-      [x - nx * LINE.half, low + LINE.up, z - nz * LINE.half, -1], [x + nx * LINE.half, low + LINE.up, z + nz * LINE.half, 1],
-      [x, low, z, 2], [x, low + LINE.fin, z, 3],
-    ]), this.rope(air));
+    this.wall = new Mesh(
+      fence(stage, (x, z, low) => [
+        [x, low - 1, z, 0],
+        [x, TOP, z, 1],
+      ]),
+      this.curtain(air),
+    );
+    const line = new Mesh(
+      fence(stage, (x, z, low, nx, nz) => [
+        [x - nx * LINE.half, low + LINE.up, z - nz * LINE.half, -1],
+        [x + nx * LINE.half, low + LINE.up, z + nz * LINE.half, 1],
+        [x, low, z, 2],
+        [x, low + LINE.fin, z, 3],
+      ]),
+      this.rope(air),
+    );
     for (const m of [this.wall, line]) {
       m.frustumCulled = false;
       m.renderOrder = 1;
@@ -117,24 +184,47 @@ export class Verge {
     const inside = f1(smoothstep(-3, 3, dot(eye, vec3(edge.x.negate(), 0, edge.y.negate()))));
     const run = f1(at.x.mul(abs(edge.y)).add(at.z.mul(abs(edge.x))));
     const high = f1(at.y.sub(edge.z));
-    const grain = (u: unknown, v: unknown): F1 => f1(texture(grainTexture(), vec2(u as F1, v as F1)).x);
+    const grain = (u: unknown, v: unknown): F1 =>
+      f1(texture(grainTexture(), vec2(u as F1, v as F1)).x);
     const t = f1(this.clock);
     const near = this.near(at);
     const pull = f1(near.mul(near));
     const press = f1(smoothstep(0.62, 1, near));
     const slant = f1(clamp(abs(dot(eye, vec3(edge.x, 0, edge.y))).div(far), 0.24, 1));
     const swell = grain(run.div(96), high.div(130).sub(t.mul(0.1)));
-    const [a, b] = [grain(run.div(58).add(t.mul(0.021)), high.div(58).sub(t.mul(0.07))), grain(run.div(43).sub(t.mul(0.027)), high.div(43).sub(t.mul(0.115)))];
+    const [a, b] = [
+      grain(run.div(58).add(t.mul(0.021)), high.div(58).sub(t.mul(0.07))),
+      grain(run.div(43).sub(t.mul(0.027)), high.div(43).sub(t.mul(0.115))),
+    ];
     const web = f1(smoothstep(0.075, 0, abs(a.sub(b))));
-    const wisp = f1(smoothstep(0.5, 0.82, grain(run.div(26), high.div(190).sub(t.mul(0.3)))).mul(exp(high.max(0).div(-30))));
+    const wisp = f1(
+      smoothstep(0.5, 0.82, grain(run.div(26), high.div(190).sub(t.mul(0.3)))).mul(
+        exp(high.max(0).div(-30)),
+      ),
+    );
     const ring = this.ripple(at);
-    const film = f1(pull.mul(swell.mul(0.42).add(0.1)).add(press.mul(swell.mul(0.55).add(0.22))).mul(inside).div(slant.pow(0.75)));
-    const lines = f1(pull.mul(web).mul(0.8).add(near.mul(wisp).mul(0.62)).mul(mix(0.3, 1, inside)));
+    const film = f1(
+      pull
+        .mul(swell.mul(0.42).add(0.1))
+        .add(press.mul(swell.mul(0.55).add(0.22)))
+        .mul(inside)
+        .div(slant.pow(0.75)),
+    );
+    const lines = f1(
+      pull
+        .mul(web)
+        .mul(0.8)
+        .add(near.mul(wisp).mul(0.62))
+        .mul(mix(0.3, 1, inside)),
+    );
     const wave = f1(ring.mul(mix(0.5, 1, inside)));
     const clear = f1(smoothstep(12, 40, far).mul(float(1).sub(air.fade(at).mul(0.5))));
     const k = f1(clamp(film.add(lines).add(wave), 0, 0.92).mul(clear));
     const hot = f1(clamp(wave.mul(wave).add(pull.mul(web).mul(pull).mul(0.7)), 0, 1));
-    m.outputNode = vec4(mix(vec3(...RED).mul(1.15), vec3(...HOT), hot).mul(k), k.mul(0.94)) as unknown as F4;
+    m.outputNode = vec4(
+      mix(vec3(...RED).mul(1.15), vec3(...HOT), hot).mul(k),
+      k.mul(0.94),
+    ) as unknown as F4;
     return m;
   }
 
@@ -151,10 +241,17 @@ export class Verge {
     const flat = f1(smoothstep(1, 0.45, abs(edge.w)));
     const fin = f1(float(3).sub(edge.w).clamp(0, 1));
     const on = f1(smoothstep(1.4, 1.6, edge.w));
-    const glow = f1(mix(flat.mul(0.95), fin.mul(fin).mul(pulse.mul(0.35).add(0.3)).mul(near.mul(0.9).add(1)), on));
+    const glow = f1(
+      mix(flat.mul(0.95), fin.mul(fin).mul(pulse.mul(0.35).add(0.3)).mul(near.mul(0.9).add(1)), on),
+    );
     const k = f1(clamp(glow, 0, 0.95).mul(float(1).sub(air.fade(at).mul(0.45))));
-    const core = f1(smoothstep(0.4, 0, abs(edge.w)).mul(near.mul(0.8).add(0.15)).mul(float(1).sub(on)));
-    m.outputNode = vec4(mix(vec3(...RED).mul(1.2), vec3(...HOT), core).mul(k), k.mul(0.96)) as unknown as F4;
+    const core = f1(
+      smoothstep(0.4, 0, abs(edge.w)).mul(near.mul(0.8).add(0.15)).mul(float(1).sub(on)),
+    );
+    m.outputNode = vec4(
+      mix(vec3(...RED).mul(1.2), vec3(...HOT), core).mul(k),
+      k.mul(0.96),
+    ) as unknown as F4;
     return m;
   }
 
@@ -178,7 +275,8 @@ export class Verge {
         const key = f.slot * 4 + side;
         const into = f.vx * nx + f.vz * nz;
         const held = this.lean.get(key) ?? 0;
-        if (f.x * nx + f.z * nz < limit || into < PUSH) return void this.lean.set(key, Math.max(0, held - 1));
+        if (f.x * nx + f.z * nz < limit || into < PUSH)
+          return void this.lean.set(key, Math.max(0, held - 1));
         const at: V = [nx ? nx * half : f.x, f.y + HEART, nz ? nz * half : f.z];
         if (held === 0) {
           this.strike(at, Math.min(1, 0.45 + into / 4));

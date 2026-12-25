@@ -31,7 +31,9 @@ export function reach(w: World, t: Ray): void {
     if (e.b !== t.owner || !ENDS.has(e.t)) return [];
     const to = new Vector3(e.x, e.y, e.z).sub(t.now);
     const along = to.dot(t.dir);
-    return along >= 0 && along <= speed && to.addScaledVector(t.dir, -along).length() < NEAR ? [along] : [];
+    return along >= 0 && along <= speed && to.addScaledVector(t.dir, -along).length() < NEAR
+      ? [along]
+      : [];
   });
   const last = ends.length ? Math.min(...ends) : speed;
   t.now.addScaledVector(t.dir, last);
@@ -39,10 +41,32 @@ export function reach(w: World, t: Ray): void {
   t.age += last / speed;
 }
 
-export function thread({ beams, glows, sides }: Kit, t: Ray, p: Vector3, floor: number, fresh: boolean): void {
+export function thread(
+  { beams, glows, sides }: Kit,
+  t: Ray,
+  p: Vector3,
+  floor: number,
+  fresh: boolean,
+): void {
   const k = 1 - t.dying / LINGER;
   const tip: V = [p.x, p.y, p.z];
   const root = p.clone().addScaledVector(t.dir, -t.age * t.spec.speed);
-  beams.put([root.x, root.y, root.z], tip, Math.max(THIN, floor) * (0.25 + 0.75 * k), sides.tone(t.team, 1.2), SHAFT.blade, k ** 1.4, t.id * 0.137);
-  if (fresh && !t.dying) glows.add(GLOW.star, { at: tip, size: 4.2, color: sides.tone(t.team, 4, 0.6), life: 2, hold: 0.6, front: 2 });
+  beams.put(
+    [root.x, root.y, root.z],
+    tip,
+    Math.max(THIN, floor) * (0.25 + 0.75 * k),
+    sides.tone(t.team, 1.2),
+    SHAFT.blade,
+    k ** 1.4,
+    t.id * 0.137,
+  );
+  if (fresh && !t.dying)
+    glows.add(GLOW.star, {
+      at: tip,
+      size: 4.2,
+      color: sides.tone(t.team, 4, 0.6),
+      life: 2,
+      hold: 0.6,
+      front: 2,
+    });
 }

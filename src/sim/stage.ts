@@ -32,7 +32,10 @@ function draft(stage: Stage): Plan {
   const cells = Array.from({ length: n * n }, (_, i) => {
     const x = (i % n) * CELL - stage.half;
     const z = Math.floor(i / n) * CELL - stage.half;
-    return all.filter(({ s, r }) => len2(s.x - clamp(s.x, x, x + CELL), s.z - clamp(s.z, z, z + CELL)) <= r + MARGIN);
+    return all.filter(
+      ({ s, r }) =>
+        len2(s.x - clamp(s.x, x, x + CELL), s.z - clamp(s.z, z, z + CELL)) <= r + MARGIN,
+    );
   });
   const brittle = stage.solids.filter((s): s is Brittle => "hp" in s && s.hp !== undefined);
   const plan = { all, brittle, half: stage.half, n, cells };
@@ -48,7 +51,13 @@ export function without(from: Stage, gone: Solid): Stage {
   const { all, brittle, half, n, cells } = planOf(from);
   const stays = ({ s }: Spot): boolean => s !== gone;
   const left = { ...from, solids: from.solids.filter((s) => s !== gone) };
-  plans.set(left.solids, { all: all.filter(stays), brittle: brittle.filter((s) => s !== gone), half, n, cells: cells.map((c) => (c.every(stays) ? c : c.filter(stays))) });
+  plans.set(left.solids, {
+    all: all.filter(stays),
+    brittle: brittle.filter((s) => s !== gone),
+    half,
+    n,
+    cells: cells.map((c) => (c.every(stays) ? c : c.filter(stays))),
+  });
   ruins.push({ from, gone, left });
   if (ruins.length > RUINS_KEPT) ruins.shift();
   return left;
@@ -93,7 +102,12 @@ export interface Touched {
   at: Point;
 }
 
-export function brittleNear(stage: Stage, a: Readonly<Point>, b: Readonly<Point>, reach: number): Touched[] {
+export function brittleNear(
+  stage: Stage,
+  a: Readonly<Point>,
+  b: Readonly<Point>,
+  reach: number,
+): Touched[] {
   const [dx, dy, dz] = [b.x - a.x, b.y - a.y, b.z - a.z];
   const long = dx * dx + dz * dz;
   return planOf(stage).brittle.flatMap((solid) => {
@@ -111,7 +125,8 @@ export function hillHeight(s: Extract<Solid, { t: "hill" }>, x: number, z: numbe
   return q > 0 ? s.h * q * q : 0;
 }
 
-const rampTop = (s: Extract<Solid, { t: "ramp" }>, lz: number): number => s.h0 + ((s.h1 - s.h0) * (clamp(lz, -s.hz, s.hz) + s.hz)) / (2 * s.hz);
+const rampTop = (s: Extract<Solid, { t: "ramp" }>, lz: number): number =>
+  s.h0 + ((s.h1 - s.h0) * (clamp(lz, -s.hz, s.hz) + s.hz)) / (2 * s.hz);
 
 function rampHeight(s: Extract<Solid, { t: "ramp" }>, x: number, z: number): number {
   const [lx, lz] = local(s, x, z);
@@ -121,7 +136,10 @@ function rampHeight(s: Extract<Solid, { t: "ramp" }>, x: number, z: number): num
 type Slope = Extract<Solid, { t: "hill" | "ramp" }>;
 
 const slopeHeight = (slopes: readonly Slope[], x: number, z: number): number =>
-  slopes.reduce((h, s) => Math.max(h, s.t === "hill" ? hillHeight(s, x, z) : rampHeight(s, x, z)), 0);
+  slopes.reduce(
+    (h, s) => Math.max(h, s.t === "hill" ? hillHeight(s, x, z) : rampHeight(s, x, z)),
+    0,
+  );
 
 export function surfaceAt(stage: Stage, x: number, z: number): number {
   let h = 0;
@@ -148,7 +166,12 @@ export function groundAt(stage: Stage, x: number, z: number, y: number): number 
   return h;
 }
 
-function overlap(s: Exclude<Solid, { t: "hill" }>, lx: number, lz: number, r: number): [number, number, number] | null {
+function overlap(
+  s: Exclude<Solid, { t: "hill" }>,
+  lx: number,
+  lz: number,
+  r: number,
+): [number, number, number] | null {
   if (s.t === "cyl") {
     const d = len2(lx, lz);
     if (d >= s.r + r) return null;
@@ -164,7 +187,11 @@ function overlap(s: Exclude<Solid, { t: "hill" }>, lx: number, lz: number, r: nu
   return [ax * c + az * n, -ax * n + az * c, Math.min(ox, oz)];
 }
 
-export function pushOut(stage: Stage, p: { x: number; y: number; z: number; vx: number; vy: number; vz: number }, climb = false): void {
+export function pushOut(
+  stage: Stage,
+  p: { x: number; y: number; z: number; vx: number; vy: number; vz: number },
+  climb = false,
+): void {
   const { radius: r, height, stepUp, vault, vaultRise } = SYSTEM.body;
   const was = p.y - p.vy;
   for (const { s } of around(stage, p.x, p.z)) {
@@ -214,7 +241,16 @@ function slab(o: number, d: number, lo: number, hi: number, span: [number, numbe
   return span[0] <= span[1];
 }
 
-export function segmentHit(stage: Stage, ax: number, ay: number, az: number, bx: number, by: number, bz: number, wallsOnly = false): number {
+export function segmentHit(
+  stage: Stage,
+  ax: number,
+  ay: number,
+  az: number,
+  bx: number,
+  by: number,
+  bz: number,
+  wallsOnly = false,
+): number {
   let best = 2;
   const dx = bx - ax;
   const dy = by - ay;
@@ -234,7 +270,12 @@ export function segmentHit(stage: Stage, ax: number, ay: number, az: number, bx:
       const [lx, lz] = local(s, ax, az);
       const [mx, mz] = local(s, bx, bz);
       const span: [number, number] = [0, 1];
-      if (slab(lx, mx - lx, -s.hx, s.hx, span) && slab(ay, dy, s.y0, s.y1, span) && slab(lz, mz - lz, -s.hz, s.hz, span)) best = Math.min(best, span[0]);
+      if (
+        slab(lx, mx - lx, -s.hx, s.hx, span) &&
+        slab(ay, dy, s.y0, s.y1, span) &&
+        slab(lz, mz - lz, -s.hz, s.hz, span)
+      )
+        best = Math.min(best, span[0]);
     } else {
       const ox = ax - s.x;
       const oz = az - s.z;
@@ -255,7 +296,12 @@ export function segmentHit(stage: Stage, ax: number, ay: number, az: number, bx:
       if (slab(ay, dy, s.y0, s.y1, span)) best = Math.min(best, span[0]);
     }
   }
-  if (!slopes) return Math.min(ay, by) <= 0 ? Math.min(best, ay <= 0 ? 0 : ay / (ay - by)) : best <= 1 ? best : -1;
+  if (!slopes)
+    return Math.min(ay, by) <= 0
+      ? Math.min(best, ay <= 0 ? 0 : ay / (ay - by))
+      : best <= 1
+        ? best
+        : -1;
   const n = Math.max(1, Math.ceil(Math.sqrt(flat + dy * dy) / 3));
   for (let i = 1; i <= n; i++) {
     const t = i / n;

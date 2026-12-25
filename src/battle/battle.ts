@@ -1,9 +1,27 @@
 import { float, length, smoothstep, uniform, uv } from "three/tsl";
-import { CircleGeometry, Matrix4, Mesh, MeshBasicNodeMaterial, Vector3, type CanvasTarget, type Light, type WebGPURenderer } from "three/webgpu";
+import {
+  CircleGeometry,
+  Matrix4,
+  Mesh,
+  MeshBasicNodeMaterial,
+  Vector3,
+  type CanvasTarget,
+  type Light,
+  type WebGPURenderer,
+} from "three/webgpu";
 import { Cutin, Follow, STUDIO, Staging, crestOf, deckOf } from "#/camera/index.ts";
 import { Effects, plumes } from "#/effects/index.ts";
 import { Actor, Helpers, isClose, isSeen, type Heed } from "#/motion/index.ts";
-import { GUEST, HIDDEN, Insert, Marks, createPipeline, type Pen, type Quality, type ViewPipeline } from "#/render/index.ts";
+import {
+  GUEST,
+  HIDDEN,
+  Insert,
+  Marks,
+  createPipeline,
+  type Pen,
+  type Quality,
+  type ViewPipeline,
+} from "#/render/index.ts";
 import { ST, bySlot, groundAt, isStray, type World } from "#/sim/index.ts";
 import { LOOKS, Verge, createArena, type Arena } from "#/stage/index.ts";
 import { STAGES } from "#/tuning/index.ts";
@@ -22,7 +40,10 @@ export interface Viewer {
   onto: Matrix4;
 }
 
-const RIVAL: Record<string, { keep: number; wash: [number, number, number]; alt: [number, number, number] }> = {
+const RIVAL: Record<
+  string,
+  { keep: number; wash: [number, number, number]; alt: [number, number, number] }
+> = {
   halyard: { keep: 1, wash: [1, 1, 1], alt: [0.085, 0.1, 0.12] },
   cutwater: { keep: 0, wash: [0.6, 2.2, 3.2], alt: [1.1, 0.92, 0.6] },
   bollard: { keep: 0, wash: [0.75, 0.2, 0.13], alt: [1.3, 1.2, 1] },
@@ -44,9 +65,20 @@ const RIVAL: Record<string, { keep: number; wash: [number, number, number]; alt:
 
 const TRIM = { own: 0x8f8f80, foe: 0x7c2c42 };
 const [BLUE, RED] = [0x23c4ea, 0xff2f52];
-const PENS: readonly [Record<"near" | "mark" | "veil", Pen>, Record<"near" | "mark" | "veil", Pen>] = [
-  { near: { color: BLUE, width: 1.3, alpha: 0.85, dark: 0 }, mark: { color: BLUE, width: 2, alpha: 1, dark: 0.5 }, veil: { color: 0x7fdcf2, width: 1.1, alpha: 0.75, dark: 0 } },
-  { near: { color: RED, width: 1.4, alpha: 0.9, dark: 0.25 }, mark: { color: RED, width: 2, alpha: 1, dark: 0.5 }, veil: { color: 0xff6a92, width: 1.1, alpha: 0.75, dark: 0 } },
+const PENS: readonly [
+  Record<"near" | "mark" | "veil", Pen>,
+  Record<"near" | "mark" | "veil", Pen>,
+] = [
+  {
+    near: { color: BLUE, width: 1.3, alpha: 0.85, dark: 0 },
+    mark: { color: BLUE, width: 2, alpha: 1, dark: 0.5 },
+    veil: { color: 0x7fdcf2, width: 1.1, alpha: 0.75, dark: 0 },
+  },
+  {
+    near: { color: RED, width: 1.4, alpha: 0.9, dark: 0.25 },
+    mark: { color: RED, width: 2, alpha: 1, dark: 0.5 },
+    veil: { color: 0xff6a92, width: 1.1, alpha: 0.75, dark: 0 },
+  },
 ];
 const BULK = 15;
 const CLINCH = 46;
@@ -80,11 +112,22 @@ export class BattleView {
   private graded = 0;
   private spots: { mesh: Mesh; k: { value: number } }[];
 
-  constructor(renderer: WebGPURenderer, world: World, slots: { slot: number; target: CanvasTarget | null }[], quality: Quality, craft: Stagecraft = { opening: null, ends: false }) {
+  constructor(
+    renderer: WebGPURenderer,
+    world: World,
+    slots: { slot: number; target: CanvasTarget | null }[],
+    quality: Quality,
+    craft: Stagecraft = { opening: null, ends: false },
+  ) {
     this.renderer = renderer;
     this.world = world;
     this.arena = createArena(renderer, STAGES[world.setup.stage]!, SHADOW[quality]);
-    this.staging = new Staging(this.arena, world, slots.map((s) => s.slot), craft);
+    this.staging = new Staging(
+      this.arena,
+      world,
+      slots.map((s) => s.slot),
+      craft,
+    );
     this.actors = world.fighters.map((f) => new Actor(f.slot, f));
     this.helpers = new Helpers(this.arena.scene, world);
     for (const a of this.actors) {
@@ -93,8 +136,14 @@ export class BattleView {
     }
     this.spots = this.actors.map(() => {
       const k = uniform(0.5);
-      const m = new MeshBasicNodeMaterial({ color: 0x0b0708, transparent: true, depthWrite: false });
-      m.opacityNode = smoothstep(1, 0.15, length(uv().sub(0.5).mul(2))).mul(k).mul(float(1));
+      const m = new MeshBasicNodeMaterial({
+        color: 0x0b0708,
+        transparent: true,
+        depthWrite: false,
+      });
+      m.opacityNode = smoothstep(1, 0.15, length(uv().sub(0.5).mul(2)))
+        .mul(k)
+        .mul(float(1));
       const mesh = new Mesh(new CircleGeometry(1, 40).rotateX(-Math.PI / 2), m);
       mesh.renderOrder = 1;
       this.arena.scene.add(mesh);
@@ -107,7 +156,18 @@ export class BattleView {
       const follow = new Follow();
       const marks = new Marks();
       const insert = new Insert();
-      return { slot, target, follow, marks, insert, pipe: createPipeline(renderer, this.arena.scene, follow.camera, quality, marks, insert), hurt: 0, held: 0, into: new Matrix4(), onto: new Matrix4() };
+      return {
+        slot,
+        target,
+        follow,
+        marks,
+        insert,
+        pipe: createPipeline(renderer, this.arena.scene, follow.camera, quality, marks, insert),
+        hurt: 0,
+        held: 0,
+        into: new Matrix4(),
+        onto: new Matrix4(),
+      };
     });
     this.cutin = new Cutin(this.actors, world, LOOKS[world.stage.id]!.sky.sunDir);
     this.arena.scene.traverse((o) => {
@@ -116,7 +176,10 @@ export class BattleView {
   }
 
   async rehearse(): Promise<void> {
-    await Promise.all([plumes(this.renderer), rehearse(this.renderer, this.arena.scene, this.viewers)]);
+    await Promise.all([
+      plumes(this.renderer),
+      rehearse(this.renderer, this.arena.scene, this.viewers),
+    ]);
   }
 
   private face(team: number): void {
@@ -124,7 +187,9 @@ export class BattleView {
     this.facing = team;
     const { fighters, stage } = this.world;
     const teamOf = (slot: number): number => fighters.find((f) => f.slot === slot)!.team;
-    const ours = new Set(this.actors.filter((a) => teamOf(a.slot) === team).map((a) => a.rig.model.id));
+    const ours = new Set(
+      this.actors.filter((a) => teamOf(a.slot) === team).map((a) => a.rig.model.id),
+    );
     const dress = (a: Actor, side: number): void => {
       const own = side === team;
       const { uniforms, model } = a.rig;
@@ -146,7 +211,20 @@ export class BattleView {
   }
 
   bodies() {
-    return this.actors.map(({ slot, motion, to }) => ({ slot, heat: motion.cur.heat, plant: motion.marks.some((m) => m.hard <= 0.35), shove: this.verge.grazes.find((g) => g.slot === slot)?.speed ?? 0, dock: motion.davits?.docked.length ? "arm" as const : motion.floats?.docked.length ? "barrel" as const : null, x: to.x, y: to.y, z: to.z }));
+    return this.actors.map(({ slot, motion, to }) => ({
+      slot,
+      heat: motion.cur.heat,
+      plant: motion.marks.some((m) => m.hard <= 0.35),
+      shove: this.verge.grazes.find((g) => g.slot === slot)?.speed ?? 0,
+      dock: motion.davits?.docked.length
+        ? ("arm" as const)
+        : motion.floats?.docked.length
+          ? ("barrel" as const)
+          : null,
+      x: to.x,
+      y: to.y,
+      z: to.z,
+    }));
   }
 
   private heed({ slot, at }: Actor): Heed {
@@ -161,7 +239,8 @@ export class BattleView {
     const w = staging.world;
     if (cutin.tick(w)) return;
     const heed = (a: Actor): Heed => (last ? this.heed(a) : "none");
-    const other = (slot: number): Actor["motion"] | undefined => this.actors.find((q) => q.slot === slot)?.motion;
+    const other = (slot: number): Actor["motion"] | undefined =>
+      this.actors.find((q) => q.slot === slot)?.motion;
     for (const f of w.fighters) {
       const a = this.actors.find((q) => q.slot === f.slot)!;
       a.motion.show = staging.show(f.slot);
@@ -183,27 +262,50 @@ export class BattleView {
     const enters = staging.enters;
     this.viewers.forEach((v, i) => {
       const f = bySlot(w, v.slot)!;
-      const { rig: { model }, motion } = this.actors.find((q) => q.slot === v.slot)!;
+      const {
+        rig: { model },
+        motion,
+      } = this.actors.find((q) => q.slot === v.slot)!;
       v.follow.crest = crestOf(model);
       v.follow.deck = deckOf(model);
       v.follow.lay = motion.p.sink;
       if (enters) v.follow.reset();
       const at = staging.focus(i);
       if (at) v.follow.rattle(this.effects.shakes, at, -9);
-      else v.follow.tick(w.stage, f, bySlot(w, f.target), this.effects.shakes, staging.cue, bySlot(w, f.grippedBy));
-      this.arena.glass.tick(i, v.follow.camera.position, at ? null : this.actors.find((q) => q.slot === v.slot)!.at);
-      for (const e of w.events) if (e.t === "hit" && e.a === v.slot) v.hurt = Math.min(1, v.hurt + (isStray(w, e) ? 0.06 : 0.3) + e.v / 220);
+      else
+        v.follow.tick(
+          w.stage,
+          f,
+          bySlot(w, f.target),
+          this.effects.shakes,
+          staging.cue,
+          bySlot(w, f.grippedBy),
+        );
+      this.arena.glass.tick(
+        i,
+        v.follow.camera.position,
+        at ? null : this.actors.find((q) => q.slot === v.slot)!.at,
+      );
+      for (const e of w.events)
+        if (e.t === "hit" && e.a === v.slot)
+          v.hurt = Math.min(1, v.hurt + (isStray(w, e) ? 0.06 : 0.3) + e.v / 220);
       v.hurt *= 0.9;
     });
     if (enters) staging.settle();
   }
 
-  frame(alpha: number, aspect: (i: number) => number, real = alpha, open: (i: number) => boolean = () => true): void {
+  frame(
+    alpha: number,
+    aspect: (i: number) => number,
+    real = alpha,
+    open: (i: number) => boolean = () => true,
+  ): void {
     const { staging, cutin } = this;
     const w = staging.world;
     cutin.at(alpha);
     if (cutin.on) {
-      if (this.viewers.every((v, i) => !open(i) || v.held === cutin.round)) return this.insert(w, alpha, aspect, open);
+      if (this.viewers.every((v, i) => !open(i) || v.held === cutin.round))
+        return this.insert(w, alpha, aspect, open);
       alpha = 1;
     }
     for (const a of this.actors) a.place(w, bySlot(w, a.slot)!, alpha);
@@ -218,7 +320,15 @@ export class BattleView {
       mesh.visible = f.state !== ST.dead;
       mesh.position.set(a.at.x, g + 0.22, a.at.z);
       const e = 1.5;
-      this.p.set(groundAt(w.stage, a.at.x - e, a.at.z, g + 2) - groundAt(w.stage, a.at.x + e, a.at.z, g + 2), e * 2, groundAt(w.stage, a.at.x, a.at.z - e, g + 2) - groundAt(w.stage, a.at.x, a.at.z + e, g + 2)).normalize();
+      this.p
+        .set(
+          groundAt(w.stage, a.at.x - e, a.at.z, g + 2) -
+            groundAt(w.stage, a.at.x + e, a.at.z, g + 2),
+          e * 2,
+          groundAt(w.stage, a.at.x, a.at.z - e, g + 2) -
+            groundAt(w.stage, a.at.x, a.at.z + e, g + 2),
+        )
+        .normalize();
       mesh.quaternion.setFromUnitVectors(mesh.up, this.p);
       mesh.scale.setScalar(5.6 + Math.min(5, up * 0.05));
       k.value = 0.62 * Math.max(0.35, 1 - up / 90);
@@ -235,7 +345,8 @@ export class BattleView {
       else this.effects.eye(alpha, v.follow.camera.position);
       const staged = !!take || staging.holds;
       const mark = bySlot(w, bySlot(w, v.slot)!.target);
-      const seen = mark && mark.state !== ST.dead ? this.actors.find((q) => q.slot === mark.slot)!.at : null;
+      const seen =
+        mark && mark.state !== ST.dead ? this.actors.find((q) => q.slot === mark.slot)!.at : null;
       const { camera } = v.follow;
       camera.layers.set(0);
       v.into.copy(camera.matrixWorldInverse);
@@ -255,7 +366,14 @@ export class BattleView {
         if (target) v.marks.put(HIDDEN, pen.veil, this.p, BULK, camera);
       }
       this.effects.peek(staged ? null : seen);
-      const guest = (at: Vector3, r: number, side: number): void => v.marks.put(GUEST + 1 + (side === own ? 0 : 1), PENS[side === own ? 0 : 1].near, at, r, camera);
+      const guest = (at: Vector3, r: number, side: number): void =>
+        v.marks.put(
+          GUEST + 1 + (side === own ? 0 : 1),
+          PENS[side === own ? 0 : 1].near,
+          at,
+          r,
+          camera,
+        );
       if (!staged) {
         this.helpers.present((q, side) => {
           this.p.copy(q.at);
@@ -265,9 +383,19 @@ export class BattleView {
         this.effects.present(guest);
       }
       this.arena.focus(i, camera.position, staged ? null : a.at);
-      if (staged) this.arena.tighten(Math.round((take?.look ?? a.at).x), Math.round((take?.look ?? a.at).z), staging.wide ? 330 : CLOSE);
+      if (staged)
+        this.arena.tighten(
+          Math.round((take?.look ?? a.at).x),
+          Math.round((take?.look ?? a.at).z),
+          staging.wide ? 330 : CLOSE,
+        );
       else {
-        this.p.copy(seen ?? a.at).sub(a.at).multiplyScalar(0.5).clampLength(0, NEAR - 40).add(a.at);
+        this.p
+          .copy(seen ?? a.at)
+          .sub(a.at)
+          .multiplyScalar(0.5)
+          .clampLength(0, NEAR - 40)
+          .add(a.at);
         this.arena.aim(this.p.x, this.p.y, this.p.z, NEAR);
       }
       v.pipe.hurt.value = staged ? 0 : v.hurt;
@@ -278,7 +406,12 @@ export class BattleView {
     });
   }
 
-  private insert(w: World, alpha: number, aspect: (i: number) => number, open: (i: number) => boolean): void {
+  private insert(
+    w: World,
+    alpha: number,
+    aspect: (i: number) => number,
+    open: (i: number) => boolean,
+  ): void {
     const by = bySlot(w, this.cutin.now!.slot)!;
     this.viewers.forEach((v, i) => {
       if (!open(i)) return;
@@ -286,7 +419,14 @@ export class BattleView {
       this.face(own);
       const { camera } = v.follow;
       camera.layers.set(STUDIO);
-      const { x, y, z } = this.cutin.shoot(camera, v.insert, by.burstType, by.team === own, aspect(i), alpha);
+      const { x, y, z } = this.cutin.shoot(
+        camera,
+        v.insert,
+        by.burstType,
+        by.team === own,
+        aspect(i),
+        alpha,
+      );
       this.arena.aim(x, y, z, PORTRAIT);
       if (v.target) this.renderer.setCanvasTarget(v.target);
       v.pipe.insert();
@@ -295,7 +435,19 @@ export class BattleView {
 
   async grade(quality: Quality): Promise<void> {
     const turn = ++this.graded;
-    const fresh = this.viewers.map((v) => Object.assign(createPipeline(this.renderer, this.arena.scene, v.follow.camera, quality, v.marks, v.insert), { scale: v.pipe.scale }));
+    const fresh = this.viewers.map((v) =>
+      Object.assign(
+        createPipeline(
+          this.renderer,
+          this.arena.scene,
+          v.follow.camera,
+          quality,
+          v.marks,
+          v.insert,
+        ),
+        { scale: v.pipe.scale },
+      ),
+    );
     await prepare(this.arena.scene, fresh);
     if (turn !== this.graded) return fresh.forEach((p) => p.dispose());
     this.arena.shade(SHADOW[quality]);

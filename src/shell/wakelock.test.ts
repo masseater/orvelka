@@ -6,16 +6,27 @@ afterEach(() => vi.unstubAllGlobals());
 function browser(grants = true) {
   const locks: { released: boolean; release: () => Promise<void> }[] = [];
   let requests = 0;
-  vi.stubGlobal("navigator", { wakeLock: { request: () => {
-    requests++;
-    if (!grants) return Promise.reject(new Error("電池が少ない"));
-    const lock = { released: false, release: () => Promise.resolve(void (lock.released = true)) };
-    locks.push(lock);
-    return Promise.resolve(lock);
-  } } });
+  vi.stubGlobal("navigator", {
+    wakeLock: {
+      request: () => {
+        requests++;
+        if (!grants) return Promise.reject(new Error("電池が少ない"));
+        const lock = {
+          released: false,
+          release: () => Promise.resolve(void (lock.released = true)),
+        };
+        locks.push(lock);
+        return Promise.resolve(lock);
+      },
+    },
+  });
   const wakeLock = new ScreenWakeLock();
   let now = 0;
-  const heldAfter = async (ms: number, inRoom = true, evenIfNobodyIsThere = false): Promise<number> => {
+  const heldAfter = async (
+    ms: number,
+    inRoom = true,
+    evenIfNobodyIsThere = false,
+  ): Promise<number> => {
     for (const end = now + ms; now < end; now += 1000) {
       wakeLock.hold(inRoom, now, evenIfNobodyIsThere);
       await Promise.resolve();

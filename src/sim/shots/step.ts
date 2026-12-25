@@ -7,16 +7,34 @@ import { erode } from "#/sim/walls.ts";
 import { SYSTEM, swarms } from "#/tuning/index.ts";
 import { firstObstacle, segToBody } from "./collide.ts";
 import { stepDrone } from "./drone.ts";
-import { accelerate, bounceOn, finalDart, homeIn, leapOver, phaseOf, radiusOf, steer } from "./flight.ts";
+import {
+  accelerate,
+  bounceOn,
+  finalDart,
+  homeIn,
+  leapOver,
+  phaseOf,
+  radiusOf,
+  steer,
+} from "./flight.ts";
 import { aimPoint } from "./goal.ts";
 import { crawl, dragRope, slowInPool, stepWall } from "./ground.ts";
-import { explode, explodeOnHit, hitBy, hurtObstacle, leaveBehind, spared, wears } from "./impact.ts";
+import {
+  explode,
+  explodeOnHit,
+  hitBy,
+  hurtObstacle,
+  leaveBehind,
+  spared,
+  wears,
+} from "./impact.ts";
 import { stepLaser } from "./laser.ts";
 import { stickToBearer } from "./launch.ts";
 import { hiddenByFog } from "./lock.ts";
 
 const FELLED: ReadonlySet<number> = new Set([ST.knock, ST.down, ST.dead]);
-const keeperOf = (w: World, { bearer, owner, spec: { cling } }: Shot): Fighter => bySlot(w, bearer >= 0 && cling !== "foe" ? bearer : owner)!;
+const keeperOf = (w: World, { bearer, owner, spec: { cling } }: Shot): Fighter =>
+  bySlot(w, bearer >= 0 && cling !== "foe" ? bearer : owner)!;
 function recalled(w: World, s: Shot): boolean {
   const { until } = s.spec;
   if (!until || s.age > (finalDart(s.spec)?.from ?? Infinity)) return false;
@@ -40,7 +58,15 @@ export function stepShots(w: World): Hit[] {
     const d = s.spec;
     if (recalled(w, s)) {
       s.dead = 1;
-      emit(w, "recall", bySlot(w, s.owner)!, d.until === "stun" ? 1 : 0, `${s.source}|${d.look}`, s.id, s);
+      emit(
+        w,
+        "recall",
+        bySlot(w, s.owner)!,
+        d.until === "stun" ? 1 : 0,
+        `${s.source}|${d.look}`,
+        s.id,
+        s,
+      );
       continue;
     }
     if (d.kind === "laser") {
@@ -101,7 +127,9 @@ export function stepShots(w: World): Hit[] {
       const o = bySlot(w, s.owner)!;
       if (s.age === SYSTEM.shot.boomerang.turn) {
         s.hitMask = 0;
-        s.vx = -s.vx; s.vy = -s.vy; s.vz = -s.vz;
+        s.vx = -s.vx;
+        s.vy = -s.vy;
+        s.vz = -s.vz;
       }
       if (s.age >= SYSTEM.shot.boomerang.turn) {
         steer(s, o.x, o.y + 12, o.z, SYSTEM.shot.boomerang.steer);
@@ -116,14 +144,22 @@ export function stepShots(w: World): Hit[] {
       const lose = swarms(d) ? SYSTEM.shot.missile : SYSTEM.shot.lose;
       if (facing < lose.facing && s.age - (phaseOf(s)?.from ?? 0) > lose.after) s.tracking = 0;
     }
-    s.prevX = s.x; s.prevY = s.y; s.prevZ = s.z;
-    s.x += s.vx; s.y += s.vy; s.z += s.vz;
+    s.prevX = s.x;
+    s.prevY = s.y;
+    s.prevZ = s.z;
+    s.x += s.vx;
+    s.y += s.vy;
+    s.z += s.vz;
     if (d.rope) continue;
     let stopAt = segmentHit(w.stage, s.prevX, s.prevY, s.prevZ, s.x, s.y, s.z);
     if (d.kind === "mine") {
       if (stopAt >= 0) {
-        s.x = s.prevX; s.y = s.prevY; s.z = s.prevZ;
-        s.vx = 0; s.vy = 0; s.vz = 0;
+        s.x = s.prevX;
+        s.y = s.prevY;
+        s.z = s.prevZ;
+        s.vx = 0;
+        s.vy = 0;
+        s.vz = 0;
       }
       continue;
     }
@@ -142,7 +178,9 @@ export function stepShots(w: World): Hit[] {
     }
     if (best) {
       const k = best.t;
-      s.x = s.prevX + s.vx * k; s.y = s.prevY + s.vy * k; s.z = s.prevZ + s.vz * k;
+      s.x = s.prevX + s.vx * k;
+      s.y = s.prevY + s.vy * k;
+      s.z = s.prevZ + s.vz * k;
       s.dead = 1;
       s.hitMask |= 1 << best.v.slot;
       hits.push(hitBy(w, s, best.v, s.x, s.y, s.z));
@@ -156,13 +194,21 @@ export function stepShots(w: World): Hit[] {
     }
     if (stopAt >= 0) {
       if (d.kind === "boomerang" && s.age >= SYSTEM.shot.boomerang.turn) continue;
-      s.x = s.prevX + s.vx * stopAt; s.y = s.prevY + s.vy * stopAt; s.z = s.prevZ + s.vz * stopAt;
+      s.x = s.prevX + s.vx * stopAt;
+      s.y = s.prevY + s.vy * stopAt;
+      s.z = s.prevZ + s.vz * stopAt;
       if (d.kind === "boomerang") {
         s.age = SYSTEM.shot.boomerang.turn - 1;
         if (!stop) erode(w, s, s, radiusOf(s), wears(s));
         continue;
       }
-      if (d.kind === "skim" && !stop && s.vy < 0 && s.hits < (d.hops ?? 0) && s.y - groundAt(w.stage, s.x, s.z, s.y + 1) < 0.5) {
+      if (
+        d.kind === "skim" &&
+        !stop &&
+        s.vy < 0 &&
+        s.hits < (d.hops ?? 0) &&
+        s.y - groundAt(w.stage, s.x, s.z, s.y + 1) < 0.5
+      ) {
         s.hits++;
         s.y += 0.2;
         if (d.renew && !s.tracking && t && alive(t)) retrack(w, s);

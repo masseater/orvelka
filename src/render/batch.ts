@@ -1,11 +1,29 @@
 import { attribute, cameraWorldMatrix, cos, mrt, positionGeometry, sin, vec4 } from "three/tsl";
-import { AddEquation, BufferAttribute, CustomBlending, DoubleSide, DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshBasicNodeMaterial, OneFactor, OneMinusSrcAlphaFactor } from "three/webgpu";
+import {
+  AddEquation,
+  BufferAttribute,
+  CustomBlending,
+  DoubleSide,
+  DynamicDrawUsage,
+  InstancedBufferAttribute,
+  InstancedBufferGeometry,
+  Mesh,
+  MeshBasicNodeMaterial,
+  OneFactor,
+  OneMinusSrcAlphaFactor,
+} from "three/webgpu";
 import { f3, f4, type F3, type F4 } from "./node.ts";
 
 export const silent = () => mrt({ normal: vec4(0, 0, 0, 0) });
 
 export function shining(): MeshBasicNodeMaterial {
-  const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide, forceSinglePass: true, fog: false });
+  const m = new MeshBasicNodeMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: DoubleSide,
+    forceSinglePass: true,
+    fog: false,
+  });
   m.blending = CustomBlending;
   m.blendEquation = AddEquation;
   m.blendSrc = OneFactor;
@@ -22,7 +40,13 @@ export class Batch {
   private readonly attrs: InstancedBufferAttribute[];
   count = 0;
 
-  constructor(max: number, width: number, position: readonly number[], index: readonly number[], order: number) {
+  constructor(
+    max: number,
+    width: number,
+    position: readonly number[],
+    index: readonly number[],
+    order: number,
+  ) {
     this.max = max;
     this.geometry.setAttribute("position", new BufferAttribute(new Float32Array(position), 3));
     this.geometry.setIndex(index as number[]);
@@ -56,7 +80,8 @@ export class Batch {
     if (this.count >= this.max) return;
     const j = this.count++ * 4;
     for (let i = 0; i < values.length; i++) {
-      const d = this.rows[i]!, v = values[i]!;
+      const d = this.rows[i]!,
+        v = values[i]!;
       d[j] = v[0];
       d[j + 1] = v[1];
       d[j + 2] = v[2];
@@ -65,24 +90,38 @@ export class Batch {
   }
 
   end(): void {
-    if (this.count) for (const a of this.attrs) {
-      a.clearUpdateRanges();
-      a.addUpdateRange(0, this.count * 4);
-      a.needsUpdate = true;
-    }
+    if (this.count)
+      for (const a of this.attrs) {
+        a.clearUpdateRanges();
+        a.addUpdateRange(0, this.count * 4);
+        a.needsUpdate = true;
+      }
     this.geometry.instanceCount = this.count;
     this.mesh.visible = this.count > 0;
   }
 }
 
-const QUAD = { position: [-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], index: [0, 1, 2, 0, 2, 3] } as const;
+const QUAD = {
+  position: [-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0],
+  index: [0, 1, 2, 0, 2, 3],
+} as const;
 
 export function billboard(limit: number, order: number) {
   const batch = new Batch(limit, 4, QUAD.position, QUAD.index, order);
   const rows = [batch.row(0), batch.row(1), batch.row(2), batch.row(3)] as const;
   const world = cameraWorldMatrix as unknown as { element(i: number): F4 };
-  const axes: [F3, F3, F3] = [f3(world.element(0).xyz), f3(world.element(1).xyz), f3(world.element(2).xyz)];
-  return { batch, rows, axes, corner: positionGeometry.xy, spin: [cos(rows[2].y), sin(rows[2].y)] as const };
+  const axes: [F3, F3, F3] = [
+    f3(world.element(0).xyz),
+    f3(world.element(1).xyz),
+    f3(world.element(2).xyz),
+  ];
+  return {
+    batch,
+    rows,
+    axes,
+    corner: positionGeometry.xy,
+    spin: [cos(rows[2].y), sin(rows[2].y)] as const,
+  };
 }
 
 export interface Fleeting {

@@ -8,11 +8,59 @@ import { add, blend, put, type Blow, type Ctx, type Fate, type Plan } from "./po
 const LAID = 1.54;
 const PACE = { wheel: 0.25, disc: 0.27, drill: 0.36 } as const;
 
-const FOLDED: Part = { waistX: 0.42, chestX: 0.5, headX: 0.5, ...armR([-1.25, 0.3, -0.3]), ...armL([-1.1, 0.42, -0.4]), ...legs([1.1, 0.4, 0.9, 0.2], [0.75, 0.55, 0.9, 0.24]), sail: 0.5, sailUp: 0.4, sailBack: -0.5 };
-const BOWED: Part = { waistX: -0.28, chestX: -0.42, headX: -0.55, ...armR([0.95, 0.55, -0.35]), ...armL([0.8, 0.7, -0.4]), ...legs([-0.32, 0.8, 1.0, 0.18], [-0.15, 1.05, 1.0, 0.22]), sail: 0.7, sailUp: 0.2, sailBack: 0.5 };
-const BRACED: Part = { waistX: -0.16, chestX: -0.34, headX: -0.5, ...armR([-0.55, 1.2, -0.7]), ...armL([-0.6, 1.25, -0.65]), ...legs([0.3, 1.15, 0.8, 0.4, 0.25], [-0.05, 1.3, 0.8, 0.4, 0.25]), sail: 1.1, sailUp: 0.8 };
-const OVER: Part = { waistX: 0.16, chestX: 0.2, headX: 0.3, ...armR([-2.9, 0.5, -0.3]), ...armL([-2.7, 0.6, -0.4]), ...legs([0.55, 0.5, 0.8, 0.2], [0.2, 0.7, 0.8, 0.24]), sail: 1.0, sailUp: 0.4, sailBack: 0.3 };
-const SPLAYED: Part = { waistX: -0.12, chestX: -0.25, headX: -0.45, ...armR([0.7, 1.05, -0.35]), ...armL([0.55, 1.2, -0.45]), ...legs([-0.28, 0.9, 0.8, 0.36, 0.2], [0.1, 1.2, 0.8, 0.42, 0.25]), sail: 0.9, sailUp: 0.5 };
+const FOLDED: Part = {
+  waistX: 0.42,
+  chestX: 0.5,
+  headX: 0.5,
+  ...armR([-1.25, 0.3, -0.3]),
+  ...armL([-1.1, 0.42, -0.4]),
+  ...legs([1.1, 0.4, 0.9, 0.2], [0.75, 0.55, 0.9, 0.24]),
+  sail: 0.5,
+  sailUp: 0.4,
+  sailBack: -0.5,
+};
+const BOWED: Part = {
+  waistX: -0.28,
+  chestX: -0.42,
+  headX: -0.55,
+  ...armR([0.95, 0.55, -0.35]),
+  ...armL([0.8, 0.7, -0.4]),
+  ...legs([-0.32, 0.8, 1.0, 0.18], [-0.15, 1.05, 1.0, 0.22]),
+  sail: 0.7,
+  sailUp: 0.2,
+  sailBack: 0.5,
+};
+const BRACED: Part = {
+  waistX: -0.16,
+  chestX: -0.34,
+  headX: -0.5,
+  ...armR([-0.55, 1.2, -0.7]),
+  ...armL([-0.6, 1.25, -0.65]),
+  ...legs([0.3, 1.15, 0.8, 0.4, 0.25], [-0.05, 1.3, 0.8, 0.4, 0.25]),
+  sail: 1.1,
+  sailUp: 0.8,
+};
+const OVER: Part = {
+  waistX: 0.16,
+  chestX: 0.2,
+  headX: 0.3,
+  ...armR([-2.9, 0.5, -0.3]),
+  ...armL([-2.7, 0.6, -0.4]),
+  ...legs([0.55, 0.5, 0.8, 0.2], [0.2, 0.7, 0.8, 0.24]),
+  sail: 1.0,
+  sailUp: 0.4,
+  sailBack: 0.3,
+};
+const SPLAYED: Part = {
+  waistX: -0.12,
+  chestX: -0.25,
+  headX: -0.45,
+  ...armR([0.7, 1.05, -0.35]),
+  ...armL([0.55, 1.2, -0.45]),
+  ...legs([-0.28, 0.9, 0.8, 0.36, 0.2], [0.1, 1.2, 0.8, 0.42, 0.25]),
+  sail: 0.9,
+  sailUp: 0.5,
+};
 
 export const fateOf = (f: Fighter, blow: Blow): Fate => {
   if (!helpless(f)) return "blown";
@@ -40,7 +88,25 @@ function whole(rate: number, air: number, first: number): number {
 
 function flail(p: Pose, n: number, k: number): void {
   const [a, b, c] = [Math.sin(n * 0.43), Math.sin(n * 0.37 + 1.3), Math.sin(n * 0.31 + 2.4)];
-  add(p, { rx: 0.3 * a, rz: 0.2 * b, re: -0.25 * c, lx: 0.3 * c, lz: 0.2 * a, le: -0.25 * b, Lh: 0.2 * b, Lb: 0.25 * a, Rh: 0.2 * c, Rb: 0.25 * b, headX: 0.15 * b, headZ: 0.18 * a, chestY: 0.12 * c }, k);
+  add(
+    p,
+    {
+      rx: 0.3 * a,
+      rz: 0.2 * b,
+      re: -0.25 * c,
+      lx: 0.3 * c,
+      lz: 0.2 * a,
+      le: -0.25 * b,
+      Lh: 0.2 * b,
+      Lb: 0.25 * a,
+      Rh: 0.2 * c,
+      Rb: 0.25 * b,
+      headX: 0.15 * b,
+      headZ: 0.18 * a,
+      chestY: 0.12 * c,
+    },
+    k,
+  );
 }
 
 function spun(p: Pose, c: Ctx, n: number, near: number): void {
@@ -70,7 +136,8 @@ function spun(p: Pose, c: Ctx, n: number, near: number): void {
       const heading = Math.atan2(blow.across, blow.ahead) + (dir > 0 ? Math.PI : 0);
       const climb = clamp(Math.atan2(c.f.vy, c.speed), -0.7, 0.7) * (1 - near);
       const cone = 0.14 * (1 - near) * ease(n / 8);
-      p.tumble = dir * (LAID - lie * (1 - ease(n / 9)) - climb * ease(n / 9) + cone * Math.sin(n * 0.31));
+      p.tumble =
+        dir * (LAID - lie * (1 - ease(n / 9)) - climb * ease(n / 9) + cone * Math.sin(n * 0.31));
       p.spin = from.spin + wrap(heading - from.spin) * ease(n / 9) + cone * Math.cos(n * 0.31);
       const way = Math.sign(blow.across) || 1;
       p.screw = -way * whole(PACE.drill, from.air, -way * from.screw) * rest;
@@ -92,12 +159,35 @@ function blown(p: Pose, c: Ctx, n: number, near: number): void {
   p.spin = from.spin - blow.across * 0.5 * ease(n / 34) * (1 - wake);
   p.cart = -blow.across * 0.45 * Math.sin(Math.min(1, n / 34) * Math.PI) * (1 - wake);
   const loose = dir > 0 ? FOLDED : BOWED;
-  const open = blend(dir > 0 ? OPEN : BRACED, dir > 0 ? BOWED : FOLDED, 0.16 * Math.sin(Math.min(1, awake / 10) * Math.PI));
+  const open = blend(
+    dir > 0 ? OPEN : BRACED,
+    dir > 0 ? BOWED : FOLDED,
+    0.16 * Math.sin(Math.min(1, awake / 10) * Math.PI),
+  );
   put(p, blend(blend(loose, TUCK, gather), open, wake));
   const swept = 0.55 * Math.sin(Math.min(1, n / 16) * Math.PI);
-  add(p, { chestZ: -0.3 * blow.across, waistZ: -0.2 * blow.across, chestY: -0.3 * blow.across, rz: swept, lz: swept }, (1 - wake) * (1 - 0.7 * gather));
+  add(
+    p,
+    {
+      chestZ: -0.3 * blow.across,
+      waistZ: -0.2 * blow.across,
+      chestY: -0.3 * blow.across,
+      rz: swept,
+      lz: swept,
+    },
+    (1 - wake) * (1 - 0.7 * gather),
+  );
   flail(p, n, 0.4 * (1 - wake) * (1 - gather));
-  add(p, { roll: 0.07 * Math.sin(awake * 0.21), chestX: 0.04 * Math.sin(awake * 0.33), Lh: 0.08 * Math.sin(awake * 0.25), Rh: 0.08 * Math.sin(awake * 0.25 + 2) }, wake);
+  add(
+    p,
+    {
+      roll: 0.07 * Math.sin(awake * 0.21),
+      chestX: 0.04 * Math.sin(awake * 0.33),
+      Lh: 0.08 * Math.sin(awake * 0.25),
+      Rh: 0.08 * Math.sin(awake * 0.25 + 2),
+    },
+    wake,
+  );
   p.heat = awake ? Math.max(0.42 + 0.16 * Math.sin(awake * 0.9), 1.1 - awake / 16) : 0;
 }
 
@@ -109,5 +199,13 @@ export function fling(p: Pose, c: Ctx): Plan {
   else spun(p, c, n, near);
   p.sink = near;
   const k = c.from.fate === "blown" ? ease(c.awake / 5) : 0;
-  return { foot: "free", stiff: k > 0 ? 36 : n < 6 ? 34 : 20, arms: k > 0 ? 30 : n < 6 ? 24 : 13, pace: 8, slack: 9, look: 0.7 * k, limp: 1 - 0.85 * k };
+  return {
+    foot: "free",
+    stiff: k > 0 ? 36 : n < 6 ? 34 : 20,
+    arms: k > 0 ? 30 : n < 6 ? 24 : 13,
+    pace: 8,
+    slack: 9,
+    look: 0.7 * k,
+    limp: 1 - 0.85 * k,
+  };
 }

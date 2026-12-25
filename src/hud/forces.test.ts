@@ -10,7 +10,10 @@ function hear(by: number, order: number): Forces {
   const forces = new Forces({} as Brush);
   w.fighters.find((f) => f.slot === by)!.order = order;
   w.events = [{ t: "order", a: by, b: -1, x: 0, y: 0, z: 0, v: order, s: "" }];
-  forces.tick(w, w.fighters.find((f) => f.slot === 0)!);
+  forces.tick(
+    w,
+    w.fighters.find((f) => f.slot === 0)!,
+  );
   w.events = [];
   return forces;
 }

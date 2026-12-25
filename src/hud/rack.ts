@@ -1,4 +1,18 @@
-import { ALERT, BODY, GOLD, INK, RELOAD, SALT, SEA, SIDE, SIGNS, alpha, signOf, trace, type Brush } from "#/lettering/index.ts";
+import {
+  ALERT,
+  BODY,
+  GOLD,
+  INK,
+  RELOAD,
+  SALT,
+  SEA,
+  SIDE,
+  SIGNS,
+  alpha,
+  signOf,
+  trace,
+  type Brush,
+} from "#/lettering/index.ts";
 import type { Fighter, World } from "#/sim/index.ts";
 import type { Lever } from "#/tuning/index.ts";
 import type { Box } from "./slate.ts";
@@ -19,16 +33,66 @@ const FULL = 0.999;
 const CHIP = 34;
 export const RACK = EDGE + WIDE + TABS;
 
-export const LABEL: Record<Key, string> = { main: "A", sub: "A+B", spShot: "A+C", spMelee: "B+C", chargeShot: "溜A", chargeMelee: "溜B" };
+export const LABEL: Record<Key, string> = {
+  main: "A",
+  sub: "A+B",
+  spShot: "A+C",
+  spMelee: "B+C",
+  chargeShot: "溜A",
+  chargeMelee: "溜B",
+};
 const FLAG: Record<Key, readonly Area[]> = {
   main: [],
-  sub: [[[0.5, 0], [1, 0], [1, 1], [0.5, 1]]],
-  spShot: [[[0, 0.5], [1, 0.5], [1, 1], [0, 1]]],
-  spMelee: [[[0, 1], [1, 0], [1, 1]]],
-  chargeShot: [[[0, 0], [0.62, 0.5], [0, 1]]],
-  chargeMelee: [[[0, 0], [0.5, 0], [0.5, 0.5], [0, 0.5]], [[0.5, 0.5], [1, 0.5], [1, 1], [0.5, 1]]],
+  sub: [
+    [
+      [0.5, 0],
+      [1, 0],
+      [1, 1],
+      [0.5, 1],
+    ],
+  ],
+  spShot: [
+    [
+      [0, 0.5],
+      [1, 0.5],
+      [1, 1],
+      [0, 1],
+    ],
+  ],
+  spMelee: [
+    [
+      [0, 1],
+      [1, 0],
+      [1, 1],
+    ],
+  ],
+  chargeShot: [
+    [
+      [0, 0],
+      [0.62, 0.5],
+      [0, 1],
+    ],
+  ],
+  chargeMelee: [
+    [
+      [0, 0],
+      [0.5, 0],
+      [0.5, 0.5],
+      [0, 0.5],
+    ],
+    [
+      [0.5, 0.5],
+      [1, 0.5],
+      [1, 1],
+      [0.5, 1],
+    ],
+  ],
 };
-const POINT: Record<Lever, readonly number[]> = { fore: [-Math.PI / 2], back: [Math.PI / 2], side: [0, Math.PI] };
+const POINT: Record<Lever, readonly number[]> = {
+  fore: [-Math.PI / 2],
+  back: [Math.PI / 2],
+  side: [0, Math.PI],
+};
 
 interface Beat {
   count: number;
@@ -36,9 +100,19 @@ interface Beat {
   back: number;
 }
 
-export function pointer(b: Brush, lever: Lever, x: number, y: number, r: number, color: string): void {
+export function pointer(
+  b: Brush,
+  lever: Lever,
+  x: number,
+  y: number,
+  r: number,
+  color: string,
+): void {
   for (const a of POINT[lever]) {
-    const at = (t: number, k: number): [number, number] => [x + Math.cos(a + t) * r * k + Math.cos(a) * (lever === "side" ? r * 0.75 : 0), y + Math.sin(a + t) * r * k];
+    const at = (t: number, k: number): [number, number] => [
+      x + Math.cos(a + t) * r * k + Math.cos(a) * (lever === "side" ? r * 0.75 : 0),
+      y + Math.sin(a + t) * r * k,
+    ];
     b.area([at(0, 1), at(2.3, 0.9), at(-2.3, 0.9)], color);
   }
 }
@@ -66,7 +140,10 @@ export class Rack {
   boxes(vw: number, vh: number): Box[] {
     const [left, top] = [vw - EDGE - WIDE, this.top(vh) - (this.forms.length ? 52 : 18)];
     const tabs = Math.max(0, ...this.items.map((q) => q.tabs.length));
-    return [[left - KICK - 2, top, vw, vh], ...(tabs ? [[left - tabs * TABS - 2, top, left - KICK - 2, vh - LOW] as const] : [])];
+    return [
+      [left - KICK - 2, top, vw, vh],
+      ...(tabs ? [[left - tabs * TABS - 2, top, left - KICK - 2, vh - LOW] as const] : []),
+    ];
   }
 
   private top(vh: number): number {
@@ -157,15 +234,27 @@ export class Rack {
     const { b } = this;
     const { g } = b;
     g.save();
-    b.shape([[x, y], [x + w, y], [x + w, y + h], [x, y + h], [x + NOTCH, y + h / 2]]);
+    b.shape([
+      [x, y],
+      [x + w, y],
+      [x + w, y + h],
+      [x, y + h],
+      [x + NOTCH, y + h / 2],
+    ]);
     g.clip();
     g.fillStyle = INK;
     g.fillRect(x, y, w, h);
     g.fillStyle = alpha(GOLD, live);
     g.fillRect(x, y, w, h);
     for (const area of FLAG[key]) {
-      b.area(area.map(([u, v]) => [x + u * w, y + v * h] as const), INK);
-      b.area(area.map(([u, v]) => [x + u * w, y + v * h] as const), alpha(SALT, live));
+      b.area(
+        area.map(([u, v]) => [x + u * w, y + v * h] as const),
+        INK,
+      );
+      b.area(
+        area.map(([u, v]) => [x + u * w, y + v * h] as const),
+        alpha(SALT, live),
+      );
     }
     g.restore();
   }
@@ -185,14 +274,34 @@ export class Rack {
     const thin = 1 - this.veil * 0.62;
     const asks = load?.hand === "asks";
     const lit = ready || asks;
-    this.flag(line.key, at, y, TAG, TALL, ready ? 1 : asks ? (this.frames % 30 < 15 ? 1 : 0.5) : 0.24);
-    b.text(LABEL[line.key], at + TAG / 2 + 5, y + 31, line.key === "main" ? 26 : 20, lit ? INK : alpha(SALT, 0.85), "center", 800, line.key.startsWith("charge") ? BODY : "Orvelka");
+    this.flag(
+      line.key,
+      at,
+      y,
+      TAG,
+      TALL,
+      ready ? 1 : asks ? (this.frames % 30 < 15 ? 1 : 0.5) : 0.24,
+    );
+    b.text(
+      LABEL[line.key],
+      at + TAG / 2 + 5,
+      y + 31,
+      line.key === "main" ? 26 : 20,
+      lit ? INK : alpha(SALT, 0.85),
+      "center",
+      800,
+      line.key.startsWith("charge") ? BODY : "Orvelka",
+    );
     g.fillStyle = alpha(INK, (ready ? 0.8 : 0.62) * thin);
     g.fillRect(body, y, wide, TALL);
-    const fill: [number, string, string] | null = hold > 0.02
-      ? [hold, ready ? (full && blink ? SALT : GOLD) : alpha(SALT, 0.5), INK]
-      : out ? [out.left / out.total, SIDE[0], INK]
-        : load && !ready ? [load.part, alpha(SALT, 0.3), SALT] : null;
+    const fill: [number, string, string] | null =
+      hold > 0.02
+        ? [hold, ready ? (full && blink ? SALT : GOLD) : alpha(SALT, 0.5), INK]
+        : out
+          ? [out.left / out.total, SIDE[0], INK]
+          : load && !ready
+            ? [load.part, alpha(SALT, 0.3), SALT]
+            : null;
     if (fresh) {
       g.fillStyle = SALT;
       g.fillRect(body, y, wide, TALL);
@@ -203,10 +312,27 @@ export class Rack {
     const many = out && out.n > 1 ? out.n : 0;
     const tail = load ? (load.max > 9 ? 60 : 38) : 12;
     const paint = (color: string, dim: string): void => {
-      trace(g, load?.hand ? RELOAD : SIGNS[signOf(line.act)], body + 24, y + TALL / 2 - 1, 0.86, asks ? GOLD : dim, load?.hand === "fills" ? load.part * Math.PI * 4 : 0);
+      trace(
+        g,
+        load?.hand ? RELOAD : SIGNS[signOf(line.act)],
+        body + 24,
+        y + TALL / 2 - 1,
+        0.86,
+        asks ? GOLD : dim,
+        load?.hand === "fills" ? load.part * Math.PI * 4 : 0,
+      );
       const room = wide - 47 - tail - (many ? CHIP + 4 : 0) - line.levers.length * 17;
-      const long = b.fit(load?.hand ? "装填" : line.act.label, body + 45, y + 29, 19, room, asks ? GOLD : dim);
-      line.levers.forEach((lever, i) => pointer(b, lever, body + 45 + long + 14 + i * 17, y + 22, 7, dim));
+      const long = b.fit(
+        load?.hand ? "装填" : line.act.label,
+        body + 45,
+        y + 29,
+        19,
+        room,
+        asks ? GOLD : dim,
+      );
+      line.levers.forEach((lever, i) =>
+        pointer(b, lever, body + 45 + long + 14 + i * 17, y + 22, 7, dim),
+      );
       if (load) {
         const size = 40 * (1 + (beat?.shot ?? 0) * 0.22);
         b.text(String(load.count), x + WIDE - 9, y + 35 + (size - 40) * 0.3, size, color, "right");
@@ -216,10 +342,19 @@ export class Rack {
     if (fresh) paint(INK, INK);
     else if (fill) {
       const cut = body + wide * fill[0];
-      b.part(body, y - 8, cut - body, TALL + 16, () => paint(fill[2] === INK ? INK : ALERT, fill[2]));
+      b.part(body, y - 8, cut - body, TALL + 16, () =>
+        paint(fill[2] === INK ? INK : ALERT, fill[2]),
+      );
       b.part(cut, y - 8, x + WIDE - cut, TALL + 16, () => paint(ready ? SALT : ALERT, plain));
     } else paint(ready ? SALT : ALERT, plain);
-    if (load && load.max > 1) this.pips(load, body + 46, y + TALL - 8, wide - 46 - 62, fill && fill[2] === INK ? INK : SALT);
+    if (load && load.max > 1)
+      this.pips(
+        load,
+        body + 46,
+        y + TALL - 8,
+        wide - 46 - 62,
+        fill && fill[2] === INK ? INK : SALT,
+      );
     if (many) {
       const edge = x + WIDE - tail - CHIP;
       g.fillStyle = SIDE[0];
@@ -236,7 +371,11 @@ export class Rack {
     };
     if (load.max > 8 || !load.each) {
       bar(0, w, alpha(color, 0.22));
-      bar(0, w * (load.each || load.count < 1 ? load.part : load.count / load.max), alpha(color, 0.85));
+      bar(
+        0,
+        w * (load.each || load.count < 1 ? load.part : load.count / load.max),
+        alpha(color, 0.85),
+      );
       return;
     }
     const step = w / load.max;
@@ -267,7 +406,14 @@ export class Rack {
     g.fillStyle = alpha(SALT, 0.7);
     g.fillRect(x + w, top + h / 2 - 1.5, 6, 3);
     trace(g, SIGNS[signOf(tab.act)], x + 20, top + h / 2, 0.66, color);
-    b.text(String(load.count), x + w - 7, top + 28, 28, fresh ? INK : ready ? SALT : ALERT, "right");
+    b.text(
+      String(load.count),
+      x + w - 7,
+      top + 28,
+      28,
+      fresh ? INK : ready ? SALT : ALERT,
+      "right",
+    );
     if (tab.lever) pointer(b, tab.lever, x + (tab.lever === "side" ? 14 : 12), top - 7, 6.4, GOLD);
   }
 }

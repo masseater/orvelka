@@ -38,11 +38,28 @@ interface State extends Spot {
 }
 
 const spot = ({ x, y, z }: Spot): Spot => ({ x, y, z });
-const centre = (a: Spot, b: Spot): Spot => ({ x: mix(b.x, a.x, PULL), y: mix(b.y, a.y, PULL) + CORE, z: mix(b.z, a.z, PULL) });
-const carried = (foe: Spot, was: Spot, own: Spot): Spot => ({ x: foe.x + own.x - was.x, y: foe.y + own.y - was.y, z: foe.z + own.z - was.z });
+const centre = (a: Spot, b: Spot): Spot => ({
+  x: mix(b.x, a.x, PULL),
+  y: mix(b.y, a.y, PULL) + CORE,
+  z: mix(b.z, a.z, PULL),
+});
+const carried = (foe: Spot, was: Spot, own: Spot): Spot => ({
+  x: foe.x + own.x - was.x,
+  y: foe.y + own.y - was.y,
+  z: foe.z + own.z - was.z,
+});
 
 export class Duet {
-  private cur: State = { yaw: 0, x: 0, y: 0, z: 0, wide: 0, tall: 0, own: { x: 0, y: 0, z: 0 }, foe: { x: 0, y: 0, z: 0 } };
+  private cur: State = {
+    yaw: 0,
+    x: 0,
+    y: 0,
+    z: 0,
+    wide: 0,
+    tall: 0,
+    own: { x: 0, y: 0, z: 0 },
+    foe: { x: 0, y: 0, z: 0 },
+  };
   private prev: State = this.cur;
   private partner = -1;
   live = false;
@@ -54,7 +71,15 @@ export class Duet {
   static open(stage: Stage, a: Fighter, b: Fighter, yaw: number): number {
     const o = centre(a, b);
     const flat = Math.cos(DUET.rise) * LEAST;
-    const hit = segmentHit(stage, o.x, o.y + 4, o.z, o.x - Math.sin(yaw) * flat, o.y + 4 + Math.sin(DUET.rise) * LEAST, o.z - Math.cos(yaw) * flat);
+    const hit = segmentHit(
+      stage,
+      o.x,
+      o.y + 4,
+      o.z,
+      o.x - Math.sin(yaw) * flat,
+      o.y + 4 + Math.sin(DUET.rise) * LEAST,
+      o.z - Math.cos(yaw) * flat,
+    );
     return hit < 0 ? 1 : hit;
   }
 
@@ -73,7 +98,8 @@ export class Duet {
   tick(a: Fighter, target: Fighter | undefined): void {
     this.prev = this.cur;
     const own = spot(a);
-    const foe = target?.slot === this.partner ? spot(target) : carried(this.cur.foe, this.cur.own, own);
+    const foe =
+      target?.slot === this.partner ? spot(target) : carried(this.cur.foe, this.cur.own, own);
     const c = { ...this.cur, own, foe };
     const o = centre(own, foe);
     const gap = Math.hypot(o.x - c.x, o.y - c.y, o.z - c.z);
@@ -83,7 +109,10 @@ export class Duet {
     if (Math.hypot(dx, dz) > FAR) {
       const off = wrap(Math.atan2(dx, dz) - c.yaw);
       const wide = Math.abs(off);
-      const turn = wide > SQUARE.most ? Math.min(PACE.back, (wide - SQUARE.most) * 0.1) : -Math.min(PACE.out, Math.max(0, SQUARE.least - wide) * 0.14);
+      const turn =
+        wide > SQUARE.most
+          ? Math.min(PACE.back, (wide - SQUARE.most) * 0.1)
+          : -Math.min(PACE.out, Math.max(0, SQUARE.least - wide) * 0.14);
       c.yaw = wrap(c.yaw + (off < 0 ? -1 : 1) * turn);
     }
     this.cur = c;
@@ -93,7 +122,12 @@ export class Duet {
   frame(alpha: number, half: number, aspect: number): Sighting {
     const [a, b] = [this.prev, this.cur];
     const m = (k: "x" | "y" | "z" | "wide" | "tall"): number => mix(a[k], b[k], alpha);
-    return { x: m("x"), y: m("y"), z: m("z"), r: Math.max(LEAST, m("wide") / (ROOM.x * half * aspect), m("tall") / (ROOM.y * half)) };
+    return {
+      x: m("x"),
+      y: m("y"),
+      z: m("z"),
+      r: Math.max(LEAST, m("wide") / (ROOM.x * half * aspect), m("tall") / (ROOM.y * half)),
+    };
   }
 
   foe(alpha: number): Spot {
@@ -109,13 +143,21 @@ export class Duet {
       wide = Math.max(wide, Math.abs((f.x - c.x) * rx + (f.z - c.z) * rz) + BODY.wide);
       tall = Math.max(tall, Math.abs(f.y + CORE - c.y) + BODY.tall);
     }
-    const ease = (was: number, to: number): number => (at ? to : was + (to - was) * (to > was ? 0.3 : 0.045));
+    const ease = (was: number, to: number): number =>
+      at ? to : was + (to - was) * (to > was ? 0.3 : 0.045);
     c.wide = ease(c.wide, wide);
     c.tall = ease(c.tall, tall);
   }
 }
 
-export function backing(points: readonly (readonly [number, number, number])[], eye: { x: number; y: number; z: number }, yaw: number, pitch: number, half: number, aspect: number): number {
+export function backing(
+  points: readonly (readonly [number, number, number])[],
+  eye: { x: number; y: number; z: number },
+  yaw: number,
+  pitch: number,
+  half: number,
+  aspect: number,
+): number {
   const [s, c] = [Math.sin(yaw), Math.cos(yaw)];
   const [sp, cp] = [Math.sin(pitch), Math.cos(pitch)];
   let back = 0;
@@ -125,7 +167,11 @@ export function backing(points: readonly (readonly [number, number, number])[], 
     const deep = flat * cp + dy * sp;
     const high = dy * cp - flat * sp;
     const side = Math.abs(dz * s - dx * c) + SIDE;
-    back = Math.max(back, side / (0.94 * half * aspect) - deep, Math.abs(high) / (0.88 * half) - deep);
+    back = Math.max(
+      back,
+      side / (0.94 * half * aspect) - deep,
+      Math.abs(high) / (0.88 * half) - deep,
+    );
   }
   return clamp(back, 0, 140);
 }

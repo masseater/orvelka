@@ -6,7 +6,15 @@ export function dismiss(w: World, q: Assist, gone: Exclude<Assist["gone"], "">):
   q.state = "go";
   q.stateFrame = 0;
   q.gone = gone;
-  emit(w, "leave", bySlot(w, q.owner)!, gone === "done" ? 0 : gone === "broken" ? 1 : 2, `${q.source}|${q.spec.unit}`, q.id, { x: q.x, y: q.y + SYSTEM.body.center, z: q.z });
+  emit(
+    w,
+    "leave",
+    bySlot(w, q.owner)!,
+    gone === "done" ? 0 : gone === "broken" ? 1 : 2,
+    `${q.source}|${q.spec.unit}`,
+    q.id,
+    { x: q.x, y: q.y + SYSTEM.body.center, z: q.z },
+  );
 }
 
 export function hurtAssist(w: World, q: Assist, dmg: number): void {

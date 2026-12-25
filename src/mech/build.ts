@@ -1,4 +1,13 @@
-import { BufferAttribute, BufferGeometry, Color, Euler, Matrix4, Quaternion, Vector3, type Vector3Like } from "three/webgpu";
+import {
+  BufferAttribute,
+  BufferGeometry,
+  Color,
+  Euler,
+  Matrix4,
+  Quaternion,
+  Vector3,
+  type Vector3Like,
+} from "three/webgpu";
 import type { V3 } from "#/vec.ts";
 import { bake, type Baked } from "./bake.ts";
 import { reseed, type Poly } from "./poly.ts";
@@ -23,7 +32,20 @@ export interface Veil {
 export type Shells = Map<string, Shell>;
 
 export const MAT = {
-  main: 0, second: 1, accent: 2, frame: 3, steel: 4, rubber: 5, eye: 6, heat: 7, trim: 8, brass: 9, mark: 10, gun: 11, edge: 12, deep: 13,
+  main: 0,
+  second: 1,
+  accent: 2,
+  frame: 3,
+  steel: 4,
+  rubber: 5,
+  eye: 6,
+  heat: 7,
+  trim: 8,
+  brass: 9,
+  mark: 10,
+  gun: 11,
+  edge: 12,
+  deep: 13,
 } as const;
 
 export interface Paint {
@@ -139,8 +161,12 @@ export class Builder {
 
   geometry(): BufferGeometry {
     const n = this.count;
-    const position = new Float32Array(n * 3), normal = new Float32Array(n * 3), color = new Float32Array(n * 3);
-    const surf = new Float32Array(n * 4), wear = new Float32Array(n * 2), look = new Float32Array(n * 4);
+    const position = new Float32Array(n * 3),
+      normal = new Float32Array(n * 3),
+      color = new Float32Array(n * 3);
+    const surf = new Float32Array(n * 4),
+      wear = new Float32Array(n * 2),
+      look = new Float32Array(n * 4);
     const skin = new Uint32Array(n);
     const index = new Uint32Array(this.pieces.reduce((sum, { of }) => sum + of.idx.length, 0));
     const rest = this.restMatrices();
@@ -156,13 +182,17 @@ export class Builder {
     };
     let at = 0;
     let tri = 0;
-    for (const { of: { pos, nor, info, idx }, bone } of this.pieces) {
+    for (const {
+      of: { pos, nor, info, idx },
+      bone,
+    } of this.pieces) {
       position.set(pos, at * 3);
       normal.set(nor, at * 3);
       for (const q of idx) index[tri++] = q + at;
       for (let k = 0; k * 3 < pos.length; k++, at++) {
         const { c, p } = paint(info[k * 4]!);
-        const edge = info[k * 4 + 1]!, cav = info[k * 4 + 2]!;
+        const edge = info[k * 4 + 1]!,
+          cav = info[k * 4 + 2]!;
         color[at * 3] = c.r;
         color[at * 3 + 1] = c.g;
         color[at * 3 + 2] = c.b;
@@ -176,7 +206,9 @@ export class Builder {
         look[at * 4 + 1] = edge;
         look[at * 4 + 2] = p.rust ?? 0;
         look[at * 4 + 3] = p.clear ?? 0;
-        v.fromArray(position, at * 3).applyMatrix4(rest[bone]!).toArray(position, at * 3);
+        v.fromArray(position, at * 3)
+          .applyMatrix4(rest[bone]!)
+          .toArray(position, at * 3);
         skin[at] = bone;
       }
     }
@@ -196,7 +228,11 @@ export class Builder {
     const out: Matrix4[] = [];
     const one = new Vector3(1, 1, 1);
     this.bones.forEach((b, i) => {
-      const m = new Matrix4().compose(new Vector3(...b.at), new Quaternion().setFromEuler(new Euler()), one);
+      const m = new Matrix4().compose(
+        new Vector3(...b.at),
+        new Quaternion().setFromEuler(new Euler()),
+        one,
+      );
       if (b.parent) m.premultiply(out[this.bones.findIndex((q) => q.name === b.parent)]!);
       out[i] = m;
     });

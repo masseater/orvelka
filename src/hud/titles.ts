@@ -18,7 +18,10 @@ export interface Billing {
 
 const clamp = (x: number): number => Math.min(1, Math.max(0, x));
 const out = (x: number): number => 1 - (1 - clamp(x)) ** 3;
-const stop = (n: number, long: number): number => (n < long ? out(n / long) : 1 + Math.sin(((n - long) / 7) * Math.PI) * 0.016 * (n < long + 7 ? 1 : 0));
+const stop = (n: number, long: number): number =>
+  n < long
+    ? out(n / long)
+    : 1 + Math.sin(((n - long) / 7) * Math.PI) * 0.016 * (n < long + 7 ? 1 : 0);
 
 const WORD = 118;
 
@@ -45,7 +48,14 @@ function caption(pen: Pen, w: World, u: number, heading: Heading | null, vh: num
   const kana = wide(pen, stage.kana, 46, BODY, 800);
   pen.plate(x - 60, y, kana + 196, 78, alpha(INK, 0.93));
   pen.text(stage.kana, x + 56, y + 55, 46, SALT, "left", 800, BODY);
-  bolts(pen.g, [[x + kana + 110, y + 18], [x + kana + 96, y + 60]], alpha(SALT, 0.4));
+  bolts(
+    pen.g,
+    [
+      [x + kana + 110, y + 18],
+      [x + kana + 96, y + 60],
+    ],
+    alpha(SALT, 0.4),
+  );
   const name = wide(pen, stage.name, 30);
   pen.plate(x - 60, y - 44, name + 146, 44, GOLD);
   pen.text(stage.name, x + 56, y - 11, 30, INK);
@@ -57,7 +67,14 @@ function caption(pen: Pen, w: World, u: number, heading: Heading | null, vh: num
   pen.plate(at - 60, 74, mark + title + 226, 88, alpha(INK, 0.93));
   pen.text(heading.mark, at + 56, 138, 58, GOLD);
   pen.text(heading.title, at + 92 + mark, 130, 28, SALT, "left", 700, BODY);
-  bolts(pen.g, [[at + mark + title + 142, 96], [at + mark + title + 127, 140]], alpha(SALT, 0.4));
+  bolts(
+    pen.g,
+    [
+      [at + mark + title + 142, 96],
+      [at + mark + title + 127, 140],
+    ],
+    alpha(SALT, 0.4),
+  );
 }
 
 interface Card {
@@ -73,13 +90,25 @@ function names(pen: Pen, w: World, view: BattleView, who: Billing, vw: number, v
   const { u, cast, down } = s.scene;
   const own = bySlot(w, who.slot)!.team;
   const team = cast === "own" ? own : 1 - own;
-  const cards: Card[] = w.fighters.filter((f) => f.team === team).map((f) => {
-    const a = view.actors.find((q) => q.slot === f.slot)!.at;
-    const p = view.project(who.index, a.x, a.y, a.z);
-    const kana = spec(f).kana;
-    const tag = who.names[f.slot] || who.squads?.[f.team] || (cast === "own" ? (f.slot === who.slot ? "自機" : "相方") : "");
-    return { f, tag, x: (p.x * 0.5 + 0.5) * vw, w: Math.max(290, wide(pen, kana, 50) + 78), from: (f.slot === s.lead(f.team) ? down[0] : down[1]) + 12 };
-  }).sort((a, b) => a.x - b.x);
+  const cards: Card[] = w.fighters
+    .filter((f) => f.team === team)
+    .map((f) => {
+      const a = view.actors.find((q) => q.slot === f.slot)!.at;
+      const p = view.project(who.index, a.x, a.y, a.z);
+      const kana = spec(f).kana;
+      const tag =
+        who.names[f.slot] ||
+        who.squads?.[f.team] ||
+        (cast === "own" ? (f.slot === who.slot ? "自機" : "相方") : "");
+      return {
+        f,
+        tag,
+        x: (p.x * 0.5 + 0.5) * vw,
+        w: Math.max(290, wide(pen, kana, 50) + 78),
+        from: (f.slot === s.lead(f.team) ? down[0] : down[1]) + 12,
+      };
+    })
+    .sort((a, b) => a.x - b.x);
   const [a, b] = cards;
   if (a && b) {
     const lack = (a.w + b.w) / 2 + 44 - (b.x - a.x);
@@ -102,7 +131,14 @@ function names(pen: Pen, w: World, view: BattleView, who: Billing, vw: number, v
     pen.text(m.role, x + 122, y + 89, 18, INK, "left", 700, BODY);
     pen.plate(x, y, c.w, 66, alpha(INK, 0.95));
     pen.text(m.kana, x + 34, y + 50, 50, SALT);
-    bolts(pen.g, [[x + c.w - 8, y + 15], [x + c.w - 20, y + 51]], alpha(SALT, 0.4));
+    bolts(
+      pen.g,
+      [
+        [x + c.w - 8, y + 15],
+        [x + c.w - 20, y + 51],
+      ],
+      alpha(SALT, 0.4),
+    );
     if (c.tag) {
       const t = wide(pen, c.tag, 18, BODY, 700);
       pen.plate(x + 18, y - 29, t + 30, 30, SALT);
@@ -144,7 +180,16 @@ function go(pen: Pen, n: number, vw: number): void {
     pen.plate(-w / 2 + 9, -h / 2 + 12, w, h, alpha(INK, 0.9));
     pen.plate(-w / 2, -h / 2, w, h, GOLD);
     pen.text("カカレ", 0, 60, 168, INK, "center");
-    bolts(g, [[-w / 2 + 34, -h / 2 + 18], [w / 2 + 14, -h / 2 + 18], [-w / 2 - 12, h / 2 - 18], [w / 2 - 36, h / 2 - 18]], alpha(INK, 0.6));
+    bolts(
+      g,
+      [
+        [-w / 2 + 34, -h / 2 + 18],
+        [w / 2 + 14, -h / 2 + 18],
+        [-w / 2 - 12, h / 2 - 18],
+        [w / 2 - 36, h / 2 - 18],
+      ],
+      alpha(INK, 0.6),
+    );
     g.restore();
   }
 }
@@ -159,7 +204,12 @@ function halt(pen: Pen, t: number, word: string, until: number, vw: number, vh: 
   list.forEach((c, i) => {
     const n = t - 9 - i * 5;
     if (n < 0) return;
-    const drop = n < 6 ? (1 - (n / 6) ** 2) * -(y + size + 90) : n < 13 ? -Math.sin(((n - 6) / 7) * Math.PI) * 9 : 0;
+    const drop =
+      n < 6
+        ? (1 - (n / 6) ** 2) * -(y + size + 90)
+        : n < 13
+          ? -Math.sin(((n - 6) / 7) * Math.PI) * 9
+          : 0;
     const away = Math.max(0, t - until - i * 2);
     g.save();
     g.translate(x0 + i * step + size / 2, y + drop - away * away * 2.4 + size / 2);
@@ -167,7 +217,14 @@ function halt(pen: Pen, t: number, word: string, until: number, vw: number, vh: 
     g.fillStyle = alpha(INK, 0.95);
     g.fillRect(-size / 2, -size / 2, size, size * 1.12);
     pen.text(c, 0, size * 0.4, size * 0.98, SALT, "center");
-    bolts(g, [[-size / 2 + 11, -size / 2 + 11], [size / 2 - 11, -size / 2 + 11]], alpha(SALT, 0.4));
+    bolts(
+      g,
+      [
+        [-size / 2 + 11, -size / 2 + 11],
+        [size / 2 - 11, -size / 2 + 11],
+      ],
+      alpha(SALT, 0.4),
+    );
     g.restore();
   });
 }
@@ -180,7 +237,14 @@ function hint(pen: Pen, vw: number): void {
   pen.text(s, vw - w - 46, 57, 17, SALT, "left", 600, BODY);
 }
 
-export function titles(pen: Pen, w: World, view: BattleView, who: Billing, vw: number, vh: number): void {
+export function titles(
+  pen: Pen,
+  w: World,
+  view: BattleView,
+  who: Billing,
+  vw: number,
+  vh: number,
+): void {
   const s = view.staging;
   if (s.phase === "open") {
     const { cast, u } = s.scene;
@@ -189,6 +253,7 @@ export function titles(pen: Pen, w: World, view: BattleView, who: Billing, vw: n
     ready(pen, s.t - s.span + 60, 60, vw, vh);
   } else if (s.phase === "play") {
     if (s.span) go(pen, s.since, vw);
-  } else if (s.phase === "blow") halt(pen, s.t, s.idle ? "ジカンギレ" : "ソレマデ", s.idle ? 130 : 88, vw, vh);
+  } else if (s.phase === "blow")
+    halt(pen, s.t, s.idle ? "ジカンギレ" : "ソレマデ", s.idle ? 130 : 88, vw, vh);
   if (s.skippable) hint(pen, vw);
 }

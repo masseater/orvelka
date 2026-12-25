@@ -3,7 +3,8 @@ import { load, mechOf, refine } from "./library.ts";
 import { stock } from "./munition.ts";
 import { ROSTER } from "./roster.ts";
 
-export const crew = (list: readonly number[]): number[] => [...new Set(list.flatMap((i) => [i, ...unitsOf(i).map(machineIndex)]))].filter((i) => i >= 0);
+export const crew = (list: readonly number[]): number[] =>
+  [...new Set(list.flatMap((i) => [i, ...unitsOf(i).map(machineIndex)]))].filter((i) => i >= 0);
 
 const LATE = 6000;
 const rest = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
@@ -38,7 +39,10 @@ export class Foundry {
   }
 
   async sharpen(i: number): Promise<void> {
-    await Promise.race([refine(MACHINES[i]!.id).catch((e: unknown) => console.warn(e)), rest(LATE)]);
+    await Promise.race([
+      refine(MACHINES[i]!.id).catch((e: unknown) => console.warn(e)),
+      rest(LATE),
+    ]);
   }
 
   async warm(free: () => boolean, soon: () => readonly number[]): Promise<void> {

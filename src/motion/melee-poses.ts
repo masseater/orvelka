@@ -4,7 +4,8 @@ import { MOTIONS } from "./motions.ts";
 import { flipped, type Part } from "./pose.ts";
 
 const ARM = /^[rl](x|y|z|e|t|w|wy|g|f)$/;
-const trunkOf = (o: Part): Part => Object.fromEntries(Object.entries(flipped(o)).filter(([c]) => !ARM.test(c)));
+const trunkOf = (o: Part): Part =>
+  Object.fromEntries(Object.entries(flipped(o)).filter(([c]) => !ARM.test(c)));
 const crossed = ({ turns, ...rest }: Strike): Strike => {
   const S: Strike = { ...rest, ...(turns ? { turns: -turns } : {}) };
   const { arc, arcL, after } = S;
@@ -14,7 +15,11 @@ const crossed = ({ turns, ...rest }: Strike): Strike => {
   const hand = handOf(arc.edge[0] - arc.edge[1]);
   const [back, front] = OFFHAND[hand];
   return {
-    ...S, lead: S.lead === "R" ? "L" : "R", wind: { ...trunkOf(S.wind), ...back }, hit: { ...trunkOf(S.hit), ...front }, ...(after ? { after: { ...trunkOf(after), ...front } } : {}),
+    ...S,
+    lead: S.lead === "R" ? "L" : "R",
+    wind: { ...trunkOf(S.wind), ...back },
+    hit: { ...trunkOf(S.hit), ...front },
+    ...(after ? { after: { ...trunkOf(after), ...front } } : {}),
     arc: { ...arc, edge: [-arc.edge[0], -arc.edge[1]], ...(arc.staff ? {} : HANDS[hand]) },
   };
 };

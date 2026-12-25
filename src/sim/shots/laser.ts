@@ -22,11 +22,19 @@ export function stepLaser(w: World, s: Shot, hits: Hit[], lures: readonly Shot[]
   const sp = o.action.spawns![s.spawnIndex]!;
   const [right, up, front] = muzzleOffset(o, sp);
   const from: V3 = [right * o.side, up, front];
-  [s.x, s.y, s.z] = isDetached(o, sp) ? detachedAt(w, o, from, goalOf(w, o)) : clearMuzzle(w, o, o, from);
+  [s.x, s.y, s.z] = isDetached(o, sp)
+    ? detachedAt(w, o, from, goalOf(w, o))
+    : clearMuzzle(w, o, o, from);
   const t = bySlot(w, s.target);
   if (t && s.tracking) {
     const m = aimPoint(w, lures, s, t);
-    steer(s, m.x, s.spec.mirror ? 2 * surfaceAt(w.stage, m.x, m.z) - m.y : m.y, m.z, s.spec.home + sway(o, s, m));
+    steer(
+      s,
+      m.x,
+      s.spec.mirror ? 2 * surfaceAt(w.stage, m.x, m.z) - m.y : m.y,
+      m.z,
+      s.spec.home + sway(o, s, m),
+    );
   }
   if (s.spec.bend && o.input.x) {
     const flat = len2(s.vx, s.vz);
@@ -41,7 +49,13 @@ export function stepLaser(w: World, s: Shot, hits: Hit[], lures: readonly Shot[]
   s.length = near.long;
   s.mirroredLength = 0;
   let far: Ray | undefined;
-  if (s.spec.mirror && !near.stop && near.long < long - 0.01 && s.vy < 0 && near.y - surfaceAt(w.stage, near.x, near.z) < 0.5) {
+  if (
+    s.spec.mirror &&
+    !near.stop &&
+    near.long < long - 0.01 &&
+    s.vy < 0 &&
+    near.y - surfaceAt(w.stage, near.x, near.z) < 0.5
+  ) {
     s.prevX = near.x;
     s.prevY = near.y + 0.2;
     s.prevZ = near.z;
@@ -54,7 +68,10 @@ export function stepLaser(w: World, s: Shot, hits: Hit[], lures: readonly Shot[]
   for (const v of w.fighters) {
     if (v.slot === s.owner) continue;
     const reach = s.spec.radius + SYSTEM.body.hurt;
-    if (segToBody(s.x, s.y, s.z, near.x, near.y, near.z, v).d <= reach || (far && segToBody(s.prevX, s.prevY, s.prevZ, far.x, far.y, far.z, v).d <= reach)) {
+    if (
+      segToBody(s.x, s.y, s.z, near.x, near.y, near.z, v).d <= reach ||
+      (far && segToBody(s.prevX, s.prevY, s.prevZ, far.x, far.y, far.z, v).d <= reach)
+    ) {
       hits.push(hitBy(w, s, v, v.x, v.y + heartOf(v), v.z));
     }
   }
@@ -62,15 +79,42 @@ export function stepLaser(w: World, s: Shot, hits: Hit[], lures: readonly Shot[]
 
 interface Ray {
   long: number;
-  x: number; y: number; z: number;
+  x: number;
+  y: number;
+  z: number;
   stop: Block | null;
 }
 
-function ray(w: World, s: Shot, a: { x: number; y: number; z: number }, vy: number, reach: number, tick: boolean): Ray {
+function ray(
+  w: World,
+  s: Shot,
+  a: { x: number; y: number; z: number },
+  vy: number,
+  reach: number,
+  tick: boolean,
+): Ray {
   let long = reach;
-  const block = segmentHit(w.stage, a.x, a.y, a.z, a.x + s.vx * long, a.y + vy * long, a.z + s.vz * long);
+  const block = segmentHit(
+    w.stage,
+    a.x,
+    a.y,
+    a.z,
+    a.x + s.vx * long,
+    a.y + vy * long,
+    a.z + s.vz * long,
+  );
   if (block >= 0) long *= block;
-  const stop = firstObstacle(w, s, a.x, a.y, a.z, a.x + s.vx * long, a.y + vy * long, a.z + s.vz * long, tick);
+  const stop = firstObstacle(
+    w,
+    s,
+    a.x,
+    a.y,
+    a.z,
+    a.x + s.vx * long,
+    a.y + vy * long,
+    a.z + s.vz * long,
+    tick,
+  );
   if (stop) long *= stop.t;
   const end = { x: a.x + s.vx * long, y: a.y + vy * long, z: a.z + s.vz * long };
   if (stop && tick) hurtObstacle(w, s, stop, end);

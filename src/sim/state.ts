@@ -1,4 +1,20 @@
-import { BURSTS, CARDS, MACHINES, SYSTEM, meleeBy, type ActionDef, type AssistSpec, type BurstId, type Grip, type MachineSpec, type MeleeDef, type MeleeStage, type ReactionKind, type ShotSpec, type Stage } from "#/tuning/index.ts";
+import {
+  BURSTS,
+  CARDS,
+  MACHINES,
+  SYSTEM,
+  meleeBy,
+  type ActionDef,
+  type AssistSpec,
+  type BurstId,
+  type Grip,
+  type MachineSpec,
+  type MeleeDef,
+  type MeleeStage,
+  type ReactionKind,
+  type ShotSpec,
+  type Stage,
+} from "#/tuning/index.ts";
 import type { InputState } from "./input.ts";
 
 export interface Spot {
@@ -15,8 +31,29 @@ export interface Pose {
 }
 
 export const ST = {
-  ground: 0, rise: 1, fall: 2, dash: 3, dashEnd: 4, step: 5, stepEnd: 6, land: 7, guard: 8, guardHit: 9, slide: 10, act: 11,
-  stagger: 12, stun: 13, knock: 14, down: 15, getUp: 16, dead: 17, enter: 18, ukemi: 19, burst: 20, recoil: 21, morph: 22,
+  ground: 0,
+  rise: 1,
+  fall: 2,
+  dash: 3,
+  dashEnd: 4,
+  step: 5,
+  stepEnd: 6,
+  land: 7,
+  guard: 8,
+  guardHit: 9,
+  slide: 10,
+  act: 11,
+  stagger: 12,
+  stun: 13,
+  knock: 14,
+  down: 15,
+  getUp: 16,
+  dead: 17,
+  enter: 18,
+  ukemi: 19,
+  burst: 20,
+  recoil: 21,
+  morph: 22,
 } as const;
 export type St = (typeof ST)[keyof typeof ST];
 export const UKEMI = { spot: 0, leap: 1, slide: 2, kneel: 3 } as const;
@@ -40,9 +77,14 @@ export interface Fighter {
   machine: number;
   burstType: BurstId;
   input: InputState;
-  x: number; y: number; z: number;
-  vx: number; vy: number; vz: number;
-  kickX: number; kickZ: number;
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  kickX: number;
+  kickZ: number;
   yaw: number;
   hp: number;
   hpMax: number;
@@ -53,7 +95,8 @@ export interface Fighter {
   state: St;
   stateFrame: number;
   stateLength: number;
-  dirX: number; dirZ: number;
+  dirX: number;
+  dirZ: number;
   tapBoost: number;
   stepWay: number;
   stepDistance: number;
@@ -67,7 +110,9 @@ export interface Fighter {
   tracking: number;
   moveTarget: number;
   redLock: number;
-  aimX: number; aimY: number; aimZ: number;
+  aimX: number;
+  aimY: number;
+  aimZ: number;
   cancelPenalty: number;
   turnedAround: number;
   firesAnyway: number;
@@ -138,9 +183,15 @@ export interface Shot {
   team: number;
   target: number;
   tracking: number;
-  x: number; y: number; z: number;
-  prevX: number; prevY: number; prevZ: number;
-  vx: number; vy: number; vz: number;
+  x: number;
+  y: number;
+  z: number;
+  prevX: number;
+  prevY: number;
+  prevZ: number;
+  vx: number;
+  vy: number;
+  vz: number;
   age: number;
   dead: number;
   hitMask: number;
@@ -168,8 +219,12 @@ export interface Assist {
   phase: number;
   target: number;
   tracking: number;
-  x: number; y: number; z: number;
-  vx: number; vy: number; vz: number;
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vy: number;
+  vz: number;
   yaw: number;
   hp: number;
   state: "come" | "work" | "go";
@@ -180,12 +235,52 @@ export interface Assist {
 
 export type SimEvent = {
   t:
-    | "shoot" | "hit" | "guard" | "deflect" | "blast" | "wall" | "step" | "dash" | "jump" | "land" | "swing" | "clash" | "down" | "forced"
-    | "kill" | "burst" | "burstEnd" | "search" | "empty" | "counter" | "tow" | "mode" | "wake" | "spawn" | "order" | "charge" | "over" | "cut" | "super" | "fizzle" | "cancel" | "call" | "leave"
-    | "morph" | "skip" | "ukemi" | "load" | "seek" | "recall" | "chip" | "crumble";
+    | "shoot"
+    | "hit"
+    | "guard"
+    | "deflect"
+    | "blast"
+    | "wall"
+    | "step"
+    | "dash"
+    | "jump"
+    | "land"
+    | "swing"
+    | "clash"
+    | "down"
+    | "forced"
+    | "kill"
+    | "burst"
+    | "burstEnd"
+    | "search"
+    | "empty"
+    | "counter"
+    | "tow"
+    | "mode"
+    | "wake"
+    | "spawn"
+    | "order"
+    | "charge"
+    | "over"
+    | "cut"
+    | "super"
+    | "fizzle"
+    | "cancel"
+    | "call"
+    | "leave"
+    | "morph"
+    | "skip"
+    | "ukemi"
+    | "load"
+    | "seek"
+    | "recall"
+    | "chip"
+    | "crumble";
   a: number;
   b: number;
-  x: number; y: number; z: number;
+  x: number;
+  y: number;
+  z: number;
   v: number;
   s: string;
 };
@@ -212,18 +307,40 @@ export const spec = (f: Fighter): MachineSpec => MACHINES[f.machine]!;
 export const burstOf = (f: Fighter) => (f.burstLeft > 0 ? BURSTS[f.burstType]! : null);
 
 export const ammoSlot = (a: ActionDef): number => CARDS.get(a.id)!.slot;
-export const meleeOf = (f: Fighter): MeleeDef | undefined => (f.meleeKey ? meleeBy(f.machine, f.meleeKey) : undefined);
-export const stageOf = (f: Fighter): MeleeStage | undefined => (f.meleePhase === 1 ? meleeOf(f)?.stages[f.meleeStage] : undefined);
+export const meleeOf = (f: Fighter): MeleeDef | undefined =>
+  f.meleeKey ? meleeBy(f.machine, f.meleeKey) : undefined;
+export const stageOf = (f: Fighter): MeleeStage | undefined =>
+  f.meleePhase === 1 ? meleeOf(f)?.stages[f.meleeStage] : undefined;
 
-export const bySlot = (w: World, slot: number): Fighter | undefined => w.fighters.find((f) => f.slot === slot);
-export const allyOf = (w: World, f: Fighter): Fighter | undefined => w.fighters.find((o) => o.team === f.team && o !== f);
+export const bySlot = (w: World, slot: number): Fighter | undefined =>
+  w.fighters.find((f) => f.slot === slot);
+export const allyOf = (w: World, f: Fighter): Fighter | undefined =>
+  w.fighters.find((o) => o.team === f.team && o !== f);
 export const nextId = (f: Fighter): number => f.slot + 4 * ++f.idsIssued;
 export const serial = (id: number): number => id >> 2;
 
 export const aimedAt = (f: Fighter): number => (f.moveTarget >= 0 ? f.moveTarget : f.target);
 
-export function emit(w: World, t: SimEvent["t"], f: Fighter | null, v = 0, s = "", b = -1, at?: { x: number; y: number; z: number }): void {
-  w.events.push({ t, a: f ? f.slot : -1, b, x: at?.x ?? f?.x ?? 0, y: at?.y ?? (f ? f.y + SYSTEM.body.center : 0), z: at?.z ?? f?.z ?? 0, v, s });
+export function emit(
+  w: World,
+  t: SimEvent["t"],
+  f: Fighter | null,
+  v = 0,
+  s = "",
+  b = -1,
+  at?: { x: number; y: number; z: number },
+): void {
+  w.events.push({
+    t,
+    a: f ? f.slot : -1,
+    b,
+    x: at?.x ?? f?.x ?? 0,
+    y: at?.y ?? (f ? f.y + SYSTEM.body.center : 0),
+    z: at?.z ?? f?.z ?? 0,
+    v,
+    s,
+  });
 }
 
-export const isStray = (w: World, e: SimEvent): boolean => e.t === "hit" && bySlot(w, e.a)!.team === bySlot(w, e.b)!.team;
+export const isStray = (w: World, e: SimEvent): boolean =>
+  e.t === "hit" && bySlot(w, e.a)!.team === bySlot(w, e.b)!.team;

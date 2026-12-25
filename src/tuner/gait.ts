@@ -40,6 +40,10 @@ export function gaitOf(machine: number, mode = 0): Gait {
     climb: up[SECOND - 1]!.y,
     fall: TALL - down[SECOND - 1]!.y,
     leap: leapt.at(-1)!.x - leapt[left(leapt, ST.dash) - 1]!.x,
-    bend: Math.min(180, (Math.abs(swung[Math.min(swung.length - 1, off + SECOND)]!.way - swung[off]!.way) * 180) / Math.PI),
+    bend: Math.min(
+      180,
+      (Math.abs(swung[Math.min(swung.length - 1, off + SECOND)]!.way - swung[off]!.way) * 180) /
+        Math.PI,
+    ),
   };
 }

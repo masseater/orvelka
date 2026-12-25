@@ -1,6 +1,25 @@
 import { describe, expect, test } from "vite-plus/test";
-import { ST, bySlot, forkLive, forkOpen, moveKey, routeOpen, stageTiming, type Fighter } from "#/sim/index.ts";
-import { CARDS, MACHINES, SYSTEM, derived, forksOf, machineIndex, type Fork, type MeleeDef, type MoveCard } from "#/tuning/index.ts";
+import {
+  ST,
+  bySlot,
+  forkLive,
+  forkOpen,
+  moveKey,
+  routeOpen,
+  stageTiming,
+  type Fighter,
+} from "#/sim/index.ts";
+import {
+  CARDS,
+  MACHINES,
+  SYSTEM,
+  derived,
+  forksOf,
+  machineIndex,
+  type Fork,
+  type MeleeDef,
+  type MoveCard,
+} from "#/tuning/index.ts";
 import { press, ready, rig, type Rig } from "./drive.ts";
 
 const card = (id: string): MoveCard => CARDS.get(id)!;
@@ -74,11 +93,22 @@ describe("技の途中のボタンで出る派生", () => {
   });
   test("自動でつながる派生は、押し足さなくても最後の段まで出る", () => {
     for (const [i, m] of MACHINES.entries()) {
-      for (const c of [...CARDS.values()].filter((q) => q.machine === i && derived(q) && (q.def as MeleeDef).auto)) {
-        const { r, hits } = swing(i, `${ready(at(rig([i, null, id("fid"), null]), 0), c)} 5*200`, NEAR, Math.max(0, c.mode));
+      for (const c of [...CARDS.values()].filter(
+        (q) => q.machine === i && derived(q) && (q.def as MeleeDef).auto,
+      )) {
+        const { r, hits } = swing(
+          i,
+          `${ready(at(rig([i, null, id("fid"), null]), 0), c)} 5*200`,
+          NEAR,
+          Math.max(0, c.mode),
+        );
         const swings = (c.def as MeleeDef).stages.reduce((n, s) => n + (s.hits ?? 1), 0);
         const landed = hits.filter((s) => s === c.id).length;
-        expect([m.id, c.key, landed === swings || at(r, 2).state === ST.down || r.log.some((e) => e.t === "forced")]).toEqual([m.id, c.key, true]);
+        expect([
+          m.id,
+          c.key,
+          landed === swings || at(r, 2).state === ST.down || r.log.some((e) => e.t === "forced"),
+        ]).toEqual([m.id, c.key, true]);
       }
     }
   });
@@ -94,7 +124,9 @@ describe("技の途中のボタンで出る派生", () => {
     for (const m of ["halyard", "cutwater", "fresnel", "fid", "sextant", "harpoon", "semaphore"]) {
       const r = rig([id(m), null, id("fid"), null], { dist: NEAR });
       let high = 0;
-      r.play(["5B 5*2 2B 5*60"], 0, () => { high = Math.max(high, at(r, 2).y); });
+      r.play(["5B 5*2 2B 5*60"], 0, () => {
+        high = Math.max(high, at(r, 2).y);
+      });
       expect([m, high > 25]).toEqual([m, true]);
     }
   });
@@ -154,14 +186,24 @@ describe("格闘から別の格闘へのつなぎ", () => {
     const mash = "5*4 5B*2 5*4 5B*2 5*4 5B*2 5*40";
     for (const wait of [2, 8, 14]) {
       expect(swing(F, `8B 5*${wait} 6B ${mash}`).keys).toEqual(["melee.f", "melee.s"]);
-      expect(swing(F, `5B 5*${wait} 6B ${mash}`).keys.slice(0, 2)).toEqual(["melee.n", "melee.pass"]);
+      expect(swing(F, `5B 5*${wait} 6B ${mash}`).keys.slice(0, 2)).toEqual([
+        "melee.n",
+        "melee.pass",
+      ]);
     }
   });
   test("レバーを入れて押した技は、人の連打の2回目までは消えず、3回目からは後の操作が勝つ", () => {
-    const mashed = (first: string, gap: number, times: number): string[] => swing(F, `${first} 5*2 6B ${`5*${gap - 1} 5B `.repeat(times)} 5*80`, 90).keys;
+    const mashed = (first: string, gap: number, times: number): string[] =>
+      swing(F, `${first} 5*2 6B ${`5*${gap - 1} 5B `.repeat(times)} 5*80`, 90).keys;
     for (const gap of [9, 10, 11]) {
-      expect([mashed("8B", gap, 2), mashed("8B", gap, 3)]).toEqual([["melee.f", "melee.s"], ["melee.f"]]);
-      expect([mashed("5B", gap, 2), mashed("5B", gap, 3)]).toEqual([["melee.n", "melee.pass"], ["melee.n"]]);
+      expect([mashed("8B", gap, 2), mashed("8B", gap, 3)]).toEqual([
+        ["melee.f", "melee.s"],
+        ["melee.f"],
+      ]);
+      expect([mashed("5B", gap, 2), mashed("5B", gap, 3)]).toEqual([
+        ["melee.n", "melee.pass"],
+        ["melee.n"],
+      ]);
     }
   });
   test("空振りからは移らない", () => {
@@ -203,31 +245,43 @@ describe("格闘から別の格闘へのつなぎ", () => {
       until(r, () => f.hitsLanded > 0);
       const { past } = stageTiming(f);
       let left = 0;
-      r.play([`${press} 5*20`], 0, () => { if (f.meleeStage === 2) left = f.moveFrame; });
+      r.play([`${press} 5*20`], 0, () => {
+        if (f.meleeStage === 2) left = f.moveFrame;
+      });
       return [moveKey(f), left === past];
     };
-    expect(["8B", "6B", "5B", "2B"].map(next)).toEqual([["melee.f", true], ["melee.s", true], ["melee.n", true], ["melee.b", true]]);
+    expect(["8B", "6B", "5B", "2B"].map(next)).toEqual([
+      ["melee.f", true],
+      ["melee.s", true],
+      ["melee.n", true],
+      ["melee.b", true],
+    ]);
   });
   const REACTION = 14;
-  test.each(MACHINES.map((m, i) => [m.name, i] as const))("%s: 連打で敵を落としたら、押し残した格闘は出ず、その一撃のまま斬り終える", (_, m) => {
-    const r = rig([m, null, F, null], { dist: NEAR });
-    const [f, foe] = [at(r, 0), at(r, 2)];
-    foe.hp = foe.hpMax = 9999;
-    const mash = (frames: number): void => { for (let i = 0; i < frames; i++) r.play([i % 9 < 4 ? "5B" : "5"]); };
-    for (let i = 0; i < 40 && !foe.yellowLock; i++) mash(9);
-    expect(foe.yellowLock).toBeGreaterThan(0);
-    const [stage, from] = [f.meleeStage, f.moveFrame];
-    let was = from;
-    let restarted = false;
-    const look = (): void => {
-      if (moveKey(f) === "") return;
-      restarted ||= f.moveFrame < was || f.meleeStage !== stage;
-      was = f.moveFrame;
-    };
-    for (let i = 0; i < REACTION; i++) r.play([i % 9 < 4 ? "5B" : "5"], 0, look);
-    r.play([], 60, look);
-    expect(restarted).toBe(false);
-  });
+  test.each(MACHINES.map((m, i) => [m.name, i] as const))(
+    "%s: 連打で敵を落としたら、押し残した格闘は出ず、その一撃のまま斬り終える",
+    (_, m) => {
+      const r = rig([m, null, F, null], { dist: NEAR });
+      const [f, foe] = [at(r, 0), at(r, 2)];
+      foe.hp = foe.hpMax = 9999;
+      const mash = (frames: number): void => {
+        for (let i = 0; i < frames; i++) r.play([i % 9 < 4 ? "5B" : "5"]);
+      };
+      for (let i = 0; i < 40 && !foe.yellowLock; i++) mash(9);
+      expect(foe.yellowLock).toBeGreaterThan(0);
+      const [stage, from] = [f.meleeStage, f.moveFrame];
+      let was = from;
+      let restarted = false;
+      const look = (): void => {
+        if (moveKey(f) === "") return;
+        restarted ||= f.moveFrame < was || f.meleeStage !== stage;
+        was = f.moveFrame;
+      };
+      for (let i = 0; i < REACTION; i++) r.play([i % 9 < 4 ? "5B" : "5"], 0, look);
+      r.play([], 60, look);
+      expect(restarted).toBe(false);
+    },
+  );
   test("狙いを替えてから押した武装と格闘は、斬った相手が落ちていれば替えた相手へ、落ちていなければ斬った相手へ続けて出る", () => {
     const S = id("sextant");
     const marked = (press: string, down: number): number => {
@@ -256,7 +310,9 @@ describe("格闘から別の格闘へのつなぎ", () => {
       const f = at(r, 0);
       const from = f.x;
       let far = 0;
-      r.play([`${lever}B 5*2 5B 5*30`], 0, () => { if (f.meleeStage === 1 && Math.abs(f.x - from) > Math.abs(far)) far = f.x - from; });
+      r.play([`${lever}B 5*2 5B 5*30`], 0, () => {
+        if (f.meleeStage === 1 && Math.abs(f.x - from) > Math.abs(far)) far = f.x - from;
+      });
       return far;
     };
     expect(Math.abs(side(4))).toBeGreaterThan(6);
@@ -277,7 +333,10 @@ describe("格闘から武装へのつなぎ", () => {
     return GUNS.map((k) => routeOpen(f, k));
   };
   test("締めが当たって斬り終えたら、どの武装へも移れる。空振りからは移れない", () => {
-    expect([open(2, 1), open(2, 0)]).toEqual([[true, true, true, true], [false, false, false, false]]);
+    expect([open(2, 1), open(2, 0)]).toEqual([
+      [true, true, true, true],
+      [false, false, false, false],
+    ]);
     expect(open(2, 1, false).slice(0, 3)).toEqual([false, false, false]);
     expect(open(1, 1)).toEqual([false, false, false, true]);
   });

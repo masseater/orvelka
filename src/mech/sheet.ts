@@ -3,13 +3,31 @@ import { ETCHINGS } from "./scrimshaw.ts";
 
 type Pen = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
-const INK: Record<string, string> = { k: "#1b1d22", w: "#f2ecde", r: "#b3271c", y: "#e8b41f", b: "#22406f", g: "#2f7d6b", o: "#dd6a1c", s: "#8f969b" };
+const INK: Record<string, string> = {
+  k: "#1b1d22",
+  w: "#f2ecde",
+  r: "#b3271c",
+  y: "#e8b41f",
+  b: "#22406f",
+  g: "#2f7d6b",
+  o: "#dd6a1c",
+  s: "#8f969b",
+};
 const TRACK = 1.7;
 const EM = 5;
 
-const wide = (text: string): number => Array.from(text).reduce((a, c) => a + (c === " " ? 3 : (STROKES[c]?.[0] ?? 4)) + TRACK, -TRACK);
+const wide = (text: string): number =>
+  Array.from(text).reduce((a, c) => a + (c === " " ? 3 : (STROKES[c]?.[0] ?? 4)) + TRACK, -TRACK);
 
-function write(g: Pen, text: string, x: number, y: number, k: number, weight: number, ink: string): void {
+function write(
+  g: Pen,
+  text: string,
+  x: number,
+  y: number,
+  k: number,
+  weight: number,
+  ink: string,
+): void {
   g.strokeStyle = ink;
   g.lineWidth = weight * k;
   g.lineJoin = "miter";
@@ -18,15 +36,16 @@ function write(g: Pen, text: string, x: number, y: number, k: number, weight: nu
   let at = x;
   for (const c of text) {
     const glyph = STROKES[c];
-    if (glyph) for (const line of glyph[1].split("/")) {
-      g.beginPath();
-      line.split(" ").forEach((p, i) => {
-        const [u, v] = p.split(",").map(Number) as [number, number];
-        if (i) g.lineTo(at + u * k, y - v * k);
-        else g.moveTo(at + u * k, y - v * k);
-      });
-      g.stroke();
-    }
+    if (glyph)
+      for (const line of glyph[1].split("/")) {
+        g.beginPath();
+        line.split(" ").forEach((p, i) => {
+          const [u, v] = p.split(",").map(Number) as [number, number];
+          if (i) g.lineTo(at + u * k, y - v * k);
+          else g.moveTo(at + u * k, y - v * k);
+        });
+        g.stroke();
+      }
     at += ((c === " " ? 3 : (glyph?.[0] ?? 4)) + TRACK) * k;
   }
 }
@@ -48,10 +67,11 @@ const flag: Record<string, (g: Pen, s: number) => void> = {
     g.fillStyle = INK.r!;
     g.fillRect(0, 0, s, s);
   },
-  c: (g, s) => ["b", "w", "r", "w", "b"].forEach((c, i) => {
-    g.fillStyle = INK[c]!;
-    g.fillRect(0, (s * i) / 5, s, s / 5 + 1);
-  }),
+  c: (g, s) =>
+    ["b", "w", "r", "w", "b"].forEach((c, i) => {
+      g.fillStyle = INK[c]!;
+      g.fillRect(0, (s * i) / 5, s, s / 5 + 1);
+    }),
   f: (g, s) => {
     g.fillStyle = INK.w!;
     g.fillRect(0, 0, s, s);
@@ -135,7 +155,15 @@ const KIND: Record<string, Kind> = {
     draw: (g, w, h, ink, t) => {
       g.fillStyle = ink;
       g.fillRect(0, 0, w, h);
-      write(g, t, EM * 2.5, h - EM * 2.5, EM, 1.35, ink === INK.w || ink === INK.y ? INK.k! : INK.w!);
+      write(
+        g,
+        t,
+        EM * 2.5,
+        h - EM * 2.5,
+        EM,
+        1.35,
+        ink === INK.w || ink === INK.y ? INK.k! : INK.w!,
+      );
     },
   },
   hazard: {
@@ -215,7 +243,15 @@ const KIND: Record<string, Kind> = {
     draw: (g, w, h, ink) => {
       g.fillStyle = ink;
       g.beginPath();
-      for (const [i, [x, y]] of [[4, h / 2 - 8], [w - 36, h / 2 - 8], [w - 36, 4], [w - 4, h / 2], [w - 36, h - 4], [w - 36, h / 2 + 8], [4, h / 2 + 8]].entries()) {
+      for (const [i, [x, y]] of [
+        [4, h / 2 - 8],
+        [w - 36, h / 2 - 8],
+        [w - 36, 4],
+        [w - 4, h / 2],
+        [w - 36, h - 4],
+        [w - 36, h / 2 + 8],
+        [4, h / 2 + 8],
+      ].entries()) {
         if (i) g.lineTo(x!, y!);
         else g.moveTo(x!, y!);
       }
@@ -353,12 +389,15 @@ const KIND: Record<string, Kind> = {
     size: () => [440, 440],
     draw: (g, w, _h, ink, t) => {
       const [top, low] = t.split("+") as [string, string?];
-      const r = 190, gap = 1.2;
+      const r = 190,
+        gap = 1.2;
       const round = (text: string, under: boolean): void => {
-        const k = Math.min(4.6, (0.72 * r) / (wide(text) * gap)), span = (wide(text) * k * gap) / r;
+        const k = Math.min(4.6, (0.72 * r) / (wide(text) * gap)),
+          span = (wide(text) * k * gap) / r;
         let run = 0;
         for (const c of text) {
-          const own = (c === " " ? 3 : (STROKES[c]?.[0] ?? 4)) + TRACK, a = ((run + (own - TRACK) / 2) * k * gap) / r - span / 2;
+          const own = (c === " " ? 3 : (STROKES[c]?.[0] ?? 4)) + TRACK,
+            a = ((run + (own - TRACK) / 2) * k * gap) / r - span / 2;
           g.save();
           g.translate(w / 2, w / 2);
           g.rotate(under ? -a : a);
@@ -375,10 +414,12 @@ const KIND: Record<string, Kind> = {
     size: () => [120, 40],
     draw: (g, w, h, ink) => {
       g.fillStyle = ink;
-      let x = 4, s = 77;
+      let x = 4,
+        s = 77;
       while (x < w - 8) {
         s = (Math.imul(s, 1664525) + 1013904223) | 0;
-        const a = 2 + ((s >>> 9) % 3) * 2, b = 3 + ((s >>> 14) % 3) * 2;
+        const a = 2 + ((s >>> 9) % 3) * 2,
+          b = 3 + ((s >>> 14) % 3) * 2;
         g.fillRect(x, 4, a, h - 8);
         x += a + b;
       }
@@ -416,14 +457,18 @@ export interface Sheet {
 export function layout(keys: readonly string[]): Sheet {
   const pad = 8;
   for (const size of [256, 512, 1024]) {
-    const items = keys.map((key, i) => {
-      const [k, , arg] = parse(key);
-      const [w, h] = k.size(arg);
-      const fit = Math.min(1, (size - pad * 2) / w);
-      return { key, i, w: Math.ceil(w * fit), h: Math.ceil(h * fit) };
-    }).sort((a, b) => b.h - a.h || a.i - b.i);
+    const items = keys
+      .map((key, i) => {
+        const [k, , arg] = parse(key);
+        const [w, h] = k.size(arg);
+        const fit = Math.min(1, (size - pad * 2) / w);
+        return { key, i, w: Math.ceil(w * fit), h: Math.ceil(h * fit) };
+      })
+      .sort((a, b) => b.h - a.h || a.i - b.i);
     const spots: Sheet["spots"] = Array.from({ length: keys.length });
-    let x = pad, y = pad, tall = 0;
+    let x = pad,
+      y = pad,
+      tall = 0;
     for (const o of items) {
       if (x + o.w + pad > size) {
         x = pad;

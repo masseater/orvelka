@@ -33,9 +33,20 @@ const FANFARE = 1.4;
 const PATIENCE = 5000;
 const PAUSE = 260;
 const VERDICT = ["draw", "win", "lose"] as const;
-export const TUNES = { saltpan: "塩の原", mirage: "逃げ水", drydock: "船渠", rivet: "鋲打ち", whalefall: "鯨の丘", undertow: "引き潮" } as const;
+export const TUNES = {
+  saltpan: "塩の原",
+  mirage: "逃げ水",
+  drydock: "船渠",
+  rivet: "鋲打ち",
+  whalefall: "鯨の丘",
+  undertow: "引き潮",
+} as const;
 export type Tune = keyof typeof TUNES;
-export const SIDES: Partial<Record<Mood, readonly [Tune, Tune]>> = { battle0: ["saltpan", "mirage"], battle1: ["drydock", "rivet"], battle2: ["whalefall", "undertow"] };
+export const SIDES: Partial<Record<Mood, readonly [Tune, Tune]>> = {
+  battle0: ["saltpan", "mirage"],
+  battle1: ["drydock", "rivet"],
+  battle2: ["whalefall", "undertow"],
+};
 const PAIRS = Object.values(SIDES);
 const SCORES: ReadonlySet<string> = new Set(PAIRS.flat());
 
@@ -59,7 +70,10 @@ export class Music {
   choice: Tune | "" = "";
 
   constructor() {
-    this.score = grab(fileOf("audio/music.json"), (r) => r.json() as Promise<Record<string, Track>>);
+    this.score = grab(
+      fileOf("audio/music.json"),
+      (r) => r.json() as Promise<Record<string, Track>>,
+    );
     this.score.catch(() => undefined);
   }
 
@@ -95,7 +109,9 @@ export class Music {
   }
 
   prime(mood: Mood): Promise<unknown> {
-    return Promise.race([this.load(mood), new Promise((go) => setTimeout(go, PATIENCE))]).catch(() => undefined);
+    return Promise.race([this.load(mood), new Promise((go) => setTimeout(go, PATIENCE))]).catch(
+      () => undefined,
+    );
   }
 
   private tune(mood: Mood): string {
@@ -110,8 +126,11 @@ export class Music {
   prepare(mood: Mood): Promise<unknown> {
     if (mood === "off") return Promise.resolve();
     const name = this.tune(mood);
-    for (const k of this.tapes.keys()) if (SCORES.has(k) && k !== name && k !== this.name) this.tapes.delete(k);
-    return Promise.all([name, "win", "lose", "draw"].map((k) => this.load(k))).catch(() => undefined);
+    for (const k of this.tapes.keys())
+      if (SCORES.has(k) && k !== name && k !== this.name) this.tapes.delete(k);
+    return Promise.all([name, "win", "lose", "draw"].map((k) => this.load(k))).catch(
+      () => undefined,
+    );
   }
 
   private spin(track: Track, tape: AudioBuffer, from: number, at: number, rise: number): Deck {
@@ -147,7 +166,7 @@ export class Music {
   private where(d: Deck, t: number): number {
     const p = d.from + Math.max(0, t - d.begun);
     const l = d.track.loop;
-    return l && p >= l[1] ? l[0] + (p - l[0]) % (l[1] - l[0]) : p;
+    return l && p >= l[1] ? l[0] + ((p - l[0]) % (l[1] - l[0])) : p;
   }
 
   play(mood: Mood): void {
@@ -186,7 +205,8 @@ export class Music {
 
   private call(name: string): void {
     clearTimeout(this.calling);
-    if (name !== this.name) this.calling = window.setTimeout(() => this.change(name, 0.3, true), PAUSE);
+    if (name !== this.name)
+      this.calling = window.setTimeout(() => this.change(name, 0.3, true), PAUSE);
   }
 
   get key(): number {
@@ -198,7 +218,13 @@ export class Music {
     const c = this.ctx;
     if (!c || !got || turn !== this.turn) return;
     const { track, tape } = got;
-    this.deck = this.spin(track, tape, (skip && track.enter) || track.start, c.currentTime + lead, 0);
+    this.deck = this.spin(
+      track,
+      tape,
+      (skip && track.enter) || track.start,
+      c.currentTime + lead,
+      0,
+    );
     if (track.loop) return;
     this.deck.node.addEventListener("ended", () => {
       if (turn === this.turn) this.play("menu");
@@ -250,7 +276,8 @@ export class Music {
     const c = this.ctx;
     const d = this.deck;
     if (!c || !d?.track.enter) return;
-    if (this.where(d, c.currentTime) - d.track.start > 0.4) this.leap(d, d.track.start, c.currentTime + SEAM * 2);
+    if (this.where(d, c.currentTime) - d.track.start > 0.4)
+      this.leap(d, d.track.start, c.currentTime + SEAM * 2);
   }
 
   dip(to: number, hold: number): void {
@@ -268,7 +295,8 @@ export class Music {
   }
 
   clear(): void {
-    if (this.ctx && this.veil.frequency.value < 19000) this.veil.frequency.setTargetAtTime(20000, this.ctx.currentTime, 0.06);
+    if (this.ctx && this.veil.frequency.value < 19000)
+      this.veil.frequency.setTargetAtTime(20000, this.ctx.currentTime, 0.06);
   }
 
   close(result: number, wait = 0.4): void {

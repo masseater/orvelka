@@ -37,7 +37,19 @@ function splitWave(w: World, h: Hit): void {
   const wave = v.action?.barrier?.split;
   if (!wave || v.rounds >= SYSTEM.shot.split.most) return;
   v.rounds++;
-  for (const side of [-1, 1]) launch(w, v, wave, [h.x, h.y, h.z], v.yaw, side * SYSTEM.shot.split.yaw, 0, v.action!.id, 1, goalAt(-1, undefined, false));
+  for (const side of [-1, 1])
+    launch(
+      w,
+      v,
+      wave,
+      [h.x, h.y, h.z],
+      v.yaw,
+      side * SYSTEM.shot.split.yaw,
+      0,
+      v.action!.id,
+      1,
+      goalAt(-1, undefined, false),
+    );
 }
 
 function fired(a: Fighter): string | undefined {
@@ -67,10 +79,16 @@ export function resolveHits(w: World, hits: Hit[]): void {
     if (r !== "hit") continue;
     if (h.shot > a.idsBeforeMove && fired(a) === h.source) a.hitsLanded++;
     if (!h.melee || h.remote) continue;
-    if (a.meleeKey && a.hitsLanded === 1 && !blows.some((q) => q.attacker === a)) regainAmmo(a, moveKey(a) as MoveKey);
+    if (a.meleeKey && a.hitsLanded === 1 && !blows.some((q) => q.attacker === a))
+      regainAmmo(a, moveKey(a) as MoveKey);
     a.hitstop = Math.max(a.hitstop, stopOf(h));
     const met = blows.find((q) => q.attacker === v && q.victim === a);
-    if (met) emit(w, "clash", met.attacker, 0, met.source, a.slot, { x: (h.x + met.x) / 2, y: (h.y + met.y) / 2, z: (h.z + met.z) / 2 });
+    if (met)
+      emit(w, "clash", met.attacker, 0, met.source, a.slot, {
+        x: (h.x + met.x) / 2,
+        y: (h.y + met.y) / 2,
+        z: (h.z + met.z) / 2,
+      });
     blows.push(h);
   }
 }

@@ -42,7 +42,12 @@ async function office(threads: number) {
   vi.stubGlobal("navigator", { hardwareConcurrency: threads });
   const { Errands } = await import("./errand.ts");
   const errands = new Errands(() => new Hand() as unknown as Worker);
-  return (order: string): Promise<string> => errands.run<string, string>(order, (sent) => `裏 ${sent}`, () => `表 ${order}`);
+  return (order: string): Promise<string> =>
+    errands.run<string, string>(
+      order,
+      (sent) => `裏 ${sent}`,
+      () => `表 ${order}`,
+    );
 }
 
 afterEach(() => {
@@ -86,7 +91,10 @@ it("Worker が倒れたら、その用事は表で済ませ、次は新しい Wo
   Hand.hired[0]!.fail();
   expect(await first).toBe("表 一");
   await settle();
-  expect(Hand.hired.map((h) => [h.orders, h.gone])).toEqual([[["一"], true], [["二"], false]]);
+  expect(Hand.hired.map((h) => [h.orders, h.gone])).toEqual([
+    [["一"], true],
+    [["二"], false],
+  ]);
   Hand.hired[1]!.answer("二");
   expect(await second).toBe("裏 二");
 });

@@ -29,7 +29,8 @@ const SHELF = "matches";
 const DRAWN = 150;
 
 const nameless = ({ names: _names, ...rest }: SavedReplay): Omit<SavedReplay, "names"> => rest;
-const inOrder = (book: IDBDatabase): void => void book.createObjectStore(SHELF, { keyPath: ["at", "from"] });
+const inOrder = (book: IDBDatabase): void =>
+  void book.createObjectStore(SHELF, { keyPath: ["at", "from"] });
 
 class Shelf {
   private readonly name: string;
@@ -53,7 +54,10 @@ class Shelf {
     });
   }
 
-  async ask<T>(mode: IDBTransactionMode, act: (shelf: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+  async ask<T>(
+    mode: IDBTransactionMode,
+    act: (shelf: IDBObjectStore) => IDBRequest<T>,
+  ): Promise<T> {
     const book = await (this.book ??= this.open());
     return new Promise((ok, no) => {
       const t = book.transaction(SHELF, mode);
@@ -84,17 +88,19 @@ export class Logbook {
       for (const r of past) shelf.put(nameless(r));
     });
     void this.change(() => undefined);
-    void this.attempt(() => this.runs.ask("readonly", (shelf) => {
-      const asked = shelf.openCursor(null, "prev");
-      asked.onsuccess = () => {
-        const last = asked.result;
-        if (!last) return;
-        const { at, from, bouts } = last.value as Series;
-        this.endless += from + bouts.length;
-        last.continue([at]);
-      };
-      return asked;
-    }));
+    void this.attempt(() =>
+      this.runs.ask("readonly", (shelf) => {
+        const asked = shelf.openCursor(null, "prev");
+        asked.onsuccess = () => {
+          const last = asked.result;
+          if (!last) return;
+          const { at, from, bouts } = last.value as Series;
+          this.endless += from + bouts.length;
+          last.continue([at]);
+        };
+        return asked;
+      }),
+    );
   }
 
   get count(): number {
@@ -128,7 +134,11 @@ export class Logbook {
 
   async add(run: Series): Promise<void> {
     const key = `${run.at} ${run.from}`;
-    if (!(await this.attempt(() => this.runs.ask("readwrite", (shelf) => shelf.put(run)))) || key === this.latest) return;
+    if (
+      !(await this.attempt(() => this.runs.ask("readwrite", (shelf) => shelf.put(run)))) ||
+      key === this.latest
+    )
+      return;
     this.latest = key;
     this.endless += run.bouts.length;
   }
@@ -136,20 +146,29 @@ export class Logbook {
   async draw(d: Drawing): Promise<void> {
     await this.attempt(async () => {
       await this.drawings.ask("readwrite", (shelf) => shelf.put(d));
-      const old = (await this.drawings.ask("readonly", (shelf) => shelf.getAllKeys())).at(-DRAWN - 1);
-      if (old) await this.drawings.ask("readwrite", (shelf) => shelf.delete(IDBKeyRange.upperBound(old)));
+      const old = (await this.drawings.ask("readonly", (shelf) => shelf.getAllKeys())).at(
+        -DRAWN - 1,
+      );
+      if (old)
+        await this.drawings.ask("readwrite", (shelf) => shelf.delete(IDBKeyRange.upperBound(old)));
     });
   }
 
   async burn(): Promise<void> {
     await this.change((shelf) => shelf.clear());
-    for (const s of [this.runs, this.drawings]) await this.attempt(() => s.ask("readwrite", (shelf) => shelf.clear()));
+    for (const s of [this.runs, this.drawings])
+      await this.attempt(() => s.ask("readwrite", (shelf) => shelf.clear()));
     this.endless = 0;
   }
 
   async pages(): Promise<(SavedReplay | Series | Drawing<PackedTable>)[]> {
-    const read = <T>(shelf: Shelf): Promise<T[]> => shelf.ask("readonly", (s) => s.getAll() as IDBRequest<T[]>);
-    const [own, runs, drawings] = await Promise.all([read<SavedReplay>(this.matches), read<Series>(this.runs), read<Drawing>(this.drawings)]);
+    const read = <T>(shelf: Shelf): Promise<T[]> =>
+      shelf.ask("readonly", (s) => s.getAll() as IDBRequest<T[]>);
+    const [own, runs, drawings] = await Promise.all([
+      read<SavedReplay>(this.matches),
+      read<Series>(this.runs),
+      read<Drawing>(this.drawings),
+    ]);
     return [...own, ...bound(runs), ...(await Promise.all(drawings.map(packed)))];
   }
 }

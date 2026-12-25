@@ -30,7 +30,12 @@ function bendAt(rows: readonly Row[], i: number, k: number): number {
 
 type Raw = Omit<Leg, "bends" | "freed"> & { freed?: Raw };
 const curved = ({ freed, ...leg }: Raw): Leg => ({
-  ...leg, bends: leg.rows.map((r, i): Row => [r[0], ...CHANNELS.map((k) => bendAt(leg.rows, i, k)) as [number, number, number]]), ...(freed ? { freed: curved(freed) } : {}),
+  ...leg,
+  bends: leg.rows.map((r, i): Row => [
+    r[0],
+    ...(CHANNELS.map((k) => bendAt(leg.rows, i, k)) as [number, number, number]),
+  ]),
+  ...(freed ? { freed: curved(freed) } : {}),
 });
 
 function plot(d: MeleeDef): (Leg | undefined)[] {
@@ -48,11 +53,19 @@ function plot(d: MeleeDef): (Leg | undefined)[] {
       rows = [[1 - s.start, turn, out, up]];
       hit = 0;
     }
-    const leg: Raw = { rows, hit, beside: s.path.way === "through", last: i === d.stages.length - 1 };
+    const leg: Raw = {
+      rows,
+      hit,
+      beside: s.path.way === "through",
+      last: i === d.stages.length - 1,
+    };
     const held = s.grip ? undefined : d.stages[i - 1]?.grip;
     for (const [at, ...spot] of s.path.keys) if (!held || at <= 0) rows.push([hit + at, ...spot]);
     if (!held) return leg;
-    rows = [[0, 0, len2(held.at[0], held.at[2]), -held.at[1]], ...s.path.keys.filter(([at]) => at > 0)];
+    rows = [
+      [0, 0, len2(held.at[0], held.at[2]), -held.at[1]],
+      ...s.path.keys.filter(([at]) => at > 0),
+    ];
     hit = 0;
     return { ...leg, freed: { ...leg, rows, hit } };
   });
@@ -67,12 +80,23 @@ export function legOf(d: MeleeDef, stage: number): Leg | undefined {
   return legs[stage];
 }
 
-export function trace({ rows, bends, hit }: Leg, at: number): [turn: number, out: number, up: number] {
+export function trace(
+  { rows, bends, hit }: Leg,
+  at: number,
+): [turn: number, out: number, up: number] {
   const t = clamp(hit + at, rows[0]![0], rows.at(-1)![0]);
-  const i = Math.max(1, rows.findIndex((r) => r[0] >= t));
+  const i = Math.max(
+    1,
+    rows.findIndex((r) => r[0] >= t),
+  );
   const [a, b] = [rows[i - 1]!, rows[i]!];
   const h = b[0] - a[0];
   const u = (t - a[0]) / h;
   const v = 1 - u;
-  return CHANNELS.map((k) => v * v * (1 + 2 * u) * a[k] + u * u * (1 + 2 * v) * b[k] + u * v * h * (v * bends[i - 1]![k] - u * bends[i]![k])) as [number, number, number];
+  return CHANNELS.map(
+    (k) =>
+      v * v * (1 + 2 * u) * a[k] +
+      u * u * (1 + 2 * v) * b[k] +
+      u * v * h * (v * bends[i - 1]![k] - u * bends[i]![k]),
+  ) as [number, number, number];
 }

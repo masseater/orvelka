@@ -44,7 +44,11 @@ const MOST = 44;
 const TRIES = 8;
 export const RATE = 48000;
 
-export async function grab<T>(url: string, read: (r: Response) => Promise<T>, priority: RequestPriority = "auto"): Promise<T> {
+export async function grab<T>(
+  url: string,
+  read: (r: Response) => Promise<T>,
+  priority: RequestPriority = "auto",
+): Promise<T> {
   for (let k = 1; ; k++) {
     try {
       const r = await fetch(url, k > 1 ? { cache: "reload", priority } : { priority });
@@ -66,10 +70,11 @@ export function slip(tape: AudioBuffer, mark: number): number {
   const n = Math.min(d.length, Math.round(HEAD * tape.sampleRate));
   let top = 0;
   let at = Math.round(mark * tape.sampleRate);
-  for (let i = 0; i < n; i++) if (Math.abs(d[i]!) > top) {
-    top = Math.abs(d[i]!);
-    at = i;
-  }
+  for (let i = 0; i < n; i++)
+    if (Math.abs(d[i]!) > top) {
+      top = Math.abs(d[i]!);
+      at = i;
+    }
   return at / tape.sampleRate - mark;
 }
 
@@ -125,7 +130,7 @@ export class Bank {
     }
     const rows = reel.sheet.sounds[name]!;
     const now = c.currentTime;
-    const worth = cue.loop ? 9 : cue.gain ?? 1;
+    const worth = cue.loop ? 9 : (cue.gain ?? 1);
     this.voices = this.voices.filter((v) => v.ends > now);
     if (this.voices.length >= MOST) {
       const least = this.voices.reduce((a, b) => (b.worth < a.worth ? b : a));
@@ -144,7 +149,9 @@ export class Bank {
     const [at, dur, top = 0] = rows[k % rows.length]!;
     const node = c.createBufferSource();
     node.buffer = reel.tape;
-    const rate = (cue.rate ?? 1) * (cue.tune ?? (cue.loop || cue.pick !== undefined ? 1 : 0.972 + Math.random() * 0.056));
+    const rate =
+      (cue.rate ?? 1) *
+      (cue.tune ?? (cue.loop || cue.pick !== undefined ? 1 : 0.972 + Math.random() * 0.056));
     node.playbackRate.value = rate;
     const gain = c.createGain();
     const loud = (cue.gain ?? 1) * (cue.loop ? 1 : 0.92 + Math.random() * 0.16);

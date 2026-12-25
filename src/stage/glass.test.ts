@@ -6,13 +6,28 @@ import { Glass, hostsOf } from "./glass.ts";
 import { buildStage } from "./scenery.ts";
 
 const plain = {} as Material;
-const made = STAGES.map((stage) => ({ stage, whole: buildStage(stage), brittle: buildBrittle(stage) }));
+const made = STAGES.map((stage) => ({
+  stage,
+  whole: buildStage(stage),
+  brittle: buildBrittle(stage),
+}));
 const [saltpan, drydock] = made as [(typeof made)[number], (typeof made)[number]];
 
-const open = ({ stage, whole, brittle }: (typeof made)[number]): { glass: Glass; state: Vector4[]; of: (tag: string) => number } => {
+const open = ({
+  stage,
+  whole,
+  brittle,
+}: (typeof made)[number]): { glass: Glass; state: Vector4[]; of: (tag: string) => number } => {
   const state = Array.from({ length: stage.solids.length + 1 }, () => new Vector4());
   const owner = hostsOf(stage);
-  const glass = new Glass(stage, [{ shape: whole.near, hosts: whole.hosts, material: plain }, { shape: brittle.shape, hosts: brittle.hosts, material: plain }], state);
+  const glass = new Glass(
+    stage,
+    [
+      { shape: whole.near, hosts: whole.hosts, material: plain },
+      { shape: brittle.shape, hosts: brittle.hosts, material: plain },
+    ],
+    state,
+  );
   return { glass, state, of: (tag) => owner[stage.solids.findIndex((s) => s.tag === tag)]! };
 };
 const run = (glass: Glass, n: number, eye: Vector3, at: Vector3 | null): void => {
@@ -24,10 +39,17 @@ describe("自機の前の物を、薄いガラスのように透かす", () => {
   test("ガラスになる面は、どれも自分の障害物の面だけを、重なりなく受け持つ", () => {
     for (const { stage, whole, brittle } of made) {
       const hosts = [...whole.hosts, ...brittle.hosts].map((h) => h.host);
-      expect(hosts.toSorted((a, b) => a - b), stage.name).toEqual([...new Set(hostsOf(stage).filter((h) => h))].toSorted((a, b) => a - b));
+      expect(
+        hosts.toSorted((a, b) => a - b),
+        stage.name,
+      ).toEqual([...new Set(hostsOf(stage).filter((h) => h))].toSorted((a, b) => a - b));
       for (const { shape, spans, hostAt } of [
         { shape: whole.near, spans: whole.hosts, hostAt: (own: number) => own },
-        { shape: brittle.shape, spans: brittle.hosts, hostAt: (own: number) => brittle.chunks[own]!.host },
+        {
+          shape: brittle.shape,
+          spans: brittle.hosts,
+          hostAt: (own: number) => brittle.chunks[own]!.host,
+        },
       ]) {
         const index = shape.index!.array;
         const owner = shape.getAttribute("aHost").array;
@@ -36,7 +58,9 @@ describe("自機の前の物を、薄いガラスのように透かす", () => {
           expect(start).toBeGreaterThanOrEqual(last);
           expect(count % 3).toBe(0);
           last = start + count;
-          for (let i = start; i < last; i++) if (hostAt(owner[index[i]!]!) !== host) throw new Error(`${stage.name} の ${host} 番に、別の物の面が混ざる`);
+          for (let i = start; i < last; i++)
+            if (hostAt(owner[index[i]!]!) !== host)
+              throw new Error(`${stage.name} の ${host} 番に、別の物の面が混ざる`);
         }
         expect(last).toBeLessThanOrEqual(index.length);
       }

@@ -1,7 +1,34 @@
-import { cameraPosition, clamp, dot, float, fract, mix, normalWorld, normalize, positionWorld, sin, smoothstep, uniform, varying, vec3, vec4 } from "three/tsl";
+import {
+  cameraPosition,
+  clamp,
+  dot,
+  float,
+  fract,
+  mix,
+  normalWorld,
+  normalize,
+  positionWorld,
+  sin,
+  smoothstep,
+  uniform,
+  varying,
+  vec3,
+  vec4,
+} from "three/tsl";
 import { Bone, FrontSide, Matrix4, Vector3 } from "three/webgpu";
 import { Jointed, Joints, joint, type MechRig } from "#/motion/index.ts";
-import { f1, f3, lin, power, shining, type F1, type F3, type F4, type Sides, type V } from "#/render/index.ts";
+import {
+  f1,
+  f3,
+  lin,
+  power,
+  shining,
+  type F1,
+  type F3,
+  type F4,
+  type Sides,
+  type V,
+} from "#/render/index.ts";
 
 const FEET = 9.5;
 const KINDLE = 12;
@@ -24,10 +51,16 @@ class Figure {
     this.bones = bones.map(() => new Bone());
     this.stance = bones.map(() => new Matrix4());
     this.material.side = FrontSide;
-    const facing = f1(clamp(dot(normalize(normalWorld), normalize(cameraPosition.sub(positionWorld))), 0, 1));
+    const facing = f1(
+      clamp(dot(normalize(normalWorld), normalize(cameraPosition.sub(positionWorld))), 0, 1),
+    );
     const tone = f3(varying(sides.read(f3(this.tint as unknown as F3)), "vFigureTone"));
     this.material.outputNode = paint(power(float(1).sub(facing), 2.4), tone, f1(this.show));
-    this.mesh = new Jointed(rig.model.levels.at(-1)!, joint(this.material), new Joints(this.bones, rest));
+    this.mesh = new Jointed(
+      rig.model.levels.at(-1)!,
+      joint(this.material),
+      new Joints(this.bones, rest),
+    );
     this.mesh.renderOrder = 5;
     this.mesh.visible = false;
   }
@@ -67,18 +100,42 @@ export class Mantle {
     this.rig = rig;
     const m = shining();
     m.side = FrontSide;
-    const facing = f1(clamp(dot(normalize(normalWorld), normalize(cameraPosition.sub(positionWorld))), 0, 1));
+    const facing = f1(
+      clamp(dot(normalize(normalWorld), normalize(cameraPosition.sub(positionWorld))), 0, 1),
+    );
     const rim = power(float(1).sub(facing), 3.4);
     const t = f1(this.clock);
-    const plate = f1(smoothstep(0.62, 0.9, ridge(f1(fract(positionWorld.y.mul(0.16).sub(t.mul(0.034)))))));
+    const plate = f1(
+      smoothstep(0.62, 0.9, ridge(f1(fract(positionWorld.y.mul(0.16).sub(t.mul(0.034)))))),
+    );
     const spent = f1(this.sting);
-    const body = f1(clamp(rim.mul(1.05).add(plate.mul(rim.mul(0.7).add(0.34))).add(spent.mul(0.6)), 0, 1).mul(this.show));
+    const body = f1(
+      clamp(
+        rim
+          .mul(1.05)
+          .add(plate.mul(rim.mul(0.7).add(0.34)))
+          .add(spent.mul(0.6)),
+        0,
+        1,
+      ).mul(this.show),
+    );
     const white = f1(clamp(power(rim, 3).mul(0.75).add(spent.mul(0.8)), 0, 0.95));
     const spark = f1(this.spark);
-    const lit = f1(clamp(power(float(1).sub(facing), 2.2).mul(1.7).mul(spark).add(power(spark, 4).mul(0.8)), 0, 1));
+    const lit = f1(
+      clamp(
+        power(float(1).sub(facing), 2.2).mul(1.7).mul(spark).add(power(spark, 4).mul(0.8)),
+        0,
+        1,
+      ),
+    );
     const coat = f3(mix(vec3(...GOLD).mul(1.5), vec3(2.6, 2.3, 1.8), white).mul(body));
-    const blaze = f3(mix(this.hue as unknown as F3, vec3(2.4, 2.3, 2.1), power(rim, 2).mul(0.6)).mul(lit));
-    m.outputNode = vec4(coat.mul(float(1).sub(lit)).add(blaze), body.mul(0.86).mul(float(1).sub(lit)).add(lit)) as unknown as F4;
+    const blaze = f3(
+      mix(this.hue as unknown as F3, vec3(2.4, 2.3, 2.1), power(rim, 2).mul(0.6)).mul(lit),
+    );
+    m.outputNode = vec4(
+      coat.mul(float(1).sub(lit)).add(blaze),
+      body.mul(0.86).mul(float(1).sub(lit)).add(lit),
+    ) as unknown as F4;
     this.mesh = new Jointed(rig.mesh.geometry, joint(m, COAT), rig.mesh.joints);
     this.mesh.renderOrder = 4;
     this.mesh.visible = false;
@@ -124,14 +181,46 @@ export class Mirage extends Figure {
       const h = f1(at.y.sub(heart.y).add(FEET));
       const t = f1(clock);
       const band = f1(smoothstep(0.12, 0.3, ridge(f1(fract(h.mul(1.35).sub(t.mul(0.021)))))));
-      const sweep = power(clamp(float(1).sub(h.sub(fract(t.div(46)).mul(26)).abs().mul(0.42)), 0, 1), 2);
+      const sweep = power(
+        clamp(
+          float(1).sub(
+            h
+              .sub(fract(t.div(46)).mul(26))
+              .abs()
+              .mul(0.42),
+          ),
+          0,
+          1,
+        ),
+        2,
+      );
       const lamp = power(clamp(float(1).sub(at.distance(heart).mul(0.17)), 0, 1), 2);
       const kindled = f1(smoothstep(0, 1, show.mul(24).sub(at.distance(heart)).mul(0.4)));
-      const shiver = f1(sin(t.mul(0.9).add(h.mul(2.1))).mul(0.06).add(0.94));
-      const body = f1(edge.mul(1.05).add(band.mul(0.24)).add(0.09).add(sweep.mul(0.55)).add(lamp.mul(0.5)).mul(shiver).add(sting.mul(0.8)));
-      const white = clamp(edge.mul(0.4).add(sweep.mul(0.35)).add(lamp.mul(0.6)).add(sting.mul(0.7)), 0, 0.9);
+      const shiver = f1(
+        sin(t.mul(0.9).add(h.mul(2.1)))
+          .mul(0.06)
+          .add(0.94),
+      );
+      const body = f1(
+        edge
+          .mul(1.05)
+          .add(band.mul(0.24))
+          .add(0.09)
+          .add(sweep.mul(0.55))
+          .add(lamp.mul(0.5))
+          .mul(shiver)
+          .add(sting.mul(0.8)),
+      );
+      const white = clamp(
+        edge.mul(0.4).add(sweep.mul(0.35)).add(lamp.mul(0.6)).add(sting.mul(0.7)),
+        0,
+        0.9,
+      );
       const light = f3(mix(tone, vec3(1, 0.93, 0.78), white));
-      return vec4(light.mul(body).mul(kindled).mul(1.08), clamp(body.mul(0.82), 0, 0.92).mul(kindled)) as unknown as F4;
+      return vec4(
+        light.mul(body).mul(kindled).mul(1.08),
+        clamp(body.mul(0.82), 0, 0.92).mul(kindled),
+      ) as unknown as F4;
     });
     this.sides = sides;
     this.lantern = { clock, sting, heart };
@@ -168,9 +257,17 @@ export class Afterimage extends Figure {
     super(rig, sides, (edge, tone, show) => {
       const k = f1(edge.mul(0.75).add(0.3).mul(show));
       const h = f1(fract(positionWorld.y.mul(0.075)).mul(4));
-      const stripe = BANDS.reduce<F3>((c, b, i) => f3(mix(c, vec3(...b), smoothstep(i - 0.18, i + 0.18, h))), f3(vec3(...BANDS[3]!)));
+      const stripe = BANDS.reduce<F3>(
+        (c, b, i) => f3(mix(c, vec3(...b), smoothstep(i - 0.18, i + 0.18, h))),
+        f3(vec3(...BANDS[3]!)),
+      );
       const hue = f3(mix(tone, stripe, prism));
-      return vec4(mix(hue, vec3(1, 1, 0.94), edge.mul(0.55)).mul(k).mul(1.1), k.mul(0.9)) as unknown as F4;
+      return vec4(
+        mix(hue, vec3(1, 1, 0.94), edge.mul(0.55))
+          .mul(k)
+          .mul(1.1),
+        k.mul(0.9),
+      ) as unknown as F4;
     });
     this.prism = prism;
   }

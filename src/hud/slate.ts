@@ -15,7 +15,9 @@ export class Slate {
     const { sheet, pen } = this;
     const { g } = b;
     const cuts = boxes.map((q) => q.map((v) => Math.round(v * scale)) as unknown as Box);
-    const [left, top, right, foot] = [0, 1, 2, 3].map((i) => (i < 2 ? Math.min : Math.max)(...cuts.map((q) => q[i]!))) as unknown as Box;
+    const [left, top, right, foot] = [0, 1, 2, 3].map((i) =>
+      (i < 2 ? Math.min : Math.max)(...cuts.map((q) => q[i]!)),
+    ) as unknown as Box;
     const cut = `${scale} ${cuts.join(" ")}`;
     if (cut !== this.cut) [sheet.width, sheet.height] = [right - left, foot - top];
     if (due || cut !== this.cut) {
@@ -27,7 +29,8 @@ export class Slate {
     }
     g.save();
     g.resetTransform();
-    for (const [x, y, z, w] of cuts) g.drawImage(sheet, x - left, y - top, z - x, w - y, x, y, z - x, w - y);
+    for (const [x, y, z, w] of cuts)
+      g.drawImage(sheet, x - left, y - top, z - x, w - y, x, y, z - x, w - y);
     g.restore();
   }
 }

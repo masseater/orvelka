@@ -1,11 +1,73 @@
 export const CHANNELS = [
-  "py", "pz", "px", "pitch", "roll", "yaw", "tumble", "cart", "spin", "screw", "sink",
-  "waistX", "waistY", "waistZ", "chestX", "chestY", "chestZ", "headX", "headY", "headZ",
-  "rx", "ry", "rz", "re", "rt", "rw", "rwy", "rg", "rf",
-  "lx", "ly", "lz", "le", "lt", "lw", "lwy", "lg", "lf",
-  "Lx", "Lz", "Lp", "Lk", "Rx", "Rz", "Rp", "Rk",
-  "Lh", "Lb", "La", "Ls", "Lt", "Rh", "Rb", "Ra", "Rs", "Rt",
-  "sail", "sailL", "sailUp", "sailBack", "skirt", "heat", "blade", "gun", "aimP", "pack", "hold", "grip", "twirl",
+  "py",
+  "pz",
+  "px",
+  "pitch",
+  "roll",
+  "yaw",
+  "tumble",
+  "cart",
+  "spin",
+  "screw",
+  "sink",
+  "waistX",
+  "waistY",
+  "waistZ",
+  "chestX",
+  "chestY",
+  "chestZ",
+  "headX",
+  "headY",
+  "headZ",
+  "rx",
+  "ry",
+  "rz",
+  "re",
+  "rt",
+  "rw",
+  "rwy",
+  "rg",
+  "rf",
+  "lx",
+  "ly",
+  "lz",
+  "le",
+  "lt",
+  "lw",
+  "lwy",
+  "lg",
+  "lf",
+  "Lx",
+  "Lz",
+  "Lp",
+  "Lk",
+  "Rx",
+  "Rz",
+  "Rp",
+  "Rk",
+  "Lh",
+  "Lb",
+  "La",
+  "Ls",
+  "Lt",
+  "Rh",
+  "Rb",
+  "Ra",
+  "Rs",
+  "Rt",
+  "sail",
+  "sailL",
+  "sailUp",
+  "sailBack",
+  "skirt",
+  "heat",
+  "blade",
+  "gun",
+  "aimP",
+  "pack",
+  "hold",
+  "grip",
+  "twirl",
 ] as const;
 export type Channel = (typeof CHANNELS)[number];
 export type Pose = Record<Channel, number>;
@@ -15,15 +77,62 @@ const REST = Object.fromEntries(CHANNELS.map((c) => [c, 0])) as Pose;
 export const zero = (): Pose => ({ ...REST });
 
 export type Arm = readonly [x: number, z: number, e: number, y?: number, w?: number, wy?: number];
-export type LegKey = readonly [flex: number, bend: number, ankle?: number, spread?: number, out?: number];
+export type LegKey = readonly [
+  flex: number,
+  bend: number,
+  ankle?: number,
+  spread?: number,
+  out?: number,
+];
 
-export const armR = ([x, z, e, y = 0, w = 0, wy = 0]: Arm): Part => ({ rx: x, rz: z, re: e, ry: y, rw: w, rwy: wy });
-export const armL = ([x, z, e, y = 0, w = 0, wy = 0]: Arm): Part => ({ lx: x, lz: z, le: e, ly: y, lw: w, lwy: wy });
-export const legs = ([a, b, c = 0.3, d = 0.1, e = 0.1]: LegKey, [f, g, h = 0.3, i = 0.1, j = 0.1]: LegKey): Part => ({ Lh: a, Lb: b, La: c, Ls: d, Lt: e, Rh: f, Rb: g, Ra: h, Rs: i, Rt: j });
-export const feet = (lx: number, lz: number, rx: number, rz: number, lk = 0.15, rk = 0.35, rp = 0, lp = 0): Part => ({ Lx: lx, Lz: lz, Rx: rx, Rz: rz, Lk: lk, Rk: rk, Rp: rp, Lp: lp });
+export const armR = ([x, z, e, y = 0, w = 0, wy = 0]: Arm): Part => ({
+  rx: x,
+  rz: z,
+  re: e,
+  ry: y,
+  rw: w,
+  rwy: wy,
+});
+export const armL = ([x, z, e, y = 0, w = 0, wy = 0]: Arm): Part => ({
+  lx: x,
+  lz: z,
+  le: e,
+  ly: y,
+  lw: w,
+  lwy: wy,
+});
+export const legs = (
+  [a, b, c = 0.3, d = 0.1, e = 0.1]: LegKey,
+  [f, g, h = 0.3, i = 0.1, j = 0.1]: LegKey,
+): Part => ({ Lh: a, Lb: b, La: c, Ls: d, Lt: e, Rh: f, Rb: g, Ra: h, Rs: i, Rt: j });
+export const feet = (
+  lx: number,
+  lz: number,
+  rx: number,
+  rz: number,
+  lk = 0.15,
+  rk = 0.35,
+  rp = 0,
+  lp = 0,
+): Part => ({ Lx: lx, Lz: lz, Rx: rx, Rz: rz, Lk: lk, Rk: rk, Rp: rp, Lp: lp });
 
 const PAIR = { r: "l", l: "r", R: "L", L: "R" } as const;
-const ODD: ReadonlySet<Channel> = new Set(["yaw", "roll", "px", "waistY", "waistZ", "chestY", "chestZ", "headY", "headZ", "ry", "ly", "rwy", "lwy", "sailL"]);
+const ODD: ReadonlySet<Channel> = new Set([
+  "yaw",
+  "roll",
+  "px",
+  "waistY",
+  "waistZ",
+  "chestY",
+  "chestZ",
+  "headY",
+  "headZ",
+  "ry",
+  "ly",
+  "rwy",
+  "lwy",
+  "sailL",
+]);
 export const flipped = (o: Part): Part => {
   const out: Part = {};
   for (const k in o) {
@@ -48,7 +157,19 @@ export interface Wield {
   keel?: Partial<Record<HoldName, Hold>>;
 }
 
-export type Scene = "stand" | "walk" | "dash" | "cruise" | "push" | "rise" | "float" | "reach" | "brake" | "land" | "kneel" | "guard";
+export type Scene =
+  | "stand"
+  | "walk"
+  | "dash"
+  | "cruise"
+  | "push"
+  | "rise"
+  | "float"
+  | "reach"
+  | "brake"
+  | "land"
+  | "kneel"
+  | "guard";
 
 export interface Gait {
   bob: number;

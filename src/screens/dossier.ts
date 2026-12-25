@@ -17,23 +17,39 @@ export function dossier(app: App, { list, at, keys, pick }: Tour): Page {
   let view: View = "cancel";
   const flip = (): More => {
     const next = view === "cancel" ? "combo" : "cancel";
-    return { now: NAMES[view], text: NAMES[next], act: () => {
-      view = next;
-      app.menu.refresh(twinOf(shown, app.menu.row!.id, next));
-    } };
+    return {
+      now: NAMES[view],
+      text: NAMES[next],
+      act: () => {
+        view = next;
+        app.menu.refresh(twinOf(shown, app.menu.row!.id, next));
+      },
+    };
   };
   return {
-    id: "dossier", make: () => ({
-      title: MACHINES[shown]!.name, kind: "wide", all: "技と機体", more: flip, enter: () => app.pose("dossier"),
+    id: "dossier",
+    make: () => ({
+      title: MACHINES[shown]!.name,
+      kind: "wide",
+      all: "技と機体",
+      more: flip,
+      enter: () => app.pose("dossier"),
       rows: entriesOf(shown, view).map(({ id, label }, i): Row => ({
-        id, label, panel: () => dossierPanel(shown, i, keys, view), focus: () => app.show(shown),
+        id,
+        label,
+        panel: () => dossierPanel(shown, i, keys, view),
+        focus: () => app.show(shown),
         change: (d) => {
           shown = list[(list.indexOf(shown) + d + list.length) % list.length]!;
         },
-        ...(pick ? { act: () => {
-          pick(shown);
-          app.menu.pop(true);
-        } } : {}),
+        ...(pick
+          ? {
+              act: () => {
+                pick(shown);
+                app.menu.pop(true);
+              },
+            }
+          : {}),
       })),
     }),
   };

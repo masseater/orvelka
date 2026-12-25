@@ -63,18 +63,30 @@ export function rememberBeingAlone(): void {
 
 type Release = () => void;
 
-const lockIdentity = (userId: string): Promise<Release | null> => new Promise((done) => {
-  navigator.locks.request(`orvelka.${userId}`, { signal: AbortSignal.timeout(OLD_PAGE_LETS_GO_WITHIN_MS) }, () => new Promise<void>((release) => done(release))).catch(() => done(null));
-});
+const lockIdentity = (userId: string): Promise<Release | null> =>
+  new Promise((done) => {
+    navigator.locks
+      .request(
+        `orvelka.${userId}`,
+        { signal: AbortSignal.timeout(OLD_PAGE_LETS_GO_WITHIN_MS) },
+        () => new Promise<void>((release) => done(release)),
+      )
+      .catch(() => done(null));
+  });
 
-async function identityFor(trystero: Trystero, code: string, founder: boolean): Promise<[UserIdentity, Release]> {
+async function identityFor(
+  trystero: Trystero,
+  code: string,
+  founder: boolean,
+): Promise<[UserIdentity, Release]> {
   const keep = (identity: UserIdentity, release: Release): [UserIdentity, Release] => {
     saveTicket({ code, key: trystero.exportUserIdentity(identity), founder });
     return [identity, release];
   };
   for (const s of storages()) {
     const ticket = ticketIn(s);
-    const earlier = ticket?.code === code && (await trystero.importUserIdentity(ticket.key).catch(() => null));
+    const earlier =
+      ticket?.code === code && (await trystero.importUserIdentity(ticket.key).catch(() => null));
     const release = earlier && (await lockIdentity(earlier.userId));
     if (release) return keep(earlier, release);
   }
@@ -99,7 +111,13 @@ export class Mesh implements Connection {
   private readonly peers = new Map<string, Peer>();
   private listener: Listener | null = null;
 
-  private constructor(room: TrysteroRoom, relayWatch: RelayWatch, attempts: Attempts, me: string, releaseIdentity: Release) {
+  private constructor(
+    room: TrysteroRoom,
+    relayWatch: RelayWatch,
+    attempts: Attempts,
+    me: string,
+    releaseIdentity: Release,
+  ) {
     this.room = room;
     this.relayWatch = relayWatch;
     this.attempts = attempts;
@@ -109,10 +127,24 @@ export class Mesh implements Connection {
   }
 
   static async enter(code: string, founder: boolean): Promise<Mesh> {
-    const [trystero, { room: roomId, secret }] = await Promise.all([import("@trystero-p2p/nostr"), keysOf(code), reachSite()]);
+    const [trystero, { room: roomId, secret }] = await Promise.all([
+      import("@trystero-p2p/nostr"),
+      keysOf(code),
+      reachSite(),
+    ]);
     const [identity, releaseIdentity] = await identityFor(trystero, code, founder);
     const attempts = new Attempts();
-    const room = trystero.joinRoom({ appId: APP_ID, password: secret, identity, rtcPolyfill: attempts.WatchedConnection, trickleIce: false, relayConfig: { urls: RELAYS, clock: siteTime, warnOnRelayFailure: false } }, roomId);
+    const room = trystero.joinRoom(
+      {
+        appId: APP_ID,
+        password: secret,
+        identity,
+        rtcPolyfill: attempts.WatchedConnection,
+        trickleIce: false,
+        relayConfig: { urls: RELAYS, clock: siteTime, warnOnRelayFailure: false },
+      },
+      roomId,
+    );
     return new Mesh(room, new RelayWatch(trystero), attempts, identity.userId, releaseIdentity);
   }
 
@@ -140,7 +172,8 @@ export class Mesh implements Connection {
     this.listener = listener;
     this.room.onError((e) => e.code === "peer-connect-failed" && this.attempts.gaveUpOn(e.peerId));
     this.reliable.onMessage((text, { userId, peerId }) => {
-      if (typeof text === "string" && this.peers.get(userId)?.peerId === peerId) listener.receiveReliable(userId, text);
+      if (typeof text === "string" && this.peers.get(userId)?.peerId === peerId)
+        listener.receiveReliable(userId, text);
     });
     this.room.onPeerJoin(({ peerId, userId }) => this.addPeer(peerId, userId));
     this.room.onPeerLeave(({ peerId, userId }) => {
@@ -159,7 +192,8 @@ export class Mesh implements Connection {
     const lossy = connection.createDataChannel("fast", LOSSY);
     lossy.binaryType = "arraybuffer";
     lossy.onmessage = (e) => {
-      if (e.data instanceof ArrayBuffer && this.peers.get(userId)?.lossy === lossy) this.listener?.receiveLossy(userId, new Uint8Array(e.data));
+      if (e.data instanceof ArrayBuffer && this.peers.get(userId)?.lossy === lossy)
+        this.listener?.receiveLossy(userId, new Uint8Array(e.data));
     };
     this.peers.get(userId)?.connection.close();
     this.peers.set(userId, { peerId, connection, lossy });
@@ -169,7 +203,8 @@ export class Mesh implements Connection {
 
   sendLossy(to: string, bytes: Uint8Array<ArrayBuffer>): void {
     const channel = this.peers.get(to)?.lossy;
-    if (channel?.readyState === "open" && channel.bufferedAmount < BACKLOG_LIMIT_BYTES) channel.send(bytes);
+    if (channel?.readyState === "open" && channel.bufferedAmount < BACKLOG_LIMIT_BYTES)
+      channel.send(bytes);
   }
 
   sendReliable(to: string, text: string): void {

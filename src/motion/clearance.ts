@@ -7,18 +7,31 @@ function sample(s: Shell, x: number, y: number, z: number, out: Vector3): number
   const gy = (y - s.lo.y) / CELL;
   const gz = (z - s.lo.z) / CELL;
   if (gx < 0 || gy < 0 || gz < 0 || gx >= nx - 1 || gy >= ny - 1 || gz >= nz - 1) return 1;
-  const i = Math.floor(gx), j = Math.floor(gy), k = Math.floor(gz);
-  const u = gx - i, v = gy - j, w = gz - k;
+  const i = Math.floor(gx),
+    j = Math.floor(gy),
+    k = Math.floor(gz);
+  const u = gx - i,
+    v = gy - j,
+    w = gz - k;
   const o = i + nx * (j + ny * k);
   const d = s.sd;
-  const a = nx, b = nx * ny;
-  const c000 = d[o]!, c100 = d[o + 1]!, c010 = d[o + a]!, c110 = d[o + a + 1]!;
-  const c001 = d[o + b]!, c101 = d[o + b + 1]!, c011 = d[o + a + b]!, c111 = d[o + a + b + 1]!;
+  const a = nx,
+    b = nx * ny;
+  const c000 = d[o]!,
+    c100 = d[o + 1]!,
+    c010 = d[o + a]!,
+    c110 = d[o + a + 1]!;
+  const c001 = d[o + b]!,
+    c101 = d[o + b + 1]!,
+    c011 = d[o + a + b]!,
+    c111 = d[o + a + b + 1]!;
   const y0 = (c000 * (1 - u) + c100 * u) * (1 - v) + (c010 * (1 - u) + c110 * u) * v;
   const y1 = (c001 * (1 - u) + c101 * u) * (1 - v) + (c011 * (1 - u) + c111 * u) * v;
   out.set(
-    ((c100 - c000) * (1 - v) + (c110 - c010) * v) * (1 - w) + ((c101 - c001) * (1 - v) + (c111 - c011) * v) * w,
-    ((c010 - c000) * (1 - u) + (c110 - c100) * u) * (1 - w) + ((c011 - c001) * (1 - u) + (c111 - c101) * u) * w,
+    ((c100 - c000) * (1 - v) + (c110 - c010) * v) * (1 - w) +
+      ((c101 - c001) * (1 - v) + (c111 - c011) * v) * w,
+    ((c010 - c000) * (1 - u) + (c110 - c100) * u) * (1 - w) +
+      ((c011 - c001) * (1 - u) + (c111 - c101) * u) * w,
     y1 - y0,
   );
   return y0 * (1 - w) + y1 * w;
@@ -43,46 +56,317 @@ export const RULES: readonly Rule[] = [
   { move: "head", by: "lift", with: ["head"], from: ["chest"], limit: 1 },
   ...both((n) => [
     { move: `pack${n}`, by: "turn", with: [`pack${n}`], from: ["chest", "head"], limit: 0.4 },
-    { move: `shoulder${n}`, by: "turn", with: [`shoulder${n}`, `elbow${n}`, `float${n}`], from: [...CORE, "hipL", "hipR", "skirtFL", "skirtFR", `skirtS${n}`, "kneeL", "kneeR", `crane${n}`, ...(n === "L" ? ["bow"] : [])], limit: 1.4 },
-    { move: `elbow${n}`, by: "turn", with: [`elbow${n}`], from: [`shoulder${n}`, `crane${n}`, "chest", "head", ...(n === "L" ? ["bow"] : [])], limit: 1.4 },
+    {
+      move: `shoulder${n}`,
+      by: "turn",
+      with: [`shoulder${n}`, `elbow${n}`, `float${n}`],
+      from: [
+        ...CORE,
+        "hipL",
+        "hipR",
+        "skirtFL",
+        "skirtFR",
+        `skirtS${n}`,
+        "kneeL",
+        "kneeR",
+        `crane${n}`,
+        ...(n === "L" ? ["bow"] : []),
+      ],
+      limit: 1.4,
+    },
+    {
+      move: `elbow${n}`,
+      by: "turn",
+      with: [`elbow${n}`],
+      from: [`shoulder${n}`, `crane${n}`, "chest", "head", ...(n === "L" ? ["bow"] : [])],
+      limit: 1.4,
+    },
   ]),
-  { move: "wristR", by: "turn", with: ["blade", "gun"], from: [...CORE, "hipL", "hipR", "kneeL", "kneeR", "skirtFL", "skirtFR", "skirtSL", "skirtSR", "elbowL", "shoulderR", "pauldronR", "bow", "sailL", "sailR", "ankleL", "ankleR", "bugle", "piper", "rack", "fan", "lens", "shell"], limit: 1.6 },
+  {
+    move: "wristR",
+    by: "turn",
+    with: ["blade", "gun"],
+    from: [
+      ...CORE,
+      "hipL",
+      "hipR",
+      "kneeL",
+      "kneeR",
+      "skirtFL",
+      "skirtFR",
+      "skirtSL",
+      "skirtSR",
+      "elbowL",
+      "shoulderR",
+      "pauldronR",
+      "bow",
+      "sailL",
+      "sailR",
+      "ankleL",
+      "ankleR",
+      "bugle",
+      "piper",
+      "rack",
+      "fan",
+      "lens",
+      "shell",
+    ],
+    limit: 1.6,
+  },
   { move: "wristR", by: "turn", with: ["blade", "gun"], from: ["elbowR"], limit: 1.5 },
-  { move: "wristL", by: "turn", with: ["gunL"], from: [...CORE, "hipL", "hipR", "kneeL", "kneeR", "skirtFL", "skirtFR", "elbowR", "shoulderL", "pauldronL", "ankleL", "ankleR", "pumpL", "pumpR"], limit: 1.6 },
+  {
+    move: "wristL",
+    by: "turn",
+    with: ["gunL"],
+    from: [
+      ...CORE,
+      "hipL",
+      "hipR",
+      "kneeL",
+      "kneeR",
+      "skirtFL",
+      "skirtFR",
+      "elbowR",
+      "shoulderL",
+      "pauldronL",
+      "ankleL",
+      "ankleR",
+      "pumpL",
+      "pumpR",
+    ],
+    limit: 1.6,
+  },
   { move: "wristL", by: "turn", with: ["gunL"], from: ["elbowL"], limit: 1.5 },
   ...both((n) => [
-    { move: `pauldron${n}`, by: "turn", with: [`pauldron${n}`, ...(n === "L" ? ["bow"] : [])], from: ["head", "chest", "shell", `shoulder${n}`, `elbow${n}`, `crane${n}`, ...(n === "R" ? ["blade", "gun"] : ["hipL", "kneeL", "skirtSL"])], limit: 0.5 },
-    { move: `pauldron${n}`, by: "slide", with: [`pauldron${n}`, ...(n === "L" ? ["bow"] : [])], from: [`shoulder${n}`, `elbow${n}`, `float${n}`, `crane${n}`, "head", "chest", "shell", `pack${n}`, ...(n === "R" ? ["blade", "gun", "bugle"] : ["hipL", "kneeL", "skirtSL", "piper"])], limit: 2 },
-    { move: `sail${n}`, by: "turn", with: [`sail${n}`, `jib${n}`, `motor${n}`], from: ["head", "chest", `pauldron${n}`, `shoulder${n}`, `elbow${n}`, `hip${n}`, `knee${n}`], limit: 0.85 },
-    { move: `gaiter${n}`, by: "lift", with: [`gaiter${n}`], from: [`ankle${n}`, `toe${n}`], limit: 0.9 },
-    { move: `toe${n}`, by: "turn", with: [`toe${n}`], from: [`knee${n}`, `gaiter${n}`], limit: 0.7 },
+    {
+      move: `pauldron${n}`,
+      by: "turn",
+      with: [`pauldron${n}`, ...(n === "L" ? ["bow"] : [])],
+      from: [
+        "head",
+        "chest",
+        "shell",
+        `shoulder${n}`,
+        `elbow${n}`,
+        `crane${n}`,
+        ...(n === "R" ? ["blade", "gun"] : ["hipL", "kneeL", "skirtSL"]),
+      ],
+      limit: 0.5,
+    },
+    {
+      move: `pauldron${n}`,
+      by: "slide",
+      with: [`pauldron${n}`, ...(n === "L" ? ["bow"] : [])],
+      from: [
+        `shoulder${n}`,
+        `elbow${n}`,
+        `float${n}`,
+        `crane${n}`,
+        "head",
+        "chest",
+        "shell",
+        `pack${n}`,
+        ...(n === "R" ? ["blade", "gun", "bugle"] : ["hipL", "kneeL", "skirtSL", "piper"]),
+      ],
+      limit: 2,
+    },
+    {
+      move: `sail${n}`,
+      by: "turn",
+      with: [`sail${n}`, `jib${n}`, `motor${n}`],
+      from: ["head", "chest", `pauldron${n}`, `shoulder${n}`, `elbow${n}`, `hip${n}`, `knee${n}`],
+      limit: 0.85,
+    },
+    {
+      move: `gaiter${n}`,
+      by: "lift",
+      with: [`gaiter${n}`],
+      from: [`ankle${n}`, `toe${n}`],
+      limit: 0.9,
+    },
+    {
+      move: `toe${n}`,
+      by: "turn",
+      with: [`toe${n}`],
+      from: [`knee${n}`, `gaiter${n}`],
+      limit: 0.7,
+    },
     { move: `jib${n}`, by: "turn", with: [`jib${n}`], from: [`sail${n}`], limit: 0.3 },
     { move: `jib${n}`, by: "slide", with: [`jib${n}`], from: [`sail${n}`], limit: 0.6 },
-    { move: `skirtF${n}`, by: "turn", with: [`skirtF${n}`], from: [`hip${n}`, "chest", "waist", "pelvis", `elbow${n}`], limit: 0.7 },
-    { move: `skirtF${n}`, by: "slide", with: [`skirtF${n}`], from: [`hip${n}`, "chest", "waist", "pelvis"], limit: 1.4 },
-    { move: `skirtS${n}`, by: "turn", with: [`skirtS${n}`], from: [`hip${n}`, `knee${n}`, "chest"], limit: 0.7 },
-    { move: `skirtS${n}`, by: "slide", with: [`skirtS${n}`], from: [`hip${n}`, `knee${n}`, "chest"], limit: 0.9 },
+    {
+      move: `skirtF${n}`,
+      by: "turn",
+      with: [`skirtF${n}`],
+      from: [`hip${n}`, "chest", "waist", "pelvis", `elbow${n}`],
+      limit: 0.7,
+    },
+    {
+      move: `skirtF${n}`,
+      by: "slide",
+      with: [`skirtF${n}`],
+      from: [`hip${n}`, "chest", "waist", "pelvis"],
+      limit: 1.4,
+    },
+    {
+      move: `skirtS${n}`,
+      by: "turn",
+      with: [`skirtS${n}`],
+      from: [`hip${n}`, `knee${n}`, "chest"],
+      limit: 0.7,
+    },
+    {
+      move: `skirtS${n}`,
+      by: "slide",
+      with: [`skirtS${n}`],
+      from: [`hip${n}`, `knee${n}`, "chest"],
+      limit: 0.9,
+    },
   ]),
   ...both((n) => [
-    { move: `float${n}`, by: "turn", with: [`float${n}`], from: [...CORE, "hipL", "hipR", "kneeL", "kneeR", "ankleL", "ankleR", "skirtFL", "skirtFR", `shoulder${n}`, `pauldron${n}`, ...(n === "L" ? ["floatR"] : [])], limit: 1 },
-    { move: `float${n}`, by: "slide", with: [`float${n}`], from: [`shoulder${n}`, `pauldron${n}`, `elbow${n}`], limit: 0.5 },
-    { move: `boom${n}`, by: "turn", with: [`boom${n}`], from: ["head", "chest", `pauldron${n}`, `shoulder${n}`, `elbow${n}`, `float${n}`], limit: 0.8 },
-    { move: `tail${n}`, by: "turn", with: [`tail${n}`, `screw${n}`], from: ["chest", "pelvis", `hip${n}`, `knee${n}`, `ankle${n}`, `elbow${n}`, `float${n}`, "skirtB"], limit: 0.8 },
+    {
+      move: `float${n}`,
+      by: "turn",
+      with: [`float${n}`],
+      from: [
+        ...CORE,
+        "hipL",
+        "hipR",
+        "kneeL",
+        "kneeR",
+        "ankleL",
+        "ankleR",
+        "skirtFL",
+        "skirtFR",
+        `shoulder${n}`,
+        `pauldron${n}`,
+        ...(n === "L" ? ["floatR"] : []),
+      ],
+      limit: 1,
+    },
+    {
+      move: `float${n}`,
+      by: "slide",
+      with: [`float${n}`],
+      from: [`shoulder${n}`, `pauldron${n}`, `elbow${n}`],
+      limit: 0.5,
+    },
+    {
+      move: `boom${n}`,
+      by: "turn",
+      with: [`boom${n}`],
+      from: ["head", "chest", `pauldron${n}`, `shoulder${n}`, `elbow${n}`, `float${n}`],
+      limit: 0.8,
+    },
+    {
+      move: `tail${n}`,
+      by: "turn",
+      with: [`tail${n}`, `screw${n}`],
+      from: [
+        "chest",
+        "pelvis",
+        `hip${n}`,
+        `knee${n}`,
+        `ankle${n}`,
+        `elbow${n}`,
+        `float${n}`,
+        "skirtB",
+      ],
+      limit: 0.8,
+    },
   ]),
-  { move: "lens", by: "slide", with: ["lens"], from: ["chest", "head", "pauldronL", "pauldronR", "shoulderL", "shoulderR"], limit: 1.5 },
-  { move: "fan", by: "turn", with: ["fan", "index"], from: ["chest", "head", "pauldronL", "pauldronR", "shoulderL", "shoulderR"], limit: 0.4 },
-  { move: "rack", by: "turn", with: ["rack"], from: ["chest", "head", "pauldronL", "pauldronR", "shoulderL", "hipL", "hipR"], limit: 0.6 },
-  { move: "shell", by: "turn", with: ["shell"], from: ["chest", "head", "pauldronL", "pauldronR", "shoulderL", "shoulderR"], limit: 0.5 },
-  { move: "bugle", by: "turn", with: ["bugle"], from: ["chest", "head", "pauldronR", "shoulderR", "elbowR"], limit: 0.7 },
-  { move: "piper", by: "turn", with: ["piper"], from: ["chest", "head", "pauldronL", "shoulderL", "elbowL", "bugle"], limit: 0.7 },
+  {
+    move: "lens",
+    by: "slide",
+    with: ["lens"],
+    from: ["chest", "head", "pauldronL", "pauldronR", "shoulderL", "shoulderR"],
+    limit: 1.5,
+  },
+  {
+    move: "fan",
+    by: "turn",
+    with: ["fan", "index"],
+    from: ["chest", "head", "pauldronL", "pauldronR", "shoulderL", "shoulderR"],
+    limit: 0.4,
+  },
+  {
+    move: "rack",
+    by: "turn",
+    with: ["rack"],
+    from: ["chest", "head", "pauldronL", "pauldronR", "shoulderL", "hipL", "hipR"],
+    limit: 0.6,
+  },
+  {
+    move: "shell",
+    by: "turn",
+    with: ["shell"],
+    from: ["chest", "head", "pauldronL", "pauldronR", "shoulderL", "shoulderR"],
+    limit: 0.5,
+  },
+  {
+    move: "bugle",
+    by: "turn",
+    with: ["bugle"],
+    from: ["chest", "head", "pauldronR", "shoulderR", "elbowR"],
+    limit: 0.7,
+  },
+  {
+    move: "piper",
+    by: "turn",
+    with: ["piper"],
+    from: ["chest", "head", "pauldronL", "shoulderL", "elbowL", "bugle"],
+    limit: 0.7,
+  },
   { move: "piper", by: "slide", with: ["piper"], from: ["pauldronL", "chest", "head"], limit: 1.4 },
   { move: "tailA", by: "turn", with: ["tailA", "tailB"], from: ["head", "chest"], limit: 1.35 },
   { move: "tailB", by: "turn", with: ["tailB"], from: ["chest"], limit: 1.35 },
-  { move: "tailC", by: "turn", with: ["tailC"], from: ["chest", "pelvis", "hipL", "hipR"], limit: 1 },
-  { move: "hoistA", by: "turn", with: ["hoistA", "hoistB", "hoistC"], from: ["chest", "pauldronL", "shoulderL", "elbowL", "skirtSL"], limit: 0.8 },
-  { move: "hoistB", by: "turn", with: ["hoistB", "hoistC"], from: ["elbowL", "skirtSL", "hipL", "kneeL"], limit: 0.9 },
-  { move: "skirtB", by: "turn", with: ["skirtB"], from: ["hipL", "hipR", "kneeL", "kneeR", "chest"], limit: 0.8 },
-  ...BOBS.map((n): Rule => ({ move: n, by: "turn", with: [n], from: ["pelvis", "hipL", "hipR", "kneeL", "kneeR", "skirtFL", "skirtFR", "skirtB", "gun", "gunL", "elbowL", "elbowR"], limit: 1.2 })),
+  {
+    move: "tailC",
+    by: "turn",
+    with: ["tailC"],
+    from: ["chest", "pelvis", "hipL", "hipR"],
+    limit: 1,
+  },
+  {
+    move: "hoistA",
+    by: "turn",
+    with: ["hoistA", "hoistB", "hoistC"],
+    from: ["chest", "pauldronL", "shoulderL", "elbowL", "skirtSL"],
+    limit: 0.8,
+  },
+  {
+    move: "hoistB",
+    by: "turn",
+    with: ["hoistB", "hoistC"],
+    from: ["elbowL", "skirtSL", "hipL", "kneeL"],
+    limit: 0.9,
+  },
+  {
+    move: "skirtB",
+    by: "turn",
+    with: ["skirtB"],
+    from: ["hipL", "hipR", "kneeL", "kneeR", "chest"],
+    limit: 0.8,
+  },
+  ...BOBS.map((n): Rule => ({
+    move: n,
+    by: "turn",
+    with: [n],
+    from: [
+      "pelvis",
+      "hipL",
+      "hipR",
+      "kneeL",
+      "kneeR",
+      "skirtFL",
+      "skirtFR",
+      "skirtB",
+      "gun",
+      "gunL",
+      "elbowL",
+      "elbowR",
+    ],
+    limit: 1.2,
+  })),
 ];
 
 interface Pair {
@@ -93,7 +377,12 @@ interface Pair {
   slack: number;
   last: { at: Float64Array; deep: number; spot: Vector3; way: Vector3 };
 }
-const fresh = (): Pair["last"] => ({ at: new Float64Array(32).fill(NaN), deep: 0, spot: new Vector3(), way: new Vector3() });
+const fresh = (): Pair["last"] => ({
+  at: new Float64Array(32).fill(NaN),
+  deep: 0,
+  spot: new Vector3(),
+  way: new Vector3(),
+});
 function still(at: Float64Array, from: number, now: readonly number[]): boolean {
   for (let i = 0; i < 16; i++) if (at[from + i] !== now[i]) return false;
   return true;
@@ -123,7 +412,10 @@ interface Task {
 }
 
 const RELAX = [0.4, 0.15] as const;
-const AFRESH = [[1, 0.7], [0.3, 0.95]] as const;
+const AFRESH = [
+  [1, 0.7],
+  [0.3, 0.95],
+] as const;
 const CALM = 10;
 const FREE = 0.02;
 const JAM = 8;
@@ -138,7 +430,12 @@ const LAG = 0.08;
 const WORSE = 0.05;
 const NONE = new Quaternion();
 const sizeOf = (x: Fix): number => x.turn.angleTo(NONE) + x.move.length();
-const HELD: Record<string, readonly string[]> = { wristR: ["blade", "gun", "long", "short", "flagR"], wristL: ["pole", "flagL", "gunL"], floatR: ["floatR"], floatL: ["floatL"] };
+const HELD: Record<string, readonly string[]> = {
+  wristR: ["blade", "gun", "long", "short", "flagR"],
+  wristL: ["pole", "flagL", "gunL"],
+  floatR: ["floatR"],
+  floatL: ["floatL"],
+};
 
 export class Clearance {
   private readonly bones: Record<string, Bone>;
@@ -171,7 +468,19 @@ export class Clearance {
     const fixOf = (bone: Bone): Fix => {
       let fix = this.fixes.find((x) => x.bone === bone);
       if (!fix) {
-        fix = { bone, turn: new Quaternion(), move: new Vector3(), shown: new Quaternion(), slid: new Vector3(), rest: new Quaternion(), place: new Vector3(), chase: LOOSE.test(bone.name) ? 0.85 : CHASE, jam: 0, calm: 0, tasks: [] };
+        fix = {
+          bone,
+          turn: new Quaternion(),
+          move: new Vector3(),
+          shown: new Quaternion(),
+          slid: new Vector3(),
+          rest: new Quaternion(),
+          place: new Vector3(),
+          chase: LOOSE.test(bone.name) ? 0.85 : CHASE,
+          jam: 0,
+          calm: 0,
+          tasks: [],
+        };
         this.fixes.push(fix);
       }
       return fix;
@@ -180,30 +489,36 @@ export class Clearance {
       const bone = bones[r.move];
       if (!bone) continue;
       const pairs: Pair[] = [];
-      for (const m of r.with) for (const o of r.from) {
-        const a = shells.get(m);
-        const b = shells.get(o);
-        if (!a || !b) continue;
-        const pair = { mover: bones[m]!, wall: bones[o]!, a, b, slack: 0, last: fresh() };
-        if (o === "pelvis" || SNUG.test(m)) pair.slack = this.probe(pair) * 0.85;
-        else if (m.startsWith("gun") && o.startsWith("elbow")) pair.slack = this.probe(pair) + 0.02;
-        pairs.push(pair);
-      }
+      for (const m of r.with)
+        for (const o of r.from) {
+          const a = shells.get(m);
+          const b = shells.get(o);
+          if (!a || !b) continue;
+          const pair = { mover: bones[m]!, wall: bones[o]!, a, b, slack: 0, last: fresh() };
+          if (o === "pelvis" || SNUG.test(m)) pair.slack = this.probe(pair) * 0.85;
+          else if (m.startsWith("gun") && o.startsWith("elbow"))
+            pair.slack = this.probe(pair) + 0.02;
+          pairs.push(pair);
+        }
       if (!pairs.length) continue;
       const task: Task = { fix: fixOf(bone), by: r.by, limit: r.limit, pairs };
       task.fix.tasks.push(task);
       this.tasks.push(task);
     }
     for (const [wrist, names] of Object.entries(HELD)) {
-      const held = names.flatMap((n) => (bones[n] && shells.has(n) ? [{ bone: bones[n]!, shell: shells.get(n)! }] : []));
-      if (held.length && bones[wrist]) this.hands.push({ fix: fixOf(bones[wrist]), held, level: new Quaternion() });
+      const held = names.flatMap((n) =>
+        bones[n] && shells.has(n) ? [{ bone: bones[n]!, shell: shells.get(n)! }] : [],
+      );
+      if (held.length && bones[wrist])
+        this.hands.push({ fix: fixOf(bones[wrist]), held, level: new Quaternion() });
     }
   }
 
   private probe(x: Pair): number {
     const { mover, wall, a, b, last } = x;
     if (mover.scale.x < 0.5 || wall.scale.x < 0.5) return 0;
-    const from = mover.matrixWorld.elements, to = wall.matrixWorld.elements;
+    const from = mover.matrixWorld.elements,
+      to = wall.matrixWorld.elements;
     if (still(last.at, 0, from) && still(last.at, 16, to)) {
       if (last.deep) {
         this.hitP.copy(last.spot);
@@ -234,40 +549,90 @@ export class Clearance {
     this.inv.copy(to.matrixWorld).invert();
     const m = this.rel.multiplyMatrices(this.inv, from.matrixWorld);
     const e = m.elements;
-    const e0 = e[0]!, e1 = e[1]!, e2 = e[2]!, e4 = e[4]!, e5 = e[5]!, e6 = e[6]!, e8 = e[8]!, e9 = e[9]!, e10 = e[10]!, e12 = e[12]!, e13 = e[13]!, e14 = e[14]!;
-    const nx = b.size[0], ny = b.size[1];
-    const lx = b.lo.x, ly = b.lo.y, lz = b.lo.z;
-    const hx = lx + nx * CELL, hy = ly + ny * CELL, hz = lz + b.size[2] * CELL;
-    const s = a.points, clumps = a.clumps, dents = b.dents;
-    const rim = b.veil.rim, dim = b.veil.dents, vx = b.veil.size[0], vy = b.veil.size[1];
+    const e0 = e[0]!,
+      e1 = e[1]!,
+      e2 = e[2]!,
+      e4 = e[4]!,
+      e5 = e[5]!,
+      e6 = e[6]!,
+      e8 = e[8]!,
+      e9 = e[9]!,
+      e10 = e[10]!,
+      e12 = e[12]!,
+      e13 = e[13]!,
+      e14 = e[14]!;
+    const nx = b.size[0],
+      ny = b.size[1];
+    const lx = b.lo.x,
+      ly = b.lo.y,
+      lz = b.lo.z;
+    const hx = lx + nx * CELL,
+      hy = ly + ny * CELL,
+      hz = lz + b.size[2] * CELL;
+    const s = a.points,
+      clumps = a.clumps,
+      dents = b.dents;
+    const rim = b.veil.rim,
+      dim = b.veil.dents,
+      vx = b.veil.size[0],
+      vy = b.veil.size[1];
     const wide = m.getMaxScaleOnAxis();
     const all = a.radius * wide + CLUMP.slack;
     const ax = e0 * a.mid.x + e4 * a.mid.y + e8 * a.mid.z + e12;
     const ay = e1 * a.mid.x + e5 * a.mid.y + e9 * a.mid.z + e13;
     const az = e2 * a.mid.x + e6 * a.mid.y + e10 * a.mid.z + e14;
-    if (ax + all < lx || ax - all > hx || ay + all < ly || ay - all > hy || az + all < lz || az - all > hz) return deep;
+    if (
+      ax + all < lx ||
+      ax - all > hx ||
+      ay + all < ly ||
+      ay - all > hy ||
+      az + all < lz ||
+      az - all > hz
+    )
+      return deep;
     const snug = wide < 1 + 1e-4;
     for (let g = 0, i = 0; g < clumps.length; g += CLUMP.step) {
       const end = clumps[g]!;
       const r = clumps[g + 4]! * wide;
-      const cx = clumps[g + 1]!, cy = clumps[g + 2]!, cz = clumps[g + 3]!;
+      const cx = clumps[g + 1]!,
+        cy = clumps[g + 2]!,
+        cz = clumps[g + 3]!;
       const mx = e0 * cx + e4 * cy + e8 * cz + e12;
       const my = e1 * cx + e5 * cy + e9 * cz + e13;
       const mz = e2 * cx + e6 * cy + e10 * cz + e14;
-      if (mx + r < lx || mx - r > hx || my + r < ly || my - r > hy || mz + r < lz || mz - r > hz
-        || (snug && dim[(((mx - lx) / CELL + rim) / VEIL | 0) + vx * ((((my - ly) / CELL + rim) / VEIL | 0) + vy * (((mz - lz) / CELL + rim) / VEIL | 0))]! * DENT <= deep)) {
+      if (
+        mx + r < lx ||
+        mx - r > hx ||
+        my + r < ly ||
+        my - r > hy ||
+        mz + r < lz ||
+        mz - r > hz ||
+        (snug &&
+          dim[
+            ((((mx - lx) / CELL + rim) / VEIL) | 0) +
+              vx *
+                (((((my - ly) / CELL + rim) / VEIL) | 0) +
+                  vy * ((((mz - lz) / CELL + rim) / VEIL) | 0))
+          ]! *
+            DENT <=
+            deep)
+      ) {
         i = end;
         continue;
       }
       for (; i < end; i += 3) {
-        const x = s[i]!, y = s[i + 1]!, z = s[i + 2]!;
+        const x = s[i]!,
+          y = s[i + 1]!,
+          z = s[i + 2]!;
         const px = e0 * x + e4 * y + e8 * z + e12;
         if (px < lx || px > hx) continue;
         const py = e1 * x + e5 * y + e9 * z + e13;
         if (py < ly || py > hy) continue;
         const pz = e2 * x + e6 * y + e10 * z + e14;
         if (pz < lz || pz > hz) continue;
-        const cell = ((px - lx) / CELL | 0) + nx * (((py - ly) / CELL | 0) + ny * ((pz - lz) / CELL | 0));
+        const cell =
+          (((px - lx) / CELL) | 0) +
+          nx * ((((py - ly) / CELL) | 0) + ny * (((pz - lz) / CELL) | 0));
         if (dents[cell]! * DENT <= deep) continue;
         const d = -sample(b, px, py, pz, this.g);
         if (d <= deep) continue;
@@ -327,7 +692,9 @@ export class Clearance {
     const list = pairs.flatMap(([m, o]) => {
       const a = this.shells.get(m);
       const b = this.shells.get(o);
-      return a && b ? [{ mover: this.bones[m]!, wall: this.bones[o]!, a, b, slack: 0, last: fresh() }] : [];
+      return a && b
+        ? [{ mover: this.bones[m]!, wall: this.bones[o]!, a, b, slack: 0, last: fresh() }]
+        : [];
     });
     return () => list.reduce((deep, x) => Math.max(deep, this.probe(x)), 0);
   }
@@ -423,7 +790,8 @@ export class Clearance {
   private worst(x: Fix, floor: number): number {
     const hand = this.hands.find((h) => h.fix === x);
     let deep = hand ? Math.max(...hand.held.map((o) => this.low(o, floor))) : 0;
-    for (const t of x.tasks) for (const o of t.pairs) deep = Math.max(deep, this.probe(o) - Math.max(0, o.slack));
+    for (const t of x.tasks)
+      for (const o of t.pairs) deep = Math.max(deep, this.probe(o) - Math.max(0, o.slack));
     return deep;
   }
 
@@ -466,7 +834,11 @@ export class Clearance {
       moved = true;
     }
     this.bound(t);
-    if (moved && held && t.pairs.some((x) => this.probe(x) - Math.max(0, x.slack) > first + WORSE)) {
+    if (
+      moved &&
+      held &&
+      t.pairs.some((x) => this.probe(x) - Math.max(0, x.slack) > first + WORSE)
+    ) {
       t.fix.turn.copy(this.was);
       this.pose(t.fix);
     }

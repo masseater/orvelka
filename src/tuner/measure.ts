@@ -32,10 +32,15 @@ export const DASH = "6C 6 6C 6*10";
 export const WALL: Site = [120, -60, 120, -400];
 const speed = (f: Fighter): number => Math.hypot(f.vx, f.vz);
 export const until = (f: readonly Still[], st: number): number => f.findIndex((q) => q.st === st);
-export const since = (f: readonly Still[], st: number): Still[] => f.slice(Math.max(0, until(f, st)));
-export const left = (f: readonly Still[], st: number): number => f.findIndex((q, i) => i > 0 && f[i - 1]!.st === st && q.st !== st);
+export const since = (f: readonly Still[], st: number): Still[] =>
+  f.slice(Math.max(0, until(f, st)));
+export const left = (f: readonly Still[], st: number): number =>
+  f.findIndex((q, i) => i > 0 && f[i - 1]!.st === st && q.st !== st);
 
-function alone(machine: number, { before = "", site, mode = 0, from = 0 }: Scene): { me: Fighter; play: (s: string, watch?: () => void) => void } {
+function alone(
+  machine: number,
+  { before = "", site, mode = 0, from = 0 }: Scene,
+): { me: Fighter; play: (s: string, watch?: () => void) => void } {
   const r = rig([machine, null, 0, null], { dist: 900 });
   const [me, foe] = [bySlot(r.w, 0)!, bySlot(r.w, 2)!];
   me.mode = mode;
@@ -83,7 +88,8 @@ export function slip(machine: number, held: boolean, scene: Scene = {}): Slip {
     over = still || me.state === ST.land;
   };
   if (me.state === ST.step) tick();
-  for (let i = 0; i < 260 && !over; i++) play(held && (!on || me.state === ST.step) ? "6" : "5", tick);
+  for (let i = 0; i < 260 && !over; i++)
+    play(held && (!on || me.state === ST.step) ? "6" : "5", tick);
   return out;
 }
 
@@ -95,7 +101,16 @@ export function film(machine: number, script: string, hold: string, scene: Scene
   let over = false;
   const tick = (): void => {
     if (over) return;
-    out.push({ st: me.state, at: [me.x - x, z - me.z], x: Math.hypot(me.x - x, me.z - z), y: me.y, v: speed(me), way: Math.atan2(me.vx, me.vz), yaw: me.yaw, boost: me.boost / SYSTEM.boostMax });
+    out.push({
+      st: me.state,
+      at: [me.x - x, z - me.z],
+      x: Math.hypot(me.x - x, me.z - z),
+      y: me.y,
+      v: speed(me),
+      way: Math.atan2(me.vx, me.vz),
+      yaw: me.yaw,
+      boost: me.boost / SYSTEM.boostMax,
+    });
     air ||= !me.grounded;
     over = air && me.state === ST.ground;
   };

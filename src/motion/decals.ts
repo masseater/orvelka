@@ -1,4 +1,12 @@
-import { CanvasTexture, DataTexture, LinearFilter, LinearMipmapLinearFilter, RGBAFormat, SRGBColorSpace, type Texture } from "three/webgpu";
+import {
+  CanvasTexture,
+  DataTexture,
+  LinearFilter,
+  LinearMipmapLinearFilter,
+  RGBAFormat,
+  SRGBColorSpace,
+  type Texture,
+} from "three/webgpu";
 import { draw, type Sheet } from "#/mech/index.ts";
 
 const PLAIN: Sheet = { size: 4, spots: [] };

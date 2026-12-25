@@ -6,7 +6,7 @@ import { Lots, stride, type Past } from "./lots.ts";
 
 const dice = (seed: number): (() => number) => {
   let s = seed;
-  return () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 2 ** 32);
+  return () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 2 ** 32;
 };
 const all: Form = { ...formOf({}), me: ANY, mate: ANY, foeA: ANY, foeB: ANY };
 const fresh = (seed = 1): { lots: Lots; past: Past } => {
@@ -50,7 +50,8 @@ describe("ランダムの枠", () => {
       last = rest;
       lots.spend();
     }
-    for (const m of ROSTER) expect(Math.abs((count.get(m)! * ROSTER.length) / 3600 - 1)).toBeLessThan(0.15);
+    for (const m of ROSTER)
+      expect(Math.abs((count.get(m)! * ROSTER.length) / 3600 - 1)).toBeLessThan(0.15);
   });
 
   it("決めた枠はそのまま使い、ランダムの枠はそれと重ねない。試合を組むまで変わらない", () => {
@@ -103,7 +104,11 @@ describe("ランダムの枠", () => {
   });
 
   it("回っているあいだ、同じ名前は二度出ない。機体が12から16まで増えても変わらない", () => {
-    for (let n = 12; n <= 16; n++) expect(new Set(Array.from({ length: 9 }, (_, hop) => (hop * stride(n)) % n)).size, `${n}機`).toBe(9);
+    for (let n = 12; n <= 16; n++)
+      expect(
+        new Set(Array.from({ length: 9 }, (_, hop) => (hop * stride(n)) % n)).size,
+        `${n}機`,
+      ).toBe(9);
     const { lots } = fresh(6);
     const me = lots.cast("solo", all).me;
     const seen = [lots.face("me")];

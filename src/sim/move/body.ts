@@ -34,7 +34,8 @@ export function updateBody(w: World, f: Fighter): void {
       break;
     }
     case ST.rise: {
-      if (f.hop === HOP.low && f.stateFrame <= SYSTEM.input.lowHopUndo && !steered) f.hop = HOP.high;
+      if (f.hop === HOP.low && f.stateFrame <= SYSTEM.input.lowHopUndo && !steered)
+        f.hop = HOP.high;
       const { rise, kick } = climbOf(m, f.mode);
       f.vy = underCeiling(f, f.vy + (rise * rate * (f.hop === HOP.low ? g.low : 1) - f.vy) * kick);
       driftInAir(f, g, lx, lz, rate);
@@ -45,7 +46,10 @@ export function updateBody(w: World, f: Fighter): void {
     }
     case ST.fall: {
       const { gravity, sink } = climbOf(m, f.mode);
-      f.vy = f.vy > 0 ? underCeiling(f, f.vy - SYSTEM.lift.releaseLoss) : Math.max(-sink, f.vy - gravity);
+      f.vy =
+        f.vy > 0
+          ? underCeiling(f, f.vy - SYSTEM.lift.releaseLoss)
+          : Math.max(-sink, f.vy - gravity);
       driftInAir(f, g, lx, lz, rate);
       break;
     }
@@ -59,10 +63,19 @@ export function updateBody(w: World, f: Fighter): void {
       const v = dashSpeed(g, f.stateFrame) * rate * (f.rainbow ? SYSTEM.boost.backDash.speed : 1);
       f.vx = f.dirX * v;
       f.vz = f.dirZ * v;
-      f.vy = m.crawler ? (f.grounded ? 0 : Math.max(SYSTEM.move.crawl.terminal, f.vy - SYSTEM.move.crawl.gravity)) : f.stateFrame < SYSTEM.move.dashLiftFrames ? SYSTEM.move.dashLift : 0;
+      f.vy = m.crawler
+        ? f.grounded
+          ? 0
+          : Math.max(SYSTEM.move.crawl.terminal, f.vy - SYSTEM.move.crawl.gravity)
+        : f.stateFrame < SYSTEM.move.dashLiftFrames
+          ? SYSTEM.move.dashLift
+          : 0;
       const hold = steered || holdJump;
       if (f.stateFrame > SYSTEM.boost.cruiseStart) spend(f, SYSTEM.boost.cruisePerFrame);
-      if ((f.stateFrame >= SYSTEM.move.dashMin && !hold) || (f.boost <= 0 && f.stateFrame > SYSTEM.boost.cruiseStart)) {
+      if (
+        (f.stateFrame >= SYSTEM.move.dashMin && !hold) ||
+        (f.boost <= 0 && f.stateFrame > SYSTEM.boost.cruiseStart)
+      ) {
         if (f.grounded) setState(f, ST.slide, SYSTEM.move.slideFrames);
         else setState(f, ST.dashEnd, SYSTEM.move.dashEnd);
       }
@@ -84,7 +97,13 @@ export function updateBody(w: World, f: Fighter): void {
       f.vz = cos(f.yaw) * v;
       f.vy += (climb * rate - f.vy) * SYSTEM.morph.climbGrip;
       spend(f, q.drain);
-      if ((f.stateFrame >= SYSTEM.morph.minFrames && !holdJump && i.leverStill > SYSTEM.morph.exitRest) || f.boost <= 0) setState(f, ST.dashEnd, q.slide);
+      if (
+        (f.stateFrame >= SYSTEM.morph.minFrames &&
+          !holdJump &&
+          i.leverStill > SYSTEM.morph.exitRest) ||
+        f.boost <= 0
+      )
+        setState(f, ST.dashEnd, q.slide);
       break;
     }
     case ST.dashEnd: {
@@ -143,7 +162,13 @@ export function updateBody(w: World, f: Fighter): void {
       drag(f, SYSTEM.drag.guard);
       f.vy *= SYSTEM.sink.guard;
       const active = f.stateFrame < f.stateLength - SYSTEM.react.guardEnd;
-      if (active && f.stateFrame >= f.stateLength - SYSTEM.react.guardEnd - 1 && i.y > 0 && f.boost > 0 && f.guardDrain < SYSTEM.boost.guardHoldMax) {
+      if (
+        active &&
+        f.stateFrame >= f.stateLength - SYSTEM.react.guardEnd - 1 &&
+        i.y > 0 &&
+        f.boost > 0 &&
+        f.guardDrain < SYSTEM.boost.guardHoldMax
+      ) {
         f.stateLength++;
         f.guardDrain += SYSTEM.boost.guardDrain;
         spend(f, SYSTEM.boost.guardDrain);
@@ -187,7 +212,8 @@ export function updateBody(w: World, f: Fighter): void {
       drag(f, q.drag);
       f.vy = f.grounded ? 0 : f.vy - q.gravity;
       turnToTarget(w, f);
-      if (f.stateFrame >= f.stateLength) setState(f, f.grounded ? ST.land : ST.fall, f.grounded ? landingFrames(f) : 0);
+      if (f.stateFrame >= f.stateLength)
+        setState(f, f.grounded ? ST.land : ST.fall, f.grounded ? landingFrames(f) : 0);
       break;
     }
     case ST.down: {

@@ -1,8 +1,21 @@
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { BTN, unpackPad } from "#/sim/index.ts";
-import { Devices, assign, defaultBindings, type Action, type DeviceId, type KeyPress, type PadLike, type Port, type Refusal } from "./devices.ts";
+import {
+  Devices,
+  assign,
+  defaultBindings,
+  type Action,
+  type DeviceId,
+  type KeyPress,
+  type PadLike,
+  type Port,
+  type Refusal,
+} from "./devices.ts";
 
-type Fake = { -readonly [K in keyof PadLike]: PadLike[K] } & { axes: number[]; buttons: { pressed: boolean; value: number }[] };
+type Fake = { -readonly [K in keyof PadLike]: PadLike[K] } & {
+  axes: number[];
+  buttons: { pressed: boolean; value: number }[];
+};
 
 class Desk implements Port {
   hands = new Map<string, ((e: KeyPress) => void)[]>();
@@ -17,19 +30,43 @@ class Desk implements Port {
     return this.list;
   }
   send(type: string, code = "", more: Partial<KeyPress> = {}): void {
-    const e: KeyPress = { code, key: "", repeat: false, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, timeStamp: 0, preventDefault: () => this.kept.push(code), ...more };
+    const e: KeyPress = {
+      code,
+      key: "",
+      repeat: false,
+      ctrlKey: false,
+      metaKey: false,
+      altKey: false,
+      shiftKey: false,
+      timeStamp: 0,
+      preventDefault: () => this.kept.push(code),
+      ...more,
+    };
     for (const f of this.hands.get(type) ?? []) f(e);
   }
-  plug(i: number, id = "Xbox 360 Controller (XInput STANDARD GAMEPAD)", mapping = "standard"): Fake {
-    const p: Fake = { id, index: i, connected: true, mapping, axes: mapping === "standard" ? [0, 0, 0, 0] : [0, 0, 0, 0, 0, 0, 0, 0, 0, 1.28571], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
+  plug(
+    i: number,
+    id = "Xbox 360 Controller (XInput STANDARD GAMEPAD)",
+    mapping = "standard",
+  ): Fake {
+    const p: Fake = {
+      id,
+      index: i,
+      connected: true,
+      mapping,
+      axes: mapping === "standard" ? [0, 0, 0, 0] : [0, 0, 0, 0, 0, 0, 0, 0, 0, 1.28571],
+      buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })),
+    };
     this.list[i] = p;
     return p;
   }
   wire(i: number): void {
-    this.list[i]!.vibrationActuator = { playEffect: (_, how) => {
-      this.felt.push([i, how.strongMagnitude, how.weakMagnitude]);
-      return Promise.resolve();
-    } };
+    this.list[i]!.vibrationActuator = {
+      playEffect: (_, how) => {
+        this.felt.push([i, how.strongMagnitude, how.weakMagnitude]);
+        return Promise.resolve();
+      },
+    };
   }
   pull(i: number): void {
     this.list[i] = null;
@@ -81,7 +118,16 @@ beforeEach(() => {
 
 describe("メニューでのキーの意味", () => {
   it("矢印、Enter、テンキーの Enter、Esc は、配置をどう変えても同じ意味のまま", () => {
-    const list: [string, string][] = [["ArrowDown", "down"], ["ArrowUp", "up"], ["ArrowLeft", "left"], ["ArrowRight", "right"], ["Enter", "ok"], ["NumpadEnter", "ok"], ["Escape", "back"], ["Backspace", "back"]];
+    const list: [string, string][] = [
+      ["ArrowDown", "down"],
+      ["ArrowUp", "up"],
+      ["ArrowLeft", "left"],
+      ["ArrowRight", "right"],
+      ["Enter", "ok"],
+      ["NumpadEnter", "ok"],
+      ["Escape", "back"],
+      ["Backspace", "back"],
+    ];
     for (const [code, go] of list) expect(tap(code), code).toEqual([go]);
     d.bindings.keysA.pause = "KeyM";
     d.bindings.keysA.shot = "ArrowDown";
@@ -107,7 +153,8 @@ describe("メニューでのキーの意味", () => {
   });
 
   it("Ctrl や Cmd を伴うキーはブラウザへ渡す", () => {
-    for (const mod of ["ctrlKey", "metaKey", "altKey"] as const) expect(tap("ArrowDown", { [mod]: true }), mod).toEqual([]);
+    for (const mod of ["ctrlKey", "metaKey", "altKey"] as const)
+      expect(tap("ArrowDown", { [mod]: true }), mod).toEqual([]);
     expect(desk.kept).toEqual([]);
     tap("Slash");
     tap("Tab");
@@ -183,7 +230,16 @@ describe("文字を打つ", () => {
     let text = "";
     d.paste = (v) => (text = v);
     d.writing = true;
-    for (const more of [{ key: "n" }, { key: "Process", isComposing: true }, { key: "Enter", isComposing: true }, { key: "Enter", keyCode: 229 }, { key: "Escape", isComposing: true }, { key: "ArrowLeft" }, { key: "v", ctrlKey: true }]) expect(tap("KeyN", more)).toEqual([]);
+    for (const more of [
+      { key: "n" },
+      { key: "Process", isComposing: true },
+      { key: "Enter", isComposing: true },
+      { key: "Enter", keyCode: 229 },
+      { key: "Escape", isComposing: true },
+      { key: "ArrowLeft" },
+      { key: "v", ctrlKey: true },
+    ])
+      expect(tap("KeyN", more)).toEqual([]);
     expect(desk.kept).toEqual([]);
     expect(tap("Enter", { key: "Enter", repeat: true })).toEqual([]);
     expect(tap("Enter", { key: "Enter" })).toEqual(["ok"]);
@@ -356,7 +412,10 @@ describe("パッドの振動", () => {
     expect(desk.felt).toEqual([[1, 0.8, 0.4]]);
     push(0, 0);
     d.shake(SOLO, blow);
-    expect(desk.felt).toEqual([[1, 0.8, 0.4], [0, 0.8, 0.4]]);
+    expect(desk.felt).toEqual([
+      [1, 0.8, 0.4],
+      [0, 0.8, 0.4],
+    ]);
     tap("KeyJ");
     d.shake(SOLO, blow);
     expect(desk.felt).toHaveLength(2);
@@ -388,7 +447,12 @@ describe("パッドの振動", () => {
 describe("割り当て", () => {
   const ask = (id: DeviceId, action: Action): { got: string[] } => {
     const out = { got: [] as string[] };
-    d.ask(id, action, (c) => out.got.push(c), (why: Refusal) => out.got.push(`×${why}`));
+    d.ask(
+      id,
+      action,
+      (c) => out.got.push(c),
+      (why: Refusal) => out.got.push(`×${why}`),
+    );
     return out;
   };
 

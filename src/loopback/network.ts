@@ -32,7 +32,8 @@ const SITE_GIVES_UP_AFTER_MS = 1500;
 const FAREWELL_TAKES_MS = 40;
 const VANISHING_NOTICED_AFTER_MS = 5000;
 
-const comesFirst = (a: Delivery, b: Delivery): boolean => a.at < b.at || (a.at === b.at && a.n < b.n);
+const comesFirst = (a: Delivery, b: Delivery): boolean =>
+  a.at < b.at || (a.at === b.at && a.n < b.n);
 
 export class Network {
   now = 0;
@@ -135,7 +136,8 @@ export class Network {
 
   heal(a: string): void {
     this.siteDownUntil.delete(a);
-    for (const way of this.blockedUntil.keys()) if (way.split(">").includes(a)) this.blockedUntil.delete(way);
+    for (const way of this.blockedUntil.keys())
+      if (way.split(">").includes(a)) this.blockedUntil.delete(way);
   }
 
   connect(a: string, b: string): void {
@@ -148,7 +150,10 @@ export class Network {
   }
 
   dropConnection(a: string, b: string): void {
-    for (const [from, to] of [[a, b], [b, a]] as const) {
+    for (const [from, to] of [
+      [a, b],
+      [b, a],
+    ] as const) {
       this.queues.delete(`${from}>${to}`);
       this.connectionCounts.set(`${from}>${to}`, this.connectionCount(from, to) + 1);
       this.disconnect(from, to);
@@ -179,7 +184,8 @@ export class Network {
   private travelTime(from: string, to: string): number {
     const { delay, jitter, burst } = this.qualityOf(from, to);
     let ms = delay + jitter * -Math.log(1 - this.random() * 0.999) * 0.5;
-    if (burst && this.now % burst.every < burst.last) ms += burst.delay * (0.5 + this.random() * 0.5);
+    if (burst && this.now % burst.every < burst.last)
+      ms += burst.delay * (0.5 + this.random() * 0.5);
     return ms;
   }
 
@@ -194,7 +200,8 @@ export class Network {
       if (this.random() < loss) continue;
       this.at(this.now + this.travelTime(from, to), () => {
         const port = this.ports.get(to);
-        const isSameConnection = port?.connectedTo.has(from) && this.connectionCount(from, to) === connection;
+        const isSameConnection =
+          port?.connectedTo.has(from) && this.connectionCount(from, to) === connection;
         if (isSameConnection) port!.listener.receiveLossy(from, bytes);
       });
     }
@@ -205,7 +212,10 @@ export class Network {
     const { loss } = this.qualityOf(from, to);
     let due = this.now + this.travelTime(from, to);
     while (this.random() < loss) due += RELIABLE_RETRY_MS.first;
-    const queue = this.queues.get(`${from}>${to}`) ?? { waiting: [], retryAfter: RELIABLE_RETRY_MS.first };
+    const queue = this.queues.get(`${from}>${to}`) ?? {
+      waiting: [],
+      retryAfter: RELIABLE_RETRY_MS.first,
+    };
     this.queues.set(`${from}>${to}`, queue);
     due = Math.max(due, queue.waiting.at(-1)?.due ?? 0);
     queue.waiting.push({ due, text });
@@ -244,7 +254,8 @@ export class Network {
     return {
       me,
       listen: (listener) => {
-        for (const other of earlier?.connectedTo ?? []) this.ports.get(other)?.connectedTo.delete(me);
+        for (const other of earlier?.connectedTo ?? [])
+          this.ports.get(other)?.connectedTo.delete(me);
         this.ports.set(me, { listener, connectedTo, life });
       },
       sendLossy: (to, bytes) => {
@@ -257,7 +268,8 @@ export class Network {
       siteTime: () => this.now,
       close: () => {
         if (!isLive()) return;
-        for (const other of connectedTo) this.at(this.now + FAREWELL_TAKES_MS, () => this.disconnect(other, me));
+        for (const other of connectedTo)
+          this.at(this.now + FAREWELL_TAKES_MS, () => this.disconnect(other, me));
         connectedTo.clear();
         this.ports.delete(me);
       },
@@ -266,5 +278,12 @@ export class Network {
 }
 
 export function connection(network: Network, id: string) {
-  return { ...network.transport(id), relays: { open: 3, all: 5 }, foundSomeone: false, unconnected: 0, refusingSide: null as RefusingSide | null, reopenSilentRelays: () => undefined };
+  return {
+    ...network.transport(id),
+    relays: { open: 3, all: 5 },
+    foundSomeone: false,
+    unconnected: 0,
+    refusingSide: null as RefusingSide | null,
+    reopenSilentRelays: () => undefined,
+  };
 }

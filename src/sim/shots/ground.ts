@@ -21,7 +21,13 @@ export function crawl(w: World, s: Shot, speed: number): void {
 
 export function slowInPool(w: World, s: Shot): void {
   for (const v of w.fighters) {
-    if (v.team === s.team || !alive(v) || len2(v.x - s.x, v.z - s.z) > s.spec.radius || Math.abs(v.y - s.y) > SYSTEM.shot.pool.tall) continue;
+    if (
+      v.team === s.team ||
+      !alive(v) ||
+      len2(v.x - s.x, v.z - s.z) > s.spec.radius ||
+      Math.abs(v.y - s.y) > SYSTEM.shot.pool.tall
+    )
+      continue;
     v.slowLeft = Math.max(v.slowLeft, s.spec.slow ?? 0);
   }
 }
@@ -29,8 +35,18 @@ export function slowInPool(w: World, s: Shot): void {
 export function stepWall(w: World, s: Shot, hits: Hit[]): void {
   const { radius, run = 0 } = s.spec;
   const [x, z] = [s.x + s.vx, s.z + s.vz];
-  const blocked = run > 0 && segmentHit(w.stage, s.x, s.y + SYSTEM.shot.roll.eye, s.z, x, s.y + SYSTEM.shot.roll.eye, z) >= 0;
-  if (blocked) erode(w, { x: s.x, y: s.y + SYSTEM.shot.roll.eye, z: s.z }, { x, y: s.y + SYSTEM.shot.roll.eye, z }, 0, wears(s));
+  const blocked =
+    run > 0 &&
+    segmentHit(w.stage, s.x, s.y + SYSTEM.shot.roll.eye, s.z, x, s.y + SYSTEM.shot.roll.eye, z) >=
+      0;
+  if (blocked)
+    erode(
+      w,
+      { x: s.x, y: s.y + SYSTEM.shot.roll.eye, z: s.z },
+      { x, y: s.y + SYSTEM.shot.roll.eye, z },
+      0,
+      wears(s),
+    );
   if (s.age > s.spec.life || blocked) {
     s.dead = 1;
     emit(w, "fizzle", null, 0, "wall", s.owner, s);
@@ -44,7 +60,13 @@ export function stepWall(w: World, s: Shot, hits: Hit[]): void {
   for (const v of w.fighters) {
     if (spared(s, v)) continue;
     const [dx, dz] = [v.x - x, v.z - z];
-    if (Math.abs(dx * sn + dz * cs) > SYSTEM.body.hurt + run || Math.abs(dx * cs - dz * sn) > radius + SYSTEM.body.hurt || v.y - s.y > wallHeight(s.spec) || v.y + SYSTEM.body.height < s.y) continue;
+    if (
+      Math.abs(dx * sn + dz * cs) > SYSTEM.body.hurt + run ||
+      Math.abs(dx * cs - dz * sn) > radius + SYSTEM.body.hurt ||
+      v.y - s.y > wallHeight(s.spec) ||
+      v.y + SYSTEM.body.height < s.y
+    )
+      continue;
     s.hitMask |= 1 << v.slot;
     hits.push(hitBy(w, s, v, v.x, v.y + SYSTEM.body.center, v.z));
   }

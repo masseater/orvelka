@@ -6,7 +6,9 @@ import { MACHINES, REACTIONS, collapses, type HitKind, type ReactionKind } from 
 import { guidePages } from "./guide-pages.ts";
 
 const KINDS = Object.keys(REACTIONS) as ReactionKind[];
-const HELD = KINDS.flatMap((k) => (REACTIONS[k].state === "knock" ? [] : [[k, REACTIONS[k].frames] as const]));
+const HELD = KINDS.flatMap((k) =>
+  REACTIONS[k].state === "knock" ? [] : [[k, REACTIONS[k].frames] as const],
+);
 
 function* kindsIn(v: unknown): Generator<HitKind> {
   if (typeof v !== "object" || v === null) return;
@@ -16,13 +18,39 @@ function* kindsIn(v: unknown): Generator<HitKind> {
   }
 }
 
-function struck(hit: HitKind, y = 0): { me: Fighter; run: (frames: number, watch?: () => void) => void } {
+function struck(
+  hit: HitKind,
+  y = 0,
+): { me: Fighter; run: (frames: number, watch?: () => void) => void } {
   const r = rig([0, null, 0, null], { dist: 90 });
   const [me, foe] = r.w.fighters as [Fighter, Fighter];
   if (y) Object.assign(me, { y, grounded: 0, state: ST.fall });
   applyHit(r.w, {
-    victim: me, attacker: foe, dmg: 1, corr: 0, down: 0, hit, flinch: 1, slow: 0, fromX: foe.x, fromZ: foe.z, above: false, dirX: 0, dirZ: 1, push: 0, lift: 0,
-    melee: false, stop: 0, rate: 1, heavy: false, remote: false, source: "", shot: 0, x: me.x, y: 9, z: me.z,
+    victim: me,
+    attacker: foe,
+    dmg: 1,
+    corr: 0,
+    down: 0,
+    hit,
+    flinch: 1,
+    slow: 0,
+    fromX: foe.x,
+    fromZ: foe.z,
+    above: false,
+    dirX: 0,
+    dirZ: 1,
+    push: 0,
+    lift: 0,
+    melee: false,
+    stop: 0,
+    rate: 1,
+    heavy: false,
+    remote: false,
+    source: "",
+    shot: 0,
+    x: me.x,
+    y: 9,
+    z: me.z,
   });
   return { me, run: (frames, watch) => r.play([`5*${frames}`], 0, watch) };
 }
@@ -57,8 +85,21 @@ test.each(HELD)("%s は、表のコマ数だけ動けない。強スタンだけ
 test("機体の紹介に、当たった敵がどうなるかが載る", () => {
   const said = (id: string, key: string): string => {
     const i = MACHINES.findIndex((m) => m.id === id);
-    return /当たると<\/dt><dd class="word">([^<]*)/.exec(dossierPanel(i, entriesOf(i).findIndex((e) => e.id === key)).html)?.[1] ?? "";
+    return (
+      /当たると<\/dt><dd class="word">([^<]*)/.exec(
+        dossierPanel(
+          i,
+          entriesOf(i).findIndex((e) => e.id === key),
+        ).html,
+      )?.[1] ?? ""
+    );
   };
-  expect([said("halyard", "main"), said("halyard", "spShot"), said("halyard", "chargeShot"), said("limpet", "spShot"), said("cutwater", "sub"), said("kedge", "spMelee")])
-    .toEqual(["よろけ", "強制ダウン", "強制ダウン", "打ち上げ、炎上スタン", "膝つきよろけ", ""]);
+  expect([
+    said("halyard", "main"),
+    said("halyard", "spShot"),
+    said("halyard", "chargeShot"),
+    said("limpet", "spShot"),
+    said("cutwater", "sub"),
+    said("kedge", "spMelee"),
+  ]).toEqual(["よろけ", "強制ダウン", "強制ダウン", "打ち上げ、炎上スタン", "膝つきよろけ", ""]);
 });

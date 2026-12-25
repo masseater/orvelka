@@ -2,7 +2,16 @@ import { BODY, INK, SALT, alpha } from "./palette.ts";
 
 export interface Pen {
   readonly g: CanvasRenderingContext2D;
-  text(s: string, x: number, y: number, size: number, color: string, align?: CanvasTextAlign, weight?: number, family?: string): void;
+  text(
+    s: string,
+    x: number,
+    y: number,
+    size: number,
+    color: string,
+    align?: CanvasTextAlign,
+    weight?: number,
+    family?: string,
+  ): void;
   plate(x: number, y: number, w: number, h: number, color: string, skew?: number): void;
 }
 
@@ -19,7 +28,16 @@ export class Brush implements Pen {
     this.g = kept;
   }
 
-  text(s: string, x: number, y: number, size: number, color: string, align: CanvasTextAlign = "left", weight = 700, family = "Orvelka"): void {
+  text(
+    s: string,
+    x: number,
+    y: number,
+    size: number,
+    color: string,
+    align: CanvasTextAlign = "left",
+    weight = 700,
+    family = "Orvelka",
+  ): void {
     const { g } = this;
     g.font = `${weight} ${size}px ${family}`;
     g.textAlign = align;
@@ -32,7 +50,16 @@ export class Brush implements Pen {
     return this.g.measureText(s).width;
   }
 
-  fit(s: string, x: number, y: number, size: number, room: number, color: string, align: CanvasTextAlign = "left", family = BODY): number {
+  fit(
+    s: string,
+    x: number,
+    y: number,
+    size: number,
+    room: number,
+    color: string,
+    align: CanvasTextAlign = "left",
+    family = BODY,
+  ): number {
     const { g } = this;
     const w = this.wide(s, size, family);
     const k = Math.min(1, room / w);
@@ -49,7 +76,16 @@ export class Brush implements Pen {
     return w * k;
   }
 
-  rim(s: string, x: number, y: number, size: number, color: string, align: CanvasTextAlign = "left", thick = size * 0.2, family = "Orvelka"): void {
+  rim(
+    s: string,
+    x: number,
+    y: number,
+    size: number,
+    color: string,
+    align: CanvasTextAlign = "left",
+    thick = size * 0.2,
+    family = "Orvelka",
+  ): void {
     const { g } = this;
     g.font = `700 ${size}px ${family}`;
     g.textAlign = align;

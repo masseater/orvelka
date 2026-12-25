@@ -10,10 +10,17 @@ export function share(k: number, when: Fold["when"] = [0, 1]): number {
   return t * t * (3 - 2 * t);
 }
 
-export function fold(model: MechModel, k: number, bones: Record<string, { quaternion: Quaternion; position: Vector3 }>): void {
+export function fold(
+  model: MechModel,
+  k: number,
+  bones: Record<string, { quaternion: Quaternion; position: Vector3 }>,
+): void {
   for (const { name, parent, at } of model.bones) {
     if (!parent) continue;
-    const to = model.craft?.pose[name], s = share(k, to?.when), b = bones[name]!, [x, y, z] = to?.at ?? [0, 0, 0];
+    const to = model.craft?.pose[name],
+      s = share(k, to?.when),
+      b = bones[name]!,
+      [x, y, z] = to?.at ?? [0, 0, 0];
     const goal = to?.turn ? turn.fromArray(to.turn) : turn.identity();
     if (to?.settle) b.quaternion.slerp(REST, s).premultiply(goal.slerp(REST, 1 - s));
     else b.quaternion.slerp(goal, s);

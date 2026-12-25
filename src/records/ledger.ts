@@ -40,7 +40,11 @@ const causeOf = (b: Before): Cause => {
   if (b.meleeKey) return "melee";
   if (b.state === ST.morph) return "fly";
   if (b.acting) return "act";
-  if ((b.state === ST.fall || b.state === ST.dashEnd || b.state === ST.stepEnd) && b.boost < SYSTEM.boostMax * 0.06) return "dry";
+  if (
+    (b.state === ST.fall || b.state === ST.dashEnd || b.state === ST.stepEnd) &&
+    b.boost < SYSTEM.boostMax * 0.06
+  )
+    return "dry";
   return b.state === ST.ground || b.state === ST.slide ? "still" : "move";
 };
 
@@ -51,7 +55,15 @@ export class Ledger {
   private open = new Map<number, Wound>();
 
   before(w: World): void {
-    for (const f of w.fighters) this.was.set(f.slot, { state: f.state, boost: f.boost, meleeKey: f.meleeKey, acting: f.state === ST.act, target: f.target, comboDamage: f.comboDamage });
+    for (const f of w.fighters)
+      this.was.set(f.slot, {
+        state: f.state,
+        boost: f.boost,
+        meleeKey: f.meleeKey,
+        acting: f.state === ST.act,
+        target: f.target,
+        comboDamage: f.comboDamage,
+      });
   }
 
   after(w: World): void {
@@ -63,7 +75,18 @@ export class Ledger {
       if (!b || !f) continue;
       let o = this.open.get(e.a);
       if (!o || b.comboDamage <= 0) {
-        o = { frame: w.frame, slot: e.a, by: e.b, cause: causeOf(b), blind: e.b !== b.target, damage: 0, hits: 0, source: e.s, last: w.frame, dead: false };
+        o = {
+          frame: w.frame,
+          slot: e.a,
+          by: e.b,
+          cause: causeOf(b),
+          blind: e.b !== b.target,
+          damage: 0,
+          hits: 0,
+          source: e.s,
+          last: w.frame,
+          dead: false,
+        };
         this.open.set(e.a, o);
         this.wounds.push(o);
       }
@@ -72,11 +95,12 @@ export class Ledger {
       o.last = w.frame;
       b.comboDamage = 1;
     }
-    for (const e of w.events) if (e.t === "kill") {
-      const o = this.open.get(e.a);
-      if (o) o.dead = true;
-      this.open.delete(e.a);
-    }
+    for (const e of w.events)
+      if (e.t === "kill") {
+        const o = this.open.get(e.a);
+        if (o) o.dead = true;
+        this.open.delete(e.a);
+      }
   }
 }
 
@@ -88,22 +112,35 @@ export interface Lesson {
   scenes: Wound[];
 }
 
-export const clock = (frame: number): string => `${Math.floor(frame / 3600)}:${String(Math.floor(frame / 60) % 60).padStart(2, "0")}`;
+export const clock = (frame: number): string =>
+  `${Math.floor(frame / 3600)}:${String(Math.floor(frame / 60) % 60).padStart(2, "0")}`;
 
 export function lessonOf(l: Ledger, w: World, slot: number, shown = 3): Lesson {
   const mine = l.wounds.filter((o) => o.slot === slot);
   const total = mine.reduce((s, o) => s + o.damage, 0);
-  const rows = (Object.keys(CAUSE) as Cause[]).map((cause) => {
-    const of = mine.filter((o) => o.cause === cause);
-    const damage = of.reduce((s, o) => s + o.damage, 0);
-    return { cause, count: of.length, damage, share: total ? damage / total : 0 };
-  }).filter((r) => r.count).sort((a, b) => b.damage - a.damage);
+  const rows = (Object.keys(CAUSE) as Cause[])
+    .map((cause) => {
+      const of = mine.filter((o) => o.cause === cause);
+      const damage = of.reduce((s, o) => s + o.damage, 0);
+      return { cause, count: of.length, damage, share: total ? damage / total : 0 };
+    })
+    .filter((r) => r.count)
+    .sort((a, b) => b.damage - a.damage);
   const blind = total ? mine.filter((o) => o.blind).reduce((s, o) => s + o.damage, 0) / total : 0;
   const f = bySlot(w, slot) as Fighter;
   const advice: string[] = [];
   if (rows[0]) advice.push(CAUSE[rows[0].cause].advice);
   if (blind > 0.45 && w.fighters.length > 2) advice.push("サーチで2機を交互に見る");
-  if (f.deaths > 1 && MACHINES[f.machine]!.cost === 3000 && w.gauge[f.team]! <= 0 && w.fighters.some((q) => q.team === f.team && q !== f)) advice.push("1回目は相方より先に、2回目は後に落ちる");
-  const scenes = [...mine].sort((a, b) => b.damage + (b.dead ? 60 : 0) - a.damage - (a.dead ? 60 : 0)).slice(0, shown).sort((a, b) => a.frame - b.frame);
+  if (
+    f.deaths > 1 &&
+    MACHINES[f.machine]!.cost === 3000 &&
+    w.gauge[f.team]! <= 0 &&
+    w.fighters.some((q) => q.team === f.team && q !== f)
+  )
+    advice.push("1回目は相方より先に、2回目は後に落ちる");
+  const scenes = [...mine]
+    .sort((a, b) => b.damage + (b.dead ? 60 : 0) - a.damage - (a.dead ? 60 : 0))
+    .slice(0, shown)
+    .sort((a, b) => a.frame - b.frame);
   return { rows, total, blind, advice, scenes };
 }

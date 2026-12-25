@@ -14,23 +14,47 @@ const FLAT = 0.74;
 
 function prism(r: number, h: number, mat: number, tip: "cleft" | "chisel"): Poly {
   const turn = span(-0.16, 0.16);
-  const ring = (y: number, wide: number, deep: number, cant = 0): V3[] => Array.from({ length: SIDES }, (_, i): V3 => {
-    const u = ((i + (i % 2 ? turn : -turn)) / SIDES) * Math.PI * 2;
-    const [x, z] = [Math.cos(u) * r * wide, Math.sin(u) * r * FLAT * deep];
-    return [x, y + x * cant, z];
-  });
+  const ring = (y: number, wide: number, deep: number, cant = 0): V3[] =>
+    Array.from({ length: SIDES }, (_, i): V3 => {
+      const u = ((i + (i % 2 ? turn : -turn)) / SIDES) * Math.PI * 2;
+      const [x, z] = [Math.cos(u) * r * wide, Math.sin(u) * r * FLAT * deep];
+      return [x, y + x * cant, z];
+    });
   const body = [ring(0, 1.05, 1.05), ring(h * 0.55, 1, 1)];
-  return loft(tip === "cleft" ? [...body, ring(h - r * 0.06, 0.98, 0.98), ring(h, 0.92, 0.9)] : [...body, ring(h - r * span(1.1, 1.7), 0.97, 0.97, span(-0.4, 0.4)), ring(h, span(0.12, 0.3), 0.8, span(-0.5, 0.5))], mat);
+  return loft(
+    tip === "cleft"
+      ? [...body, ring(h - r * 0.06, 0.98, 0.98), ring(h, 0.92, 0.9)]
+      : [
+          ...body,
+          ring(h - r * span(1.1, 1.7), 0.97, 0.97, span(-0.4, 0.4)),
+          ring(h, span(0.12, 0.3), 0.8, span(-0.5, 0.5)),
+        ],
+    mat,
+  );
 }
 
 const LEVELS = [0.24, 0.5, 0.76];
 
-function cloven(x: number, z: number, yaw: number, r: number, h: number, levels: readonly number[], halves: boolean): Split | undefined {
+function cloven(
+  x: number,
+  z: number,
+  yaw: number,
+  r: number,
+  h: number,
+  levels: readonly number[],
+  halves: boolean,
+): Split | undefined {
   const slope = (): number => span(-0.42, 0.42);
-  const cuts = levels.map((t): Split => ({ at: [x, h * (t + span(-0.06, 0.06)), z], way: [slope(), 1, slope()] }));
+  const cuts = levels.map((t): Split => ({
+    at: [x, h * (t + span(-0.06, 0.06)), z],
+    way: [slope(), 1, slope()],
+  }));
   const across = (): Split => {
     const off = r * FLAT * span(-0.3, 0.3);
-    return { at: [x + Math.sin(yaw) * off, 0, z + Math.cos(yaw) * off], way: [Math.sin(yaw), span(-0.06, 0.06), Math.cos(yaw)] };
+    return {
+      at: [x + Math.sin(yaw) * off, 0, z + Math.cos(yaw) * off],
+      way: [Math.sin(yaw), span(-0.06, 0.06), Math.cos(yaw)],
+    };
   };
   return layers(cuts, () => (halves ? across() : undefined));
 }
@@ -42,10 +66,25 @@ interface Draft extends Omit<Block, "stem" | "plan"> {
 export function gypsum(s: Pillar): Block[] {
   reseed(Math.round(s.x * 131 + s.z * 17 + s.r * 1009));
   const from = span(0, Math.PI * 2);
-  const out = (u: number, away: number): [number, number] => [Math.cos(from + u) * s.r * away, Math.sin(from + u) * s.r * away];
+  const out = (u: number, away: number): [number, number] => [
+    Math.cos(from + u) * s.r * away,
+    Math.sin(from + u) * s.r * away,
+  ];
   const columns = [
-    ...[0, 1, 2].map((i) => ({ u: i * 2.1 + span(-0.2, 0.2), away: 0.34, wide: span(0.48, 0.58), tall: 1 - i * 0.012, lean: 0 })),
-    ...[0, 1, 2, 3].map((i) => ({ u: i * 1.57 + span(0.4, 1), away: span(0.6, 0.68), wide: span(0.26, 0.4), tall: i ? span(0.44, 0.9) : span(1.08, 1.2), lean: span(0.02, 0.1) })),
+    ...[0, 1, 2].map((i) => ({
+      u: i * 2.1 + span(-0.2, 0.2),
+      away: 0.34,
+      wide: span(0.48, 0.58),
+      tall: 1 - i * 0.012,
+      lean: 0,
+    })),
+    ...[0, 1, 2, 3].map((i) => ({
+      u: i * 1.57 + span(0.4, 1),
+      away: span(0.6, 0.68),
+      wide: span(0.26, 0.4),
+      tall: i ? span(0.44, 0.9) : span(1.08, 1.2),
+      lean: span(0.02, 0.1),
+    })),
   ];
   const stems = columns.map(({ u, away, wide, tall, lean }): Draft => {
     const [x, z] = out(u, away);
@@ -53,8 +92,16 @@ export function gypsum(s: Pillar): Block[] {
     const [r, h] = [s.r * wide, s.y1 * tall + 1];
     const shape = prism(r, h, mat, lean ? "chisel" : "cleft");
     const yaw = span(0, Math.PI);
-    shape.turn(0, yaw, 0).turn((z / s.r) * lean, 0, (-x / s.r) * lean).move(x, -1, z);
-    return { yaw, core: mat, parts: [{ poly: shape, bevel: 0.3 }], plan: () => cloven(x, z, yaw, r, h, lean ? [0.36, 0.7] : LEVELS, !lean) };
+    shape
+      .turn(0, yaw, 0)
+      .turn((z / s.r) * lean, 0, (-x / s.r) * lean)
+      .move(x, -1, z);
+    return {
+      yaw,
+      core: mat,
+      parts: [{ poly: shape, bevel: 0.3 }],
+      plan: () => cloven(x, z, yaw, r, h, lean ? [0.36, 0.7] : LEVELS, !lean),
+    };
   });
   const beams = Array.from({ length: 7 }, (_, i): Draft => {
     const [x, z] = out((i / 7) * Math.PI * 2 + span(-0.3, 0.3), span(0.72, 0.86));
@@ -63,28 +110,52 @@ export function gypsum(s: Pillar): Block[] {
     const mat = rnd() < 0.3 ? tinged : clear;
     const shape = prism(r, h, mat, "chisel");
     const yaw = span(0, 3);
-    shape.turn(0, yaw, 0).turn((-z / s.r) * lean, 0, (x / s.r) * lean).move(x, -1, z);
-    return { yaw, core: mat, parts: [{ poly: shape, bevel: 0.2 }], plan: () => cloven(x, z, yaw, r, h, [0.5], false) };
+    shape
+      .turn(0, yaw, 0)
+      .turn((-z / s.r) * lean, 0, (x / s.r) * lean)
+      .move(x, -1, z);
+    return {
+      yaw,
+      core: mat,
+      parts: [{ poly: shape, bevel: 0.2 }],
+      plan: () => cloven(x, z, yaw, r, h, [0.5], false),
+    };
   });
   const shoots = Array.from({ length: 12 }, (_, i) => {
     const [x, z] = out((i / 12) * Math.PI * 2 + span(-0.2, 0.2), span(0.78, 1.02));
     const lean = span(0.5, 1.15);
-    return prism(span(0.5, 1.3), span(3, 8.5), rnd() < 0.4 ? tinged : clear, "chisel").turn(0, span(0, 3), 0).turn((z / s.r) * lean, 0, (-x / s.r) * lean).move(x, -0.8, z);
+    return prism(span(0.5, 1.3), span(3, 8.5), rnd() < 0.4 ? tinged : clear, "chisel")
+      .turn(0, span(0, 3), 0)
+      .turn((z / s.r) * lean, 0, (-x / s.r) * lean)
+      .move(x, -0.8, z);
   });
   for (let i = 0; i < 9; i++) {
     const trunk = columns[i % 3]!;
     const [x, z] = out(trunk.u, trunk.away);
     const [u, away] = [span(0, Math.PI * 2), s.r * trunk.wide * span(0.3, 0.72)];
     const lean = span(0.1, 0.7);
-    stems[i % 3]!.parts.push({ poly: prism(span(0.3, 0.8), span(1, 2.6), rnd() < 0.35 ? tinged : clear, "chisel").turn(0, span(0, 3), 0).turn(Math.sin(u) * lean, 0, -Math.cos(u) * lean).move(x + Math.cos(u) * away, s.y1 - 0.7, z + Math.sin(u) * away), bevel: 0 });
+    stems[i % 3]!.parts.push({
+      poly: prism(span(0.3, 0.8), span(1, 2.6), rnd() < 0.35 ? tinged : clear, "chisel")
+        .turn(0, span(0, 3), 0)
+        .turn(Math.sin(u) * lean, 0, -Math.cos(u) * lean)
+        .move(x + Math.cos(u) * away, s.y1 - 0.7, z + Math.sin(u) * away),
+      bevel: 0,
+    });
   }
-  const sprays = [0, 3, 6, 9].map((k): Draft => ({ parts: shoots.slice(k, k + 3).map((poly) => ({ poly, bevel: 0 })) }));
-  return [...stems, ...beams, ...sprays].map(({ plan, ...block }, stem) => ({ ...block, stem, plan: plan?.() }));
+  const sprays = [0, 3, 6, 9].map((k): Draft => ({
+    parts: shoots.slice(k, k + 3).map((poly) => ({ poly, bevel: 0 })),
+  }));
+  return [...stems, ...beams, ...sprays].map(({ plan, ...block }, stem) => ({
+    ...block,
+    stem,
+    plan: plan?.(),
+  }));
 }
 
 const SPINE = { rows: 26, sides: 18 };
 
-const round = (n: number, at: (u: number) => V3): V3[] => Array.from({ length: n }, (_, i) => at((i / n) * Math.PI * 2));
+const round = (n: number, at: (u: number) => V3): V3[] =>
+  Array.from({ length: n }, (_, i) => at((i / n) * Math.PI * 2));
 const smoothed = (p: Poly): Poly => {
   for (const f of p.faces) if (f.tag[0] === "r") f.soft = true;
   return p;
@@ -94,7 +165,11 @@ export function rib(s: Pillar, side: number): { poly: Poly; axis: (t: number) =>
   const [h, own] = [s.y1, Math.abs(Math.sin(s.x * 12.7 + s.z * 4.31))];
   const top = h + 4 + own * 13;
   const over = (y: number): number => Math.max(0, y - h * 0.5) / (h * 0.5 + 14);
-  const axis = (t: number): V3 => [side * (over(t * top) ** 1.8 * 27 - 1.4 * Math.sin(t * 3)) + Math.sin(t * 5 + own * 6) * 0.35, t * top, Math.sin(t * 2.2 + own * 4) * 1.5 * t];
+  const axis = (t: number): V3 => [
+    side * (over(t * top) ** 1.8 * 27 - 1.4 * Math.sin(t * 3)) + Math.sin(t * 5 + own * 6) * 0.35,
+    t * top,
+    Math.sin(t * 2.2 + own * 4) * 1.5 * t,
+  ];
   const rings = Array.from({ length: SPINE.rows + 1 }, (_, k): V3[] => {
     const t = k / SPINE.rows;
     const [cx, at, cz] = axis(t);
@@ -105,9 +180,14 @@ export function rib(s: Pillar, side: number): { poly: Poly; axis: (t: number) =>
     return round(SPINE.sides, (u) => {
       const c = Math.cos(u);
       const groove = 1 - 0.3 * Math.exp(-(((c * side + 1) / 0.22) ** 2)) * Math.min(1, t * 5);
-      const rough = 1 + 0.05 * Math.sin(u * 3 + k * 0.9 + own * 9) + 0.03 * Math.sin(u * 7 - k * 1.7);
+      const rough =
+        1 + 0.05 * Math.sin(u * 3 + k * 0.9 + own * 9) + 0.03 * Math.sin(u * 7 - k * 1.7);
       const split = tip * (Math.sin(u * 2.5 + own * 20) * 0.8 + Math.sin(u * 5 + own * 7) * 0.5);
-      return [cx + c * r * 0.62 * groove * rough, y - c * r * over(y) * side + split, cz + Math.sin(u) * r * rough];
+      return [
+        cx + c * r * 0.62 * groove * rough,
+        y - c * r * over(y) * side + split,
+        cz + Math.sin(u) * r * rough,
+      ];
     });
   });
   const poly = smoothed(loft(rings, MAT.main));
@@ -122,13 +202,28 @@ export function costa(s: Pillar): Block[] {
   reseed(Math.round(s.x * 131 + s.z * 17 + s.r * 1009));
   const yaw = s.z < 0 ? -Math.PI / 2 : Math.PI / 2;
   const { poly, axis } = rib(s, 1);
-  const turned = ([x, y, z]: V3): V3 => [x * Math.cos(yaw) + z * Math.sin(yaw), y, z * Math.cos(yaw) - x * Math.sin(yaw)];
+  const turned = ([x, y, z]: V3): V3 => [
+    x * Math.cos(yaw) + z * Math.sin(yaw),
+    y,
+    z * Math.cos(yaw) - x * Math.sin(yaw),
+  ];
   const cuts = [0.13, 0.27, 0.41, 0.55, 0.69, 0.84].map((t): Split => {
     const at = t + span(-0.03, 0.03);
     const along = unit(sub(axis(at + 0.02), axis(at - 0.02)));
-    return { at: turned(axis(at)), way: turned([along[0] + span(-0.35, 0.35), along[1], along[2] + span(-0.35, 0.35)]) };
+    return {
+      at: turned(axis(at)),
+      way: turned([along[0] + span(-0.35, 0.35), along[1], along[2] + span(-0.35, 0.35)]),
+    };
   });
-  return [{ stem: 0, yaw, core: MAT.frame, parts: [{ poly: poly.turn(0, yaw, 0), bevel: 0.1 }], plan: layers(cuts) }];
+  return [
+    {
+      stem: 0,
+      yaw,
+      core: MAT.frame,
+      parts: [{ poly: poly.turn(0, yaw, 0), bevel: 0.1 }],
+      plan: layers(cuts),
+    },
+  ];
 }
 
 interface Organ {
@@ -142,17 +237,31 @@ function pipe({ r, h, mat, lean }: Organ): Poly {
   const [sides, phase, lobes] = [r > 2 ? 12 : 8, span(0, 6), 2 + Math.floor(rnd() * 3)];
   const rows = Math.max(4, Math.round(h / 3.2));
   const lump = Array.from({ length: 40 }, () => span(-0.05, 0.05));
-  const ring = (t: number, wide: number, drop = 0): V3[] => round(sides, (u) => {
-    const q = r * wide * (1 + 0.09 * Math.sin(u * lobes + phase + t * 1.4) + lump[Math.round(u * 5 + t * 97) % lump.length]!);
-    const y = h * t - drop + (t === 1 ? 0.35 * Math.sin(u * 2 + phase) : 0);
-    return [Math.cos(u) * q + lean[0] * t * t, y, Math.sin(u) * q + lean[2] * t * t];
-  });
+  const ring = (t: number, wide: number, drop = 0): V3[] =>
+    round(sides, (u) => {
+      const q =
+        r *
+        wide *
+        (1 +
+          0.09 * Math.sin(u * lobes + phase + t * 1.4) +
+          lump[Math.round(u * 5 + t * 97) % lump.length]!);
+      const y = h * t - drop + (t === 1 ? 0.35 * Math.sin(u * 2 + phase) : 0);
+      return [Math.cos(u) * q + lean[0] * t * t, y, Math.sin(u) * q + lean[2] * t * t];
+    });
   const outer = Array.from({ length: rows + 1 }, (_, k) => {
     const t = k < rows ? (k / (rows - 1)) * 0.95 : 1;
     return ring(t, 0.84 + 0.05 * Math.sin(k * 2.2 + phase) + 0.2 * t ** 5 + 0.2 * (1 - t) ** 6);
   });
   outer[0] = ring(0, 1.1, 1);
-  const p = loft([...outer, ring(1, 0.86), ring(1, 0.6, Math.min(r * 1.1, h * 0.3)), ring(1, 0.5, Math.min(r * 2.4, h * 0.5))], mat);
+  const p = loft(
+    [
+      ...outer,
+      ring(1, 0.86),
+      ring(1, 0.6, Math.min(r * 1.1, h * 0.3)),
+      ring(1, 0.5, Math.min(r * 2.4, h * 0.5)),
+    ],
+    mat,
+  );
   for (const f of p.faces) {
     const k = f.tag === "cap1" ? rows + 3 : f.tag[0] === "r" ? Number(f.tag.slice(1)) : 0;
     f.soft = k !== rows && f.tag[0] === "r";
@@ -164,20 +273,45 @@ function pipe({ r, h, mat, lean }: Organ): Poly {
 
 function brain(r: number, h: number): Poly {
   const [phase, sides] = [span(0, 6), 16];
-  const fold = (u: number, t: number): number => 1 + 0.045 * Math.sin(u * 8 + 3 * Math.sin(t * 7 + phase) + phase);
-  return smoothed(loft([0, 0.16, 0.36, 0.58, 0.8, 0.95].map((t) => round(sides, (u) => {
-    const q = r * Math.sqrt(1 - t * t * 0.98) * fold(u, t);
-    return [Math.cos(u) * q, h * t * fold(u + 1, t) - 0.6, Math.sin(u) * q];
-  })), REEF.brain));
+  const fold = (u: number, t: number): number =>
+    1 + 0.045 * Math.sin(u * 8 + 3 * Math.sin(t * 7 + phase) + phase);
+  return smoothed(
+    loft(
+      [0, 0.16, 0.36, 0.58, 0.8, 0.95].map((t) =>
+        round(sides, (u) => {
+          const q = r * Math.sqrt(1 - t * t * 0.98) * fold(u, t);
+          return [Math.cos(u) * q, h * t * fold(u + 1, t) - 0.6, Math.sin(u) * q];
+        }),
+      ),
+      REEF.brain,
+    ),
+  );
 }
 
 function table(r: number, way: V3): Poly {
   const [phase, sides, from] = [span(0, 6), 14, Math.atan2(way[2], way[0])];
-  const ring = (wide: number, y: number): V3[] => round(sides, (u) => {
-    const q = r * wide * (1 + 0.08 * Math.sin(u * 3 + phase) + 0.05 * Math.sin(u * 7 + phase * 2)) * (1 + 0.22 * Math.cos(u - from));
-    return [Math.cos(u) * q, y * r + 0.1 * r * wide * Math.sin(u * 2 + phase), Math.sin(u) * q];
-  });
-  const p = smoothed(loft([ring(0.16, -0.62), ring(0.3, -0.3), ring(0.94, -0.06), ring(1, 0.03), ring(0.9, 0.08), ring(0.4, 0.02)], REEF.pale));
+  const ring = (wide: number, y: number): V3[] =>
+    round(sides, (u) => {
+      const q =
+        r *
+        wide *
+        (1 + 0.08 * Math.sin(u * 3 + phase) + 0.05 * Math.sin(u * 7 + phase * 2)) *
+        (1 + 0.22 * Math.cos(u - from));
+      return [Math.cos(u) * q, y * r + 0.1 * r * wide * Math.sin(u * 2 + phase), Math.sin(u) * q];
+    });
+  const p = smoothed(
+    loft(
+      [
+        ring(0.16, -0.62),
+        ring(0.3, -0.3),
+        ring(0.94, -0.06),
+        ring(1, 0.03),
+        ring(0.9, 0.08),
+        ring(0.4, 0.02),
+      ],
+      REEF.pale,
+    ),
+  );
   for (const f of p.faces) {
     if (f.tag === "r2") f.soft = false;
     if (f.tag === "r2" || f.tag === "r3") f.mat = REEF.lip;
@@ -188,11 +322,27 @@ function table(r: number, way: V3): Poly {
 export function reef(s: Pillar): Block[] {
   reseed(Math.round(s.x * 131 + s.z * 17 + s.r * 1009));
   const from = span(0, Math.PI * 2);
-  const out = (u: number, away: number): V3 => [Math.cos(from + u) * s.r * away, 0, Math.sin(from + u) * s.r * away];
+  const out = (u: number, away: number): V3 => [
+    Math.cos(from + u) * s.r * away,
+    0,
+    Math.sin(from + u) * s.r * away,
+  ];
   const organs = [
     { u: 0, away: 0.12, wide: 0.42, tall: 1, mat: REEF.tube },
-    ...Array.from({ length: 5 }, (_, i) => ({ u: i * 1.257 + span(-0.16, 0.16), away: span(0.5, 0.6), wide: span(0.27, 0.36), tall: i % 2 ? span(0.72, 0.94) : span(0.5, 0.74), mat: i % 3 === 1 ? REEF.pale : REEF.tube })),
-    ...Array.from({ length: 5 }, (_, i) => ({ u: i * 1.257 + 0.63 + span(-0.2, 0.2), away: span(0.8, 0.92), wide: span(0.15, 0.22), tall: span(0.2, 0.46), mat: i % 2 ? REEF.pale : REEF.tube })),
+    ...Array.from({ length: 5 }, (_, i) => ({
+      u: i * 1.257 + span(-0.16, 0.16),
+      away: span(0.5, 0.6),
+      wide: span(0.27, 0.36),
+      tall: i % 2 ? span(0.72, 0.94) : span(0.5, 0.74),
+      mat: i % 3 === 1 ? REEF.pale : REEF.tube,
+    })),
+    ...Array.from({ length: 5 }, (_, i) => ({
+      u: i * 1.257 + 0.63 + span(-0.2, 0.2),
+      away: span(0.8, 0.92),
+      wide: span(0.15, 0.22),
+      tall: span(0.2, 0.46),
+      mat: i % 2 ? REEF.pale : REEF.tube,
+    })),
   ];
   const tubes = organs.map(({ u, away, wide, tall, mat }): Omit<Block, "stem"> => {
     const [x, , z] = out(u, away);
@@ -201,7 +351,10 @@ export function reef(s: Pillar): Block[] {
     const poly = pipe({ r, h, mat, lean }).move(x, 0, z);
     const cuts = (tall > 0.6 ? [0.3, 0.55, 0.78] : [0.5]).map((t): Split => {
       const at = t + span(-0.06, 0.06);
-      return { at: [x + lean[0] * at * at, h * at, z + lean[2] * at * at], way: [span(-0.5, 0.5), 1, span(-0.5, 0.5)] };
+      return {
+        at: [x + lean[0] * at * at, h * at, z + lean[2] * at * at],
+        way: [span(-0.5, 0.5), 1, span(-0.5, 0.5)],
+      };
     });
     return { core: REEF.gloom, parts: [{ poly, bevel: 0, body: true }], plan: layers(cuts) };
   });
@@ -213,47 +366,129 @@ export function reef(s: Pillar): Block[] {
   const tables = Array.from({ length: 4 }, (_, i): Omit<Block, "stem"> => {
     const { u, away, wide, tall } = organs[1 + i]!;
     const [x, , z] = out(u, away + wide * 0.8);
-    return { parts: [{ poly: table(s.r * span(0.3, 0.46), out(u, 1)).move(x, s.y1 * tall * span(0.34, 0.72), z), bevel: 0, body: true }] };
+    return {
+      parts: [
+        {
+          poly: table(s.r * span(0.3, 0.46), out(u, 1)).move(x, s.y1 * tall * span(0.34, 0.72), z),
+          bevel: 0,
+          body: true,
+        },
+      ],
+    };
   });
   return [...tubes, ...mounds, ...tables].map((block, stem) => ({ ...block, stem }));
 }
 
-function limb(path: readonly V3[], thick: (t: number) => number, sides: number, mat: number, tip: number): Poly {
+function limb(
+  path: readonly V3[],
+  thick: (t: number) => number,
+  sides: number,
+  mat: number,
+  tip: number,
+): Poly {
   const phase = span(0, 6);
-  const p = smoothed(loft(path.map((at, k) => {
-    const way = unit(sub(path[Math.min(path.length - 1, k + 1)]!, path[Math.max(0, k - 1)]!));
-    const x = unit(cross(Math.abs(way[1]) < 0.95 ? [0, 1, 0] : [1, 0, 0], way));
-    const y = cross(way, x);
-    const r = thick(k / (path.length - 1)) * (k === path.length - 1 ? 0.45 : 1);
-    return round(sides, (u) => {
-      const q = r * (1 + 0.12 * Math.sin(u * 2 + phase + k) + 0.06 * Math.sin(u * 3 + k * 2.1));
-      const [c, s] = [Math.cos(u) * q, Math.sin(u) * q];
-      return [at[0] + x[0] * c + y[0] * s, at[1] + x[1] * c + y[1] * s, at[2] + x[2] * c + y[2] * s];
-    });
-  }), mat));
-  for (const f of p.faces) if (f.tag === "cap1" || (f.tag[0] === "r" && Number(f.tag.slice(1)) >= path.length - 3)) f.mat = tip;
+  const p = smoothed(
+    loft(
+      path.map((at, k) => {
+        const way = unit(sub(path[Math.min(path.length - 1, k + 1)]!, path[Math.max(0, k - 1)]!));
+        const x = unit(cross(Math.abs(way[1]) < 0.95 ? [0, 1, 0] : [1, 0, 0], way));
+        const y = cross(way, x);
+        const r = thick(k / (path.length - 1)) * (k === path.length - 1 ? 0.45 : 1);
+        return round(sides, (u) => {
+          const q = r * (1 + 0.12 * Math.sin(u * 2 + phase + k) + 0.06 * Math.sin(u * 3 + k * 2.1));
+          const [c, s] = [Math.cos(u) * q, Math.sin(u) * q];
+          return [
+            at[0] + x[0] * c + y[0] * s,
+            at[1] + x[1] * c + y[1] * s,
+            at[2] + x[2] * c + y[2] * s,
+          ];
+        });
+      }),
+      mat,
+    ),
+  );
+  for (const f of p.faces)
+    if (f.tag === "cap1" || (f.tag[0] === "r" && Number(f.tag.slice(1)) >= path.length - 3))
+      f.mat = tip;
   return p;
 }
 
 export function coral(s: Pillar): Block[] {
   reseed(Math.round(s.x * 131 + s.z * 17 + s.r * 1009));
   const [from, tall] = [span(0, Math.PI * 2), s.y1];
-  const trunk = (t: number): V3 => [Math.sin(t * 2.4 + from) * s.r * 0.3 * t, tall * t - (t ? 0 : 1), Math.cos(t * 2 + from) * s.r * 0.3 * t];
+  const trunk = (t: number): V3 => [
+    Math.sin(t * 2.4 + from) * s.r * 0.3 * t,
+    tall * t - (t ? 0 : 1),
+    Math.cos(t * 2 + from) * s.r * 0.3 * t,
+  ];
   const girth = (t: number): number => s.r * (0.52 - 0.3 * t + 0.5 * Math.max(0, 0.12 - t));
   const stalk: Omit<Block, "stem"> = {
-    core: REEF.lip, parts: [{ poly: limb([0, 0.05, 0.14, 0.26, 0.4, 0.54, 0.68, 0.8, 0.9, 0.96, 1].map(trunk), girth, 9, REEF.stalk, REEF.bud), bevel: 0, body: true }],
-    plan: layers([0.2, 0.42, 0.64, 0.84].map((t): Split => ({ at: trunk(t + span(-0.03, 0.03)), way: [span(-0.5, 0.5), 1, span(-0.5, 0.5)] }))),
+    core: REEF.lip,
+    parts: [
+      {
+        poly: limb(
+          [0, 0.05, 0.14, 0.26, 0.4, 0.54, 0.68, 0.8, 0.9, 0.96, 1].map(trunk),
+          girth,
+          9,
+          REEF.stalk,
+          REEF.bud,
+        ),
+        bevel: 0,
+        body: true,
+      },
+    ],
+    plan: layers(
+      [0.2, 0.42, 0.64, 0.84].map((t): Split => ({
+        at: trunk(t + span(-0.03, 0.03)),
+        way: [span(-0.5, 0.5), 1, span(-0.5, 0.5)],
+      })),
+    ),
   };
   const boughs = Array.from({ length: 9 }, (_, i): Omit<Block, "stem"> => {
     const t = 0.18 + i * 0.076 + span(-0.02, 0.02);
     const [u, root] = [from + i * 2.4 + span(-0.3, 0.3), trunk(t)];
-    const [reach, rise] = [s.r * span(0.95, 1.5) * (1 - t * 0.3), Math.min(tall * (1 - t) * 0.95, tall * span(0.2, 0.34))];
-    const at = (k: number): V3 => [root[0] + Math.cos(u) * reach * Math.sin(k * 1.4), root[1] + rise * k ** 1.7, root[2] + Math.sin(u) * reach * Math.sin(k * 1.4)];
+    const [reach, rise] = [
+      s.r * span(0.95, 1.5) * (1 - t * 0.3),
+      Math.min(tall * (1 - t) * 0.95, tall * span(0.2, 0.34)),
+    ];
+    const at = (k: number): V3 => [
+      root[0] + Math.cos(u) * reach * Math.sin(k * 1.4),
+      root[1] + rise * k ** 1.7,
+      root[2] + Math.sin(u) * reach * Math.sin(k * 1.4),
+    ];
     const twig = (k: number, off: number): Poly => {
       const [p, high] = [at(k), rise * span(0.26, 0.42)];
-      return limb([0, 0.4, 0.75, 1].map((q): V3 => [p[0] + Math.cos(u + off) * s.r * 0.5 * Math.sin(q * 1.4), p[1] + high * q ** 1.5, p[2] + Math.sin(u + off) * s.r * 0.5 * Math.sin(q * 1.4)]), (q) => s.r * (0.12 - 0.06 * q), 6, REEF.stalk, REEF.bud);
+      return limb(
+        [0, 0.4, 0.75, 1].map((q): V3 => [
+          p[0] + Math.cos(u + off) * s.r * 0.5 * Math.sin(q * 1.4),
+          p[1] + high * q ** 1.5,
+          p[2] + Math.sin(u + off) * s.r * 0.5 * Math.sin(q * 1.4),
+        ]),
+        (q) => s.r * (0.12 - 0.06 * q),
+        6,
+        REEF.stalk,
+        REEF.bud,
+      );
     };
-    return { parts: [{ poly: merge(limb([0, 0.25, 0.5, 0.72, 0.88, 1].map(at), (k) => s.r * (0.21 - 0.11 * k), 7, REEF.stalk, REEF.bud), twig(0.42, span(0.8, 1.4)), twig(0.62, -span(0.8, 1.4))), bevel: 0, body: true }] };
+    return {
+      parts: [
+        {
+          poly: merge(
+            limb(
+              [0, 0.25, 0.5, 0.72, 0.88, 1].map(at),
+              (k) => s.r * (0.21 - 0.11 * k),
+              7,
+              REEF.stalk,
+              REEF.bud,
+            ),
+            twig(0.42, span(0.8, 1.4)),
+            twig(0.62, -span(0.8, 1.4)),
+          ),
+          bevel: 0,
+          body: true,
+        },
+      ],
+    };
   });
   return [stalk, ...boughs].map((block) => ({ ...block, stem: 0 }));
 }

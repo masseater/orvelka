@@ -57,7 +57,12 @@ interface Limb {
 const BOTH = ["L", "R"] as const;
 const NAMES = ["A", "B", "C", "D"] as const;
 const FORE = [0.873, 0.297, -0.297, -0.873] as const;
-const CORNER = [[1, 1], [1, -1], [-1, -1], [-1, 1]] as const;
+const CORNER = [
+  [1, 1],
+  [1, -1],
+  [-1, -1],
+  [-1, 1],
+] as const;
 const PULL = 0.05;
 const LONG = 1.3;
 const TALL = 2.34;
@@ -67,7 +72,15 @@ const DOWN = new Vector3(0, -1, 0);
 const X = new Vector3(1, 0, 0);
 const Z = new Vector3(0, 0, 1);
 const MOUTH = new Vector3(0, -5.25, 0.98);
-const RATE: Record<Spot, number> = { belt: 0.1, gone: 1, sole: 0.13, sky: 0.075, foe: 1 / 6, R: 0.14, L: 0.14 };
+const RATE: Record<Spot, number> = {
+  belt: 0.1,
+  gone: 1,
+  sole: 0.13,
+  sky: 0.075,
+  foe: 1 / 6,
+  R: 0.14,
+  L: 0.14,
+};
 const AHEAD = new Vector3(0, 9, 15);
 const SHORT = 2.4;
 const BOW = 0.34;
@@ -108,8 +121,22 @@ export class Lead implements Reacher {
     const { bones } = body.rig;
     this.hook = body.rest["bobA"]!.clone();
     this.blocks = NAMES.map((n) => ({
-      ring: bones[`weight${n}`]!, bob: bones[`bob${n}`]!, hook: new Vector3(), rush: new Vector3(), push: new Vector3(), way: DOWN.clone(), v: new Vector3(), local: DOWN.clone(),
-      spot: "belt", k: 1, rate: 1, from: place(), now: place(), out: new Vector3(), back: new Vector3(), flown: false,
+      ring: bones[`weight${n}`]!,
+      bob: bones[`bob${n}`]!,
+      hook: new Vector3(),
+      rush: new Vector3(),
+      push: new Vector3(),
+      way: DOWN.clone(),
+      v: new Vector3(),
+      local: DOWN.clone(),
+      spot: "belt",
+      k: 1,
+      rate: 1,
+      from: place(),
+      now: place(),
+      out: new Vector3(),
+      back: new Vector3(),
+      flown: false,
     }));
   }
 
@@ -127,12 +154,16 @@ export class Lead implements Reacher {
 
   jut(side: Side): number {
     const n = this.held[side];
-    return this.heft[side] === "plug" && n !== undefined && this.blocks[n]!.spot === side ? 1.9 * ease(this.blocks[n]!.k) : 0;
+    return this.heft[side] === "plug" && n !== undefined && this.blocks[n]!.spot === side
+      ? 1.9 * ease(this.blocks[n]!.k)
+      : 0;
   }
 
   head(side: Side): { bone: string; at: Vector3 } | null {
     const g = this.heft[side];
-    return g === "maulX" || g === "maulZ" ? { bone: side === "R" ? "gun" : "gunL", at: MOUTH.clone() } : null;
+    return g === "maulX" || g === "maulZ"
+      ? { bone: side === "R" ? "gun" : "gunL", at: MOUTH.clone() }
+      : null;
   }
 
   long(side: Side): number {
@@ -142,7 +173,8 @@ export class Lead implements Reacher {
   edge(side: Side): Rim | null {
     const g = this.heft[side];
     if (!g || this.held[side] === undefined) return null;
-    if (g === "fist" && this.flying(this.blocks[this.held[side]]!)) return { bone: `@bob${NAMES[this.held[side]]!}`, root: [0, -2.3, -0.9], tip: [0, -0.1, 0.9] };
+    if (g === "fist" && this.flying(this.blocks[this.held[side]]!))
+      return { bone: `@bob${NAMES[this.held[side]]!}`, root: [0, -2.3, -0.9], tip: [0, -0.1, 0.9] };
     if (g === "fist") return { bone: `@wrist${side}`, root: [0, -2.1, -1], tip: [0, -2.1, 1.15] };
     const gun = side === "R" ? "@gun" : "@gunL";
     return { bone: gun, root: [0, -3.2, 0.98], tip: [0, -5.8, 0.98] };
@@ -151,7 +183,9 @@ export class Lead implements Reacher {
   get tethers(): readonly { side: Side; bob: string }[] {
     return BOTH.flatMap((side) => {
       const n = this.held[side];
-      return n !== undefined && this.flying(this.blocks[n]!) ? [{ side, bob: `@bob${NAMES[n]!}` }] : [];
+      return n !== undefined && this.flying(this.blocks[n]!)
+        ? [{ side, bob: `@bob${NAMES[n]!}` }]
+        : [];
     });
   }
 
@@ -163,7 +197,8 @@ export class Lead implements Reacher {
     this.sling = sling;
     this.mark = mark ?? AHEAD;
     const parity = this.bear(f);
-    if ((((this.goal % 2) + 2) % 2) !== parity) this.goal += this.goal + 1 - this.turn <= this.turn - this.goal + 1.001 ? 1 : -1;
+    if (((this.goal % 2) + 2) % 2 !== parity)
+      this.goal += this.goal + 1 - this.turn <= this.turn - this.goal + 1.001 ? 1 : -1;
     if (!this.born) Object.assign(this, { turn: parity, turnV: 0, goal: parity });
     this.grip(heft ?? {}, parity);
     const plan = this.plan(f);
@@ -178,13 +213,15 @@ export class Lead implements Reacher {
       this.turn -= by;
     }
     for (const o of this.blocks) o.k = Math.min(1, o.k + o.rate);
-    for (const s of BOTH) this.flip[s] = clamp(this.flip[s] + (this.heft[s] === "fist" ? 0.24 : -0.2), 0, 1);
+    for (const s of BOTH)
+      this.flip[s] = clamp(this.flip[s] + (this.heft[s] === "fist" ? 0.24 : -0.2), 0, 1);
   }
 
   private bear(f: Fighter): number {
     const a = f.action;
     if (a?.id === "ballast.spshot.back") return 0;
-    if (a?.id === "ballast.spshot" && f.moveFrame >= 2 && f.moveFrame < a.start && f.mode < 2) return 1 - f.mode;
+    if (a?.id === "ballast.spshot" && f.moveFrame >= 2 && f.moveFrame < a.start && f.mode < 2)
+      return 1 - f.mode;
     return f.mode === 1 ? 1 : 0;
   }
 
@@ -199,15 +236,21 @@ export class Lead implements Reacher {
   private plan(f: Fighter): Spot[] {
     const a = f.action;
     const home: Spot = f.mode === 2 ? "gone" : "belt";
-    if (a?.id === "ballast.spshot.back") return NAMES.map((_, i) => (f.moveFrame >= a.start + ((3 - i) % 2) * 3 ? "gone" : "belt"));
-    if (a?.dive) return NAMES.map(() => (f.moveFrame >= 2 && f.moveFrame < a.total - 14 ? "sole" : home));
-    if (a?.id === "ballast.super") return NAMES.map((_, i) => (f.moveFrame < a.start - 7 + i * 1.6 ? "belt" : f.moveFrame < a.total - 18 ? "sky" : home));
+    if (a?.id === "ballast.spshot.back")
+      return NAMES.map((_, i) => (f.moveFrame >= a.start + ((3 - i) % 2) * 3 ? "gone" : "belt"));
+    if (a?.dive)
+      return NAMES.map(() => (f.moveFrame >= 2 && f.moveFrame < a.total - 14 ? "sole" : home));
+    if (a?.id === "ballast.super")
+      return NAMES.map((_, i) =>
+        f.moveFrame < a.start - 7 + i * 1.6 ? "belt" : f.moveFrame < a.total - 18 ? "sky" : home,
+      );
     const out: Spot[] = NAMES.map(() => home);
     for (const s of BOTH) {
       const g = this.heft[s];
       const n = this.held[s];
       if (!g || n === undefined || (g === "fist" && f.mode === 2)) continue;
-      out[n] = g === "plug" && a && f.moveFrame >= a.start ? "gone" : this.sling.includes(s) ? "foe" : s;
+      out[n] =
+        g === "plug" && a && f.moveFrame >= a.start ? "gone" : this.sling.includes(s) ? "foe" : s;
     }
     return out;
   }
@@ -233,7 +276,10 @@ export class Lead implements Reacher {
 
   guns(knock: Record<Side, number>): void {
     const { bones } = this.body.rig;
-    for (const [s, gun] of [["R", bones["gun"]], ["L", bones["gunL"]]] as const) {
+    for (const [s, gun] of [
+      ["R", bones["gun"]],
+      ["L", bones["gunL"]],
+    ] as const) {
       if (!gun) continue;
       gun.quaternion.setFromAxisAngle(X, Math.PI * ease(this.flip[s]));
       gun.position.y += clamp(knock[s], -0.1, 0.6) * 1.4 * (1 - this.flip[s]);
@@ -242,10 +288,14 @@ export class Lead implements Reacher {
 
   private limbs(world: Matrix4): Limb[] {
     const { bones } = this.body.rig;
-    const at = (n: string): Vector3 => new Vector3().applyMatrix4(chain(bones[n]!, new Matrix4())).applyMatrix4(world);
+    const at = (n: string): Vector3 =>
+      new Vector3().applyMatrix4(chain(bones[n]!, new Matrix4())).applyMatrix4(world);
     return BOTH.flatMap((s) => {
       const [hip, knee, ankle] = [at(`hip${s}`), at(`knee${s}`), at(`ankle${s}`)];
-      return [{ a: hip, b: knee, r: 1.5 }, { a: knee, b: ankle, r: 1.6 }];
+      return [
+        { a: hip, b: knee, r: 1.5 },
+        { a: knee, b: ankle, r: 1.6 },
+      ];
     });
   }
 
@@ -271,14 +321,22 @@ export class Lead implements Reacher {
     const y = Math.max(-1, rise / TALL);
     const flat = o.way.clone().setY(0);
     if (flat.lengthSq() < 0.04) flat.copy(feet).setY(0);
-    o.way.copy(flat.normalize().multiplyScalar(Math.sqrt(1 - y * y)).setY(y));
+    o.way.copy(
+      flat
+        .normalize()
+        .multiplyScalar(Math.sqrt(1 - y * y))
+        .setY(y),
+    );
   }
 
   hang(base: Base, floor: number, still: boolean, jumped: boolean): void {
     const { bones } = this.body.rig;
     const root = bones["root"]!;
     root.updateMatrix();
-    const world = new Matrix4().makeRotationY(base.yaw).setPosition(base.x, base.y, base.z).multiply(root.matrix);
+    const world = new Matrix4()
+      .makeRotationY(base.yaw)
+      .setPosition(base.x, base.y, base.z)
+      .multiply(root.matrix);
     const rail = world.clone().multiply(chain(bones["rail"]!, new Matrix4()));
     const limbs = this.limbs(world);
     const feet = new Vector3(0, -1, 0).transformDirection(rail);
@@ -303,7 +361,10 @@ export class Lead implements Reacher {
         o.rush.copy(move);
         const force = new Vector3(0, -PULL, 0).sub(o.push).addScaledVector(move, -WAKE);
         force.addScaledVector(o.way, -force.dot(o.way));
-        o.v.addScaledVector(force, 1 / LONG).multiplyScalar(DAMP).clampLength(0, 0.4);
+        o.v
+          .addScaledVector(force, 1 / LONG)
+          .multiplyScalar(DAMP)
+          .clampLength(0, 0.4);
         o.way.add(o.v).normalize();
       }
       o.hook.copy(hook);
@@ -318,7 +379,10 @@ export class Lead implements Reacher {
       const e = o.local;
       const { q, old } = frames[i]!;
       const raw = Math.atan2(e.z, -e.y);
-      const out = Math.max(raw < -2.2 ? 1.5 : clamp(raw, -0.04, 1.5), flare > 0.01 ? flare * 1.35 : -1);
+      const out = Math.max(
+        raw < -2.2 ? 1.5 : clamp(raw, -0.04, 1.5),
+        flare > 0.01 ? flare * 1.35 : -1,
+      );
       const room = 0.05 + Math.max(0, Math.sin(out)) * 0.25;
       const x = clamp(clamp(mean, -0.36, 0.36) + clamp(e.x - mean, -room, room), -0.5, 0.5);
       const rest = Math.sqrt(1 - x * x);
@@ -335,7 +399,9 @@ export class Lead implements Reacher {
   thud(v: number): void {
     for (const [i, o] of this.blocks.entries()) {
       const yaw = FORE[i]! + Math.PI * this.turn;
-      const out = new Vector3(Math.sin(yaw), 0, Math.cos(yaw)).applyQuaternion(turnOf(chain(this.body.rig.bones["rail"]!, new Matrix4())));
+      const out = new Vector3(Math.sin(yaw), 0, Math.cos(yaw)).applyQuaternion(
+        turnOf(chain(this.body.rig.bones["rail"]!, new Matrix4())),
+      );
       o.v.addScaledVector(out, Math.min(0.17, v * 0.05) * (1 + 0.16 * Math.sin(i * 2.4)));
     }
   }
@@ -349,10 +415,27 @@ export class Lead implements Reacher {
       belt.at.copy(this.hook).applyMatrix4(ring);
       belt.q.copy(turnOf(ring)).multiply(o.bob.quaternion);
       if (o.spot === "belt" && o.k >= 1) return copy(o.now, belt);
-      const to = o.spot === "belt" ? belt : o.spot === "gone" ? { ...belt, size: 0 } : o.spot === "sole" ? this.sole(i, root.matrix, floor) : o.spot === "sky" ? this.sky(o) : o.spot === "foe" ? this.foe(o, root.matrix) : this.hand(o.spot);
+      const to =
+        o.spot === "belt"
+          ? belt
+          : o.spot === "gone"
+            ? { ...belt, size: 0 }
+            : o.spot === "sole"
+              ? this.sole(i, root.matrix, floor)
+              : o.spot === "sky"
+                ? this.sky(o)
+                : o.spot === "foe"
+                  ? this.foe(o, root.matrix)
+                  : this.hand(o.spot);
       const u = o.spot === "sky" ? 1 : ease(o.k);
       const { at, q } = o.now;
-      at.copy(o.spot === "sky" ? to.at : this.flying(o) ? this.fling(o, to.at, u, root.matrix) : around(o.from.at, to.at, u));
+      at.copy(
+        o.spot === "sky"
+          ? to.at
+          : this.flying(o)
+            ? this.fling(o, to.at, u, root.matrix)
+            : around(o.from.at, to.at, u),
+      );
       q.copy(o.from.q).slerp(to.q, u);
       o.now.size = o.from.size < 0.5 ? to.size * ease(o.k * 3) : o.spot === "gone" ? 0 : to.size;
       const pose = new Matrix4().compose(at, q, new Vector3(1, 1, 1)).premultiply(ring.invert());
@@ -363,7 +446,10 @@ export class Lead implements Reacher {
 
   private foe(o: Block, root: Matrix4): Place {
     const to = place();
-    to.at.copy(this.mark).addScaledVector(this.mark.clone().setY(0).normalize(), -SHORT).applyMatrix4(root.clone().invert());
+    to.at
+      .copy(this.mark)
+      .addScaledVector(this.mark.clone().setY(0).normalize(), -SHORT)
+      .applyMatrix4(root.clone().invert());
     to.q.copy(o.from.q).multiply(new Quaternion().setFromAxisAngle(X, 3 * o.k));
     return to;
   }
@@ -373,7 +459,9 @@ export class Lead implements Reacher {
     const from = home ? o.back : o.from.at.clone().applyMatrix4(root);
     const end = to.clone().applyMatrix4(root);
     const near = this.sling.length > 1 && o.now.at.x < 0 ? -1 : 1;
-    o.out.lerpVectors(from, end, u).addScaledVector(X, (home ? -1 : near) * BOW * from.distanceTo(end) * Math.sin(u * Math.PI));
+    o.out
+      .lerpVectors(from, end, u)
+      .addScaledVector(X, (home ? -1 : near) * BOW * from.distanceTo(end) * Math.sin(u * Math.PI));
     return o.out.clone().applyMatrix4(root.clone().invert());
   }
 
@@ -405,7 +493,9 @@ export class Lead implements Reacher {
   private sole(i: number, root: Matrix4, floor: number): Place {
     const { bones } = this.body.rig;
     const drop = new Vector3(0, -this.body.sole, 0);
-    const [l, r] = BOTH.map((s) => root.clone().multiply(chain(bones[`ankle${s}`]!, new Matrix4()))) as [Matrix4, Matrix4];
+    const [l, r] = BOTH.map((s) =>
+      root.clone().multiply(chain(bones[`ankle${s}`]!, new Matrix4())),
+    ) as [Matrix4, Matrix4];
     const mid = drop.clone().applyMatrix4(l).add(drop.clone().applyMatrix4(r)).multiplyScalar(0.5);
     const q = turnOf(l).slerp(turnOf(r), 0.5);
     const [x, z] = CORNER[i]!;
@@ -413,11 +503,20 @@ export class Lead implements Reacher {
     const push = clamp(floor - (mid.y - TALL * Math.max(0.3, up.y)), 0, TALL + 0.6);
     const s = clamp(push / TALL, 0, 1);
     const flat = turnOf(root);
-    q.slerp(flat, ease(s * 1.6)).multiply(new Quaternion().setFromAxisAngle(X, -z * 0.2 * s)).multiply(new Quaternion().setFromAxisAngle(Z, x * 0.2 * s));
+    q.slerp(flat, ease(s * 1.6))
+      .multiply(new Quaternion().setFromAxisAngle(X, -z * 0.2 * s))
+      .multiply(new Quaternion().setFromAxisAngle(Z, x * 0.2 * s));
     const to = place();
-    to.at.set(x * (0.64 + 2.5 * s), 0, z * (0.5 + 2.1 * s)).applyQuaternion(q).add(mid);
+    to.at
+      .set(x * (0.64 + 2.5 * s), 0, z * (0.5 + 2.1 * s))
+      .applyQuaternion(q)
+      .add(mid);
     to.at.y = Math.max(to.at.y + push * 0.2, floor + TALL * 0.98);
-    if (s <= 0) to.at.set(x * 0.64, 0, z * 0.5).applyQuaternion(q).add(mid);
+    if (s <= 0)
+      to.at
+        .set(x * 0.64, 0, z * 0.5)
+        .applyQuaternion(q)
+        .add(mid);
     const inv = root.clone().invert();
     to.at.applyMatrix4(inv);
     to.q.copy(q.premultiply(turnOf(inv)));
@@ -428,7 +527,10 @@ export class Lead implements Reacher {
     const to = place();
     const u = clamp(o.k, 0, 1);
     const out = o.from.at.clone().setY(0).normalize();
-    to.at.copy(o.from.at).addScaledVector(out, 5 * u).add(new Vector3(0, 40 * u * u + 6 * u, 0));
+    to.at
+      .copy(o.from.at)
+      .addScaledVector(out, 5 * u)
+      .add(new Vector3(0, 40 * u * u + 6 * u, 0));
     to.q.copy(o.from.q).multiply(new Quaternion().setFromAxisAngle(X, u * 5));
     to.size = u > 0.94 ? 0 : 1;
     return to;

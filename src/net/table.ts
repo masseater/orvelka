@@ -87,39 +87,81 @@ export type Request =
   | { do: "finish"; result: BoutResult; reign: number }
   | { do: "stop"; bout: number; on: boolean };
 
-export const isCount = (v: unknown, below: number): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0 && v < below;
+export const isCount = (v: unknown, below: number): v is number =>
+  typeof v === "number" && Number.isInteger(v) && v >= 0 && v < below;
 const isAnyOr = (v: unknown, below: number): v is number => v === ANY || isCount(v, below);
 const isList = (v: unknown, max: number): v is unknown[] => Array.isArray(v) && v.length <= max;
 const isFour = (v: unknown): v is unknown[] => isList(v, 4) && v.length === 4;
-const isSlot = (v: unknown): v is Slot => !!v && typeof v === "object" && isCount((v as Slot).machine, MACHINES.length) && isCount((v as Slot).burst, BURSTS.length);
-const isCpuMachines = (v: unknown): v is number[] => isFour(v) && v.every((m) => isAnyOr(m, MACHINES.length));
-const isResult = (v: BoutResult): boolean => !!v && isCount(v.bout, UINT32) && isCount(v.winner, 4) && isCount(v.hash, UINT32);
+const isSlot = (v: unknown): v is Slot =>
+  !!v &&
+  typeof v === "object" &&
+  isCount((v as Slot).machine, MACHINES.length) &&
+  isCount((v as Slot).burst, BURSTS.length);
+const isCpuMachines = (v: unknown): v is number[] =>
+  isFour(v) && v.every((m) => isAnyOr(m, MACHINES.length));
+const isResult = (v: BoutResult): boolean =>
+  !!v && isCount(v.bout, UINT32) && isCount(v.winner, 4) && isCount(v.hash, UINT32);
 
-export const sameResult = (a: BoutResult, b: BoutResult): boolean => a.hash === b.hash && a.winner === b.winner;
-export const cleanName = (v: unknown): string => (typeof v === "string" ? Array.from(v.trim()).slice(0, NAME_LENGTH).join("") : "");
+export const sameResult = (a: BoutResult, b: BoutResult): boolean =>
+  a.hash === b.hash && a.winner === b.winner;
+export const cleanName = (v: unknown): string =>
+  typeof v === "string" ? Array.from(v.trim()).slice(0, NAME_LENGTH).join("") : "";
 
 export const isInUse = (t: Table, seat: number): boolean => !(t.rule.duel && seat % 2);
-export const vacantSeats = (t: Table): number[] => ONE_PER_SIDE_THEN_THE_REST.filter((n) => isInUse(t, n) && t.seats[n]!.no === null);
-export const seatOf = (t: Table, no: number, hand: number): number => t.seats.findIndex((q) => q.no === no && q.hand === hand);
+export const vacantSeats = (t: Table): number[] =>
+  ONE_PER_SIDE_THEN_THE_REST.filter((n) => isInUse(t, n) && t.seats[n]!.no === null);
+export const seatOf = (t: Table, no: number, hand: number): number =>
+  t.seats.findIndex((q) => q.no === no && q.hand === hand);
 
 const emptySeat = (): Seat => ({ no: null, hand: 0, ready: false });
-const nothingReported = (): Reports => ({ loaded: [], startsAt: null, results: [], wantToStop: [] });
+const nothingReported = (): Reports => ({
+  loaded: [],
+  startsAt: null,
+  results: [],
+  wantToStop: [],
+});
 
 export function newTable(id: string, name: string, hands: readonly Slot[]): Table {
   const t: Table = {
-    revision: 1, nextNo: 1, members: [], departed: [], seats: SEATS.map(emptySeat), boutCount: 0, bout: null, ...nothingReported(), lastResult: null,
-    rule: { stage: ANY, duel: false, cpuLevel: WEAKEST_PARTNER_LEVEL, shuffle: false, cpuMachines: SEATS.map(() => ANY) },
+    revision: 1,
+    nextNo: 1,
+    members: [],
+    departed: [],
+    seats: SEATS.map(emptySeat),
+    boutCount: 0,
+    bout: null,
+    ...nothingReported(),
+    lastResult: null,
+    rule: {
+      stage: ANY,
+      duel: false,
+      cpuLevel: WEAKEST_PARTNER_LEVEL,
+      shuffle: false,
+      cpuMachines: SEATS.map(() => ANY),
+    },
   };
   admit(t, id, name, hands);
   return t;
 }
 
 export function admit(t: Table, id: string, name: string, hands: unknown): Member {
-  const picks = isList(hands, 2) && hands.length && hands.every(isSlot) ? hands : [{ machine: 0, burst: 0 as BurstId }];
+  const picks =
+    isList(hands, 2) && hands.length && hands.every(isSlot)
+      ? hands
+      : [{ machine: 0, burst: 0 as BurstId }];
   const before = t.departed.find((m) => m.id === id);
   const m: Member = {
-    no: t.nextNo++, id, name: cleanName(name), wins: before?.wins ?? 0, losses: before?.losses ?? 0, grantedUntil: 0,
-    hands: picks.map(({ machine, burst }, hand) => ({ machine, burst, watches: before?.hands[hand]?.watches ?? false })),
+    no: t.nextNo++,
+    id,
+    name: cleanName(name),
+    wins: before?.wins ?? 0,
+    losses: before?.losses ?? 0,
+    grantedUntil: 0,
+    hands: picks.map(({ machine, burst }, hand) => ({
+      machine,
+      burst,
+      watches: before?.hands[hand]?.watches ?? false,
+    })),
   };
   t.members.push(m);
   t.departed = t.departed.filter((d) => d !== before);
@@ -139,13 +181,14 @@ export function removeMember(t: Table, no: number): boolean {
 
 function seatEveryoneWaiting(t: Table): void {
   t.seats.forEach((seat, n) => isInUse(t, n) || Object.assign(seat, emptySeat()));
-  for (const m of t.members) m.hands.forEach((h, hand) => {
-    if (h.watches || seatOf(t, m.no, hand) >= 0) return;
-    const vacant = vacantSeats(t);
-    const besideOtherHand = seatOf(t, m.no, 1 - hand) ^ 1;
-    const seat = vacant.find((n) => n === besideOtherHand) ?? vacant[0];
-    if (seat !== undefined) Object.assign(t.seats[seat]!, { no: m.no, hand, ready: false });
-  });
+  for (const m of t.members)
+    m.hands.forEach((h, hand) => {
+      if (h.watches || seatOf(t, m.no, hand) >= 0) return;
+      const vacant = vacantSeats(t);
+      const besideOtherHand = seatOf(t, m.no, 1 - hand) ^ 1;
+      const seat = vacant.find((n) => n === besideOtherHand) ?? vacant[0];
+      if (seat !== undefined) Object.assign(t.seats[seat]!, { no: m.no, hand, ready: false });
+    });
 }
 
 function refillSeats(t: Table): void {
@@ -160,12 +203,18 @@ function unready(t: Table): void {
 
 export function applyRequest(t: Table, m: Member, request: Request, host: number): void {
   switch (request.do) {
-    case "loaded": return addLoaded(t, m, request.bout);
-    case "finish": return addResult(t, m, request.result);
-    case "stop": return setWantToStop(t, m, request.bout, request.on);
-    case "ready": return setReady(t, m, request.ready === true);
-    case "rule": return m.no === host ? changeRule(t, request.rule) : undefined;
-    default: return changeHand(t, m, request);
+    case "loaded":
+      return addLoaded(t, m, request.bout);
+    case "finish":
+      return addResult(t, m, request.result);
+    case "stop":
+      return setWantToStop(t, m, request.bout, request.on);
+    case "ready":
+      return setReady(t, m, request.ready === true);
+    case "rule":
+      return m.no === host ? changeRule(t, request.rule) : undefined;
+    default:
+      return changeHand(t, m, request);
   }
 }
 
@@ -176,7 +225,10 @@ function addLoaded(t: Table, m: Member, bout: number): void {
 function addResult(t: Table, m: Member, result: BoutResult): void {
   if (!isResult(result) || t.bout?.id !== result.bout) return;
   const { bout, winner, hash } = result;
-  t.results = [...t.results.filter((r) => r.no !== m.no), { no: m.no, result: { bout, winner, hash } }];
+  t.results = [
+    ...t.results.filter((r) => r.no !== m.no),
+    { no: m.no, result: { bout, winner, hash } },
+  ];
 }
 
 function setWantToStop(t: Table, m: Member, bout: number, on: boolean): void {
@@ -203,9 +255,12 @@ function changeHand(t: Table, m: Member, request: HandRequest): void {
   const at = seatOf(t, m.no, request.hand);
   if (t.seats[at]?.ready) return;
   switch (request.do) {
-    case "pick": return pickMachine(hand, request.pick);
-    case "watch": return leaveSeat(t, hand, at);
-    case "sit": return takeSeat(t, m, request.hand, at, request.seat);
+    case "pick":
+      return pickMachine(hand, request.pick);
+    case "watch":
+      return leaveSeat(t, hand, at);
+    case "sit":
+      return takeSeat(t, m, request.hand, at, request.seat);
   }
 }
 
@@ -258,18 +313,32 @@ function planBout(t: Table, random: () => number): BoutPlan {
     if (!isInUse(t, n)) return null;
     const { no, hand } = t.seats[n]!;
     const own = t.members.find((m) => m.no === no)?.hands[hand];
-    return own ? { machine: own.machine, burst: own.burst } : { machine: cpuMachines[n]!, burst: draw(BURSTS.length) as BurstId };
+    return own
+      ? { machine: own.machine, burst: own.burst }
+      : { machine: cpuMachines[n]!, burst: draw(BURSTS.length) as BurstId };
   });
-  for (const slot of slots) if (slot?.machine === ANY) {
-    const unused = MACHINES.flatMap((m, i) => (m.draft || slots.some((s) => s?.machine === i) ? [] : [i]));
-    slot.machine = unused[draw(unused.length)]!;
-  }
-  const hasPeople = (side: number): boolean => t.seats.some((seat, n) => n >> 1 === side && seat.no !== null);
-  const helpsPeopleAgainstCpus = (n: number): boolean => hasPeople(n >> 1) && !hasPeople(1 - (n >> 1));
+  for (const slot of slots)
+    if (slot?.machine === ANY) {
+      const unused = MACHINES.flatMap((m, i) =>
+        m.draft || slots.some((s) => s?.machine === i) ? [] : [i],
+      );
+      slot.machine = unused[draw(unused.length)]!;
+    }
+  const hasPeople = (side: number): boolean =>
+    t.seats.some((seat, n) => n >> 1 === side && seat.no !== null);
+  const helpsPeopleAgainstCpus = (n: number): boolean =>
+    hasPeople(n >> 1) && !hasPeople(1 - (n >> 1));
   return {
-    id: draw(UINT32), nthBout: t.boutCount, setup: { stage: stage === ANY ? draw(STAGES.length) : stage, seed: draw(UINT31), slots },
-    seats: t.seats.map((seat) => seat.no), hands: t.seats.map((seat) => seat.hand),
-    cpuLevels: t.seats.map((seat, n) => (seat.no !== null || helpsPeopleAgainstCpus(n) ? Math.max(WEAKEST_PARTNER_LEVEL, cpuLevel) : cpuLevel)),
+    id: draw(UINT32),
+    nthBout: t.boutCount,
+    setup: { stage: stage === ANY ? draw(STAGES.length) : stage, seed: draw(UINT31), slots },
+    seats: t.seats.map((seat) => seat.no),
+    hands: t.seats.map((seat) => seat.hand),
+    cpuLevels: t.seats.map((seat, n) =>
+      seat.no !== null || helpsPeopleAgainstCpus(n)
+        ? Math.max(WEAKEST_PARTNER_LEVEL, cpuLevel)
+        : cpuLevel,
+    ),
   };
 }
 
@@ -297,8 +366,16 @@ function countWinsAndLosses(t: Table, winner: number): void {
 }
 
 function shuffleSeats(t: Table, random: () => number): void {
-  const whoSatOutGoesFirst = t.members.flatMap((m) => m.hands.flatMap((h, hand) => (h.watches ? [] : [{ no: m.no, hand, turn: Number(seatOf(t, m.no, hand) >= 0) + random() }]))).sort((a, b) => a.turn - b.turn);
-  const places = SEATS.filter((n) => isInUse(t, n)).map((n) => ({ n, lot: random() })).sort((a, b) => a.lot - b.lot);
+  const whoSatOutGoesFirst = t.members
+    .flatMap((m) =>
+      m.hands.flatMap((h, hand) =>
+        h.watches ? [] : [{ no: m.no, hand, turn: Number(seatOf(t, m.no, hand) >= 0) + random() }],
+      ),
+    )
+    .sort((a, b) => a.turn - b.turn);
+  const places = SEATS.filter((n) => isInUse(t, n))
+    .map((n) => ({ n, lot: random() }))
+    .sort((a, b) => a.lot - b.lot);
   for (const seat of t.seats) Object.assign(seat, emptySeat());
   places.forEach(({ n }, i) => {
     const next = whoSatOutGoesFirst[i];
@@ -309,18 +386,62 @@ function shuffleSeats(t: Table, random: () => number): void {
 const isMemberNo = (v: unknown): boolean => isCount(v, MEMBER_NO_BELOW);
 const isNobodyOrMemberNo = (v: unknown): boolean => v === null || isMemberNo(v);
 const isHand = (h: Hand): boolean => isSlot(h) && typeof h.watches === "boolean";
-const isMember = (m: Member): boolean => !!m && isMemberNo(m.no) && typeof m.id === "string" && typeof m.name === "string" && isList(m.hands, 2) && m.hands.length > 0 && m.hands.every(isHand)
-  && isCount(m.wins, 1e6) && isCount(m.losses, 1e6) && isCount(m.grantedUntil, UINT31);
-const isSeat = (seat: Seat): boolean => !!seat && isNobodyOrMemberNo(seat.no) && isCount(seat.hand, 2) && typeof seat.ready === "boolean";
-const isRule = (rule: Rule): boolean => !!rule && isAnyOr(rule.stage, STAGES.length) && isCount(rule.cpuLevel, CPU.levels.length) && isCpuMachines(rule.cpuMachines);
-const isPlan = (b: BoutPlan): boolean => isCount(b.id, UINT32) && isCount(b.nthBout, UINT31)
-  && !!b.setup && isCount(b.setup.stage, STAGES.length) && isCount(b.setup.seed, UINT31) && isFour(b.setup.slots) && b.setup.slots.every((s) => s === null || isSlot(s))
-  && isFour(b.seats) && b.seats.every(isNobodyOrMemberNo) && isFour(b.hands) && b.hands.every((h) => isCount(h, 2)) && isFour(b.cpuLevels) && b.cpuLevels.every((l) => isCount(l, CPU.levels.length));
-const areReports = (r: Reports): boolean => isList(r.loaded, 64) && (r.startsAt === null || Number.isFinite(r.startsAt)) && isList(r.wantToStop, MOST_MEMBERS)
-  && isList(r.results, MOST_MEMBERS) && r.results.every((x) => x && isMemberNo(x.no) && isResult(x.result));
+const isMember = (m: Member): boolean =>
+  !!m &&
+  isMemberNo(m.no) &&
+  typeof m.id === "string" &&
+  typeof m.name === "string" &&
+  isList(m.hands, 2) &&
+  m.hands.length > 0 &&
+  m.hands.every(isHand) &&
+  isCount(m.wins, 1e6) &&
+  isCount(m.losses, 1e6) &&
+  isCount(m.grantedUntil, UINT31);
+const isSeat = (seat: Seat): boolean =>
+  !!seat && isNobodyOrMemberNo(seat.no) && isCount(seat.hand, 2) && typeof seat.ready === "boolean";
+const isRule = (rule: Rule): boolean =>
+  !!rule &&
+  isAnyOr(rule.stage, STAGES.length) &&
+  isCount(rule.cpuLevel, CPU.levels.length) &&
+  isCpuMachines(rule.cpuMachines);
+const isPlan = (b: BoutPlan): boolean =>
+  isCount(b.id, UINT32) &&
+  isCount(b.nthBout, UINT31) &&
+  !!b.setup &&
+  isCount(b.setup.stage, STAGES.length) &&
+  isCount(b.setup.seed, UINT31) &&
+  isFour(b.setup.slots) &&
+  b.setup.slots.every((s) => s === null || isSlot(s)) &&
+  isFour(b.seats) &&
+  b.seats.every(isNobodyOrMemberNo) &&
+  isFour(b.hands) &&
+  b.hands.every((h) => isCount(h, 2)) &&
+  isFour(b.cpuLevels) &&
+  b.cpuLevels.every((l) => isCount(l, CPU.levels.length));
+const areReports = (r: Reports): boolean =>
+  isList(r.loaded, 64) &&
+  (r.startsAt === null || Number.isFinite(r.startsAt)) &&
+  isList(r.wantToStop, MOST_MEMBERS) &&
+  isList(r.results, MOST_MEMBERS) &&
+  r.results.every((x) => x && isMemberNo(x.no) && isResult(x.result));
 
 export function isTable(v: unknown): v is Table {
   const t = v as Table;
-  return !!t && typeof t === "object" && isCount(t.revision, UINT31) && isCount(t.nextNo, MEMBER_NO_BELOW) && isList(t.members, MOST_MEMBERS) && t.members.every(isMember) && isList(t.departed, DEPARTED_REMEMBERED) && t.departed.every(isMember) && isFour(t.seats) && t.seats.every(isSeat) && isRule(t.rule)
-    && isCount(t.boutCount, UINT31) && (!t.bout || isPlan(t.bout)) && areReports(t) && (!t.lastResult || isResult(t.lastResult));
+  return (
+    !!t &&
+    typeof t === "object" &&
+    isCount(t.revision, UINT31) &&
+    isCount(t.nextNo, MEMBER_NO_BELOW) &&
+    isList(t.members, MOST_MEMBERS) &&
+    t.members.every(isMember) &&
+    isList(t.departed, DEPARTED_REMEMBERED) &&
+    t.departed.every(isMember) &&
+    isFour(t.seats) &&
+    t.seats.every(isSeat) &&
+    isRule(t.rule) &&
+    isCount(t.boutCount, UINT31) &&
+    (!t.bout || isPlan(t.bout)) &&
+    areReports(t) &&
+    (!t.lastResult || isResult(t.lastResult))
+  );
 }

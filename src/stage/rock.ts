@@ -21,18 +21,36 @@ export async function saveRock(i: number): Promise<Uint8Array> {
   await MeshoptEncoder.ready;
   const { shape, brittle, hosts, plots, site } = slabsOf(cut(STAGES[i]!));
   const chest = new Chest<RockHead>();
-  const pressed = (bytes: Uint8Array, count: number): [number, number] => chest.put(MeshoptEncoder.encodeVertexBufferLevel(bytes, count, bytes.length / count, 3, 1));
+  const pressed = (bytes: Uint8Array, count: number): [number, number] =>
+    chest.put(MeshoptEncoder.encodeVertexBufferLevel(bytes, count, bytes.length / count, 3, 1));
   const press = ({ index, attributes, at, radius }: PackedGeometry): Pressed => {
     const vertices = attributes[0]![1].length / attributes[0]![2];
     return {
-      vertices, corners: index.length, at, radius,
+      vertices,
+      corners: index.length,
+      at,
+      radius,
       index: chest.put(MeshoptEncoder.encodeIndexSequence(bytesOf(index), index.length, 4)),
       attributes: attributes.map(([name, array, size, normalized]) => {
         const steps = stepsOf(array);
-        return { name, kind: array.constructor.name as Pressed["attributes"][number]["kind"], size, normalized, snapped: !!steps, part: pressed(bytesOf(steps ?? array), vertices) };
+        return {
+          name,
+          kind: array.constructor.name as Pressed["attributes"][number]["kind"],
+          size,
+          normalized,
+          snapped: !!steps,
+          part: pressed(bytesOf(steps ?? array), vertices),
+        };
       }),
     };
   };
   const cells = site.length / TEXEL;
-  return chest.file({ shape: press(shape), brittle: { ...brittle, shape: press(brittle.shape) }, cells, site: pressed(site, cells), hosts, plots });
+  return chest.file({
+    shape: press(shape),
+    brittle: { ...brittle, shape: press(brittle.shape) },
+    cells,
+    site: pressed(site, cells),
+    hosts,
+    plots,
+  });
 }

@@ -4,14 +4,28 @@ import { aimAt, facing, speedRate } from "#/sim/move/index.ts";
 import { fallSpot, goalOf } from "#/sim/shots/index.ts";
 import { groundAt } from "#/sim/stage.ts";
 import { bySlot, type Fighter, type Spot, type World } from "#/sim/state.ts";
-import { SYSTEM, leapFrames, leapShare, leapStep, type ActionDef, type Leaping } from "#/tuning/index.ts";
+import {
+  SYSTEM,
+  leapFrames,
+  leapShare,
+  leapStep,
+  type ActionDef,
+  type Leaping,
+} from "#/tuning/index.ts";
 
 function landingSpot(w: World, f: Fighter, a: ActionDef, now: Leaping): Spot {
   const foe = f.tracking ? bySlot(w, f.moveTarget) : undefined;
-  return foe && limpOrLying(foe) ? fallSpot(w, foe, leapFrames(a, 0, f.y - groundAt(w.stage, foe.x, foe.z, foe.y), now)) : goalOf(w, f);
+  return foe && limpOrLying(foe)
+    ? fallSpot(w, foe, leapFrames(a, 0, f.y - groundAt(w.stage, foe.x, foe.z, foe.y), now))
+    : goalOf(w, f);
 }
 
-export function leapPace(w: World, f: Fighter, a: ActionDef, now: Leaping): [rate: number, share: number] {
+export function leapPace(
+  w: World,
+  f: Fighter,
+  a: ActionDef,
+  now: Leaping,
+): [rate: number, share: number] {
   const rate = speedRate(f) * (f.hitsLanded > 0 ? SYSTEM.dive.afterHit : 1);
   const spot = landingSpot(w, f, a, now);
   const [dx, dz, gap] = [spot.x - f.x, spot.z - f.z, a.dive!.gap ?? SYSTEM.dive.gap];

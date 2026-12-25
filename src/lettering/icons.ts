@@ -7,10 +7,12 @@ const DRAWN = {
   eye: '<path d="M1.8 12Q12 1.6 22.2 12Q12 22.4 1.8 12Z" /><circle class="solid" cx="12" cy="12" r="3.2" />',
   clock: '<circle cx="12" cy="12" r="9.2" /><path d="M12 6.4V12.4L16 15" />',
   cut: '<path d="M2.4 9.4Q12 0.8 21.6 9.4M6.4 13.8Q12 8.8 17.6 13.8" /><path d="M4 21L20 3" /><path class="solid" d="M10.2 17.4H13.8V21H10.2Z" />',
-  invite: '<circle cx="9.4" cy="7.4" r="4" /><path d="M2 20.6Q2 14.4 9.4 14.4Q12.4 14.4 14.2 15.4M18.4 13.4V21.4M14.4 17.4H22.4" />',
+  invite:
+    '<circle cx="9.4" cy="7.4" r="4" /><path d="M2 20.6Q2 14.4 9.4 14.4Q12.4 14.4 14.2 15.4M18.4 13.4V21.4M14.4 17.4H22.4" />',
   aim: '<circle cx="12" cy="12" r="7" /><path d="M12 0.8V7.6M12 16.4V23.2M0.8 12H7.6M16.4 12H23.2" />',
   plus: '<path d="M12 4V20M4 12H20" />',
-  shield: '<path d="M12 2.8L20.4 6V12Q20.4 18.4 12 21.6Q3.6 18.4 3.6 12V6Z" /><path d="M3 21.6L21 2.4" />',
+  shield:
+    '<path d="M12 2.8L20.4 6V12Q20.4 18.4 12 21.6Q3.6 18.4 3.6 12V6Z" /><path d="M3 21.6L21 2.4" />',
   veil: '<path d="M1.8 12Q12 1.6 22.2 12Q12 22.4 1.8 12Z" /><path d="M4 21L20 3" />',
   link: '<circle cx="5.4" cy="12" r="3.6" /><circle cx="18.6" cy="12" r="3.6" /><path d="M9 12H15" />',
   exit: '<path d="M13.4 3H3.6V21H13.4M8.6 12H18" /><path class="solid" d="M15.8 7.2L22.4 12L15.8 16.8Z" />',
@@ -19,4 +21,5 @@ const DRAWN = {
 
 export type Icon = keyof typeof DRAWN;
 
-export const icon = (name: Icon): string => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${DRAWN[name]}</svg>`;
+export const icon = (name: Icon): string =>
+  `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${DRAWN[name]}</svg>`;

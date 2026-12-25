@@ -10,7 +10,17 @@ import { Ledger, lessonOf, spread } from "#/records/index.ts";
 import { REV, packWords, trim, type SavedReplay } from "#/replay/index.ts";
 import { saveOf, type SaveData } from "#/save/index.ts";
 import { ST, createWorld, hashWorld, stepWorld, type Slot } from "#/sim/index.ts";
-import { COURSES, Lots, PLAYERS, WATCHED, formOf, type Form, type Kind, type Live, type MatchConfig } from "#/sortie/index.ts";
+import {
+  COURSES,
+  Lots,
+  PLAYERS,
+  WATCHED,
+  formOf,
+  type Form,
+  type Kind,
+  type Live,
+  type MatchConfig,
+} from "#/sortie/index.ts";
 import { Training } from "#/training/index.ts";
 import { MACHINES, STAGES } from "#/tuning/index.ts";
 import type { App, Desk } from "./app.ts";
@@ -37,20 +47,61 @@ function fight(cfg: MatchConfig, frames = 700): Outcome {
     stepWorld(w, words);
     ledger.after(w);
   }
-  const replay: SavedReplay = { name: "2対2 塩の原", at: 1, setup: cfg.setup, words: packWords(tracks), frames: w.frame, hash: hashWorld(w), winner: w.winner, seat: cfg.humans[0]?.slot ?? cfg.setup.slots.findIndex((s) => s), rev: REV, kept: false };
+  const replay: SavedReplay = {
+    name: "2対2 塩の原",
+    at: 1,
+    setup: cfg.setup,
+    words: packWords(tracks),
+    frames: w.frame,
+    hash: hashWorld(w),
+    winner: w.winner,
+    seat: cfg.humans[0]?.slot ?? cfg.setup.slots.findIndex((s) => s),
+    rev: REV,
+    kept: false,
+  };
   return {
-    cfg, seats: cfg.humans.length ? cfg.humans.map((h) => h.slot) : [cfg.setup.slots.findIndex((s) => s)], ledger, world: w,
-    ended: { winner: w.winner, frames: w.frame, hash: replay.hash, replay, fighters: w.fighters.map((f) => ({ slot: f.slot, machine: f.machine, dealt: f.dealt, kills: f.kills, deaths: f.deaths, team: f.team })) },
+    cfg,
+    seats: cfg.humans.length
+      ? cfg.humans.map((h) => h.slot)
+      : [cfg.setup.slots.findIndex((s) => s)],
+    ledger,
+    world: w,
+    ended: {
+      winner: w.winner,
+      frames: w.frame,
+      hash: replay.hash,
+      replay,
+      fighters: w.fighters.map((f) => ({
+        slot: f.slot,
+        machine: f.machine,
+        dealt: f.dealt,
+        kills: f.kills,
+        deaths: f.deaths,
+        team: f.team,
+      })),
+    },
   };
 }
 
-const PAD: PadLike = { id: "Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)", index: 0, connected: true, mapping: "standard", axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
+const PAD: PadLike = {
+  id: "Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)",
+  index: 0,
+  connected: true,
+  mapping: "standard",
+  axes: [0, 0, 0, 0],
+  buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })),
+};
 
 class Stage implements App {
   private shows: (cfg: MatchConfig) => Outcome;
   readonly random: () => number;
   readonly save: SaveData = saveOf(null);
-  readonly logbook = { count: 2, endless: 0, blocked: false, pages: () => Promise.resolve([...this.save.replays]) };
+  readonly logbook = {
+    count: 2,
+    endless: 0,
+    blocked: false,
+    pages: () => Promise.resolve([...this.save.replays]),
+  };
   endless: Endless | null = null;
   readonly form: Form = formOf({});
   readonly lots: Lots;
@@ -82,15 +133,40 @@ class Stage implements App {
     this.shows = shows;
     this.random = random;
     this.lots = new Lots(() => this.save.lots, random);
-    this.devices = new Devices(this.save.bindings, { listen: (t, f) => (this.hear[t] = f), pads: () => this.pads });
+    this.devices = new Devices(this.save.bindings, {
+      listen: (t, f) => (this.hear[t] = f),
+      pads: () => this.pads,
+    });
     let full = false;
     this.desk = {
-      get full() { return full; }, canFull: true, gesture: () => this.random() < 0.8, fullscreen: (on) => { full = on; }, download: () => undefined, page: "https://example.test/orvelka/", pickFile: (done) => done(this.picked), copy: () => Promise.resolve(true), reload: () => undefined,
+      get full() {
+        return full;
+      },
+      canFull: true,
+      gesture: () => this.random() < 0.8,
+      fullscreen: (on) => {
+        full = on;
+      },
+      download: () => undefined,
+      page: "https://example.test/orvelka/",
+      pickFile: (done) => done(this.picked),
+      copy: () => Promise.resolve(true),
+      reload: () => undefined,
     };
     this.menu.put([title(this)]);
   }
   key(code: string): void {
-    const e = { code, key: "", repeat: false, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, timeStamp: 0, preventDefault: () => undefined };
+    const e = {
+      code,
+      key: "",
+      repeat: false,
+      ctrlKey: false,
+      metaKey: false,
+      altKey: false,
+      shiftKey: false,
+      timeStamp: 0,
+      preventDefault: () => undefined,
+    };
     this.hear["keydown"]!(e);
     this.hear["keyup"]!(e);
   }
@@ -128,24 +204,38 @@ class Stage implements App {
     this.report = null;
     this.bout = cfg;
     const training = cfg.mode === "training" && !cfg.drill ? new Training(0, 2) : null;
-    if (this.random() < 0.4) return this.menu.put([pause(this, { cfg, training, speed: 1, resetTraining: () => undefined })]);
+    if (this.random() < 0.4)
+      return this.menu.put([
+        pause(this, { cfg, training, speed: 1, resetTraining: () => undefined }),
+      ]);
     if (cfg.drill) return this.menu.put([drilled(this, cfg.drill)]);
     if (training) return this.leave("setup");
     const o = this.shows(cfg);
-    if (cfg.mode !== "replay") this.save.replays = trim([{ ...o.ended.replay, at: this.n++ }, ...this.save.replays]);
+    if (cfg.mode !== "replay")
+      this.save.replays = trim([{ ...o.ended.replay, at: this.n++ }, ...this.save.replays]);
     this.menu.put([result(this, { ...o, cfg })]);
   }
   playEndlessly(): void {
     this.played.push("endless");
-    const endless = new Endless({ ...this.form }, this.seed(), { add: () => Promise.resolve(), draw: () => Promise.resolve() });
+    const endless = new Endless({ ...this.form }, this.seed(), {
+      add: () => Promise.resolve(),
+      draw: () => Promise.resolve(),
+    });
     for (let i = this.n % 40; i > 0; i--) {
       const { next: cfg } = endless;
-      endless.write({ cfg, world: { frame: 60 }, ended: { frames: 60, winner: cfg.setup.seed % 3 }, frames: null });
+      endless.write({
+        cfg,
+        world: { frame: 60 },
+        ended: { frames: 60, winner: cfg.setup.seed % 3 },
+        frames: null,
+      });
     }
     this.endless = endless;
     this.bout = endless.next;
     this.lobby = this.menu.take();
-    this.menu.put([pause(this, { cfg: this.bout, training: null, speed: 1, resetTraining: () => undefined })]);
+    this.menu.put([
+      pause(this, { cfg: this.bout, training: null, speed: 1, resetTraining: () => undefined }),
+    ]);
   }
   again(): void {
     this.play(this.bout!);
@@ -165,7 +255,17 @@ class Stage implements App {
   }
   measure(): void {
     this.lobby = this.menu.take();
-    this.menu.put([measured(this, { rows: [["平均", "60.0 FPS"]], steady: true, meanFps: 60, lowFps: 58, gpuMs: 3, frames: 10, adapter: "x" })]);
+    this.menu.put([
+      measured(this, {
+        rows: [["平均", "60.0 FPS"]],
+        steady: true,
+        meanFps: 60,
+        lowFps: 58,
+        gpuMs: 3,
+        frames: 10,
+        adapter: "x",
+      }),
+    ]);
   }
   lastRoom = "";
   returnRoom(): void {
@@ -173,7 +273,20 @@ class Stage implements App {
   }
   enterRoom(code: string, founder: boolean): void {
     const { name, hands, delay } = this.save.online;
-    this.party = new Party({ code, founder, openAfterMs: founder ? 0 : Infinity, name, inputDelay: delay, rev: 1, hands: handsOf(this, hands), connect: () => Promise.resolve(connection(this.network, "me")), moveToVersion: async () => false, now: () => this.network.now, wallClock: () => this.network.now, random: () => this.network.random() });
+    this.party = new Party({
+      code,
+      founder,
+      openAfterMs: founder ? 0 : Infinity,
+      name,
+      inputDelay: delay,
+      rev: 1,
+      hands: handsOf(this, hands),
+      connect: () => Promise.resolve(connection(this.network, "me")),
+      moveToVersion: async () => false,
+      now: () => this.network.now,
+      wallClock: () => this.network.now,
+      random: () => this.network.random(),
+    });
     this.menu.open(room(this));
   }
   leaveRoom(): void {
@@ -204,7 +317,19 @@ class Stage implements App {
 const outcomes: Outcome[] = [];
 beforeAll(() => {
   const s = (machine: number) => ({ machine, burst: 0 as const });
-  for (const [k, slots] of [[s(0), s(1), s(2), s(3)], [s(1), s(0), s(4), s(5)], [s(2), null, s(6), null]].entries()) outcomes.push(fight({ setup: { stage: k, seed: 5 + k, slots }, humans: [{ slot: 0, devices: ["keysA"] }], levels: [], mode: "battle" }));
+  for (const [k, slots] of [
+    [s(0), s(1), s(2), s(3)],
+    [s(1), s(0), s(4), s(5)],
+    [s(2), null, s(6), null],
+  ].entries())
+    outcomes.push(
+      fight({
+        setup: { stage: k, seed: 5 + k, slots },
+        humans: [{ slot: 0, devices: ["keysA"] }],
+        levels: [],
+        mode: "battle",
+      }),
+    );
 });
 const shows = (cfg: MatchConfig): Outcome => {
   const o = outcomes[cfg.setup.slots[1] ? cfg.setup.seed % 2 : 2]!;
@@ -225,18 +350,40 @@ function sound(s: Stage): void {
   if (spec.rows.some((r) => !r.label)) bad("名前の無い行がある");
   if (!menu.hints().some((h) => h.on === "back" || (h.on === "ok" && menu.armed))) bad("戻れない");
   if (menu.hints().length > 3) bad("操作の案内が4つ以上ある");
-  const said = [spec.title, spec.top, spec.body, menu.word, ...spec.rows.flatMap((r) => [r.label, r.sub, r.head, r.off, r.value?.()]), (menu.row!.panel ?? spec.panel)?.()?.html];
+  const said = [
+    spec.title,
+    spec.top,
+    spec.body,
+    menu.word,
+    ...spec.rows.flatMap((r) => [r.label, r.sub, r.head, r.off, r.value?.()]),
+    (menu.row!.panel ?? spec.panel)?.()?.html,
+  ];
   for (const t of said) if (/undefined|NaN|\[object|Infinity/.test(t ?? "")) bad(t!);
 }
 
 describe("全ての画面", () => {
   it("でたらめに3万回操作しても、行き止まり、壊れた表示、読み直すと変わる保存が無い", async () => {
     let n = 7;
-    const random = (): number => ((n = Math.imul(n ^ (n >>> 15), 0x2c1b3c6d) + 0x297a2d39) >>> 0) / 2 ** 32;
+    const random = (): number =>
+      ((n = Math.imul(n ^ (n >>> 15), 0x2c1b3c6d) + 0x297a2d39) >>> 0) / 2 ** 32;
     const s = new Stage(shows, random);
     new Player(s.network, "someone", { opensRoom: true, loadingMs: 0 });
     const pick = <T>(list: readonly T[]): T => list[Math.floor(random() * list.length)]!;
-    const went: Intent[] = ["down", "down", "down", "up", "left", "right", "right", "ok", "ok", "ok", "back", "start", "more"];
+    const went: Intent[] = [
+      "down",
+      "down",
+      "down",
+      "up",
+      "left",
+      "right",
+      "right",
+      "ok",
+      "ok",
+      "ok",
+      "back",
+      "start",
+      "more",
+    ];
     const pages = new Set<string>();
     const rows = new Set<string>();
     for (let i = 0; i < 30000; i++) {
@@ -245,16 +392,30 @@ describe("全ての画面", () => {
       const spec = menu.spec!;
       const dice = random();
       if (s.devices.waiting) {
-        if (dice < 0.5) s.key(pick(["KeyJ", "KeyM", "Digit7", "Escape", "KeyW", "ShiftLeft", "Enter"]));
+        if (dice < 0.5)
+          s.key(pick(["KeyJ", "KeyM", "Digit7", "Escape", "KeyW", "ShiftLeft", "Enter"]));
         s.tick([]);
       } else if (dice < 0.75) s.tick([{ go: pick(went), again: random() < 0.1 }]);
       else if (dice < 0.77) {
         if (s.pads.length) s.pads.length = 0;
-        else s.pads.push({ ...PAD, buttons: PAD.buttons.map((b, k) => (k === 3 ? { pressed: true, value: 1 } : b)) });
+        else
+          s.pads.push({
+            ...PAD,
+            buttons: PAD.buttons.map((b, k) => (k === 3 ? { pressed: true, value: 1 } : b)),
+          });
         s.tick([]);
       } else if (dice < 0.78) {
         const r = pick(outcomes).ended.replay;
-        s.picked = pick(["", "{", "null", '{"a":1}', JSON.stringify(r), JSON.stringify({ ...r, at: i }), JSON.stringify({ ...r, rev: 0 }), JSON.stringify({ ...r, words: "??" })]);
+        s.picked = pick([
+          "",
+          "{",
+          "null",
+          '{"a":1}',
+          JSON.stringify(r),
+          JSON.stringify({ ...r, at: i }),
+          JSON.stringify({ ...r, rev: 0 }),
+          JSON.stringify({ ...r, words: "??" }),
+        ]);
       } else if (spec.rows.length) {
         const at = Math.floor(random() * spec.rows.length);
         const r = spec.rows[at]!;
@@ -269,10 +430,44 @@ describe("全ての画面", () => {
       if (menu.row) rows.add(`${menu.page}/${menu.row.id}`);
       if (i % 50) continue;
       expect(formOf({ ...s.form })).toEqual(s.form);
-      expect(saveOf(JSON.parse(JSON.stringify(s.save)))).toEqual(JSON.parse(JSON.stringify(s.save)));
+      expect(saveOf(JSON.parse(JSON.stringify(s.save)))).toEqual(
+        JSON.parse(JSON.stringify(s.save)),
+      );
     }
-    expect([...pages].sort()).toEqual(["bench", "binds", "courses", "dossier", "drilled", "drills", "guide", "home", "online", "pause", "replay", "replays", "result", "room", "rules", "settings", "setup", "title"]);
-    expect(new Set(s.played)).toEqual(new Set([...s.played, "tag", "solo", "pair", "training", "watch", "endless", "replay", "clip", "live"]));
+    expect([...pages].sort()).toEqual([
+      "bench",
+      "binds",
+      "courses",
+      "dossier",
+      "drilled",
+      "drills",
+      "guide",
+      "home",
+      "online",
+      "pause",
+      "replay",
+      "replays",
+      "result",
+      "room",
+      "rules",
+      "settings",
+      "setup",
+      "title",
+    ]);
+    expect(new Set(s.played)).toEqual(
+      new Set([
+        ...s.played,
+        "tag",
+        "solo",
+        "pair",
+        "training",
+        "watch",
+        "endless",
+        "replay",
+        "clip",
+        "live",
+      ]),
+    );
     expect(s.visited.has("wipe")).toBe(true);
     expect(rows.size).toBeGreaterThan(120);
   }, 60000);
@@ -300,7 +495,12 @@ describe("変形と形態の案内", () => {
     for (const [i, m] of MACHINES.entries()) {
       const { html } = armsPanel(i, (a) => a);
       const leap = m.melee.b;
-      for (const d of [...m.actions.main, ...m.actions.sub, ...Object.values(m.morph?.arms ?? {}), ..."help" in leap && leap.help ? [leap] : []]) {
+      for (const d of [
+        ...m.actions.main,
+        ...m.actions.sub,
+        ...Object.values(m.morph?.arms ?? {}),
+        ...("help" in leap && leap.help ? [leap] : []),
+      ]) {
         expect(html, `${m.name} ${d.label}`).toContain(d.label);
       }
       expect(html.includes("<kbd>jump</kbd>"), m.name).toBe(!!m.morph);
@@ -310,7 +510,9 @@ describe("変形と形態の案内", () => {
   });
 
   it("操作説明の変形のページは、変形する機体が選べるときだけ出る", () => {
-    expect(guidePages((a) => a, "keys").some((p) => p.name === "変形")).toBe(MACHINES.some((m) => m.morph && !m.draft));
+    expect(guidePages((a) => a, "keys").some((p) => p.name === "変形")).toBe(
+      MACHINES.some((m) => m.morph && !m.draft),
+    );
   });
 });
 
@@ -319,16 +521,33 @@ describe("派生技の案内", () => {
     const page = guidePages((a) => a, "keys").find((p) => p.name === "技")!.html;
     const lean = { fore: "前＋", side: "横＋", back: "後ろ＋" };
     const push = { main: "shot", melee: "melee", sub: "sub", spShot: "spShot", spMelee: "spMelee" };
-    for (const [i, m] of MACHINES.entries()) if (!m.draft) for (const b of m.branches) {
-      expect(armsPanel(i).html, `${m.name} ${b.to.label}`).toContain(b.to.label);
-      if (b.from.includes("melee.n")) expect(page, `${m.name} ${b.to.label}`).toContain(`<td>${b.lever ? lean[b.lever] : ""}<kbd>${push[b.press]}</kbd></td>`);
-    }
+    for (const [i, m] of MACHINES.entries())
+      if (!m.draft)
+        for (const b of m.branches) {
+          expect(armsPanel(i).html, `${m.name} ${b.to.label}`).toContain(b.to.label);
+          if (b.from.includes("melee.n"))
+            expect(page, `${m.name} ${b.to.label}`).toContain(
+              `<td>${b.lever ? lean[b.lever] : ""}<kbd>${push[b.press]}</kbd></td>`,
+            );
+        }
   });
 });
 
 describe("どこで撃たれたか", () => {
-  it.each([["land", ST.land, {}], ["dry", ST.fall, { boost: 0 }], ["act", ST.act, {}], ["melee", ST.act, { meleeKey: "n" }], ["fly", ST.morph, {}], ["move", ST.dash, {}], ["still", ST.ground, {}]] as const)("%s", (cause, st, more) => {
-    const w = createWorld({ stage: 0, seed: 1, slots: [{ machine: 0, burst: 0 }, null, { machine: 1, burst: 0 }, null] });
+  it.each([
+    ["land", ST.land, {}],
+    ["dry", ST.fall, { boost: 0 }],
+    ["act", ST.act, {}],
+    ["melee", ST.act, { meleeKey: "n" }],
+    ["fly", ST.morph, {}],
+    ["move", ST.dash, {}],
+    ["still", ST.ground, {}],
+  ] as const)("%s", (cause, st, more) => {
+    const w = createWorld({
+      stage: 0,
+      seed: 1,
+      slots: [{ machine: 0, burst: 0 }, null, { machine: 1, burst: 0 }, null],
+    });
     Object.assign(w.fighters[0]!, { state: st }, more);
     const ledger = new Ledger();
     ledger.before(w);
@@ -382,10 +601,11 @@ describe("戦力の移り変わりの図", () => {
   });
 });
 
-const press = (s: Stage, ...list: Intent[]): void => list.forEach((go) => {
-  for (let i = 0; i < 3; i++) s.tick([]);
-  s.tick([{ go, again: false }]);
-});
+const press = (s: Stage, ...list: Intent[]): void =>
+  list.forEach((go) => {
+    for (let i = 0; i < 3; i++) s.tick([]);
+    s.tick([{ go, again: false }]);
+  });
 
 describe("機体の紹介", () => {
   const rig = (): Stage => {
@@ -400,7 +620,11 @@ describe("機体の紹介", () => {
     const was = s.form.me;
     press(s, "more", "right");
     const next = s.shown;
-    expect([s.menu.page, s.menu.spec!.title, s.form.me]).toEqual(["dossier", MACHINES[next]!.name, was]);
+    expect([s.menu.page, s.menu.spec!.title, s.form.me]).toEqual([
+      "dossier",
+      MACHINES[next]!.name,
+      was,
+    ]);
     expect(next).not.toBe(was);
     press(s, "back");
     expect([s.menu.page, s.menu.row!.id, s.form.me, s.shown]).toEqual(["setup", "me", was, was]);
@@ -460,16 +684,20 @@ describe("ランダムの枠のある編成", () => {
     s.menu.open(setup(s, kind));
     return s;
   };
-  const values = (s: Stage): string[] => s.menu.spec!.rows.filter((r) => SEATS.includes(r.id)).map((r) => r.value!());
-  const shown = (s: Stage): string[] => values(s).map((v) => /^\?\u2009(.+) \d{4}$/.exec(v)?.[1] ?? "");
+  const values = (s: Stage): string[] =>
+    s.menu.spec!.rows.filter((r) => SEATS.includes(r.id)).map((r) => r.value!());
+  const shown = (s: Stage): string[] =>
+    values(s).map((v) => /^\?\u2009(.+) \d{4}$/.exec(v)?.[1] ?? "");
   const wait = (s: Stage): void => {
     for (let i = 0; i < 40; i++) {
       values(s);
       s.tick([]);
     }
   };
-  const crew = (cfg: MatchConfig): string[] => cfg.setup.slots.flatMap((x) => (x ? [MACHINES[x.machine]!.kana] : []));
-  const anew = (was: string[], is: string[]): boolean => is.length > 0 && is.every((m, i) => m !== was[i] && is.indexOf(m) === i);
+  const crew = (cfg: MatchConfig): string[] =>
+    cfg.setup.slots.flatMap((x) => (x ? [MACHINES[x.machine]!.kana] : []));
+  const anew = (was: string[], is: string[]): boolean =>
+    is.length > 0 && is.every((m, i) => m !== was[i] && is.indexOf(m) === i);
   const until = (s: Stage, winner: number): void => {
     while (s.seed() % 3 !== (winner + 2) % 3);
   };
@@ -523,7 +751,11 @@ describe("ランダムの枠のある編成", () => {
     until(s, 1);
     press(s, "ok");
     wait(s);
-    expect([s.menu.page, s.menu.row!.id, s.stood]).toEqual(["setup", "go", COURSES[0]!.legs[1]!.stage]);
+    expect([s.menu.page, s.menu.row!.id, s.stood]).toEqual([
+      "setup",
+      "go",
+      COURSES[0]!.legs[1]!.stage,
+    ]);
     const second = shown(s);
     expect(anew(first, second)).toBe(true);
     press(s, "ok");
@@ -531,7 +763,11 @@ describe("ランダムの枠のある編成", () => {
     expect(s.menu.spec!.rows.slice(0, 2).map((r) => r.id)).toEqual(["anew", "retry"]);
     until(s, 1);
     press(s, "down", "ok");
-    expect([crew(s.bouts[2]!).slice(0, 2), s.bouts[2]!.course!.leg, s.bouts[2]!.brief]).toEqual([second, 1, true]);
+    expect([crew(s.bouts[2]!).slice(0, 2), s.bouts[2]!.course!.leg, s.bouts[2]!.brief]).toEqual([
+      second,
+      1,
+      true,
+    ]);
     press(s, "ok");
     wait(s);
     expect([s.menu.page, s.menu.row!.id]).toEqual(["setup", "go"]);
@@ -554,7 +790,12 @@ describe("ランダムの枠のある編成", () => {
     wait(s);
     const first = shown(s);
     press(s, "start");
-    expect(s.bouts[0]).toMatchObject({ kind: "watch", mode: "battle", humans: [], levels: [5, 5, 1, 1] });
+    expect(s.bouts[0]).toMatchObject({
+      kind: "watch",
+      mode: "battle",
+      humans: [],
+      levels: [5, 5, 1, 1],
+    });
     expect(crew(s.bouts[0]!)).toEqual(first);
     expect(s.menu.row!.id).toBe("next");
     press(s, "ok");
@@ -563,7 +804,9 @@ describe("ランダムの枠のある編成", () => {
     s.leave("setup");
     Object.assign(s.form, { oneA: 0, oneB: 1, twoA: 2, twoB: 3 });
     press(s, "start", "ok");
-    expect(s.bouts.slice(2).map((b) => [crew(b).join(), b.brief])).toEqual([undefined, true].map((b) => [[0, 1, 2, 3].map((m) => MACHINES[m]!.kana).join(), b]));
+    expect(s.bouts.slice(2).map((b) => [crew(b).join(), b.brief])).toEqual(
+      [undefined, true].map((b) => [[0, 1, 2, 3].map((m) => MACHINES[m]!.kana).join(), b]),
+    );
     expect(s.bouts[3]!.setup.seed).not.toBe(s.bouts[2]!.setup.seed);
   });
 
@@ -575,19 +818,38 @@ describe("ランダムの枠のある編成", () => {
     const said = `${spec!.body}${spec!.panel!()!.html}`;
     expect(said).toContain("1組");
     expect(said).not.toMatch(/自分|相方|自軍|敵/);
-    const rows = pause(s, { cfg: s.bouts[0]!, training: null, speed: 1, resetTraining: () => undefined }).make().rows;
-    expect(rows.map((r) => r.id)).toEqual(["resume", "speed", "guide", "settings", "again", "setup", "quit"]);
+    const rows = pause(s, {
+      cfg: s.bouts[0]!,
+      training: null,
+      speed: 1,
+      resetTraining: () => undefined,
+    }).make().rows;
+    expect(rows.map((r) => r.id)).toEqual([
+      "resume",
+      "speed",
+      "guide",
+      "settings",
+      "again",
+      "setup",
+      "quit",
+    ]);
     expect(rows.some((r) => r.sure)).toBe(false);
   });
 
   it("無限CPU戦は、引いた機体を見せずに始まり、ポーズに試合数と勝率と記録の数を出し、やめると編成へ戻って止まる", () => {
     const s = rig("endless", { oneB: 3 });
     const panel = s.menu.spec!.rows.at(-1)!.panel!()!.html;
-    expect([panel.match(/ランダム/g)!.length, panel.includes(MACHINES[3]!.kana)]).toEqual([4, true]);
+    expect([panel.match(/ランダム/g)!.length, panel.includes(MACHINES[3]!.kana)]).toEqual([
+      4,
+      true,
+    ]);
     press(s, "start");
     const { rows, title: name, panel: score } = s.menu.spec!;
     expect(s.played).toEqual(["endless"]);
-    expect([name, rows.map((r) => r.id)]).toEqual(["ムゲンCPUセン", ["resume", "speed", "log", "guide", "settings", "setup", "quit"]]);
+    expect([name, rows.map((r) => r.id)]).toEqual([
+      "ムゲンCPUセン",
+      ["resume", "speed", "log", "guide", "settings", "setup", "quit"],
+    ]);
     expect(rows.some((r) => r.sure)).toBe(false);
     expect(score!()!.html).toContain(`${s.endless!.score.bouts}試合`);
     s.logbook.blocked = true;
@@ -654,7 +916,9 @@ describe("部屋が見つかるまで", () => {
         await Promise.resolve();
         s.tick([]);
       }
-      return s.menu.spec!.rows.map((r) => (r === s.menu.row ? `[${r.label}]` : r.label)).slice(0, 2);
+      return s.menu
+        .spec!.rows.map((r) => (r === s.menu.row ? `[${r.label}]` : r.label))
+        .slice(0, 2);
     };
     expect(await chosen(3)).toEqual(["[やめる]"]);
     expect(await chosen(220)).toEqual(["この番号で部屋を開く", "[やめる]"]);
@@ -677,7 +941,8 @@ describe("部屋の席", () => {
       const { rows } = s.menu.spec!;
       return [rows.find((r) => r.go)!.label, rows.find((r) => r.id === "side0")!.value!()];
     };
-    const touch = (id: string, how: (r: Row) => void): void => how(s.menu.spec!.rows.find((r) => r.id === id)!);
+    const touch = (id: string, how: (r: Row) => void): void =>
+      how(s.menu.spec!.rows.find((r) => r.id === id)!);
     await seen();
     touch("side0", (r) => r.change!(-1));
     expect(await seen()).toEqual(["セキ ニ ツク", "見学"]);
@@ -702,7 +967,11 @@ describe("部屋の席", () => {
 describe("部屋でのランダム", () => {
   const enter = async (hands: 1 | 2 = 1): Promise<Stage> => {
     let n = 3;
-    const s = new Stage(shows, () => 0.4 + 0.6 * (((n = Math.imul(n ^ (n >>> 15), 0x2c1b3c6d) + 0x297a2d39) >>> 0) / 2 ** 32));
+    const s = new Stage(
+      shows,
+      () =>
+        0.4 + 0.6 * (((n = Math.imul(n ^ (n >>> 15), 0x2c1b3c6d) + 0x297a2d39) >>> 0) / 2 ** 32),
+    );
     s.menu.put([home(s)]);
     s.save.online.hands = hands;
     s.enterRoom("ABCDEF", true);
@@ -713,7 +982,8 @@ describe("部屋でのランダム", () => {
     return s;
   };
   const row = (s: Stage, id: string): Row => s.menu.spec!.rows.find((r) => r.id === id)!;
-  const seated = (s: Stage): string[] => s.party!.room!.table!.members[0]!.hands.map((h) => MACHINES[h.machine]!.kana);
+  const seated = (s: Stage): string[] =>
+    s.party!.room!.table!.members[0]!.hands.map((h) => MACHINES[h.machine]!.kana);
   const wait = (s: Stage): void => {
     for (let i = 0; i < 12; i++) s.tick([]);
   };
@@ -775,7 +1045,12 @@ describe("部屋でのランダム", () => {
       crews.push(seated(s));
       s.party!.request({ do: "ready", ready: true });
       wait(s);
-      expect(s.bouts.at(-1)!.setup.slots.slice(0, 2).map((x) => MACHINES[x!.machine]!.kana)).toEqual(crews.at(-1));
+      expect(
+        s.bouts
+          .at(-1)!
+          .setup.slots.slice(0, 2)
+          .map((x) => MACHINES[x!.machine]!.kana),
+      ).toEqual(crews.at(-1));
       end(s);
       wait(s);
     }
@@ -820,15 +1095,34 @@ describe("止めない試合", () => {
   const rig = () => {
     const s = new Stage(shows, () => 0.5);
     const did: string[] = [];
-    const row = (id: string, more: Partial<Row> = {}) => (): Row => ({ id, label: id, act: () => void did.push(id), ...more });
+    const row =
+      (id: string, more: Partial<Row> = {}) =>
+      (): Row => ({ id, label: id, act: () => void did.push(id), ...more });
     const playback = null as unknown as Live["playback"];
-    const cfg: MatchConfig = { ...outcomes[0]!.cfg, live: { playback, clock: (t) => t, drawn: () => undefined, state: () => "", leave: row("leave", { sure: "途中で出る" }), rows: () => [row("rematch")()], exits: () => [row("stop")()] } };
+    const cfg: MatchConfig = {
+      ...outcomes[0]!.cfg,
+      live: {
+        playback,
+        clock: (t) => t,
+        drawn: () => undefined,
+        state: () => "",
+        leave: row("leave", { sure: "途中で出る" }),
+        rows: () => [row("rematch")()],
+        exits: () => [row("stop")()],
+      },
+    };
     return { s, did, cfg };
   };
   it("メニューにやり直しと編成が無く、抜けるには2回押す", () => {
     const { s, did, cfg } = rig();
     s.menu.put([pause(s, { cfg, training: null, speed: 1, resetTraining: () => undefined })]);
-    expect(s.menu.spec!.rows.map((r) => r.id)).toEqual(["resume", "guide", "settings", "stop", "leave"]);
+    expect(s.menu.spec!.rows.map((r) => r.id)).toEqual([
+      "resume",
+      "guide",
+      "settings",
+      "stop",
+      "leave",
+    ]);
     press(s, "up", "ok");
     expect(did).toEqual([]);
     press(s, "ok");
@@ -854,7 +1148,10 @@ describe("止めない試合", () => {
   it("リプレイの一覧と見終えた結果に、どの機体がだれかを出す", () => {
     const s = new Stage(shows, () => 0.5);
     const o = outcomes[0]!;
-    const r: SavedReplay = { ...o.ended.replay, names: { 0: "ミナミ", 1: "CPU", 2: "<カワセミ>", 3: "モズ 2P" } };
+    const r: SavedReplay = {
+      ...o.ended.replay,
+      names: { 0: "ミナミ", 1: "CPU", 2: "<カワセミ>", 3: "モズ 2P" },
+    };
     const said = ["ミナミ", "CPU", "&lt;カワセミ&gt;", "モズ 2P"];
     s.save.replays = [r];
     s.menu.put([replays(s)]);

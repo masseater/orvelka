@@ -4,7 +4,18 @@ import { ST, type Assist, type Fighter, type Shot, type World } from "#/sim/stat
 import { SYSTEM, type ShotSpec } from "#/tuning/index.ts";
 import { radiusOf } from "./flight.ts";
 
-export function segToPole(ax: number, ay: number, az: number, bx: number, by: number, bz: number, x: number, z: number, low: number, top: number): { d: number; t: number } {
+export function segToPole(
+  ax: number,
+  ay: number,
+  az: number,
+  bx: number,
+  by: number,
+  bz: number,
+  x: number,
+  z: number,
+  low: number,
+  top: number,
+): { d: number; t: number } {
   const ux = bx - ax;
   const uy = by - ay;
   const uz = bz - az;
@@ -29,10 +40,31 @@ export function segToPole(ax: number, ay: number, az: number, bx: number, by: nu
 }
 
 export type Body = Pick<Fighter, "state" | "x" | "y" | "z">;
-export const segToBody = (ax: number, ay: number, az: number, bx: number, by: number, bz: number, f: Body): { d: number; t: number } =>
-  f.state === ST.down ? segToPole(ax, ay, az, bx, by, bz, f.x, f.z, f.y + 1, f.y + 2) : segToPole(ax, ay, az, bx, by, bz, f.x, f.z, f.y + 2.4, f.y + SYSTEM.body.height - 2.2);
+export const segToBody = (
+  ax: number,
+  ay: number,
+  az: number,
+  bx: number,
+  by: number,
+  bz: number,
+  f: Body,
+): { d: number; t: number } =>
+  f.state === ST.down
+    ? segToPole(ax, ay, az, bx, by, bz, f.x, f.z, f.y + 1, f.y + 2)
+    : segToPole(ax, ay, az, bx, by, bz, f.x, f.z, f.y + 2.4, f.y + SYSTEM.body.height - 2.2);
 
-function enterSphere(ax: number, ay: number, az: number, bx: number, by: number, bz: number, x: number, y: number, z: number, r: number): number {
+function enterSphere(
+  ax: number,
+  ay: number,
+  az: number,
+  bx: number,
+  by: number,
+  bz: number,
+  x: number,
+  y: number,
+  z: number,
+  r: number,
+): number {
   const ux = bx - ax;
   const uy = by - ay;
   const uz = bz - az;
@@ -51,7 +83,15 @@ function enterSphere(ax: number, ay: number, az: number, bx: number, by: number,
 
 export const wallHeight = (s: ShotSpec): number => s.tall ?? SYSTEM.shot.wallTall;
 
-function wallHit(o: Shot, ax: number, ay: number, az: number, bx: number, by: number, bz: number): number {
+function wallHit(
+  o: Shot,
+  ax: number,
+  ay: number,
+  az: number,
+  bx: number,
+  by: number,
+  bz: number,
+): number {
   const sn = sin(o.length);
   const cs = cos(o.length);
   const da = (ax - o.x) * sn + (az - o.z) * cs;
@@ -72,14 +112,34 @@ export interface Block {
   dome?: Fighter;
 }
 
-const domeOf = (v: Fighter): number => (v.action?.barrier?.dome && v.moveFrame >= v.action.barrier.from && v.moveFrame <= v.action.barrier.to ? v.action.barrier.dome : 0);
+const domeOf = (v: Fighter): number =>
+  v.action?.barrier?.dome &&
+  v.moveFrame >= v.action.barrier.from &&
+  v.moveFrame <= v.action.barrier.to
+    ? v.action.barrier.dome
+    : 0;
 
-export function firstObstacle(w: World, s: Shot, ax: number, ay: number, az: number, bx: number, by: number, bz: number, graze: boolean): Block | null {
+export function firstObstacle(
+  w: World,
+  s: Shot,
+  ax: number,
+  ay: number,
+  az: number,
+  bx: number,
+  by: number,
+  bz: number,
+  graze: boolean,
+): Block | null {
   let best: Block | null = null;
   const keep = (b: Block): void => {
     if (b.t >= 0 && (!best || b.t < best.t)) best = b;
   };
-  for (const v of w.fighters) if (v.team !== s.team && domeOf(v)) keep({ t: enterSphere(ax, ay, az, bx, by, bz, v.x, v.y + SYSTEM.body.center, v.z, domeOf(v)), dome: v });
+  for (const v of w.fighters)
+    if (v.team !== s.team && domeOf(v))
+      keep({
+        t: enterSphere(ax, ay, az, bx, by, bz, v.x, v.y + SYSTEM.body.center, v.z, domeOf(v)),
+        dome: v,
+      });
   const touched = (id: number): boolean => {
     const bit = 1 << (4 + (id % 26));
     if (s.spec.kind !== "laser" && s.hitMask & bit) return true;
@@ -90,7 +150,22 @@ export function firstObstacle(w: World, s: Shot, ax: number, ay: number, az: num
   for (const q of w.shots) {
     if (q.dead || (q.team === s.team && (q.bearer < 0 || q.bearer === s.owner))) continue;
     if (q.bearer >= 0 && q.spec.kind === "wall") {
-      if (!s.spec.unblockable) keep({ t: enterSphere(ax, ay, az, bx, by, bz, q.x, q.y + SYSTEM.body.center, q.z, q.spec.radius + radiusOf(s)), wall: q });
+      if (!s.spec.unblockable)
+        keep({
+          t: enterSphere(
+            ax,
+            ay,
+            az,
+            bx,
+            by,
+            bz,
+            q.x,
+            q.y + SYSTEM.body.center,
+            q.z,
+            q.spec.radius + radiusOf(s),
+          ),
+          wall: q,
+        });
     } else if (q.spec.kind === "wall") keep({ t: wallHit(q, ax, ay, az, bx, by, bz), wall: q });
     else if (q.spec.kind === "drone" && q.hp > 0) {
       const t = enterSphere(ax, ay, az, bx, by, bz, q.x, q.y, q.z, q.spec.radius + radiusOf(s));
@@ -102,7 +177,18 @@ export function firstObstacle(w: World, s: Shot, ax: number, ay: number, az: num
   for (const q of w.assists) {
     if (q.team === s.team || q.state !== "work") continue;
     const small = q.machine < 0;
-    const r = segToPole(ax, ay, az, bx, by, bz, q.x, q.z, small ? q.y : q.y + 2.4, small ? q.y : q.y + SYSTEM.assist.height - 2.2);
+    const r = segToPole(
+      ax,
+      ay,
+      az,
+      bx,
+      by,
+      bz,
+      q.x,
+      q.z,
+      small ? q.y : q.y + 2.4,
+      small ? q.y : q.y + SYSTEM.assist.height - 2.2,
+    );
     if (r.d > radiusOf(s) + (q.spec.shield ? SYSTEM.assist.shield : SYSTEM.assist.radius)) continue;
     if (q.spec.shield || !through) keep({ t: r.t, unit: q });
     else if (graze && !touched(q.id)) hurtAssist(w, q, s.spec.dmg);

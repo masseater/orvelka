@@ -17,4 +17,7 @@ async function rockOf({ id, file }: Wanted): Promise<Slabs> {
   return slabsOf(cut(stage));
 }
 
-self.onmessage = ({ data }: MessageEvent<Wanted>) => void rockOf(data).then((s) => self.postMessage(s, { transfer: buffers(s) })).catch(reportError);
+self.onmessage = ({ data }: MessageEvent<Wanted>) =>
+  void rockOf(data)
+    .then((s) => self.postMessage(s, { transfer: buffers(s) }))
+    .catch(reportError);

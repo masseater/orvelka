@@ -12,7 +12,10 @@ export class Load {
   readonly recent: Record<Side, number> = { cpu: Number.NaN, gpu: Number.NaN };
   private late = 0;
   private time = 0;
-  private readonly counts: Record<Side, Uint32Array> = { cpu: new Uint32Array(MOST + 1), gpu: new Uint32Array(MOST + 1) };
+  private readonly counts: Record<Side, Uint32Array> = {
+    cpu: new Uint32Array(MOST + 1),
+    gpu: new Uint32Array(MOST + 1),
+  };
   private readonly latest: Record<Side, number[]> = { cpu: [], gpu: [] };
 
   pass(gap: number): void {

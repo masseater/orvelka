@@ -4,7 +4,14 @@ import { endAction, limp, setState } from "#/sim/condition.ts";
 import { toGoal } from "#/sim/move/index.ts";
 import { goalOf } from "#/sim/shots/index.ts";
 import { ST, bySlot, emit, spec, type Fighter, type World } from "#/sim/state.ts";
-import { SYSTEM, isMelee, swerve, type ActionDef, type MeleeDef, type MeleeKey } from "#/tuning/index.ts";
+import {
+  SYSTEM,
+  isMelee,
+  swerve,
+  type ActionDef,
+  type MeleeDef,
+  type MeleeKey,
+} from "#/tuning/index.ts";
 
 const meleeKey = (f: Fighter, fromDash: boolean): MeleeKey => {
   if (f.input.cmdX !== 0) return "s";
@@ -12,11 +19,13 @@ const meleeKey = (f: Fighter, fromDash: boolean): MeleeKey => {
   if (f.input.cmdY < 0) return "b";
   return fromDash ? "d" : "n";
 };
-export const bladeOf = (f: Fighter, fromDash: boolean): MeleeKey | "fly" => (f.state === ST.morph && spec(f).morph?.arms.melee ? "fly" : meleeKey(f, fromDash));
+export const bladeOf = (f: Fighter, fromDash: boolean): MeleeKey | "fly" =>
+  f.state === ST.morph && spec(f).morph?.arms.melee ? "fly" : meleeKey(f, fromDash);
 
 export function beginRush(w: World, f: Fighter, d: MeleeDef): void {
   const t = bySlot(w, f.moveTarget);
-  f.rushPace = t && limp(t) ? d.speed : clamp(d.brace ? 0 : f.vx * f.dirX + f.vz * f.dirZ, d.early, d.speed);
+  f.rushPace =
+    t && limp(t) ? d.speed : clamp(d.brace ? 0 : f.vx * f.dirX + f.vz * f.dirZ, d.early, d.speed);
   f.rushDistance = 0;
   f.rushFled = 0;
   f.pathSwerve = 0;
@@ -42,7 +51,8 @@ export function startRush(w: World, f: Fighter, key: string, d: MeleeDef, link: 
   f.meleePhase = 0;
   lockIn(w, f, link, was, d.green);
   if (link === LINK.route && caught) f.tracking = 1;
-  if (f.invincibleLeft > 0) f.invincibleLeft = Math.min(f.invincibleLeft, SYSTEM.react.wakeInvincibleAttack);
+  if (f.invincibleLeft > 0)
+    f.invincibleLeft = Math.min(f.invincibleLeft, SYSTEM.react.wakeInvincibleAttack);
   setState(f, ST.act);
   const b = toGoal(w, f);
   f.yaw = atan2(b.fx, b.fz);

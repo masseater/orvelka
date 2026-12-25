@@ -64,14 +64,50 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { pair: Chrome と Chrome, player: ミナミ, os: ubuntu-latest, browser: chromium, channel: chrome }
-          - { pair: Chrome と Chrome, player: カワセミ, os: ubuntu-latest, browser: chromium, channel: chrome }
-          - { pair: Edge と Firefox, player: ミナミ, os: windows-latest, browser: chromium, channel: msedge }
+          - {
+              pair: Chrome と Chrome,
+              player: ミナミ,
+              os: ubuntu-latest,
+              browser: chromium,
+              channel: chrome,
+            }
+          - {
+              pair: Chrome と Chrome,
+              player: カワセミ,
+              os: ubuntu-latest,
+              browser: chromium,
+              channel: chrome,
+            }
+          - {
+              pair: Edge と Firefox,
+              player: ミナミ,
+              os: windows-latest,
+              browser: chromium,
+              channel: msedge,
+            }
           - { pair: Edge と Firefox, player: カワセミ, os: windows-latest, browser: firefox }
           - { pair: Firefox と WebKit, player: ミナミ, os: windows-latest, browser: firefox }
-          - { pair: Firefox と WebKit, player: カワセミ, os: macos-15-intel, browser: webkit, without_rendering: 1 }
-          - { pair: WebKit と Chrome, player: ミナミ, os: macos-15-intel, browser: webkit, without_rendering: 1 }
-          - { pair: WebKit と Chrome, player: カワセミ, os: windows-latest, browser: chromium, channel: chrome }
+          - {
+              pair: Firefox と WebKit,
+              player: カワセミ,
+              os: macos-15-intel,
+              browser: webkit,
+              without_rendering: 1,
+            }
+          - {
+              pair: WebKit と Chrome,
+              player: ミナミ,
+              os: macos-15-intel,
+              browser: webkit,
+              without_rendering: 1,
+            }
+          - {
+              pair: WebKit と Chrome,
+              player: カワセミ,
+              os: windows-latest,
+              browser: chromium,
+              channel: chrome,
+            }
     name: crossing ${{ matrix.pair }} ${{ matrix.player }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
@@ -80,7 +116,7 @@ jobs:
       - *node
       - *install
       - *driver
-      - if: '!matrix.channel'
+      - if: "!matrix.channel"
         run: node "$RUNNER_TEMP/driver/node_modules/playwright/cli.js" install --with-deps "$BROWSER"
         env:
           BROWSER: ${{ matrix.browser }}

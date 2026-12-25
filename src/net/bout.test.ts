@@ -5,7 +5,16 @@ import type { BoutPlan } from "./table.ts";
 import { CPU_PLAYS, SEATS } from "./timeline.ts";
 
 const plan: BoutPlan = {
-  id: 7, nthBout: 1, setup: { stage: 0, seed: 5, slots: [{ machine: 0, burst: 0 }, null, { machine: 1, burst: 0 }, null] }, seats: [1, null, 2, null], hands: [0, 0, 0, 0], cpuLevels: [2, 2, 2, 2],
+  id: 7,
+  nthBout: 1,
+  setup: {
+    stage: 0,
+    seed: 5,
+    slots: [{ machine: 0, burst: 0 }, null, { machine: 1, burst: 0 }, null],
+  },
+  seats: [1, null, 2, null],
+  hands: [0, 0, 0, 0],
+  cpuLevels: [2, 2, 2, 2],
 };
 
 const packet = (from: Bout, to: number): Reader => {
@@ -19,7 +28,11 @@ const packet = (from: Bout, to: number): Reader => {
 test("まとめ役が代わったら、間が抜けたまま届いていた先のコマも、前のまとめ役の分は残さない", () => {
   const host = new Bout(plan, 1, true, 0, () => 2);
   const other = new Bout(plan, 2, false, 0, () => 2);
-  for (let f = 1; f <= 700; f++) host.advance(f * FRAME_MS, f, () => CPU_PLAYS + 2, { witnesses: new Set([1]), hostIsAlone: true });
+  for (let f = 1; f <= 700; f++)
+    host.advance(f * FRAME_MS, f, () => CPU_PLAYS + 2, {
+      witnesses: new Set([1]),
+      hostIsAlone: true,
+    });
   expect(host.decidedUntil).toBeGreaterThan(500);
   packet(host, 2);
   other.read(packet(host, 2), 1, true, 0, 700 * FRAME_MS);

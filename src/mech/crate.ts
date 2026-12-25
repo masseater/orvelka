@@ -8,14 +8,24 @@ interface Sent<T> {
   sent: T;
   transfer: ArrayBuffer[];
 }
-export type Crate = Omit<MechModel, "geometry" | "levels" | "solid"> & { levels: PackedGeometry[]; solid: PackedGeometry };
+export type Crate = Omit<MechModel, "geometry" | "levels" | "solid"> & {
+  levels: PackedGeometry[];
+  solid: PackedGeometry;
+};
 
 export async function crate(file: Uint8Array): Promise<Sent<Crate>> {
   const model = await unpack(file);
-  const levels = model.levels.map(packGeometry), solid = packGeometry(model.solid), shells = shellsOf(model);
+  const levels = model.levels.map(packGeometry),
+    solid = packGeometry(model.solid),
+    shells = shellsOf(model);
   const { geometry: _, ...rest } = model;
-  const tables = [...shells.values()].flatMap((s) => [s.points, s.clumps, s.sd, s.dents, s.veil.dents].map((a) => a.buffer as ArrayBuffer));
-  return { sent: { ...rest, levels, solid, shells }, transfer: [...buffersOf([...levels, solid]), ...tables] };
+  const tables = [...shells.values()].flatMap((s) =>
+    [s.points, s.clumps, s.sd, s.dents, s.veil.dents].map((a) => a.buffer as ArrayBuffer),
+  );
+  return {
+    sent: { ...rest, levels, solid, shells },
+    transfer: [...buffersOf([...levels, solid]), ...tables],
+  };
 }
 
 export function uncrate(c: Crate): MechModel {

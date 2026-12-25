@@ -3,7 +3,10 @@ export type RefusingSide = "own" | "far";
 function refusesDirect(sdp: string): boolean {
   const outsidePorts = new Map<string, Set<string>>();
   for (const line of sdp.split("\n").filter((l) => l.startsWith("a=candidate:"))) {
-    const [socket, , protocol, , address, port, , kind] = line.trim().split(" ") as [string, ...string[]];
+    const [socket, , protocol, , address, port, , kind] = line.trim().split(" ") as [
+      string,
+      ...string[],
+    ];
     if (kind !== "srflx" || protocol?.toLowerCase() !== "udp") continue;
     outsidePorts.set(socket, (outsidePorts.get(socket) ?? new Set()).add(`${address} ${port}`));
   }
@@ -12,4 +15,5 @@ function refusesDirect(sdp: string): boolean {
   return udpNeverGetsOut || portChangesByDestination;
 }
 
-export const refusingSide = (own: string, far: string): RefusingSide | null => (refusesDirect(own) ? "own" : refusesDirect(far) ? "far" : null);
+export const refusingSide = (own: string, far: string): RefusingSide | null =>
+  refusesDirect(own) ? "own" : refusesDirect(far) ? "far" : null;

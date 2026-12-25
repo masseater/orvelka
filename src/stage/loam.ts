@@ -1,8 +1,52 @@
-import { Fn, abs, dot, exp, float, floor, inverseSqrt, ivec2, length, max, min, screenCoordinate, select, sin, smoothstep, texture, textureLoad, vec2, vec3, vec4 } from "three/tsl";
-import { DataTexture, FloatType, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, NearestFilter, RGFormat, RenderTarget, RepeatWrapping, UnsignedByteType, type Node, type Texture, type WebGPURenderer } from "three/webgpu";
+import {
+  Fn,
+  abs,
+  dot,
+  exp,
+  float,
+  floor,
+  inverseSqrt,
+  ivec2,
+  length,
+  max,
+  min,
+  screenCoordinate,
+  select,
+  sin,
+  smoothstep,
+  texture,
+  textureLoad,
+  vec2,
+  vec3,
+  vec4,
+} from "three/tsl";
+import {
+  DataTexture,
+  FloatType,
+  HalfFloatType,
+  LinearFilter,
+  LinearMipmapLinearFilter,
+  NearestFilter,
+  RGFormat,
+  RenderTarget,
+  RepeatWrapping,
+  UnsignedByteType,
+  type Node,
+  type Texture,
+  type WebGPURenderer,
+} from "three/webgpu";
 import { TAU } from "#/math.ts";
 import { bake, f1, f2, f4, type F1, type F2, type F4 } from "#/render/index.ts";
-import { drift, seedOf, swell, type Cell, type Dice, type Drift, type Lattice, type Wave } from "./noise.ts";
+import {
+  drift,
+  seedOf,
+  swell,
+  type Cell,
+  type Dice,
+  type Drift,
+  type Lattice,
+  type Wave,
+} from "./noise.ts";
 
 export type Soil = "crust" | "slab" | "silt";
 
@@ -29,7 +73,11 @@ const plates = (at: F2, l: Lattice, spot: Dice): F1 => {
   const cell = ivec2(home).toVar();
   const best = vec3(9, 0, 0).toVar();
   const seen = AROUND.map(([x, y]) => {
-    const way = spot(l, cell.add(ivec2(x, y)) as unknown as Cell).mul(JITTER.span).add(vec2(x, y).add(JITTER.least)).sub(f).toVar();
+    const way = spot(l, cell.add(ivec2(x, y)) as unknown as Cell)
+      .mul(JITTER.span)
+      .add(vec2(x, y).add(JITTER.least))
+      .sub(f)
+      .toVar();
     const one = vec3(dot(way, way), way).toVar();
     best.assign(select(one.x.lessThan(best.x), one, best));
     return one;
@@ -38,7 +86,19 @@ const plates = (at: F2, l: Lattice, spot: Dice): F1 => {
   for (const one of seen) {
     const across = one.yz.sub(best.yz).toVar();
     const far = dot(across, across).toVar();
-    edge.assign(min(edge, select(far.greaterThan(0.0001), one.x.sub(best.x).mul(0.5).mul(inverseSqrt(max(far, 0.0001))), float(9))));
+    edge.assign(
+      min(
+        edge,
+        select(
+          far.greaterThan(0.0001),
+          one.x
+            .sub(best.x)
+            .mul(0.5)
+            .mul(inverseSqrt(max(far, 0.0001))),
+          float(9),
+        ),
+      ),
+    );
   }
   return f1(edge);
 };
@@ -58,10 +118,20 @@ const recipes: Record<Soil, Recipe> = {
       const big = platesAt(f2(at.add(calm.xy.mul(0.0035))), BIG);
       const small = platesAt(f2(at.add(calm.xy.mul(0.002))), SMALL);
       const own = mid!.mul(0.5).add(0.7);
-      const ridge = bump(f1(big.mul(512 / BIG.n)), 0.36).mul(own).toVar();
-      const web = bump(f1(small.mul(512 / SMALL.n)), 0.24).mul(smoothstep(-0.25, 0.4, mid!)).toVar();
+      const ridge = bump(f1(big.mul(512 / BIG.n)), 0.36)
+        .mul(own)
+        .toVar();
+      const web = bump(f1(small.mul(512 / SMALL.n)), 0.24)
+        .mul(smoothstep(-0.25, 0.4, mid!))
+        .toVar();
       const height = ridge.mul(0.26).add(web.mul(0.07)).add(mid!.mul(0.5)).add(fine!.mul(0.13));
-      const tone = calm.z.mul(0.62).add(mid!.mul(0.24)).add(fine!.mul(0.12)).add(0.5).add(ridge.mul(0.2)).add(web.mul(0.08));
+      const tone = calm.z
+        .mul(0.62)
+        .add(mid!.mul(0.24))
+        .add(fine!.mul(0.12))
+        .add(0.5)
+        .add(ridge.mul(0.2))
+        .add(web.mul(0.08));
       const pool = calm.w.mul(0.5).add(0.5).add(mid!.mul(0.03));
       return f4(vec4(height, tone, pool, ridge));
     },
@@ -72,10 +142,17 @@ const recipes: Record<Soil, Recipe> = {
     plates: [CRACK],
     paint(at, calm, [mid, fine], platesAt) {
       const crack = platesAt(f2(at.add(calm.xy.mul(0.01))), CRACK);
-      const line = bump(f1(crack.mul(504 / CRACK.n)), 0.3).mul(smoothstep(0.05, 0.35, calm.z)).toVar();
+      const line = bump(f1(crack.mul(504 / CRACK.n)), 0.3)
+        .mul(smoothstep(0.05, 0.35, calm.z))
+        .toVar();
       const pit = smoothstep(0.34, 0.6, fine!);
       const height = fine!.mul(0.1).sub(pit.mul(0.08)).sub(line.mul(0.22)).add(mid!.mul(0.2));
-      const tone = calm.z.mul(0.4).add(mid!.mul(0.3)).add(fine!.mul(0.18)).add(0.5).sub(line.mul(0.34));
+      const tone = calm.z
+        .mul(0.4)
+        .add(mid!.mul(0.3))
+        .add(fine!.mul(0.18))
+        .add(0.5)
+        .sub(line.mul(0.34));
       const pool = calm.w.mul(0.5).add(0.5).add(mid!.mul(0.04));
       return f4(vec4(height, tone, pool, line));
     },
@@ -85,13 +162,37 @@ const recipes: Record<Soil, Recipe> = {
     near: [drift(18, 4, 441), drift(190, 3, 461)],
     plates: [],
     paint(at, calm, [mid, fine]) {
-      const phase = at.x.mul(150).add(at.y.mul(64)).mul(TAU).add(mid!.mul(26)).add(calm.x.mul(40)).toVar();
-      const comb = sin(phase).add(sin(phase.mul(2).add(1.1)).mul(0.22)).mul(0.5).add(0.5).toVar();
+      const phase = at.x
+        .mul(150)
+        .add(at.y.mul(64))
+        .mul(TAU)
+        .add(mid!.mul(26))
+        .add(calm.x.mul(40))
+        .toVar();
+      const comb = sin(phase)
+        .add(sin(phase.mul(2).add(1.1)).mul(0.22))
+        .mul(0.5)
+        .add(0.5)
+        .toVar();
       const still = smoothstep(-0.35, 0.25, calm.y).toVar();
       const level = calm.x.mul(3.4).add(mid!.mul(0.5)).fract().toVar();
-      const strand = smoothstep(0, 0.16, level).mul(smoothstep(0.5, 0.16, level)).mul(smoothstep(-0.2, 0.3, mid!)).toVar();
-      const height = comb.mul(0.17).mul(still).add(mid!.mul(1.1)).add(fine!.mul(0.1)).add(strand.mul(0.16));
-      const tone = calm.x.mul(0.5).add(mid!.mul(0.24)).add(fine!.mul(0.1)).add(0.46).add(strand.mul(0.24)).add(comb.sub(0.5).mul(still).mul(0.05));
+      const strand = smoothstep(0, 0.16, level)
+        .mul(smoothstep(0.5, 0.16, level))
+        .mul(smoothstep(-0.2, 0.3, mid!))
+        .toVar();
+      const height = comb
+        .mul(0.17)
+        .mul(still)
+        .add(mid!.mul(1.1))
+        .add(fine!.mul(0.1))
+        .add(strand.mul(0.16));
+      const tone = calm.x
+        .mul(0.5)
+        .add(mid!.mul(0.24))
+        .add(fine!.mul(0.1))
+        .add(0.46)
+        .add(strand.mul(0.24))
+        .add(comb.sub(0.5).mul(still).mul(0.05));
       const pool = calm.z.mul(0.5).add(0.5).add(mid!.mul(0.03));
       return f4(vec4(height, tone, pool, strand));
     },
@@ -112,7 +213,9 @@ class Table {
   private readonly corners = new Map<Lattice, readonly [x: number, y: number]>();
 
   constructor(spots: readonly Lattice[], waves: readonly Wave[]) {
-    let x = 0, y = 0, tall = 0;
+    let x = 0,
+      y = 0,
+      tall = 0;
     for (const l of [...spots, ...waves]) {
       const side = l.n + 2 * MARGIN;
       if (x + side > WIDTH) {
@@ -145,11 +248,13 @@ class Table {
     const [left, top] = this.corners.get(l)!;
     const { n } = l;
     for (let y = -MARGIN; y < n + MARGIN; y++) {
-      for (let x = -MARGIN; x < n + MARGIN; x++) face(((y + n) % n) * n + ((x + n) % n) + seedOf(l), 2 * ((top + y) * WIDTH + left + x));
+      for (let x = -MARGIN; x < n + MARGIN; x++)
+        face(((y + n) % n) * n + ((x + n) % n) + seedOf(l), 2 * ((top + y) * WIDTH + left + x));
     }
   }
 
-  readonly at: Dice = (l, cell) => f2(textureLoad(this.map, cell.add(ivec2(...this.corners.get(l)!))).xy);
+  readonly at: Dice = (l, cell) =>
+    f2(textureLoad(this.map, cell.add(ivec2(...this.corners.get(l)!))).xy);
 }
 
 const made = new WeakMap<WebGPURenderer, Map<Soil, Texture>>();
@@ -161,31 +266,84 @@ export function loam(renderer: WebGPURenderer, soil: Soil): Texture {
   if (old) return old;
   const { calm, near, plates: spots, paint } = recipes[soil];
   const table = new Table(spots, [...calm, ...near].flat());
-  const still = new RenderTarget(CALM, CALM, { type: HalfFloatType, depthBuffer: false, wrapS: RepeatWrapping, wrapT: RepeatWrapping });
-  bake(renderer, still, Fn(() => {
-    const at = f2(screenCoordinate.xy.div(CALM)).toVar();
-    const [x, y, z, w = float(0)] = calm.map((d) => swell(at, d, table.at));
-    return vec4(x!, y!, z!, w);
-  })() as unknown as Node<"vec4">);
-  const rough = new RenderTarget(SIZE, SIZE, { type: HalfFloatType, depthBuffer: false, minFilter: NearestFilter, magFilter: NearestFilter });
-  bake(renderer, rough, Fn(() => {
-    const at = f2(screenCoordinate.xy.div(SIZE)).toVar();
-    return paint(at, f4(texture(still.texture, at, float(0))).toVar() as F4, near.map((d) => swell(at, d, table.at)), (p, l) => plates(p, l, table.at));
-  })() as unknown as Node<"vec4">, () => {
-    still.dispose();
-    table.map.dispose();
+  const still = new RenderTarget(CALM, CALM, {
+    type: HalfFloatType,
+    depthBuffer: false,
+    wrapS: RepeatWrapping,
+    wrapT: RepeatWrapping,
   });
-  const map = new RenderTarget(SIZE, SIZE, { type: UnsignedByteType, depthBuffer: false, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, wrapS: RepeatWrapping, wrapT: RepeatWrapping, anisotropy: 8 });
-  const read = (x: number, y: number): Node<"vec4"> => textureLoad(rough.texture, ivec2(screenCoordinate.xy).add(ivec2(x + SIZE, y + SIZE)).mod(ivec2(SIZE, SIZE))) as unknown as Node<"vec4">;
+  bake(
+    renderer,
+    still,
+    Fn(() => {
+      const at = f2(screenCoordinate.xy.div(CALM)).toVar();
+      const [x, y, z, w = float(0)] = calm.map((d) => swell(at, d, table.at));
+      return vec4(x!, y!, z!, w);
+    })() as unknown as Node<"vec4">,
+  );
+  const rough = new RenderTarget(SIZE, SIZE, {
+    type: HalfFloatType,
+    depthBuffer: false,
+    minFilter: NearestFilter,
+    magFilter: NearestFilter,
+  });
+  bake(
+    renderer,
+    rough,
+    Fn(() => {
+      const at = f2(screenCoordinate.xy.div(SIZE)).toVar();
+      return paint(
+        at,
+        f4(texture(still.texture, at, float(0))).toVar() as F4,
+        near.map((d) => swell(at, d, table.at)),
+        (p, l) => plates(p, l, table.at),
+      );
+    })() as unknown as Node<"vec4">,
+    () => {
+      still.dispose();
+      table.map.dispose();
+    },
+  );
+  const map = new RenderTarget(SIZE, SIZE, {
+    type: UnsignedByteType,
+    depthBuffer: false,
+    generateMipmaps: true,
+    minFilter: LinearMipmapLinearFilter,
+    magFilter: LinearFilter,
+    wrapS: RepeatWrapping,
+    wrapT: RepeatWrapping,
+    anisotropy: 8,
+  });
+  const read = (x: number, y: number): Node<"vec4"> =>
+    textureLoad(
+      rough.texture,
+      ivec2(screenCoordinate.xy)
+        .add(ivec2(x + SIZE, y + SIZE))
+        .mod(ivec2(SIZE, SIZE)),
+    ) as unknown as Node<"vec4">;
   const step = (2 * TILE[soil]) / SIZE;
   const here = read(0, 0);
   const lean = vec2(read(-1, 0).x.sub(read(1, 0).x), read(0, -1).x.sub(read(0, 1).x)).div(step);
-  bake(renderer, map, vec4(lean.div(length(vec3(lean, 1))).mul(0.5).add(0.5), here.y.clamp(0, 1), here.z.clamp(0, 1)) as unknown as Node<"vec4">, () => rough.dispose());
+  bake(
+    renderer,
+    map,
+    vec4(
+      lean
+        .div(length(vec3(lean, 1)))
+        .mul(0.5)
+        .add(0.5),
+      here.y.clamp(0, 1),
+      here.z.clamp(0, 1),
+    ) as unknown as Node<"vec4">,
+    () => rough.dispose(),
+  );
   had.set(soil, map.texture);
   return map.texture;
 }
 
 export const joints = (p: F2, side: number, wide: number, blur: F1): F1 => {
   const q = abs(p.div(side).fract().sub(0.5)).mul(side);
-  return f1(smoothstep(float(side / 2 - wide).sub(blur), float(side / 2 - wide * 0.4), max(q.x, q.y)));
+  return f1(
+    smoothstep(float(side / 2 - wide).sub(blur), float(side / 2 - wide * 0.4), max(q.x, q.y)),
+  );
 };

@@ -20,7 +20,8 @@ export function sin(a: number): number {
     (1 +
       q *
         (-1 / 6 +
-          q * (1 / 120 + q * (-1 / 5040 + q * (1 / 362880 + q * (-1 / 39916800 + q / 6227020800))))))
+          q *
+            (1 / 120 + q * (-1 / 5040 + q * (1 / 362880 + q * (-1 / 39916800 + q / 6227020800))))))
   );
 }
 
@@ -36,7 +37,9 @@ function atanUnit(z: number): number {
     (1 +
       q *
         (-1 / 3 +
-          q * (1 / 5 + q * (-1 / 7 + q * (1 / 9 + q * (-1 / 11 + q * (1 / 13 + q * (-1 / 15 + q / 17))))))))
+          q *
+            (1 / 5 +
+              q * (-1 / 7 + q * (1 / 9 + q * (-1 / 11 + q * (1 / 13 + q * (-1 / 15 + q / 17))))))))
   );
 }
 
@@ -49,11 +52,14 @@ export function atan2(y: number, x: number): number {
   return y < 0 ? -r : r;
 }
 
-export const clamp = (v: number, lo: number, hi: number): number =>
-  v < lo ? lo : v > hi ? hi : v;
+export const clamp = (v: number, lo: number, hi: number): number => (v < lo ? lo : v > hi ? hi : v);
 export const len2 = (x: number, z: number): number => Math.sqrt(x * x + z * z);
 export const len3 = (x: number, y: number, z: number): number => Math.sqrt(x * x + y * y + z * z);
-export const mixv = (a: V3, b: V3, t: number): V3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+export const mixv = (a: V3, b: V3, t: number): V3 => [
+  a[0] + (b[0] - a[0]) * t,
+  a[1] + (b[1] - a[1]) * t,
+  a[2] + (b[2] - a[2]) * t,
+];
 
 export function turnTo(from: number, to: number, max: number): number {
   const d = wrap(to - from);

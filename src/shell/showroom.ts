@@ -5,7 +5,16 @@ import type { Fit } from "#/frames/index.ts";
 import { Actor } from "#/motion/index.ts";
 import { createPipeline, type Quality, type ViewPipeline } from "#/render/index.ts";
 import type { SaveData } from "#/save/index.ts";
-import { BTN, NEUTRAL, createWorld, groundAt, packPad, stepWorld, surfaceAt, type World } from "#/sim/index.ts";
+import {
+  BTN,
+  NEUTRAL,
+  createWorld,
+  groundAt,
+  packPad,
+  stepWorld,
+  surfaceAt,
+  type World,
+} from "#/sim/index.ts";
 import { LOOKS, createArena, release, type Arena } from "#/stage/index.ts";
 import { STAGES } from "#/tuning/index.ts";
 
@@ -54,7 +63,7 @@ export interface Vantage {
 
 const FADE = 130;
 const rest = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
-const discard = (m: Model | null): void => m ? release(m.actor.rig.mesh, () => true) : undefined;
+const discard = (m: Model | null): void => (m ? release(m.actor.rig.mesh, () => true) : undefined);
 
 export class Showroom {
   private renderer: WebGPURenderer;
@@ -78,7 +87,13 @@ export class Showroom {
   vantage: Vantage = { shift: 0.21, rise: 0, near: 62 };
   edge = 0;
 
-  constructor(renderer: WebGPURenderer, save: SaveData, fit: Fit, stage: number, host: HTMLElement) {
+  constructor(
+    renderer: WebGPURenderer,
+    save: SaveData,
+    fit: Fit,
+    stage: number,
+    host: HTMLElement,
+  ) {
     this.renderer = renderer;
     this.save = save;
     this.fit = fit;
@@ -144,7 +159,16 @@ export class Showroom {
     const spot = SPOTS[stage.id]!;
     const arena = createArena(this.renderer, stage, 2048);
     arena.tighten(spot.x, spot.z, 34);
-    return { index, home: new Vector3(spot.x, groundAt(stage, spot.x, spot.z, 200), spot.z), spot, arena, effects: new Effects(arena, LOOKS[stage.id]!), quality, pipe: createPipeline(this.renderer, arena.scene, this.camera, quality), stocked: false };
+    return {
+      index,
+      home: new Vector3(spot.x, groundAt(stage, spot.x, spot.z, 200), spot.z),
+      spot,
+      arena,
+      effects: new Effects(arena, LOOKS[stage.id]!),
+      quality,
+      pipe: createPipeline(this.renderer, arena.scene, this.camera, quality),
+      stocked: false,
+    };
   }
 
   private async move(): Promise<void> {
@@ -168,12 +192,23 @@ export class Showroom {
 
   private stock(place: Place): void {
     const { arena, pipe } = place;
-    stock(this.renderer, arena.scene, pipe, () => !this.closed && this.place === place && place.pipe === pipe).then((full) => (place.stocked ||= full), (e: unknown) => console.warn(e));
+    stock(
+      this.renderer,
+      arena.scene,
+      pipe,
+      () => !this.closed && this.place === place && place.pipe === pipe,
+    ).then(
+      (full) => (place.stocked ||= full),
+      (e: unknown) => console.warn(e),
+    );
   }
 
   private async swap(): Promise<void> {
     const { machine } = this.want;
-    const { arena: { scene }, pipe } = this.place!;
+    const {
+      arena: { scene },
+      pipe,
+    } = this.place!;
     const next = machine === null ? null : this.pose(machine);
     if (next) {
       const { mesh } = next.actor.rig;
@@ -197,9 +232,17 @@ export class Showroom {
   }
 
   private pose(machine: number): Model {
-    const { index, spot: { x, z, yaw: front } } = this.place!;
+    const {
+      index,
+      spot: { x, z, yaw: front },
+    } = this.place!;
     const yaw = front + (LEFT_ARMED.has(machine) ? SIDE + 0.5 : 0);
-    const world = createWorld({ stage: index, seed: 1, slots: [{ machine, burst: 0 }, null, { machine: machine === 0 ? 1 : 0, burst: 0 }], training: true });
+    const world = createWorld({
+      stage: index,
+      seed: 1,
+      slots: [{ machine, burst: 0 }, null, { machine: machine === 0 ? 1 : 0, burst: 0 }],
+      training: true,
+    });
     const [f, g] = world.fighters as [World["fighters"][0], World["fighters"][0]];
     Object.assign(f, { x, z, yaw, y: groundAt(world.stage, x, z, 200), grounded: 1, state: 0 });
     Object.assign(g, { x: x + 160 * Math.sin(yaw), z: z + 160 * Math.cos(yaw) });
@@ -209,7 +252,10 @@ export class Showroom {
   }
 
   private put(next: Model | null): void {
-    const { arena: { scene }, effects } = this.place!;
+    const {
+      arena: { scene },
+      effects,
+    } = this.place!;
     if (this.model) {
       scene.remove(this.model.actor.rig.mesh);
       if (this.rehearsed) discard(this.model);
@@ -248,7 +294,13 @@ export class Showroom {
   private framing(w: number, h: number): Vantage {
     if (!this.edge) return this.vantage;
     const room = (w - this.edge) / h;
-    return room < SLIM ? { shift: 0.1, rise: 0, near: 62 } : { shift: this.edge / w / 2, rise: -0.05, near: Math.min(this.vantage.far ?? 130, Math.max(62, 46 / room)) };
+    return room < SLIM
+      ? { shift: 0.1, rise: 0, near: 62 }
+      : {
+          shift: this.edge / w / 2,
+          rise: -0.05,
+          near: Math.min(this.vantage.far ?? 130, Math.max(62, 46 / room)),
+        };
   }
 
   private fill(w: number, h: number): void {

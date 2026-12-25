@@ -59,7 +59,18 @@ interface Local {
 }
 
 const sole = (): Sole => ({ x: 0, y: 0, z: 0, yaw: 0, pitch: 0, lift: 0, rise: 0, bank: 0 });
-const trip = (): Trip => ({ on: false, t: 0, span: 1, high: 1, hard: 0.3, x: 0, y: 0, z: 0, yaw: 0, pitch: 0 });
+const trip = (): Trip => ({
+  on: false,
+  t: 0,
+  span: 1,
+  high: 1,
+  hard: 0.3,
+  x: 0,
+  y: 0,
+  z: 0,
+  yaw: 0,
+  pitch: 0,
+});
 const local = (): Local => ({ x: 0, z: 0, yaw: 0 });
 
 export interface FeetState {
@@ -73,7 +84,16 @@ export interface FeetState {
   fresh: boolean;
 }
 
-export const feetState = (): FeetState => ({ sole: { L: sole(), R: sole() }, trip: { L: trip(), R: trip() }, glide: { L: local(), R: local() }, mode: "free", phase: 0, scrape: 0, yaw: 0, fresh: true });
+export const feetState = (): FeetState => ({
+  sole: { L: sole(), R: sole() },
+  trip: { L: trip(), R: trip() },
+  glide: { L: local(), R: local() },
+  mode: "free",
+  phase: 0,
+  scrape: 0,
+  yaw: 0,
+  fresh: true,
+});
 
 const BOTH = ["L", "R"] as const;
 const other = (n: Side): Side => (n === "L" ? "R" : "L");
@@ -92,7 +112,11 @@ export class Feet {
     const sn = Math.sin(g.yaw);
     const cs = Math.cos(g.yaw);
     const x = SIDE[n] * r.x;
-    return { x: g.x + cs * x + sn * r.z + g.vx * ahead, z: g.z - sn * x + cs * r.z + g.vz * ahead, yaw: g.yaw + SIDE[n] * r.out };
+    return {
+      x: g.x + cs * x + sn * r.z + g.vx * ahead,
+      z: g.z - sn * x + cs * r.z + g.vz * ahead,
+      yaw: g.yaw + SIDE[n] * r.out,
+    };
   }
 
   private lie(g: Ground, o: Sole): void {
@@ -100,13 +124,28 @@ export class Feet {
     o.y = y(o.x, o.z);
     const sn = Math.sin(o.yaw);
     const cs = Math.cos(o.yaw);
-    o.rise = clamp(Math.atan2(y(o.x + sn * 1.2, o.z + cs * 1.2) - y(o.x - sn * 1.2, o.z - cs * 1.2), 2.4), -0.6, 0.6);
+    o.rise = clamp(
+      Math.atan2(y(o.x + sn * 1.2, o.z + cs * 1.2) - y(o.x - sn * 1.2, o.z - cs * 1.2), 2.4),
+      -0.6,
+      0.6,
+    );
     o.bank = clamp(Math.atan2(y(o.x + cs, o.z - sn) - y(o.x - cs, o.z + sn), 2), -0.5, 0.5);
   }
 
   private depart(n: Side, span: number, high: number, hard: number): void {
     const o = this.s.sole[n];
-    this.s.trip[n] = { on: true, t: 0, span: Math.max(3, span), high, hard, x: o.x, y: o.y + o.lift, z: o.z, yaw: o.yaw, pitch: o.pitch };
+    this.s.trip[n] = {
+      on: true,
+      t: 0,
+      span: Math.max(3, span),
+      high,
+      hard,
+      x: o.x,
+      y: o.y + o.lift,
+      z: o.z,
+      yaw: o.yaw,
+      pitch: o.pitch,
+    };
   }
 
   private arrive(n: Side): void {
@@ -117,7 +156,13 @@ export class Feet {
     this.marks.push({ side: n, hard: t.hard, x: o.x, y: o.y, z: o.z });
   }
 
-  private carry(g: Ground, n: Side, k: number, to: { x: number; z: number; yaw: number }, rest: number): void {
+  private carry(
+    g: Ground,
+    n: Side,
+    k: number,
+    to: { x: number; z: number; yaw: number },
+    rest: number,
+  ): void {
     const o = this.s.sole[n];
     const t = this.s.trip[n];
     const u = ease(k);
@@ -201,7 +246,14 @@ export class Feet {
     this.s.yaw = g.yaw;
   }
 
-  step(mode: Footing, g: Ground, rest: Record<Side, Rest>, walk: number, pace: number, slack: number): void {
+  step(
+    mode: Footing,
+    g: Ground,
+    rest: Record<Side, Rest>,
+    walk: number,
+    pace: number,
+    slack: number,
+  ): void {
     const s = this.s;
     this.marks = [];
     s.scrape = 0;
@@ -301,7 +353,10 @@ export class Feet {
       const p = this.place(g, rest[n], n);
       o.pitch += (rest[n].pitch - o.pitch) * 0.2;
       o.lift *= 0.6;
-      const gap = Math.hypot(o.x - p.x, o.z - p.z) / slack + Math.abs(wrap(o.yaw - p.yaw)) / 0.5 + (far ? 9 : 0);
+      const gap =
+        Math.hypot(o.x - p.x, o.z - p.z) / slack +
+        Math.abs(wrap(o.yaw - p.yaw)) / 0.5 +
+        (far ? 9 : 0);
       if (gap > need) {
         need = gap;
         worst = n;
@@ -309,7 +364,13 @@ export class Feet {
     }
     if (worst) {
       const t = s.trip[other(worst)];
-      if (!t.on || t.t / t.span > 0.55 || need > 9) this.depart(worst, need > 9 ? Math.min(6, pace) : pace, clamp(0.5 + need * 0.4, 0.7, 2), 0.28);
+      if (!t.on || t.t / t.span > 0.55 || need > 9)
+        this.depart(
+          worst,
+          need > 9 ? Math.min(6, pace) : pace,
+          clamp(0.5 + need * 0.4, 0.7, 2),
+          0.28,
+        );
     }
     this.part(g, rest);
     this.leash(g, rest);

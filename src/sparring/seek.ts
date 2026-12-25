@@ -29,18 +29,35 @@ export const release: Token = (b) => {
   b.held = 0;
   return b.until((q) => q.moves.length > n, 12);
 };
-const hops = LEVERS.map((lever): Token => (b) => step(b, lever === "side" ? -1 : 1, 0) && b.begin(push("melee", lever), 12));
-const dashes = ([undefined, "side", "back"] as const).map((lever): Token => (b) => dash(b, 4) && b.begin(push("melee", lever), 12));
+const hops = LEVERS.map(
+  (lever): Token =>
+    (b) =>
+      step(b, lever === "side" ? -1 : 1, 0) && b.begin(push("melee", lever), 12),
+);
+const dashes = ([undefined, "side", "back"] as const).map(
+  (lever): Token =>
+    (b) =>
+      dash(b, 4) && b.begin(push("melee", lever), 12),
+);
 const known = new Map<number, readonly Token[]>();
 export function tokensOf(machine: number): readonly Token[] {
   const had = known.get(machine);
   if (had) return had;
   const cards = [...CARDS.values()].filter((c) => c.machine === machine && !c.fly);
-  const heard = (button: Button, lever: Lever | undefined): boolean => !lever || button === "melee" || cards.some((c) => c.key === `${button}.${lever}` || c.forks.some((f) => f.press === button && f.lever === lever));
-  const presses = BUTTONS.flatMap((button) => LEVERS.filter((lever) => heard(button, lever)).map((lever): Token => {
-    const p = push(button, lever);
-    return (b) => !(b.held & p.btn) && b.begin(p, PATIENCE);
-  }));
+  const heard = (button: Button, lever: Lever | undefined): boolean =>
+    !lever ||
+    button === "melee" ||
+    cards.some(
+      (c) =>
+        c.key === `${button}.${lever}` ||
+        c.forks.some((f) => f.press === button && f.lever === lever),
+    );
+  const presses = BUTTONS.flatMap((button) =>
+    LEVERS.filter((lever) => heard(button, lever)).map((lever): Token => {
+      const p = push(button, lever);
+      return (b) => !(b.held & p.btn) && b.begin(p, PATIENCE);
+    }),
+  );
   const list = [...presses, ...hops, ...dashes, release];
   known.set(machine, list);
   return list;
@@ -50,12 +67,18 @@ function pending({ hero, w }: Bout): boolean {
   const d = meleeOf(hero);
   if (d) {
     const { hits } = d.stages[hero.meleeStage]!;
-    return (d.auto === true && hero.meleeStage < d.stages.length - 1) || (hits !== undefined && hero.hitsLanded < hits);
+    return (
+      (d.auto === true && hero.meleeStage < d.stages.length - 1) ||
+      (hits !== undefined && hero.hitsLanded < hits)
+    );
   }
   const a = hero.action;
   if (!a) return false;
   if (a.blow?.hits && hero.hitsLanded < a.blow.hits) return true;
-  return (a.spawns ?? []).some((s) => s.at > hero.moveFrame) || w.shots.some((s) => s.owner === HERO && s.source === a.id && s.spec.kind === "laser" && !s.dead);
+  return (
+    (a.spawns ?? []).some((s) => s.at > hero.moveFrame) ||
+    w.shots.some((s) => s.owner === HERO && s.source === a.id && s.spec.kind === "laser" && !s.dead)
+  );
 }
 
 export function land(b: Bout, token: Token): Bout | null {
@@ -92,15 +115,34 @@ function worth(b: Bout, { shown, used, long = 230, fresh = 16 }: Taste): number 
   const again = list.length - new Set(list.map((m) => `${m.id}${m.stage}`)).size;
   const unseen = [...kinds].filter((id) => !shown.has(id)).length;
   const stale = [...kinds].filter((id) => used?.has(id)).length;
-  return b.dealt + kinds.size * 12 + unseen * fresh - stale * STALE + new Set(b.moves.map((m) => m.by)).size * 8 - again * 30 - Math.max(0, b.last - b.moves[0]!.at - long) * 0.6 + (b.forced >= 0 ? 20 : 0);
+  return (
+    b.dealt +
+    kinds.size * 12 +
+    unseen * fresh -
+    stale * STALE +
+    new Set(b.moves.map((m) => m.by)).size * 8 -
+    again * 30 -
+    Math.max(0, b.last - b.moves[0]!.at - long) * 0.6 +
+    (b.forced >= 0 ? 20 : 0)
+  );
 }
 
-const room = ({ foe, forced }: Bout): number => (forced >= 0 ? 0 : 90 * Math.max(SYSTEM.damage.floor, 1 - foe.correction) * (1 - foe.downValue / SYSTEM.damage.downLimit));
+const room = ({ foe, forced }: Bout): number =>
+  forced >= 0
+    ? 0
+    : 90 *
+      Math.max(SYSTEM.damage.floor, 1 - foe.correction) *
+      (1 - foe.downValue / SYSTEM.damage.downLimit);
 
 export function primed(w: World, by: "shot" | "melee"): World {
   const f = bySlot(w, HERO)!;
   const { charge } = MACHINES[f.machine]!;
-  Object.assign(f.input, by === "shot" ? { btn: BTN.shot, shotHold: charge.shot } : { btn: BTN.melee, meleeHold: charge.melee });
+  Object.assign(
+    f.input,
+    by === "shot"
+      ? { btn: BTN.shot, shotHold: charge.shot }
+      : { btn: BTN.melee, meleeHold: charge.melee },
+  );
   return w;
 }
 
@@ -119,7 +161,11 @@ export function seek(root: Bout, taste: Taste): Bout | null {
       for (const token of tokens) {
         const c = land(b, token);
         if (!c || c.moves.some((m, i) => i >= b.moves.length && avoid?.has(m.by))) continue;
-        if (!depth && (c.moves[root.moves.length]!.id !== struck(c)[0]?.id || (first && !first(struck(c)[0]!)))) continue;
+        if (
+          !depth &&
+          (c.moves[root.moves.length]!.id !== struck(c)[0]?.id || (first && !first(struck(c)[0]!)))
+        )
+          continue;
         const v = worth(c, taste);
         if ((!best || v > best.v) && (!need || need(c))) best = { b: c, v };
         if (c.forced >= 0) continue;
@@ -129,7 +175,10 @@ export function seek(root: Bout, taste: Taste): Bout | null {
         if (!had || had.v < full) next.set(key, { b: c, v: full });
       }
     }
-    beam = [...next.values()].sort((p, q) => q.v - p.v).slice(0, wide).map((n) => n.b);
+    beam = [...next.values()]
+      .sort((p, q) => q.v - p.v)
+      .slice(0, wide)
+      .map((n) => n.b);
   }
   return best?.b ?? null;
 }

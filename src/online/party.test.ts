@@ -3,7 +3,14 @@ import { Cpu } from "#/ai/index.ts";
 import { Network, connection, type Quality } from "#/loopback/index.ts";
 import { CPU_PLAYS, SEATS } from "#/net/index.ts";
 import { Ledger, Recount } from "#/records/index.ts";
-import { NEUTRAL, createWorld, hashWorld, stepWorld, type MatchSetup, type Slot } from "#/sim/index.ts";
+import {
+  NEUTRAL,
+  createWorld,
+  hashWorld,
+  stepWorld,
+  type MatchSetup,
+  type Slot,
+} from "#/sim/index.ts";
 import { Autopilot } from "./autopilot.ts";
 import { INPUT_DELAY_AT_MOST, Party, fairInputDelay, type News } from "./party.ts";
 
@@ -13,7 +20,12 @@ const PRESS = NEUTRAL | 16;
 describe("操作を手放した席", () => {
   const seat = (page: { hidden?: boolean; blurred?: boolean; inMenu?: boolean } = {}) => {
     let now = 0;
-    const autopilot = new Autopilot([1, 2, 3, 4], { now: () => now, hidden: () => !!page.hidden, focused: () => !page.blurred, inMenu: () => !!page.inMenu });
+    const autopilot = new Autopilot([1, 2, 3, 4], {
+      now: () => now,
+      hidden: () => !!page.hidden,
+      focused: () => !page.blurred,
+      inMenu: () => !!page.inMenu,
+    });
     const after = (ms: number, word = NEUTRAL): number => {
       now += ms;
       return autopilot.read(2, word);
@@ -42,7 +54,11 @@ describe("操作を手放した席", () => {
     expect([autopilot.isFlying, autopilot.wasNeverSteered]).toEqual([true, false]);
   });
 
-  it.each([["画面を裏へ回した", { hidden: true }, 1000], ["別の窓を使っている", { blurred: true }, 3000], ["メニューを開いている", { inMenu: true }, 5000]] as const)("%s ときは早く任せる", (_, page, wait) => {
+  it.each([
+    ["画面を裏へ回した", { hidden: true }, 1000],
+    ["別の窓を使っている", { blurred: true }, 3000],
+    ["メニューを開いている", { inMenu: true }, 5000],
+  ] as const)("%s ときは早く任せる", (_, page, wait) => {
     const { after } = seat(page);
     expect(after(wait)).toBe(NEUTRAL);
     expect(after(100)).toBe(CPU_PLAYS + 3);
@@ -50,7 +66,17 @@ describe("操作を手放した席", () => {
 });
 
 it("決着のあとに入力の記録から数え直すと、同じ結末と同じ内訳になる", () => {
-  const setup: MatchSetup = { stage: 1, seed: 77, frames: 900, slots: [{ machine: 0, burst: 0 }, { machine: 4, burst: 1 }, { machine: 7, burst: 2 }, { machine: 11, burst: 3 }] };
+  const setup: MatchSetup = {
+    stage: 1,
+    seed: 77,
+    frames: 900,
+    slots: [
+      { machine: 0, burst: 0 },
+      { machine: 4, burst: 1 },
+      { machine: 7, burst: 2 },
+      { machine: 11, burst: 3 },
+    ],
+  };
   const world = createWorld(setup);
   const cpus = SEATS.map((slot) => new Cpu(slot, 3, 9));
   const ledger = new Ledger();
@@ -72,7 +98,16 @@ it("決着のあとに入力の記録から数え直すと、同じ結末と同�
 
 interface Friends {
   network: Network;
-  enter: (id: string, options?: { name?: string; hands?: number; openAfterMs?: number; rev?: number; moveToVersion?: (rev: number) => Promise<boolean> }) => Party;
+  enter: (
+    id: string,
+    options?: {
+      name?: string;
+      hands?: number;
+      openAfterMs?: number;
+      rev?: number;
+      moveToVersion?: (rev: number) => Promise<boolean>;
+    },
+  ) => Party;
   run: (ms: number, ...parties: Party[]) => News[];
   connect: (...ids: string[]) => void;
 }
@@ -82,20 +117,42 @@ function friends(quality: Partial<Quality> = {}): Friends {
   const slot = (machine: number): Slot => ({ machine, burst: 0 });
   return {
     network,
-    enter: (id, { name = id, hands = 1, openAfterMs = Number.POSITIVE_INFINITY, rev = 1, moveToVersion = async () => false } = {}) => new Party({
-      code: "ABCDEF", founder: !openAfterMs, openAfterMs, name, hands: [slot(0), slot(1)].slice(0, hands), inputDelay: 0, rev, moveToVersion, now: () => network.now + 1e6, wallClock: () => network.now, random: () => network.random(),
-      connect: () => Promise.resolve(connection(network, id)),
-    }),
+    enter: (
+      id,
+      {
+        name = id,
+        hands = 1,
+        openAfterMs = Number.POSITIVE_INFINITY,
+        rev = 1,
+        moveToVersion = async () => false,
+      } = {},
+    ) =>
+      new Party({
+        code: "ABCDEF",
+        founder: !openAfterMs,
+        openAfterMs,
+        name,
+        hands: [slot(0), slot(1)].slice(0, hands),
+        inputDelay: 0,
+        rev,
+        moveToVersion,
+        now: () => network.now + 1e6,
+        wallClock: () => network.now,
+        random: () => network.random(),
+        connect: () => Promise.resolve(connection(network, id)),
+      }),
     run: (ms, ...parties) => {
       const newsOfFirst: News[] = [];
       const until = network.now + ms;
       while (network.now < until) {
         network.run(network.now + 1000 / 60);
-        for (const [i, p] of parties.entries()) for (const n of p.tick()) if (!i) newsOfFirst.push(n);
+        for (const [i, p] of parties.entries())
+          for (const n of p.tick()) if (!i) newsOfFirst.push(n);
       }
       return newsOfFirst;
     },
-    connect: (...ids) => ids.forEach((a, i) => ids.slice(i + 1).forEach((b) => network.connect(a, b))),
+    connect: (...ids) =>
+      ids.forEach((a, i) => ids.slice(i + 1).forEach((b) => network.connect(a, b))),
   };
 }
 
@@ -269,7 +326,12 @@ describe("部屋にいる人", () => {
     expect(news).toEqual(["join a"]);
   });
 
-  it.each([[0, 1], [10, 2], [35, 4], [90, 4]])("片道 %dms の相手がいると、入力の遅れは %d コマになる", async (delay, frames) => {
+  it.each([
+    [0, 1],
+    [10, 2],
+    [35, 4],
+    [90, 4],
+  ])("片道 %dms の相手がいると、入力の遅れは %d コマになる", async (delay, frames) => {
     const { enter, run, connect } = friends({ delay });
     const a = enter("a", { openAfterMs: 0 });
     const b = enter("b");
@@ -290,7 +352,11 @@ describe("部屋にいる人", () => {
     run(3000, a, b);
     a.request({ do: "ready", ready: true });
     b.request({ do: "ready", ready: true });
-    const setJitter = (jitter: number): void => [["a", "b"], ["b", "a"]].forEach(([from, to]) => network.setQuality(from!, to!, { ...CALM, delay: 10, jitter }));
+    const setJitter = (jitter: number): void =>
+      [
+        ["a", "b"],
+        ["b", "a"],
+      ].forEach(([from, to]) => network.setQuality(from!, to!, { ...CALM, delay: 10, jitter }));
     setJitter(300);
     run(5000, a, b);
     setJitter(0);
@@ -333,7 +399,20 @@ describe("部屋にいる人", () => {
     const network = new Network(3, CALM);
     const relays = { open: 0, all: 5 };
     const line = { ...connection(network, "a"), relays };
-    const a = new Party({ code: "ABCDEF", founder: false, openAfterMs: Number.POSITIVE_INFINITY, name: "a", hands: [{ machine: 0, burst: 0 }], inputDelay: 0, rev: 1, moveToVersion: async () => false, now: () => network.now + 1e6, wallClock: () => network.now, random: () => 0.5, connect: () => Promise.resolve(line) });
+    const a = new Party({
+      code: "ABCDEF",
+      founder: false,
+      openAfterMs: Number.POSITIVE_INFINITY,
+      name: "a",
+      hands: [{ machine: 0, burst: 0 }],
+      inputDelay: 0,
+      rev: 1,
+      moveToVersion: async () => false,
+      now: () => network.now + 1e6,
+      wallClock: () => network.now,
+      random: () => 0.5,
+      connect: () => Promise.resolve(line),
+    });
     expect(a.stage).toBe("reaching");
     await Promise.resolve();
     expect(a.stage).toBe("seeking");
@@ -364,10 +443,13 @@ describe("部屋にいる人", () => {
     const movedTo: number[] = [];
     let pageIsThere: (yes: boolean) => void = () => undefined;
     const a = enter("a", { openAfterMs: 0 });
-    const b = enter("b", { rev: 2, moveToVersion: (rev) => {
-      movedTo.push(rev);
-      return new Promise((done) => (pageIsThere = done));
-    } });
+    const b = enter("b", {
+      rev: 2,
+      moveToVersion: (rev) => {
+        movedTo.push(rev);
+        return new Promise((done) => (pageIsThere = done));
+      },
+    });
     await Promise.resolve();
     connect("a", "b");
     run(1500, a, b);
@@ -381,7 +463,20 @@ describe("部屋にいる人", () => {
   });
 
   it("通信の部品を読み込めないと、部屋に入れないことが分かる", async () => {
-    const a = new Party({ code: "ABCDEF", founder: true, openAfterMs: 0, name: "a", hands: [{ machine: 0, burst: 0 }], inputDelay: 0, rev: 1, moveToVersion: async () => false, now: () => 0, wallClock: () => 0, random: () => 0.5, connect: () => Promise.reject(new Error("offline")) });
+    const a = new Party({
+      code: "ABCDEF",
+      founder: true,
+      openAfterMs: 0,
+      name: "a",
+      hands: [{ machine: 0, burst: 0 }],
+      inputDelay: 0,
+      rev: 1,
+      moveToVersion: async () => false,
+      now: () => 0,
+      wallClock: () => 0,
+      random: () => 0.5,
+      connect: () => Promise.reject(new Error("offline")),
+    });
     await Promise.resolve();
     await Promise.resolve();
     expect(a.stage).toBe("failed");

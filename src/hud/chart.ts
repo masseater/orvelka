@@ -4,7 +4,12 @@ import { aimedAt, alive, spec, type Fighter, type World } from "#/sim/index.ts";
 export const ROUND = 88;
 export const RIM = ROUND + 20;
 const FAR = 420;
-const SHORES = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
+const SHORES = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+] as const;
 
 export class Chart {
   private readonly b: Brush;
@@ -18,7 +23,15 @@ export class Chart {
     this.frames++;
   }
 
-  draw(w: World, me: Fighter, side: (team: number) => string, heading: number, sight: number, x: number, y: number): void {
+  draw(
+    w: World,
+    me: Fighter,
+    side: (team: number) => string,
+    heading: number,
+    sight: number,
+    x: number,
+    y: number,
+  ): void {
     const { b } = this;
     const { g } = b;
     const scale = (d: number): number => ROUND * Math.min(1, Math.sqrt(d / FAR));
@@ -79,7 +92,14 @@ export class Chart {
     this.blip(x, y, heading - me.yaw, 11, SALT);
   }
 
-  private shore(me: Fighter, half: number, heading: number, scale: (d: number) => number, x: number, y: number): void {
+  private shore(
+    me: Fighter,
+    half: number,
+    heading: number,
+    scale: (d: number) => number,
+    x: number,
+    y: number,
+  ): void {
     const { g } = this.b;
     g.strokeStyle = ALERT;
     g.lineWidth = 3.5;
@@ -88,13 +108,15 @@ export class Chart {
       if (Math.abs(nx ? nx * half - me.x : nz * half - me.z) > FAR) continue;
       let on = false;
       for (let q = -half; q <= half; q += half / 44) {
-        const dx = (nx ? nx * half : q) - me.x, dz = (nz ? nz * half : q) - me.z;
+        const dx = (nx ? nx * half : q) - me.x,
+          dz = (nz ? nz * half : q) - me.z;
         const far = Math.sqrt(dx * dx + dz * dz);
         if (far > FAR) {
           on = false;
           continue;
         }
-        const a = Math.atan2(dx, dz) - heading, r = scale(far);
+        const a = Math.atan2(dx, dz) - heading,
+          r = scale(far);
         if (on) g.lineTo(x - Math.sin(a) * r, y - Math.cos(a) * r);
         else g.moveTo(x - Math.sin(a) * r, y - Math.cos(a) * r);
         on = true;
@@ -105,7 +127,10 @@ export class Chart {
 
   private blip(x: number, y: number, turn: number, r: number, color: string): void {
     const { g } = this.b;
-    const at = (a: number, k: number): [number, number] => [x + Math.sin(turn + a) * r * k, y - Math.cos(turn + a) * r * k];
+    const at = (a: number, k: number): [number, number] => [
+      x + Math.sin(turn + a) * r * k,
+      y - Math.cos(turn + a) * r * k,
+    ];
     this.b.shape([at(0, 1.25), at(2.45, 1), at(Math.PI, 0.35), at(-2.45, 1)]);
     g.lineWidth = 4;
     g.strokeStyle = INK;

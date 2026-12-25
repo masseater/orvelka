@@ -7,7 +7,12 @@ import type { Kit } from "./kit.ts";
 
 type Tie = Exit | "on";
 
-export const HUES: Record<Tie, V> = { leave: lin(0x46c79d), enter: lin(0xe02450), fall: lin(0xf2a900), on: lin(0xf1e9da) };
+export const HUES: Record<Tie, V> = {
+  leave: lin(0x46c79d),
+  enter: lin(0xe02450),
+  fall: lin(0xf2a900),
+  on: lin(0xf1e9da),
+};
 const HEART = 9;
 
 export class Seams {
@@ -17,12 +22,18 @@ export class Seams {
     const last = this.last.get(a);
     if (!last) return null;
     const ago = w.frame - last.at;
-    if (t === "cancel") return ago > 1 ? null : seam(last.card, CARDS.get(s)!) ?? "on";
+    if (t === "cancel") return ago > 1 ? null : (seam(last.card, CARDS.get(s)!) ?? "on");
     if (t === "charge" && ago <= 1) {
       const to = CARDS.get(s);
-      return to && to !== last.card && derived(to) && seam(last.card, to) === "enter" ? "enter" : null;
+      return to && to !== last.card && derived(to) && seam(last.card, to) === "enter"
+        ? "enter"
+        : null;
     }
-    return (t === "step" && ago <= 1) || (t === "morph" && v && ago <= 1) || (t === "jump" && (v === 1 || v === 2) && ago <= SYSTEM.input.hopSettled + 2) ? "leave" : null;
+    return (t === "step" && ago <= 1) ||
+      (t === "morph" && v && ago <= 1) ||
+      (t === "jump" && (v === 1 || v === 2) && ago <= SYSTEM.input.hopSettled + 2)
+      ? "leave"
+      : null;
   }
 
   tick(w: World): void {
@@ -40,7 +51,10 @@ export class Seams {
 function heading(w: World, f: Fighter, tie: Tie): V {
   if (tie === "fall") return [0, -1, 0];
   const foe = bySlot(w, aimedAt(f));
-  const [x, y, z] = tie === "enter" && foe && alive(foe) ? [foe.x - f.x, foe.y - f.y, foe.z - f.z] : [f.vx, f.vy, f.vz];
+  const [x, y, z] =
+    tie === "enter" && foe && alive(foe)
+      ? [foe.x - f.x, foe.y - f.y, foe.z - f.z]
+      : [f.vx, f.vy, f.vz];
   const d = Math.hypot(x, y, z);
   return d > 0.1 ? [x / d, y / d, z / d] : [Math.sin(f.yaw), 0, Math.cos(f.yaw)];
 }
@@ -50,6 +64,29 @@ export function mark(kit: Kit, w: World, f: Fighter, tie: Tie): void {
   const way = heading(w, f, tie);
   const [x, y, z] = [f.x, f.y + HEART, f.z];
   const down = tie === "fall";
-  for (const k of [0, 1]) kit.glows.add(GLOW.disc, { at: [x - way[0] * 5 * k, y - way[1] * 7 * k, z - way[2] * 5 * k], vel: [way[0] * 0.5, way[1] * 0.9, way[2] * 0.5], normal: way, size: down ? 6.5 : 5 - k * 1.6, grow: down ? 0.5 : 1.25 - k * 0.5, color, alpha: 1, life: 12, delay: k * 3, hold: 0.98, spin: 0 });
-  for (let i = 0; i < (down ? 12 : 8); i++) kit.glows.add(GLOW.streak, { at: [x + kit.r(4), y + kit.r(7), z + kit.r(4)], vel: [-way[0] * 0.9, -way[1] * 1.3, -way[2] * 0.9], size: 0.2, color, life: 13, drag: 0.9, stretch: 6, hold: 0.98 });
+  for (const k of [0, 1])
+    kit.glows.add(GLOW.disc, {
+      at: [x - way[0] * 5 * k, y - way[1] * 7 * k, z - way[2] * 5 * k],
+      vel: [way[0] * 0.5, way[1] * 0.9, way[2] * 0.5],
+      normal: way,
+      size: down ? 6.5 : 5 - k * 1.6,
+      grow: down ? 0.5 : 1.25 - k * 0.5,
+      color,
+      alpha: 1,
+      life: 12,
+      delay: k * 3,
+      hold: 0.98,
+      spin: 0,
+    });
+  for (let i = 0; i < (down ? 12 : 8); i++)
+    kit.glows.add(GLOW.streak, {
+      at: [x + kit.r(4), y + kit.r(7), z + kit.r(4)],
+      vel: [-way[0] * 0.9, -way[1] * 1.3, -way[2] * 0.9],
+      size: 0.2,
+      color,
+      life: 13,
+      drag: 0.9,
+      stretch: 6,
+      hold: 0.98,
+    });
 }

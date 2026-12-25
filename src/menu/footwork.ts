@@ -1,4 +1,13 @@
-import { BTN, ST, createWorld, dashSpeed, legsOf, packPad, stepWorld, type Fighter } from "#/sim/index.ts";
+import {
+  BTN,
+  ST,
+  createWorld,
+  dashSpeed,
+  legsOf,
+  packPad,
+  stepWorld,
+  type Fighter,
+} from "#/sim/index.ts";
 import { MACHINES } from "#/tuning/index.ts";
 
 export type Spot = readonly [x: number, y: number];
@@ -18,7 +27,13 @@ const held = (x: -1 | 0 | 1, y: -1 | 0 | 1, btn = 0): number => packPad({ x, y, 
 const [AHEAD, ASIDE, KICK] = [held(0, 1), held(1, 0), held(0, 1, BTN.jump)];
 const DASH = [KICK, AHEAD, KICK];
 
-function trace(machine: number, mode: number, press: (frame: number) => number, spot: (f: Fighter) => Spot, over: (f: Fighter, frame: number) => boolean): Spot[] {
+function trace(
+  machine: number,
+  mode: number,
+  press: (frame: number) => number,
+  spot: (f: Fighter) => Spot,
+  over: (f: Fighter, frame: number) => boolean,
+): Spot[] {
   const slot = { machine, burst: 0 } as const;
   const w = createWorld({ stage: 0, seed: 1, training: true, slots: [slot, null, slot, null] });
   w.stage = { ...w.stage, solids: [], half: AWAY * 2 };
@@ -44,10 +59,24 @@ export function footworkOf(machine: number): readonly Footwork[] {
   if (old) return old;
   const m = MACHINES[machine]!;
   const gait = (k: number): string => JSON.stringify([legsOf(m, k), m.modes[k]!.speed]);
-  const forms = m.modes.map((_, k) => k).filter((k) => m.modes.findIndex((_, i) => gait(i) === gait(k)) === k);
+  const forms = m.modes
+    .map((_, k) => k)
+    .filter((k) => m.modes.findIndex((_, i) => gait(i) === gait(k)) === k);
   const made = forms.map((mode) => ({
-    turn: trace(machine, mode, () => ASIDE, (f) => [-f.x, -f.z], (_, n) => n > SECOND),
-    leap: trace(machine, mode, (n) => (n > RUN && n <= LIFT ? KICK : AHEAD), (f) => [f.z, -f.y], (f, n) => n > LIFT && f.grounded === 1),
+    turn: trace(
+      machine,
+      mode,
+      () => ASIDE,
+      (f) => [-f.x, -f.z],
+      (_, n) => n > SECOND,
+    ),
+    leap: trace(
+      machine,
+      mode,
+      (n) => (n > RUN && n <= LIFT ? KICK : AHEAD),
+      (f) => [f.z, -f.y],
+      (f, n) => n > LIFT && f.grounded === 1,
+    ),
   }));
   known.set(machine, made);
   return made;
@@ -56,25 +85,44 @@ export function footworkOf(machine: number): readonly Footwork[] {
 export function aheadOf(machine: number, mode: number): number {
   const m = MACHINES[machine]!;
   const g = legsOf(m, mode);
-  return m.modes[mode]!.speed * Array.from({ length: SECOND }, (_, n) => dashSpeed(g, n + 1)).reduce((sum, v) => sum + v, 0);
+  return (
+    m.modes[mode]!.speed *
+    Array.from({ length: SECOND }, (_, n) => dashSpeed(g, n + 1)).reduce((sum, v) => sum + v, 0)
+  );
 }
 
 const at = (v: number): string => String(Math.round(v * 10) / 10);
-const wayOf = (spots: readonly Spot[]): string => spots.filter((_, k) => k % 3 === 0 || k === spots.length - 1).map(([x, y], k) => `${k ? "L" : "M"}${at(x)} ${at(y)}`).join("");
-const beatsOf = (spots: readonly Spot[]): string => spots.filter((_, k) => k % BEAT === 0).map(([x, y], n) => `<path d="M${at(x)} ${at(y)}h0" style="--n:${n}"/>`).join("");
+const wayOf = (spots: readonly Spot[]): string =>
+  spots
+    .filter((_, k) => k % 3 === 0 || k === spots.length - 1)
+    .map(([x, y], k) => `${k ? "L" : "M"}${at(x)} ${at(y)}`)
+    .join("");
+const beatsOf = (spots: readonly Spot[]): string =>
+  spots
+    .filter((_, k) => k % BEAT === 0)
+    .map(([x, y], n) => `<path d="M${at(x)} ${at(y)}h0" style="--n:${n}"/>`)
+    .join("");
 
 export const TURN = { w: 126, h: 118, rim: 4 };
 export const LEAP = { h: 58, rim: 4 };
-const box = { turn: `${-TURN.rim} ${-TURN.h} ${TURN.w + TURN.rim} ${TURN.h + TURN.rim}`, leap: `0 ${-LEAP.h} ${REACH} ${LEAP.h + LEAP.rim}` };
+const box = {
+  turn: `${-TURN.rim} ${-TURN.h} ${TURN.w + TURN.rim} ${TURN.h + TURN.rim}`,
+  leap: `0 ${-LEAP.h} ${REACH} ${LEAP.h + LEAP.rim}`,
+};
 
 let crowd: Record<"turn" | "leap", string> | undefined;
 function others(way: "turn" | "leap"): string {
   crowd ??= { turn: "", leap: "" };
-  crowd[way] ||= MACHINES.flatMap((m, i) => (m.draft ? [] : [wayOf(footworkOf(i)[0]![way])])).join("");
+  crowd[way] ||= MACHINES.flatMap((m, i) => (m.draft ? [] : [wayOf(footworkOf(i)[0]![way])])).join(
+    "",
+  );
   return crowd[way];
 }
 
 export function footworkSvg(machine: number, way: "turn" | "leap"): string {
-  const [first, ...rest] = footworkOf(machine).map((f) => f[way]) as [readonly Spot[], ...(readonly Spot[])[]];
+  const [first, ...rest] = footworkOf(machine).map((f) => f[way]) as [
+    readonly Spot[],
+    ...(readonly Spot[])[],
+  ];
   return `<svg class="${way}" viewBox="${box[way]}" aria-hidden="true"><path class="others" d="${others(way)}"/>${rest.map((s) => `<path class="form" d="${wayOf(s)}"/>`).join("")}<path class="way" d="${wayOf(first)}"/><g>${beatsOf(first)}</g></svg>`;
 }

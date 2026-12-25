@@ -1,5 +1,13 @@
 import { Cpu } from "#/ai/index.ts";
-import { cloneWorld, createWorld, hashWorld, stepWorld, type MatchSetup, type SimEvent, type World } from "#/sim/index.ts";
+import {
+  cloneWorld,
+  createWorld,
+  hashWorld,
+  stepWorld,
+  type MatchSetup,
+  type SimEvent,
+  type World,
+} from "#/sim/index.ts";
 import { Track } from "./track.ts";
 
 export const CPU_PLAYS = 1 << 20;
@@ -46,7 +54,9 @@ export class Timeline {
   constructor(setup: MatchSetup, inputAt: (frame: number, slot: number) => number) {
     this.setup = setup;
     this.inputAt = inputAt;
-    this.unsettled = [{ world: createWorld(setup), cpus: [null, null, null, null], words: [], inputs: [] }];
+    this.unsettled = [
+      { world: createWorld(setup), cpus: [null, null, null, null], words: [], inputs: [] },
+    ];
     this.record(0, this.unsettled[0]!);
   }
 
@@ -77,7 +87,12 @@ export class Timeline {
   }
 
   private copy(s: Snapshot): Snapshot {
-    return { world: cloneWorld(s.world), cpus: s.cpus.map((c) => c?.clone() ?? null), words: [], inputs: [] };
+    return {
+      world: cloneWorld(s.world),
+      cpus: s.cpus.map((c) => c?.clone() ?? null),
+      words: [],
+      inputs: [],
+    };
   }
 
   private record(frame: number, s: Snapshot): void {
@@ -117,7 +132,9 @@ export class Timeline {
   private firstChangedInput(): number {
     for (let i = 0; i < this.unsettled.length - 1; i++) {
       const { inputs } = this.unsettled[i]!;
-      for (const slot of SEATS) if (inputs[slot] !== this.inputAt(this.settledFrame + i, slot)) return this.settledFrame + i;
+      for (const slot of SEATS)
+        if (inputs[slot] !== this.inputAt(this.settledFrame + i, slot))
+          return this.settledFrame + i;
     }
     return -1;
   }
@@ -149,7 +166,8 @@ export class Timeline {
     const goal = Math.max(to, this.headFrame);
     if (redoneFrom >= 0) this.unsettled.length = redoneFrom - this.settledFrame + 1;
     const predicted = this.predict(goal, most - replayed);
-    while (this.unsettled.length > 1 && this.settledFrame < Math.min(decidedUntil, this.shownFrame)) this.settle(this.unsettled.shift()!.words, this.unsettled[0]!);
+    while (this.unsettled.length > 1 && this.settledFrame < Math.min(decidedUntil, this.shownFrame))
+      this.settle(this.unsettled.shift()!.words, this.unsettled[0]!);
     return { redoneFrom, steps: replayed + predicted };
   }
 

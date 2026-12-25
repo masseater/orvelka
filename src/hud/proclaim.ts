@@ -6,7 +6,15 @@ import { emblem } from "./emblem.ts";
 
 const out = (x: number): number => 1 - (1 - Math.min(1, Math.max(0, x))) ** 3;
 
-export function proclaim(b: Brush, w: World, view: BattleView, team: number, names: Record<number, string>, vw: number, vh: number): void {
+export function proclaim(
+  b: Brush,
+  w: World,
+  view: BattleView,
+  team: number,
+  names: Record<number, string>,
+  vw: number,
+  vh: number,
+): void {
   const { now } = view.cutin;
   if (!now || now.open <= 0) return;
   const by = bySlot(w, now.slot)!;
@@ -17,7 +25,10 @@ export function proclaim(b: Brush, w: World, view: BattleView, team: number, nam
   const hue = BURST[by.burstType]!;
   const wide = vw / vh;
   const half = (x: number): number => (SLANT.half - SLANT.taper * x) * now.open;
-  const edge = (x: number, up: 1 | -1): [number, number] => [vw / 2 + side * x * vh, vh / 2 - (SLANT.lift + SLANT.tilt * x + up * half(x)) * vh];
+  const edge = (x: number, up: 1 | -1): [number, number] => [
+    vw / 2 + side * x * vh,
+    vh / 2 - (SLANT.lift + SLANT.tilt * x + up * half(x)) * vh,
+  ];
   g.save();
   b.shape([edge(-wide / 2, 1), edge(wide / 2, 1), edge(wide / 2, -1), edge(-wide / 2, -1)]);
   g.clip();
@@ -54,8 +65,27 @@ export function proclaim(b: Brush, w: World, view: BattleView, team: number, nam
     const long = b.wide(kana, h * 0.62, BODY) + h * 0.8;
     const y = tall * 0.36 + 0.022 * vh;
     b.plate(own ? x : x - long, y, long, h, own ? INK : SIDE[1], 0);
-    b.text(kana, own ? x + h * 0.4 : x - h * 0.4, y + h * 0.74, h * 0.62, own ? SALT : INK, align, 800, BODY);
-    if (who) b.text(who, own ? x + long + h * 0.4 : x - long - h * 0.4, y + h * 0.74, h * 0.62, own ? INK : SALT, align, 800, BODY);
+    b.text(
+      kana,
+      own ? x + h * 0.4 : x - h * 0.4,
+      y + h * 0.74,
+      h * 0.62,
+      own ? SALT : INK,
+      align,
+      800,
+      BODY,
+    );
+    if (who)
+      b.text(
+        who,
+        own ? x + long + h * 0.4 : x - long - h * 0.4,
+        y + h * 0.74,
+        h * 0.62,
+        own ? INK : SALT,
+        align,
+        800,
+        BODY,
+      );
   }
   g.restore();
 }

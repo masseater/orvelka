@@ -1,9 +1,30 @@
 import { PI, atan2, len2 } from "#/math.ts";
 
 export type Solid =
-  | { t: "box"; x: number; z: number; hx: number; hz: number; yaw: number; y0: number; y1: number; tag: string; hp?: number }
+  | {
+      t: "box";
+      x: number;
+      z: number;
+      hx: number;
+      hz: number;
+      yaw: number;
+      y0: number;
+      y1: number;
+      tag: string;
+      hp?: number;
+    }
   | { t: "cyl"; x: number; z: number; r: number; y0: number; y1: number; tag: string; hp?: number }
-  | { t: "ramp"; x: number; z: number; hx: number; hz: number; yaw: number; h0: number; h1: number; tag: string }
+  | {
+      t: "ramp";
+      x: number;
+      z: number;
+      hx: number;
+      hz: number;
+      yaw: number;
+      h0: number;
+      h1: number;
+      tag: string;
+    }
   | { t: "hill"; x: number; z: number; r: number; h: number; tag: string };
 
 export interface Stage {
@@ -28,19 +49,66 @@ const BREAKS_AT: Readonly<Record<string, number>> = {
   floodlight: 90,
   coral: 60,
 };
-const strength = (tag: string): { hp?: number } => (tag in BREAKS_AT ? { hp: BREAKS_AT[tag]! } : {});
-const box = (tag: string, x: number, z: number, hx: number, hz: number, y1: number, yaw = 0, y0 = 0): Solid => ({ t: "box", tag, x, z, hx, hz, y1, yaw, y0, ...strength(tag) });
-const cyl = (tag: string, x: number, z: number, r: number, y1: number, y0 = 0): Solid => ({ t: "cyl", tag, x, z, r, y1, y0, ...strength(tag) });
-const ramp = (tag: string, x: number, z: number, hx: number, hz: number, h0: number, h1: number, yaw = 0): Solid => ({ t: "ramp", tag, x, z, hx, hz, h0, h1, yaw });
-const hill = (tag: string, x: number, z: number, r: number, h: number): Solid => ({ t: "hill", tag, x, z, r, h });
+const strength = (tag: string): { hp?: number } =>
+  tag in BREAKS_AT ? { hp: BREAKS_AT[tag]! } : {};
+const box = (
+  tag: string,
+  x: number,
+  z: number,
+  hx: number,
+  hz: number,
+  y1: number,
+  yaw = 0,
+  y0 = 0,
+): Solid => ({ t: "box", tag, x, z, hx, hz, y1, yaw, y0, ...strength(tag) });
+const cyl = (tag: string, x: number, z: number, r: number, y1: number, y0 = 0): Solid => ({
+  t: "cyl",
+  tag,
+  x,
+  z,
+  r,
+  y1,
+  y0,
+  ...strength(tag),
+});
+const ramp = (
+  tag: string,
+  x: number,
+  z: number,
+  hx: number,
+  hz: number,
+  h0: number,
+  h1: number,
+  yaw = 0,
+): Solid => ({ t: "ramp", tag, x, z, hx, hz, h0, h1, yaw });
+const hill = (tag: string, x: number, z: number, r: number, h: number): Solid => ({
+  t: "hill",
+  tag,
+  x,
+  z,
+  r,
+  h,
+});
 
-const mirrored = (s: Solid): Solid => ("yaw" in s ? { ...s, z: -s.z, yaw: PI - s.yaw } : { ...s, z: -s.z });
-const turned = (s: Solid): Solid => ("yaw" in s ? { ...s, x: -s.x, z: -s.z, yaw: s.yaw + PI } : { ...s, x: -s.x, z: -s.z });
-const both = (other: (s: Solid) => Solid, list: Solid[]): Solid[] => list.flatMap((s) => [s, other(s)]);
+const mirrored = (s: Solid): Solid =>
+  "yaw" in s ? { ...s, z: -s.z, yaw: PI - s.yaw } : { ...s, z: -s.z };
+const turned = (s: Solid): Solid =>
+  "yaw" in s ? { ...s, x: -s.x, z: -s.z, yaw: s.yaw + PI } : { ...s, x: -s.x, z: -s.z };
+const both = (other: (s: Solid) => Solid, list: Solid[]): Solid[] =>
+  list.flatMap((s) => [s, other(s)]);
 
 const field = (id: string, name: string, kana: string, solids: Solid[]): Stage => ({
-  id, name, kana, solids, half: FIELD.half,
-  spawns: [[-FIELD.apart, FIELD.back, PI], [FIELD.apart, FIELD.back, PI], [-FIELD.apart, -FIELD.back, 0], [FIELD.apart, -FIELD.back, 0]],
+  id,
+  name,
+  kana,
+  solids,
+  half: FIELD.half,
+  spawns: [
+    [-FIELD.apart, FIELD.back, PI],
+    [FIELD.apart, FIELD.back, PI],
+    [-FIELD.apart, -FIELD.back, 0],
+    [FIELD.apart, -FIELD.back, 0],
+  ],
 });
 
 const ship = (x: number, z: number): Solid[] => [
@@ -52,7 +120,8 @@ const ship = (x: number, z: number): Solid[] => [
   box("ship.bow", x, z + 137, 6, 9, 55),
 ];
 
-const beam = (x: number, z: number, y: number): Solid => box("beam", 0, 0, 3, len2(x, z) + 30, y + 7, atan2(x, z), y);
+const beam = (x: number, z: number, y: number): Solid =>
+  box("beam", 0, 0, 3, len2(x, z) + 30, y + 7, atan2(x, z), y);
 
 export const STAGES: readonly Stage[] = [
   field("saltpan", "SALTPAN", "塩の原", [
@@ -122,7 +191,9 @@ export const STAGES: readonly Stage[] = [
     box("vertebra", -175, 0, 7, 9, 11.5, PI / 2),
     box("vertebra", -204, 0, 6, 8, 9.5, PI / 2),
     ...both(mirrored, [
-      ...[-72, -48, -24, 0, 24, 48, 72].map((x) => cyl("rib", x, 34 - Math.abs(x) * 0.06, 3.9 - Math.abs(x) * 0.005, 66 - Math.abs(x) * 0.14)),
+      ...[-72, -48, -24, 0, 24, 48, 72].map((x) =>
+        cyl("rib", x, 34 - Math.abs(x) * 0.06, 3.9 - Math.abs(x) * 0.005, 66 - Math.abs(x) * 0.14),
+      ),
       hill("mound", 178, 176, 122, 28),
       hill("mound", -196, 170, 112, 24),
       hill("mound", 12, 304, 112, 15),

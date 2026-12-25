@@ -94,7 +94,8 @@ export class Reader {
   }
 
   runs(from: number, until: number, put: (frame: number, word: number) => void): void {
-    if (until > LAST_FRAME || until - from > MOST_FRAMES_AT_ONCE) throw new RangeError("広すぎる範囲");
+    if (until > LAST_FRAME || until - from > MOST_FRAMES_AT_ONCE)
+      throw new RangeError("広すぎる範囲");
     for (let f = from; f < until;) {
       const w = this.count();
       const end = f + this.count();

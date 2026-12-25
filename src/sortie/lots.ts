@@ -13,7 +13,15 @@ interface Draw {
   from: number | null;
 }
 
-const PLAYING: Record<Kind, readonly Seat[]> = { tag: PLAYERS, pair: PLAYERS, solo: ["me", "foeA"], training: ["me", "foeA"], course: ["me", "mate"], watch: WATCHED, endless: [] };
+const PLAYING: Record<Kind, readonly Seat[]> = {
+  tag: PLAYERS,
+  pair: PLAYERS,
+  solo: ["me", "foeA"],
+  training: ["me", "foeA"],
+  course: ["me", "mate"],
+  watch: WATCHED,
+  endless: [],
+};
 const KEEP: Record<keyof Past, number> = { own: 3, rest: 5 };
 const HOPS: readonly number[] = [50, 100, 155, 215, 285, 365, 460, 575];
 const STAGGER = 130;
@@ -54,7 +62,13 @@ export class Lots {
   cast(kind: Kind, f: Form, keep = false): Cast {
     const seats = PLAYING[kind];
     const out = { ...f, lots: seats.some((k) => f[k] === ANY) };
-    for (const k of seats) if (f[k] === ANY) out[k] = this.of(k, k === "me" ? [] : seats.flatMap((x) => (x === k || out[x] === ANY ? [] : [out[x]])), keep);
+    for (const k of seats)
+      if (f[k] === ANY)
+        out[k] = this.of(
+          k,
+          k === "me" ? [] : seats.flatMap((x) => (x === k || out[x] === ANY ? [] : [out[x]])),
+          keep,
+        );
     return out;
   }
 
@@ -84,8 +98,15 @@ export class Lots {
 
   face(seat: Seat): number {
     const d = this.hands[seat]!;
-    if (d.from === null) d.from = this.clock + Object.values(this.hands).filter((x) => x.from !== null && x.from >= this.clock).length * STAGGER;
-    return ROSTER[(ROSTER.indexOf(d.machine) + (HOPS.length - this.hop(d)) * stride(ROSTER.length)) % ROSTER.length]!;
+    if (d.from === null)
+      d.from =
+        this.clock +
+        Object.values(this.hands).filter((x) => x.from !== null && x.from >= this.clock).length *
+          STAGGER;
+    return ROSTER[
+      (ROSTER.indexOf(d.machine) + (HOPS.length - this.hop(d)) * stride(ROSTER.length)) %
+        ROSTER.length
+    ]!;
   }
 
   still(seat: Seat): boolean {
@@ -111,7 +132,11 @@ export class Lots {
     if (is.every((n, i) => n === was[i])) return null;
     this.beat++;
     if (is.some((n, i) => n === HOPS.length && was[i] !== n)) return "land";
-    const next = shown.reduce((best, d, i) => (was[i]! < HOPS.length && (best < 0 || d.from! < shown[best]!.from!) ? i : best), -1);
+    const next = shown.reduce(
+      (best, d, i) =>
+        was[i]! < HOPS.length && (best < 0 || d.from! < shown[best]!.from!) ? i : best,
+      -1,
+    );
     return is[next] === was[next] ? null : "hop";
   }
 }

@@ -1,4 +1,13 @@
-import { Mesh, NeutralToneMapping, PCFShadowMap, Scene, WebGPURenderer, type BufferGeometry, type Material, type Vector3 } from "three/webgpu";
+import {
+  Mesh,
+  NeutralToneMapping,
+  PCFShadowMap,
+  Scene,
+  WebGPURenderer,
+  type BufferGeometry,
+  type Material,
+  type Vector3,
+} from "three/webgpu";
 import { isStock } from "#/mech/index.ts";
 import { Air } from "#/render/index.ts";
 import type { Stage } from "#/tuning/index.ts";
@@ -19,7 +28,10 @@ import { environment, fill, skyDome } from "./sky.ts";
 import { Chart, soilMaterial } from "./soil.ts";
 import { MOVES, STANDS, Sun } from "./sun.ts";
 
-export async function createRenderer(antialias = false, forceWebGL = false): Promise<WebGPURenderer> {
+export async function createRenderer(
+  antialias = false,
+  forceWebGL = false,
+): Promise<WebGPURenderer> {
   const r = new WebGPURenderer({ antialias, forceWebGL, powerPreference: "high-performance" });
   r.toneMapping = NeutralToneMapping;
   r.toneMappingExposure = 0.92;
@@ -32,8 +44,15 @@ export async function createRenderer(antialias = false, forceWebGL = false): Pro
 const EMULATED = /swiftshader|warp|llvmpipe|softpipe|basic render/i;
 
 export function isEmulated({ backend }: WebGPURenderer): boolean {
-  const { device, gl } = backend as { device?: { adapterInfo?: GPUAdapterInfo }; gl?: WebGL2RenderingContext };
-  if (device) return !!device.adapterInfo?.isFallbackAdapter || EMULATED.test(device.adapterInfo?.architecture ?? "");
+  const { device, gl } = backend as {
+    device?: { adapterInfo?: GPUAdapterInfo };
+    gl?: WebGL2RenderingContext;
+  };
+  if (device)
+    return (
+      !!device.adapterInfo?.isFallbackAdapter ||
+      EMULATED.test(device.adapterInfo?.architecture ?? "")
+    );
   const names = gl!.getExtension("WEBGL_debug_renderer_info");
   return EMULATED.test(String(gl!.getParameter(names?.UNMASKED_RENDERER_WEBGL ?? gl!.RENDERER)));
 }
@@ -72,8 +91,15 @@ export function createArena(renderer: WebGPURenderer, stage: Stage, shadow = 409
   const { brittle } = rock;
   const poses = new Poses(brittle.chunks.map((c) => c.host));
   const open = opening(stage.solids.length);
-  const [fixed, posed] = [undefined, poses].map((p) => propMaterial(linear(look.dust), shade, day, open, p)) as [Prop, Prop];
-  const props = new Quilt(rock.shape, fixed.solid, rock.plots.near.length + rock.plots.far.length, nearby(rock.plots));
+  const [fixed, posed] = [undefined, poses].map((p) =>
+    propMaterial(linear(look.dust), shade, day, open, p),
+  ) as [Prop, Prop];
+  const props = new Quilt(
+    rock.shape,
+    fixed.solid,
+    rock.plots.near.length + rock.plots.far.length,
+    nearby(rock.plots),
+  );
   const ranges = brittle.plots.map((p) => patchOf({ ...p, r: p.r * FLUNG }));
   const walls = new Quilt(brittle.shape, posed.solid, ranges.length, () => ranges);
   const caster = (shape: BufferGeometry, material: Material, layer: number): Mesh => {
@@ -84,8 +110,19 @@ export function createArena(renderer: WebGPURenderer, stage: Stage, shadow = 409
   };
   const falling = caster(share(brittle.shape, 0, GLIMPSE), castMaterial(poses, true), MOVES);
   falling.visible = falling.frustumCulled = false;
-  const casts = [caster(rock.near, fixed.solid, STANDS), caster(brittle.shape, castMaterial(poses, false), STANDS), falling];
-  const glass = new Glass(stage, [{ shape: rock.shape, hosts: rock.hosts, material: fixed.glass }, { shape: brittle.shape, hosts: brittle.hosts, material: posed.glass }], open.hosts);
+  const casts = [
+    caster(rock.near, fixed.solid, STANDS),
+    caster(brittle.shape, castMaterial(poses, false), STANDS),
+    falling,
+  ];
+  const glass = new Glass(
+    stage,
+    [
+      { shape: rock.shape, hosts: rock.hosts, material: fixed.glass },
+      { shape: brittle.shape, hosts: brittle.hosts, material: posed.glass },
+    ],
+    open.hosts,
+  );
   const { soil } = look;
   const site = rock.site.slice();
   const maps = { loam: loam(renderer, soil.kind), chart: new Chart(site) };
@@ -93,9 +130,11 @@ export function createArena(renderer: WebGPURenderer, stage: Stage, shadow = 409
     const spans = brittle.plots.filter((p) => loose.includes(p.host));
     const from = Math.min(...spans.map((p) => p.start));
     falling.visible = spans.length > 0;
-    if (spans.length) falling.geometry.setDrawRange(from, Math.max(...spans.map((p) => p.start + p.count)) - from);
+    if (spans.length)
+      falling.geometry.setDrawRange(from, Math.max(...spans.map((p) => p.start + p.count)) - from);
     sun.renew();
-    for (const { host } of brittle.plots) raze(site, rock.site, stage.solids[host - 1]!, fallen.includes(host));
+    for (const { host } of brittle.plots)
+      raze(site, rock.site, stage.solids[host - 1]!, fallen.includes(host));
     maps.chart.resend();
   });
   const ground = new Mesh(rock.ground, soilMaterial(maps, soil, day));

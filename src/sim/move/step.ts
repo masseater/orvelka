@@ -19,14 +19,17 @@ export function cutHoming(w: World, f: Fighter): void {
     o.tracking = 0;
     aimAt(o, f);
   }
-  for (const q of w.assists) if (q.team !== f.team && q.target === f.slot && q.spec.style === "rush") q.tracking = 0;
+  for (const q of w.assists)
+    if (q.team !== f.team && q.target === f.slot && q.spec.style === "rush") q.tracking = 0;
   if (cut) emit(w, "cut", f);
 }
 
 export const stride = (f: Fighter): number => (f.rainbow ? SYSTEM.step.rainbow : 1) * speedRate(f);
-const slant = (f: Fighter, x: number, y: number): number => (x !== 0 && y !== 0 && burstOf(f)?.key !== "E" ? 0 : y);
+const slant = (f: Fighter, x: number, y: number): number =>
+  x !== 0 && y !== 0 && burstOf(f)?.key !== "E" ? 0 : y;
 const stepWay = (f: Fighter, x: number, y: number): number => (x + 1) * 3 + slant(f, x, y) + 2;
-export const stepShut = (f: Fighter, x: number, y: number): boolean => f.stepRest > 0 && f.stepWay === stepWay(f, x, y);
+export const stepShut = (f: Fighter, x: number, y: number): boolean =>
+  f.stepRest > 0 && f.stepWay === stepWay(f, x, y);
 
 export function startStep(w: World, f: Fighter): void {
   const rainbow = isMeleeAct(f) || (f.action !== null && burstOf(f)?.shotStep === true);
@@ -44,7 +47,10 @@ export function startStep(w: World, f: Fighter): void {
   f.rainbow = rainbow ? 1 : 0;
   f.stepWay = stepWay(f, x, y);
   f.stepDistance = 0;
-  f.stepKick = Math.max(SYSTEM.step.kick * snap, Math.min(was, SYSTEM.step.kickMax * snap * speedRate(f)) / stride(f));
+  f.stepKick = Math.max(
+    SYSTEM.step.kick * snap,
+    Math.min(was, SYSTEM.step.kickMax * snap * speedRate(f)) / stride(f),
+  );
   f.stepRest = SYSTEM.step.end;
   f.homingCutLeft = SYSTEM.step.cutFrames;
   f.vy = 0;
@@ -55,6 +61,11 @@ export function startStep(w: World, f: Fighter): void {
 export function stepLeft(f: Fighter): number {
   const way = f.stepWay - 1;
   const held = f.input.x * (Math.floor(way / 3) - 1) + f.input.y * ((way % 3) - 1) > 0;
-  return (f.boost > 0 && held ? SYSTEM.step.heldDistance : SYSTEM.step.distance) * legsOf(spec(f), f.mode).stride - f.stepDistance;
+  return (
+    (f.boost > 0 && held ? SYSTEM.step.heldDistance : SYSTEM.step.distance) *
+      legsOf(spec(f), f.mode).stride -
+    f.stepDistance
+  );
 }
-export const stepTime = (f: Fighter): number => Math.max(0, stepLeft(f)) / (SYSTEM.step.holdSpeed * legsOf(spec(f), f.mode).snap);
+export const stepTime = (f: Fighter): number =>
+  Math.max(0, stepLeft(f)) / (SYSTEM.step.holdSpeed * legsOf(spec(f), f.mode).snap);

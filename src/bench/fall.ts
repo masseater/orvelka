@@ -9,8 +9,14 @@ const WARM = 30;
 
 export async function fall(q: URLSearchParams): Promise<void> {
   const [num, list] = [numbers(q), lists(q)];
-  const blows = new Map((q.get("blows") ?? "0:0").split(",").map((b) => b.split(":").map(Number) as [number, number]));
-  const [ages, [turn, high], [near, far]] = [list("rel", "4,14,30,60"), list("at", "0,0.4") as [number, number], list("gap", "48,60") as [number, number]];
+  const blows = new Map(
+    (q.get("blows") ?? "0:0").split(",").map((b) => b.split(":").map(Number) as [number, number]),
+  );
+  const [ages, [turn, high], [near, far]] = [
+    list("rel", "4,14,30,60"),
+    list("at", "0,0.4") as [number, number],
+    list("gap", "48,60") as [number, number],
+  ];
   const [cw, ch, cols] = [num("cw", 640), num("ch", 360), num("cols", 4)];
   const stage = STAGES[num("s", 0)]!;
   const i = num("i", 9);
@@ -18,7 +24,10 @@ export async function fall(q: URLSearchParams): Promise<void> {
   const { x, z, y0, y1 } = solid;
   const wide = solid.t === "cyl" ? solid.r : Math.min(solid.hx, solid.hz);
   const renderer = await screen(q, cw, ch, 1);
-  const { w } = rig([num("m", 0), null, num("foe", 4), null], { dist: near + far, stage: num("s", 0) });
+  const { w } = rig([num("m", 0), null, num("foe", 4), null], {
+    dist: near + far,
+    stage: num("s", 0),
+  });
   w.stage = stage;
   const way = [Math.sin(turn), Math.cos(turn)] as const;
   for (const f of w.fighters) {
@@ -31,7 +40,8 @@ export async function fall(q: URLSearchParams): Promise<void> {
     const { follow } = view.viewers[0]!;
     const frame = follow.frame.bind(follow);
     const [eye, look] = [new Vector3(...list("from", "")), new Vector3(...list("to", "0,8,0"))];
-    follow.frame = (alpha, at, ground, aspect) => frame(alpha, at, ground, aspect, { eye, look, fov: num("fov", 52), roll: 0 });
+    follow.frame = (alpha, at, ground, aspect) =>
+      frame(alpha, at, ground, aspect, { eye, look, fov: num("fov", 52), roll: 0 });
   }
   const album = new Album(renderer, cw, ch, cols, Math.ceil(ages.length / cols));
   for (let t = 0; t <= WARM + Math.max(...ages); t++) {
@@ -39,11 +49,26 @@ export async function fall(q: URLSearchParams): Promise<void> {
     const share = blows.get(t - WARM);
     if (share !== undefined) {
       w.walls[i] = share;
-      w.events.push({ t: share ? "chip" : "crumble", a: i, b: 0, x: x + way[0] * wide, y: y0 + (y1 - y0) * high, z: z + way[1] * wide, v: num("v", 120), s: "" });
+      w.events.push({
+        t: share ? "chip" : "crumble",
+        a: i,
+        b: 0,
+        x: x + way[0] * wide,
+        y: y0 + (y1 - y0) * high,
+        z: z + way[1] * wide,
+        v: num("v", 120),
+        s: "",
+      });
       if (!share) w.stage = without(w.stage, solid as Parameters<typeof without>[1]);
     }
     view.tick();
     const n = ages.indexOf(t - WARM);
-    if (n >= 0) await album.shoot(n % cols, Math.floor(n / cols), () => view.frame(1, () => cw / ch), `${t - WARM}`);
+    if (n >= 0)
+      await album.shoot(
+        n % cols,
+        Math.floor(n / cols),
+        () => view.frame(1, () => cw / ch),
+        `${t - WARM}`,
+      );
   }
 }

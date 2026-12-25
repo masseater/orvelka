@@ -10,7 +10,11 @@ export const LINK = { none: 0, route: 1, cut: 2, fork: 3 } as const;
 export type Link = (typeof LINK)[keyof typeof LINK];
 type Held = Pick<Fighter, "moveTarget" | "redLock" | "tracking">;
 
-export const lockOf = (f: Fighter): Held => ({ moveTarget: f.moveTarget, redLock: f.redLock, tracking: f.tracking });
+export const lockOf = (f: Fighter): Held => ({
+  moveTarget: f.moveTarget,
+  redLock: f.redLock,
+  tracking: f.tracking,
+});
 
 export function lockIn(w: World, f: Fighter, link: Link, was: Held, green: Green): void {
   const old = link === LINK.route || link === LINK.fork ? bySlot(w, was.moveTarget) : undefined;
@@ -28,7 +32,15 @@ function releaseStance(f: Fighter): void {
   f.vy = Math.min(f.vy, 0);
 }
 
-export function startAction(w: World, f: Fighter, a: ActionDef, link: Link = LINK.none, penal = false, x = f.input.cmdX, y = f.input.cmdY): boolean {
+export function startAction(
+  w: World,
+  f: Fighter,
+  a: ActionDef,
+  link: Link = LINK.none,
+  penal = false,
+  x = f.input.cmdX,
+  y = f.input.cmdY,
+): boolean {
   const slot = ammoSlot(a);
   const stock = actionsOf(spec(f))[slot]?.ammo;
   if ((stock && f.ammo[slot]! < 1) || (f.boost <= 0 && a.cost && a.weapon === "special")) {
@@ -36,7 +48,8 @@ export function startAction(w: World, f: Fighter, a: ActionDef, link: Link = LIN
     return false;
   }
   const lean = CARDS.get(a.id)!.lever;
-  const [lx, lz] = lean || link === LINK.fork || a.weapon === "melee" ? lever(w, f, x, y) : lever(w, f);
+  const [lx, lz] =
+    lean || link === LINK.fork || a.weapon === "melee" ? lever(w, f, x, y) : lever(w, f);
   const was = lockOf(f);
   endAction(f);
   f.action = a;
@@ -46,10 +59,14 @@ export function startAction(w: World, f: Fighter, a: ActionDef, link: Link = LIN
   f.cancelPenalty = penal ? 1 : 0;
   lockIn(w, f, link, was, a.green);
   const aim = bearing(f, goalOf(w, f));
-  const turned = a.move === "free" && a.face === "arc" && Math.abs(wrap(aim - f.yaw)) > (a.arc ?? SYSTEM.lock.sideArc);
+  const turned =
+    a.move === "free" &&
+    a.face === "arc" &&
+    Math.abs(wrap(aim - f.yaw)) > (a.arc ?? SYSTEM.lock.sideArc);
   f.turnedAround = turned ? 1 : 0;
   if (a.cost) spend(f, a.cost);
-  if (f.invincibleLeft > 0 && f.state !== ST.enter) f.invincibleLeft = Math.min(f.invincibleLeft, SYSTEM.react.wakeInvincibleAttack);
+  if (f.invincibleLeft > 0 && f.state !== ST.enter)
+    f.invincibleLeft = Math.min(f.invincibleLeft, SYSTEM.react.wakeInvincibleAttack);
   if (a.move === "stop" || turned) {
     if (a.glide?.toward === "lever") {
       const b = toGoal(w, f);
@@ -61,7 +78,8 @@ export function startAction(w: World, f: Fighter, a: ActionDef, link: Link = LIN
     if (a.face === "snap") f.yaw = aim;
     if (a.face === "lever") f.yaw = atan2(f.dirX, f.dirZ);
   } else if (f.state === ST.act) releaseStance(f);
-  if (link === LINK.route || link === LINK.cut) emit(w, "cancel", f, link === LINK.cut ? 1 : 0, a.id);
+  if (link === LINK.route || link === LINK.cut)
+    emit(w, "cancel", f, link === LINK.cut ? 1 : 0, a.id);
   emit(w, a === spec(f).actions.super ? "super" : "charge", f, 0, a.id);
   return true;
 }
@@ -72,4 +90,5 @@ export function refill(w: World, f: Fighter, a: ActionDef): void {
   startLoading(w, f, a);
 }
 
-export const rebound = (w: World, f: Fighter, a: ActionDef): boolean => startAction(w, f, a, LINK.none, false, f.input.x, f.input.y);
+export const rebound = (w: World, f: Fighter, a: ActionDef): boolean =>
+  startAction(w, f, a, LINK.none, false, f.input.x, f.input.y);

@@ -19,7 +19,10 @@ export class Recount {
     for (let n = 0; n < steps && !this.done; n++) {
       const { frame } = this.world;
       this.ledger.before(this.world);
-      stepWorld(this.world, this.words.map((t) => t[frame] ?? NEUTRAL));
+      stepWorld(
+        this.world,
+        this.words.map((t) => t[frame] ?? NEUTRAL),
+      );
       this.ledger.after(this.world);
     }
   }

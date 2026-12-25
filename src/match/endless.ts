@@ -13,7 +13,10 @@ interface Drawn extends Pick<Match, "cfg"> {
 
 export function fixture(form: Form, seed: number): MatchConfig {
   const dice = { seed: ~seed };
-  const lots = new Lots(() => ({ own: [], rest: [] }), () => nextRandom(dice));
+  const lots = new Lots(
+    () => ({ own: [], rest: [] }),
+    () => nextRandom(dice),
+  );
   return sortie("watch", lots.cast("watch", form), { seed });
 }
 

@@ -1,5 +1,14 @@
 import { DUTY, ST, spec, type Fighter, type World } from "#/sim/index.ts";
-import { CARDS, MACHINES, actionsOf, isMelee, variantsOf, type ActionDef, type Lever, type MachineSpec } from "#/tuning/index.ts";
+import {
+  CARDS,
+  MACHINES,
+  actionsOf,
+  isMelee,
+  variantsOf,
+  type ActionDef,
+  type Lever,
+  type MachineSpec,
+} from "#/tuning/index.ts";
 
 const KEYS = ["main", "sub", "spShot", "spMelee", "chargeShot", "chargeMelee"] as const;
 export type Key = (typeof KEYS)[number];
@@ -62,26 +71,38 @@ function build(machine: number, mode: number, fly: boolean): readonly Line[] {
     const tabs: Tab[] = [];
     const levers: Lever[] = [];
     const add = (t: Tab): void => {
-      if (t.act.ammo && t.slot !== slotOf(act) && !tabs.some((q) => q.slot === t.slot)) tabs.push(t);
+      if (t.act.ammo && t.slot !== slotOf(act) && !tabs.some((q) => q.slot === t.slot))
+        tabs.push(t);
     };
     for (const [lever, v] of variantsOf(act)) {
       if (v.ammo) add({ act: v, slot: slotOf(v), lever });
       else levers.push(lever);
     }
-    if (fly && wing) for (const v of [base, ...variantsOf(base).map(([, r]) => r)]) add({ act: v, slot: slotOf(v), fly: false });
+    if (fly && wing)
+      for (const v of [base, ...variantsOf(base).map(([, r]) => r)])
+        add({ act: v, slot: slotOf(v), fly: false });
     forms.forEach((q, i) => {
-      if (q && q !== base) for (const v of [q, ...variantsOf(q).map(([, r]) => r)]) add({ act: v, slot: slotOf(v), mode: i });
+      if (q && q !== base)
+        for (const v of [q, ...variantsOf(q).map(([, r]) => r)])
+          add({ act: v, slot: slotOf(v), mode: i });
     });
     if (!fly && wing) add({ act: wing, slot: slotOf(wing), fly: true });
     const own = new Set(forms.flatMap((q) => (q ? [q.id] : [])));
     const slots = new Set([slotOf(act), ...tabs.map((t) => t.slot)].filter((s) => s >= 0));
-    const kin = new Set([...CARDS.values()].filter((c) => c.machine === machine && !isMelee(c.def) && (own.has(c.base) || slots.has(c.slot))).map((c) => c.id));
+    const kin = new Set(
+      [...CARDS.values()]
+        .filter(
+          (c) => c.machine === machine && !isMelee(c.def) && (own.has(c.base) || slots.has(c.slot)),
+        )
+        .map((c) => c.id),
+    );
     return [{ key, act, slot: slotOf(act), levers, tabs, kin }];
   });
   for (const b of m.branches) {
     if (fly || isMelee(b.to) || !b.to.ammo) continue;
     const at = lines.find((l) => l.key === b.press) ?? lines[0]!;
-    if (!lines.some((l) => l.tabs.some((t) => t.act === b.to))) at.tabs.push({ act: b.to, slot: slotOf(b.to) });
+    if (!lines.some((l) => l.tabs.some((t) => t.act === b.to)))
+      at.tabs.push({ act: b.to, slot: slotOf(b.to) });
   }
   return lines;
 }
@@ -99,18 +120,43 @@ export function linesOf(machine: number, mode: number, fly = false): readonly Li
 const loadOf = (f: Fighter, slot: number): Load => {
   const { max, reload, mode } = actionsOf(spec(f))[slot]!.ammo!;
   const count = f.ammo[slot] ?? 0;
-  const load: Load = { count, max, part: count >= max ? 1 : Math.min(1, (f.reload[slot] ?? 0) / reload), each: mode === "each" || mode === "land" };
-  return mode === "hand" && count < 1 ? { ...load, hand: f.loading === slot + 1 ? "fills" : "asks" } : load;
+  const load: Load = {
+    count,
+    max,
+    part: count >= max ? 1 : Math.min(1, (f.reload[slot] ?? 0) / reload),
+    each: mode === "each" || mode === "land",
+  };
+  return mode === "hand" && count < 1
+    ? { ...load, hand: f.loading === slot + 1 ? "fills" : "asks" }
+    : load;
 };
 
 function outside(w: World, f: Fighter, kin: ReadonlySet<string>): Span | null {
   const spans: [number, number][] = [];
   for (const q of w.assists) {
     if (q.owner !== f.slot || q.state === "go" || !kin.has(q.source)) continue;
-    const spent = q.state === "come" ? 0 : WIDE_STYLES.has(q.spec.style) ? q.stateFrame : q.phase === DUTY.blow ? q.spec.stay : q.phase === DUTY.open ? 0 : q.motionFrame;
+    const spent =
+      q.state === "come"
+        ? 0
+        : WIDE_STYLES.has(q.spec.style)
+          ? q.stateFrame
+          : q.phase === DUTY.blow
+            ? q.spec.stay
+            : q.phase === DUTY.open
+              ? 0
+              : q.motionFrame;
     spans.push([Math.max(0, q.spec.stay - spent), q.spec.stay]);
   }
-  if (!spans.length) for (const s of w.shots) if (s.owner === f.slot && !s.dead && s.spec.life >= STAYS && PLACED.has(s.spec.kind) && kin.has(s.source)) spans.push([Math.max(0, s.spec.life - s.age), s.spec.life]);
+  if (!spans.length)
+    for (const s of w.shots)
+      if (
+        s.owner === f.slot &&
+        !s.dead &&
+        s.spec.life >= STAYS &&
+        PLACED.has(s.spec.kind) &&
+        kin.has(s.source)
+      )
+        spans.push([Math.max(0, s.spec.life - s.age), s.spec.life]);
   if (!spans.length) return null;
   const [left, total] = spans.reduce((a, b) => (b[0] > a[0] ? b : a));
   return { left, total, n: spans.length };
@@ -119,7 +165,9 @@ function outside(w: World, f: Fighter, kin: ReadonlySet<string>): Span | null {
 const timed = (f: Fighter, act: ActionDef): Span | null => {
   const all = [act, ...variantsOf(act).map(([, v]) => v)];
   const q = all.find(({ mode }) => mode?.frames && f.mode === (mode.set ?? mode.release))?.mode;
-  return q && f.modeLeft > 0 ? { left: f.modeLeft, total: q.frames! * (q.release ? q.release - 1 : 1), n: 1 } : null;
+  return q && f.modeLeft > 0
+    ? { left: f.modeLeft, total: q.frames! * (q.release ? q.release - 1 : 1), n: 1 }
+    : null;
 };
 
 export function stockOf(w: World, f: Fighter): Item[] {
@@ -127,9 +175,23 @@ export function stockOf(w: World, f: Fighter): Item[] {
   return linesOf(f.machine, f.mode, f.state === ST.morph).map((line) => {
     const { key, act, slot } = line;
     const load = slot >= 0 ? loadOf(f, slot) : null;
-    const hold = key === "chargeShot" ? f.input.shotHold / need.shot : key === "chargeMelee" ? f.input.meleeHold / need.melee : 0;
-    const ready = load ? load.count > 0 : !act.mode?.release || (f.mode > 0 && f.mode !== act.mode.release);
-    return { line, load, tabs: line.tabs.map((tab) => ({ tab, load: loadOf(f, tab.slot) })), hold: Math.min(1, hold), out: timed(f, act) ?? outside(w, f, line.kin), ready };
+    const hold =
+      key === "chargeShot"
+        ? f.input.shotHold / need.shot
+        : key === "chargeMelee"
+          ? f.input.meleeHold / need.melee
+          : 0;
+    const ready = load
+      ? load.count > 0
+      : !act.mode?.release || (f.mode > 0 && f.mode !== act.mode.release);
+    return {
+      line,
+      load,
+      tabs: line.tabs.map((tab) => ({ tab, load: loadOf(f, tab.slot) })),
+      hold: Math.min(1, hold),
+      out: timed(f, act) ?? outside(w, f, line.kin),
+      ready,
+    };
   });
 }
 
@@ -138,13 +200,22 @@ export interface Form {
   on: boolean;
   boat?: true;
 }
-const wound = (m: MachineSpec): number => Math.max(0, ...KEYS.flatMap((key) => held(m, key).map((a) => a?.mode?.wind ?? 0)));
+const wound = (m: MachineSpec): number =>
+  Math.max(0, ...KEYS.flatMap((key) => held(m, key).map((a) => a?.mode?.wind ?? 0)));
 
 export const formsOf = (f: Fighter): Form[] => {
   const m = spec(f);
   const top = wound(m);
-  const modes = m.modes.map((q, i): Form => ({ name: q.name, on: i === f.mode || (i > 0 && i < f.mode && f.mode <= top) })).slice(top ? 1 : 0);
+  const modes = m.modes
+    .map((q, i): Form => ({
+      name: q.name,
+      on: i === f.mode || (i > 0 && i < f.mode && f.mode <= top),
+    }))
+    .slice(top ? 1 : 0);
   if (!m.morph) return modes.length > 1 ? modes : [];
   const fly = f.state === ST.morph;
-  return [...(modes.length > 1 ? modes : [{ name: "人型", on: !fly }]), { name: m.morph.name, on: fly, boat: true }];
+  return [
+    ...(modes.length > 1 ? modes : [{ name: "人型", on: !fly }]),
+    { name: m.morph.name, on: fly, boat: true },
+  ];
 };

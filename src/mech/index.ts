@@ -1,6 +1,25 @@
 export { bake } from "./bake.ts";
-export { Builder, MAT, type AddOptions, type MechModel, type Paint, type Palette, type PartInfo, type Shell } from "./build.ts";
-export { COATS, CRATE_COATS, REEF, YARD, coat, coatsOf, crateCoat, isPale, shipOf } from "./coats.ts";
+export {
+  Builder,
+  MAT,
+  type AddOptions,
+  type MechModel,
+  type Paint,
+  type Palette,
+  type PartInfo,
+  type Shell,
+} from "./build.ts";
+export {
+  COATS,
+  CRATE_COATS,
+  REEF,
+  YARD,
+  coat,
+  coatsOf,
+  crateCoat,
+  isPale,
+  shipOf,
+} from "./coats.ts";
 export { fold, share } from "./craft.ts";
 export { BLUEPRINTS } from "./design.ts";
 export { Foundry, crew } from "./foundry.ts";

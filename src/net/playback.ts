@@ -20,7 +20,8 @@ export interface Due {
 export function framesDue(shown: number, present: number, refresh: number): Due {
   const behind = Math.max(0, Math.floor(present) + 1 - shown);
   const isSixtyHz = Math.abs(refresh - FRAME_MS) <= SIXTY_HZ_WITHIN_MS;
-  if (!isSixtyHz) return { steps: behind, alpha: refresh > FRAME_MS ? 1 : present - Math.floor(present) };
+  if (!isSixtyHz)
+    return { steps: behind, alpha: refresh > FRAME_MS ? 1 : present - Math.floor(present) };
   const lead = shown + 1 - present;
   if (lead > 1 + OFF_BEAT_AT_MOST_FRAMES) return { steps: 0, alpha: 1 };
   if (lead < -OFF_BEAT_AT_MOST_FRAMES) return { steps: behind, alpha: 1 };
@@ -41,7 +42,9 @@ export class Playback {
     this.room = room;
     this.plan = plan;
     this.readInput = readInput;
-    this.seats = plan.seats.flatMap((no, slot) => (no === room.no && plan.setup.slots[slot] ? [slot] : []));
+    this.seats = plan.seats.flatMap((no, slot) =>
+      no === room.no && plan.setup.slots[slot] ? [slot] : [],
+    );
     this.shown = new ShownWorld(plan.setup);
   }
 
@@ -75,8 +78,10 @@ export class Playback {
     const missing = Math.floor(present - this.spectatorLag) + 1 - bout.decidedUntil;
     if (bout.over) this.spectatorLag = Math.min(this.spectatorLag, SPECTATOR_MARGIN_AT_MOST_FRAMES);
     else if (missing > 0) this.spectatorLag += missing;
-    else if (missing < -SPECTATOR_MARGIN_AT_MOST_FRAMES) this.spectatorLag += missing + SPECTATOR_MARGIN_FRAMES;
-    else if (missing < -SPECTATOR_MARGIN_FRAMES) this.spectatorLag = Math.max(0, this.spectatorLag - SPECTATOR_CATCHES_UP_FRAMES_PER_DRAW);
+    else if (missing < -SPECTATOR_MARGIN_AT_MOST_FRAMES)
+      this.spectatorLag += missing + SPECTATOR_MARGIN_FRAMES;
+    else if (missing < -SPECTATOR_MARGIN_FRAMES)
+      this.spectatorLag = Math.max(0, this.spectatorLag - SPECTATOR_CATCHES_UP_FRAMES_PER_DRAW);
   }
 
   advance(steps: number, frameShown: () => void): void {
@@ -84,11 +89,17 @@ export class Playback {
     if (!bout) return;
     const { timeline } = bout;
     const until = world.frame + steps;
-    for (let frame = Math.max(world.frame, until - MOST_FRAMES_SHOWN_AT_ONCE) + 1; frame <= until; frame++) {
+    for (
+      let frame = Math.max(world.frame, until - MOST_FRAMES_SHOWN_AT_ONCE) + 1;
+      frame <= until;
+      frame++
+    ) {
       timeline.shownFrame = world.frame;
       this.room.advanceBout(frame, this.readInput);
       if (timeline.headFrame <= world.frame && !bout.over) return;
-      this.shown.advanceTo(timeline, Math.min(frame, timeline.headFrame), (slot) => bout.pressedUntil(slot));
+      this.shown.advanceTo(timeline, Math.min(frame, timeline.headFrame), (slot) =>
+        bout.pressedUntil(slot),
+      );
       if (this.over) this.shownResult ??= bout.result();
       frameShown();
     }
@@ -100,7 +111,8 @@ export class Playback {
     this.room.settleBout();
     if (bout.over) return bout.result().hash !== shownResult.hash;
     this.doubtedAt ||= now;
-    const isPlayedOn = this.room.boutIsRunning && bout.frameAt(now) - bout.decidedUntil < CPU_TAKES_OVER_FRAMES;
+    const isPlayedOn =
+      this.room.boutIsRunning && bout.frameAt(now) - bout.decidedUntil < CPU_TAKES_OVER_FRAMES;
     return isPlayedOn && now - this.doubtedAt > OVERTURNED_AFTER_MS;
   }
 }

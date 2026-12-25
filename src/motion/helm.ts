@@ -51,14 +51,15 @@ export function hullOf(model: MechModel): Hull {
   const pos = model.solid.getAttribute("position");
   const hull: Hull = { low: 1e9, top: -1e9, wide: 0, bow: -1e9, stern: 1e9, tip: new Vector3() };
   const v = new Vector3();
-  for (const p of model.parts) for (let k = p.from; k < p.to; k++) {
-    v.fromBufferAttribute(pos, k).sub(home[p.bone]!).applyMatrix4(world[p.bone]!);
-    hull.low = Math.min(hull.low, v.y);
-    hull.top = Math.max(hull.top, v.y);
-    if (Math.abs(v.x) > hull.wide) hull.tip.set((hull.wide = Math.abs(v.x)), v.y, v.z);
-    hull.bow = Math.max(hull.bow, v.z);
-    hull.stern = Math.min(hull.stern, v.z);
-  }
+  for (const p of model.parts)
+    for (let k = p.from; k < p.to; k++) {
+      v.fromBufferAttribute(pos, k).sub(home[p.bone]!).applyMatrix4(world[p.bone]!);
+      hull.low = Math.min(hull.low, v.y);
+      hull.top = Math.max(hull.top, v.y);
+      if (Math.abs(v.x) > hull.wide) hull.tip.set((hull.wide = Math.abs(v.x)), v.y, v.z);
+      hull.bow = Math.max(hull.bow, v.z);
+      hull.stern = Math.min(hull.stern, v.z);
+    }
   HULLS.set(model.id, hull);
   return hull;
 }
@@ -105,26 +106,43 @@ export class Helm {
     this.climb = climb;
     chase(this.list, clamp(-turn * TURN, -LIST, LIST), 9 * heavy, 0.6);
     chase(this.slip, clamp(turn * 3.4, -0.22, 0.22), 8 * heavy, 0.85);
-    chase(this.trim, clamp(-Math.atan2(climb, Math.max(1.2, speed)), -0.5, 0.6) - 0.2 * (1 - ease((since - 6) / 18)), 8.5 * heavy, 0.58);
+    chase(
+      this.trim,
+      clamp(-Math.atan2(climb, Math.max(1.2, speed)), -0.5, 0.6) -
+        0.2 * (1 - ease((since - 6) / 18)),
+      8.5 * heavy,
+      0.58,
+    );
     chase(this.heave, 0, 9.5 * heavy, 0.5);
   }
 
   pose(root: Joint, k: number, floor: number, jolt: number): void {
-    const { t, hull: { low, top, wide, bow, stern } } = this;
+    const {
+      t,
+      hull: { low, top, wide, bow, stern },
+    } = this;
     const near = clamp(1 + floor / 12, 0, 1);
     const sea = 0.7 + 0.6 * near;
-    const q = new Quaternion().setFromEuler(new Euler(
-      this.trim.x - jolt * 0.34 + sea * (0.018 * Math.sin(t * 3.3) + 0.008 * Math.sin(t * 7.1 + 1)),
-      this.slip.x,
-      this.list.x + sea * (0.03 * Math.sin(t * 2.1 + 0.6) + 0.012 * Math.sin(t * 5.3)),
-      "YXZ",
-    ));
+    const q = new Quaternion().setFromEuler(
+      new Euler(
+        this.trim.x -
+          jolt * 0.34 +
+          sea * (0.018 * Math.sin(t * 3.3) + 0.008 * Math.sin(t * 7.1 + 1)),
+        this.slip.x,
+        this.list.x + sea * (0.03 * Math.sin(t * 2.1 + 0.6) + 0.012 * Math.sin(t * 5.3)),
+        "YXZ",
+      ),
+    );
     const hub = new Vector3(0, (low + top) / 2, 0);
     const p = hub.clone().sub(hub.applyQuaternion(q));
-    p.y += clamp(this.heave.x, -1.6, 1.6) + sea * (0.2 * Math.sin(t * 2.7) + 0.08 * Math.sin(t * 6.1 + 2));
+    p.y +=
+      clamp(this.heave.x, -1.6, 1.6) +
+      sea * (0.2 * Math.sin(t * 2.7) + 0.08 * Math.sin(t * 6.1 + 2));
     p.z -= jolt * 1.8;
     let least = 1e9;
-    for (const x of [-wide, wide]) for (const z of [stern, bow]) least = Math.min(least, new Vector3(x, low, z).applyQuaternion(q).y + p.y);
+    for (const x of [-wide, wide])
+      for (const z of [stern, bow])
+        least = Math.min(least, new Vector3(x, low, z).applyQuaternion(q).y + p.y);
     p.y += Math.max(0, floor + CLEAR - least);
     const s = share(k);
     root.quaternion.slerp(q, s);

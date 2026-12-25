@@ -22,21 +22,38 @@ async function boot(): Promise<Shell | null> {
     const renderer = made.value;
     renderer.domElement.className = "world";
     renderer.onDeviceLost = (info) => {
-      if (info.reason !== "destroyed") fatal("ビョウガ テイシ", ["GPU との接続が切れた"], String(info.message ?? ""));
+      if (info.reason !== "destroyed")
+        fatal("ビョウガ テイシ", ["GPU との接続が切れた"], String(info.message ?? ""));
     };
-    return new Shell(renderer, document.querySelector<HTMLElement>("#stage")!, document.querySelector<HTMLElement>("#ui")!, opening);
+    return new Shell(
+      renderer,
+      document.querySelector<HTMLElement>("#stage")!,
+      document.querySelector<HTMLElement>("#ui")!,
+      opening,
+    );
   } catch (e) {
     console.warn(e);
-    fatal("エガケナイ", ["新しい Chrome、Edge、Firefox、Safari で開く", "ブラウザの設定で、アクセラレーションを有効にする"], e instanceof Error ? e.message : String(e));
+    fatal(
+      "エガケナイ",
+      [
+        "新しい Chrome、Edge、Firefox、Safari で開く",
+        "ブラウザの設定で、アクセラレーションを有効にする",
+      ],
+      e instanceof Error ? e.message : String(e),
+    );
     return null;
   }
 }
 
-const opened = (shell: Shell): Promise<boolean> => shell.open().then(() => true, (e: unknown) => {
-  console.warn(e);
-  fatal("トドカナイ", ["機体を読み込めなかった"], e instanceof Error ? e.message : String(e));
-  return false;
-});
+const opened = (shell: Shell): Promise<boolean> =>
+  shell.open().then(
+    () => true,
+    (e: unknown) => {
+      console.warn(e);
+      fatal("トドカナイ", ["機体を読み込めなかった"], e instanceof Error ? e.message : String(e));
+      return false;
+    },
+  );
 
 const handle = (shell: Shell, drive: (n: number, show?: boolean) => void) => ({
   get match() {
@@ -48,7 +65,12 @@ const handle = (shell: Shell, drive: (n: number, show?: boolean) => void) => ({
   get mode() {
     return shell.mode;
   },
-  shell, sound: shell.sound, save: shell.save, SYSTEM, drive, pilot: (slot: number, level: number, seed: number) => new Cpu(slot, level, seed),
+  shell,
+  sound: shell.sound,
+  save: shell.save,
+  SYSTEM,
+  drive,
+  pilot: (slot: number, level: number, seed: number) => new Cpu(slot, level, seed),
 });
 
 declare global {
@@ -74,7 +96,8 @@ if (shell) {
     if (times.length > 61) times.shift();
     if (!prints.isConnected) document.body.append(prints);
     const ms = (now - times[0]!) / Math.max(1, times.length - 1);
-    if (Math.floor(now / 250) !== Math.floor((times.at(-2) ?? 0) / 250)) prints.textContent = `${(1000 / ms).toFixed(0)} fps  ${ms.toFixed(1)} ms${shell.scale < 1 ? `  ${Math.round(shell.scale * 100)}%` : ""}`;
+    if (Math.floor(now / 250) !== Math.floor((times.at(-2) ?? 0) / 250))
+      prints.textContent = `${(1000 / ms).toFixed(0)} fps  ${ms.toFixed(1)} ms${shell.scale < 1 ? `  ${Math.round(shell.scale * 100)}%` : ""}`;
   };
 
   const turn = (now: number, mute = false): void => {
@@ -84,7 +107,12 @@ if (shell) {
     } catch (e) {
       failed++;
       if (failed <= 3) console.error(e);
-      if (failed === GIVE_UP) fatal("トマッタ", ["エラーが続いた"], e instanceof Error ? (e.stack ?? e.message) : String(e));
+      if (failed === GIVE_UP)
+        fatal(
+          "トマッタ",
+          ["エラーが続いた"],
+          e instanceof Error ? (e.stack ?? e.message) : String(e),
+        );
     }
     speedometer(now);
   };
@@ -95,7 +123,8 @@ if (shell) {
   const pulse = new BackgroundTicker(() => {
     if (keep()) turn(performance.now(), true);
   });
-  const keep = (): boolean => (pulse.running = document.hidden && shell.party !== null && failed < GIVE_UP);
+  const keep = (): boolean =>
+    (pulse.running = document.hidden && shell.party !== null && failed < GIVE_UP);
   document.addEventListener("visibilitychange", keep);
   let fake = 0;
   const drive = (n: number, show = true): void => {

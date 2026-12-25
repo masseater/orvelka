@@ -1,4 +1,11 @@
-import { CARDS, actionsOf, trunk, type ActionDef, type Magazine, type MoveKey } from "#/tuning/index.ts";
+import {
+  CARDS,
+  actionsOf,
+  trunk,
+  type ActionDef,
+  type Magazine,
+  type MoveKey,
+} from "#/tuning/index.ts";
 import { isFree } from "./condition.ts";
 import { ST, ammoSlot, burstOf, emit, spec, type Fighter, type World } from "./state.ts";
 
@@ -32,7 +39,14 @@ export function reloadAll(w: World, f: Fighter): void {
   const rate = burstOf(f)?.reload ?? 1;
   const using = f.action ? ammoSlot(f.action) : -1;
   const away = w.assists.filter((q) => q.owner === f.slot).map((q) => CARDS.get(q.source)!.slot);
-  if (f.loading && (f.action || f.meleeKey || !(isFree(f) || f.state === ST.land) || !needsLoading(f, actionsOf(spec(f))[f.loading - 1]!))) f.loading = 0;
+  if (
+    f.loading &&
+    (f.action ||
+      f.meleeKey ||
+      !(isFree(f) || f.state === ST.land) ||
+      !needsLoading(f, actionsOf(spec(f))[f.loading - 1]!))
+  )
+    f.loading = 0;
   actionsOf(spec(f)).forEach((a, k) => {
     const d = a?.ammo;
     if (!d || f.ammo[k]! >= d.max || (k === using && d.mode !== "each") || away.includes(k)) return;

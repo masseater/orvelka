@@ -27,19 +27,34 @@ function wear(w: World, { solid, at }: Touched, { harm, by, source }: Blow): boo
   return falls;
 }
 
-export function erode(w: World, from: Readonly<Point>, to: Readonly<Point>, reach: number, blow: Blow): void {
+export function erode(
+  w: World,
+  from: Readonly<Point>,
+  to: Readonly<Point>,
+  reach: number,
+  blow: Blow,
+): void {
   for (const t of brittleNear(w.stage, from, to, reach + touch)) wear(w, t, blow);
 }
 
 function beside(w: World, { x, y, z }: Readonly<Point>, reach: number): Touched[] {
   const heart = { x, y: y + center, z };
-  return brittleNear(w.stage, heart, heart, reach).filter(({ solid }) => solid.y1 > y + stepUp && solid.y0 < y + height);
+  return brittleNear(w.stage, heart, heart, reach).filter(
+    ({ solid }) => solid.y1 > y + stepUp && solid.y0 < y + height,
+  );
 }
 
-export function cleave(w: World, o: Pose, s: MeleeStage, blow: Omit<Blow, "harm">, scale = 1): void {
+export function cleave(
+  w: World,
+  o: Pose,
+  s: MeleeStage,
+  blow: Omit<Blow, "harm">,
+  scale = 1,
+): void {
   for (const t of beside(w, o, s.reach * scale)) {
     const [dx, dz] = [t.at.x - o.x, t.at.z - o.z];
-    if (len2(dx, dz) <= NEAR_BLADE || Math.abs(wrap(atan2(dx, dz) - o.yaw)) <= s.arc) wear(w, t, { ...blow, harm: s.dmg });
+    if (len2(dx, dz) <= NEAR_BLADE || Math.abs(wrap(atan2(dx, dz) - o.yaw)) <= s.arc)
+      wear(w, t, { ...blow, harm: s.dmg });
   }
 }
 

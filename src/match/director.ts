@@ -8,7 +8,16 @@ const CUT = 6;
 const [LEAD, TAIL] = [2, 4];
 const GRIEF = 4;
 const NEAR = 70;
-const WORTH = { hit: 2, damage: 1 / 20, hurt: 0.2, kill: 24, burst: 6, near: 0.12, duel: 0.05, gone: -2 };
+const WORTH = {
+  hit: 2,
+  damage: 1 / 20,
+  hurt: 0.2,
+  kill: 24,
+  burst: 6,
+  near: 0.12,
+  duel: 0.05,
+  gone: -2,
+};
 
 interface Path {
   slot: number;
@@ -73,7 +82,8 @@ export class Director {
     const u = unitOf(w);
     const add = (slot: number, v: number, from = u, to = u): void => {
       const list = this.worth.get(slot);
-      for (let k = Math.max(0, from); list && k <= to; k++) list[k] = (list[k] ?? 0) + v / (to - from + 1);
+      for (let k = Math.max(0, from); list && k <= to; k++)
+        list[k] = (list[k] ?? 0) + v / (to - from + 1);
     };
     const show = (slot: number, v: number): void => add(slot, v, u - LEAD, u + TAIL);
     for (const e of w.events) {
@@ -90,14 +100,21 @@ export class Director {
       this.gone.set(f.slot, out);
       const foe = bySlot(w, f.target);
       if (out) add(f.slot, out > GRIEF ? WORTH.gone : 0);
-      else if (foe && alive(foe) && !isReacting(f)) add(f.slot, (Math.hypot(foe.x - f.x, foe.z - f.z) < NEAR ? WORTH.near : 0) + (foe.target === f.slot ? WORTH.duel : 0));
+      else if (foe && alive(foe) && !isReacting(f))
+        add(
+          f.slot,
+          (Math.hypot(foe.x - f.x, foe.z - f.z) < NEAR ? WORTH.near : 0) +
+            (foe.target === f.slot ? WORTH.duel : 0),
+        );
     }
   }
 
   private plan(from: number): number {
     const seats = [...this.worth.keys()];
     const at = (slot: number, u: number): number => this.worth.get(slot)![u] ?? 0;
-    let paths: Path[] = [{ slot: this.slot, held: Math.min(this.held, LEAST), sum: 0, first: this.slot }];
+    let paths: Path[] = [
+      { slot: this.slot, held: Math.min(this.held, LEAST), sum: 0, first: this.slot },
+    ];
     for (let u = from; u <= unitOf(this.far) + TAIL; u++) {
       const next = new Map<number, Path>();
       for (const p of paths) {
@@ -109,7 +126,8 @@ export class Director {
           const v = at(slot, u);
           const sum = p.sum + (v > 0 ? v * Math.min(1, held / SETTLE) : v) - (cut ? CUT : 0);
           const id = slot * 100 + held;
-          if (sum > (next.get(id)?.sum ?? Number.NEGATIVE_INFINITY)) next.set(id, { slot, held, sum, first: u === from ? slot : p.first });
+          if (sum > (next.get(id)?.sum ?? Number.NEGATIVE_INFINITY))
+            next.set(id, { slot, held, sum, first: u === from ? slot : p.first });
         }
       }
       paths = [...next.values()];

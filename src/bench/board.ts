@@ -2,7 +2,14 @@ import { Matrix4, Vector3 } from "three/webgpu";
 import type { BattleView } from "#/battle/index.ts";
 import { Hud } from "#/hud/index.ts";
 import { loadTypeface } from "#/lettering/index.ts";
-import { bySlot, createFighter, createWorld, type Fighter, type SimEvent, type World } from "#/sim/index.ts";
+import {
+  bySlot,
+  createFighter,
+  createWorld,
+  type Fighter,
+  type SimEvent,
+  type World,
+} from "#/sim/index.ts";
 import { MACHINES, STAGES, type BurstId } from "#/tuning/index.ts";
 import { numbers } from "./query.ts";
 import type { Kept } from "./sight.ts";
@@ -21,20 +28,47 @@ export interface Case {
 
 function swap(w: World, f: Fighter, machine: number): Fighter {
   const { x, y, z, yaw, vx, vy, vz, target, team, state, stateFrame, stateLength } = f;
-  return Object.assign(createFighter(f.slot, { machine, burst: f.burstType as BurstId }, w.stage), { x, y, z, yaw, vx, vy, vz, target, team, state: state, stateFrame: stateFrame, stateLength: stateLength });
+  return Object.assign(createFighter(f.slot, { machine, burst: f.burstType as BurstId }, w.stage), {
+    x,
+    y,
+    z,
+    yaw,
+    vx,
+    vy,
+    vz,
+    target,
+    team,
+    state: state,
+    stateFrame: stateFrame,
+    stateLength: stateLength,
+  });
 }
 
 function put(into: unknown, path: string, value: unknown): void {
   const keys = path.split(".");
   const last = keys.pop()!;
-  const at = keys.reduce((o, k) => (o as Record<string, unknown>)[k], into) as Record<string, unknown>;
+  const at = keys.reduce((o, k) => (o as Record<string, unknown>)[k], into) as Record<
+    string,
+    unknown
+  >;
   at[last] = value;
 }
 
 const plain = (): Kept => {
-  const { stage: _, ...w } = createWorld({ stage: 0, seed: 1, slots: [0, 1, 2, 3].map((machine) => ({ machine, burst: 0 })) });
+  const { stage: _, ...w } = createWorld({
+    stage: 0,
+    seed: 1,
+    slots: [0, 1, 2, 3].map((machine) => ({ machine, burst: 0 })),
+  });
   const eye = new Matrix4().makePerspective(-0.95, 0.95, 0.53, -0.53, 1, 3000);
-  return { image: "", w, inv: new Matrix4().makeRotationY(Math.PI).setPosition(26, -28, -210).toArray(), proj: eye.toArray(), heading: Math.PI, at: w.fighters.map((f) => [f.slot, f.x, f.y, f.z]) };
+  return {
+    image: "",
+    w,
+    inv: new Matrix4().makeRotationY(Math.PI).setPosition(26, -28, -210).toArray(),
+    proj: eye.toArray(),
+    heading: Math.PI,
+    at: w.fighters.map((f) => [f.slot, f.x, f.y, f.z]),
+  };
 };
 
 function viewOf(k: Kept): BattleView {
@@ -45,7 +79,15 @@ function viewOf(k: Kept): BattleView {
     actors: k.at.map(([slot, x, y, z]) => ({ slot, at: new Vector3(x, y, z) })),
     viewers: [{ follow: { heading: k.heading } }],
     cutin: { now: null },
-    staging: { hud: 1, phase: "play", span: 0, since: 999, skippable: false, whole: false, scene: { cast: "front", u: 0, down: [0, 0] } },
+    staging: {
+      hud: 1,
+      phase: "play",
+      span: 0,
+      since: 999,
+      skippable: false,
+      whole: false,
+      scene: { cast: "front", u: 0, down: [0, 0] },
+    },
     project: (_: number, x: number, y: number, z: number) => {
       const front = p.set(x, y, z).applyMatrix4(inv).z < -0.5;
       p.set(x, y, z).applyMatrix4(m);
@@ -87,7 +129,20 @@ export async function board(q: URLSearchParams): Promise<void> {
     const view = viewOf({ ...k, at: k.at.map((q) => (c.at?.[q[0]] ? [q[0], ...c.at[q[0]]!] : q)) });
     const ticks = c.ticks ?? 40;
     for (let t = 0; t < ticks; t++) {
-      w.events = t === 0 ? (c.events ?? []).map((e) => ({ t: "hit", a: 0, b: -1, x: 0, y: 0, z: 0, v: 0, s: "", ...e })) : [];
+      w.events =
+        t === 0
+          ? (c.events ?? []).map((e) => ({
+              t: "hit",
+              a: 0,
+              b: -1,
+              x: 0,
+              y: 0,
+              z: 0,
+              v: 0,
+              s: "",
+              ...e,
+            }))
+          : [];
       if (t === 0 && c.notice) hud.notice(c.notice[0], c.notice[1], c.notice[2], 200);
       hud.tick(w);
       hud.draw(w, view);
@@ -110,5 +165,8 @@ export async function board(q: URLSearchParams): Promise<void> {
     }
     ctx.drawImage(layer, x, y, cw * tile, ch * tile);
   }
-  window.benchInfo = { ms: Number((spent.reduce((a, b) => a + b, 0) / spent.length).toFixed(2)), machines: MACHINES.length };
+  window.benchInfo = {
+    ms: Number((spent.reduce((a, b) => a + b, 0) / spent.length).toFixed(2)),
+    machines: MACHINES.length,
+  };
 }

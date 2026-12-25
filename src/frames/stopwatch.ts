@@ -26,7 +26,14 @@ interface TimedBackend {
 function labelOf(pass: AnyPass): Omit<PaintedPass, keyof Painted> {
   if (!("textures" in pass)) return { name: "compute", width: 0, height: 0 };
   const { textures, width, height } = pass;
-  const name = !textures ? "canvas" : textures.length ? textures.map((t) => t.name).filter(Boolean).join("+") || "sheet" : "depth";
+  const name = !textures
+    ? "canvas"
+    : textures.length
+      ? textures
+          .map((t) => t.name)
+          .filter(Boolean)
+          .join("+") || "sheet"
+      : "depth";
   return { name, width, height };
 }
 
@@ -46,9 +53,12 @@ export class Stopwatch {
     try {
       run();
     } finally {
-      backend.endTimer(timing).then((p) => {
-        if (p && p.delta > 0) tell(p);
-      }, () => (this.able = false));
+      backend.endTimer(timing).then(
+        (p) => {
+          if (p && p.delta > 0) tell(p);
+        },
+        () => (this.able = false),
+      );
     }
   }
 
@@ -66,7 +76,10 @@ export class Stopwatch {
       run();
     } finally {
       delete backend.initTimestampQuery;
-      void Promise.all(passes).then((list) => tell(list.filter((p) => p !== null)), () => (this.able = false));
+      void Promise.all(passes).then(
+        (list) => tell(list.filter((p) => p !== null)),
+        () => (this.able = false),
+      );
     }
   }
 }

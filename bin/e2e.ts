@@ -1,17 +1,30 @@
 import { mkdirSync, writeFileSync } from "node:fs";
-import { launch, must, open, runAll, type Opened, type Scenes, type Tab } from "#/playtest/index.ts";
+import {
+  launch,
+  must,
+  open,
+  runAll,
+  type Opened,
+  type Scenes,
+  type Tab,
+} from "#/playtest/index.ts";
 
 const out = process.argv[2] ?? "e2e-out";
 const only = process.argv[3]?.split(",");
 mkdirSync(out, { recursive: true });
 const browser = await launch();
 
-async function fight({ page, title, drive }: Tab, bot: boolean, limit = 22000): Promise<{ winner: number; frames: number }> {
+async function fight(
+  { page, title, drive }: Tab,
+  bot: boolean,
+  limit = 22000,
+): Promise<{ winner: number; frames: number }> {
   let ran = 0;
   while (ran < limit && !(await title())) {
     ran += await page.evaluate((play) => {
       const o = window.orvelka;
-      const key = (down: boolean, code: string): boolean => dispatchEvent(new KeyboardEvent(down ? "keydown" : "keyup", { code }));
+      const key = (down: boolean, code: string): boolean =>
+        dispatchEvent(new KeyboardEvent(down ? "keydown" : "keyup", { code }));
       const names = ["KeyJ", "KeyK", "Space", "KeyL", "KeyU", "KeyI", "KeyO", "KeyP", "KeyH"];
       const mind = o.pilot(0, 4, 3);
       let held = new Set<string>();
@@ -53,7 +66,11 @@ async function boot(opened: Opened[]) {
     await tab.page.evaluate(() => window.orvelka.drive(1));
     await tab.page.screenshot({ timeout: 90000, path: `${out}/${name}.png` });
   };
-  const t = Object.assign(tab, { shot, fail: (name: string) => shot(`fail-${name}`), fight: (bot: boolean, limit?: number) => fight(tab, bot, limit) });
+  const t = Object.assign(tab, {
+    shot,
+    fail: (name: string) => shot(`fail-${name}`),
+    fight: (bot: boolean, limit?: number) => fight(tab, bot, limit),
+  });
   opened.push(t);
   await t.press("Enter");
   await t.expect("メニュー", "起動");
@@ -105,7 +122,9 @@ const scenes: Scenes<Awaited<ReturnType<typeof boot>>> = {
     const a = await t.fight(true);
     const v = (await t.title())!;
     await t.shot("tag-result");
-    const scene = await t.page.evaluate(() => window.orvelka.sheet!.spec!.rows.find((r) => r.label.includes("被弾"))?.label ?? null);
+    const scene = await t.page.evaluate(
+      () => window.orvelka.sheet!.spec!.rows.find((r) => r.label.includes("被弾"))?.label ?? null,
+    );
     if (scene) {
       await t.choose(scene);
       await t.inMatch("replay");
@@ -208,7 +227,10 @@ const scenes: Scenes<Awaited<ReturnType<typeof boot>>> = {
     for (const l of ["入力と技", "硬直", "ブースト残量", "誘導", "当たり判定"]) {
       await t.press("Escape");
       await t.expect("トレーニング", "メニュー");
-      const on = await t.page.evaluate((x) => window.orvelka.sheet!.spec!.rows.find((r) => r.label === x)!.value!(), l);
+      const on = await t.page.evaluate(
+        (x) => window.orvelka.sheet!.spec!.rows.find((r) => r.label === x)!.value!(),
+        l,
+      );
       if (on !== "出す") {
         await t.pick(l);
         await t.press("ArrowRight");
@@ -227,7 +249,9 @@ const scenes: Scenes<Awaited<ReturnType<typeof boot>>> = {
     await t.press("KeyJ");
     await t.drive(18);
     await t.shot("training");
-    const word = await t.page.evaluate(() => window.orvelka.match!.tracks[2]!.slice(-40).filter((x) => x !== 5).length);
+    const word = await t.page.evaluate(
+      () => window.orvelka.match!.tracks[2]!.slice(-40).filter((x) => x !== 5).length,
+    );
     if (!word) throw new Error("記録が再生されない");
     await t.press("KeyT", "Escape");
     await t.choose("やめてメニューへ");
@@ -250,7 +274,14 @@ const scenes: Scenes<Awaited<ReturnType<typeof boot>>> = {
     await t.press("Escape");
     await t.choose("セッテイ");
     await t.shot("settings");
-    for (const l of ["描画の細かさ", "効果音", "音楽", "画面の揺れ", "攻撃の警告音", "fps の表示"]) {
+    for (const l of [
+      "描画の細かさ",
+      "効果音",
+      "音楽",
+      "画面の揺れ",
+      "攻撃の警告音",
+      "fps の表示",
+    ]) {
       await t.pick(l);
       await t.press("ArrowLeft");
     }
@@ -288,6 +319,8 @@ const scenes: Scenes<Awaited<ReturnType<typeof boot>>> = {
   },
 };
 
-const ok = await runAll(scenes, only, 2, (done) => writeFileSync(`${out}/${only ? only.join("-") : "all"}.json`, JSON.stringify(done, null, 1)));
+const ok = await runAll(scenes, only, 2, (done) =>
+  writeFileSync(`${out}/${only ? only.join("-") : "all"}.json`, JSON.stringify(done, null, 1)),
+);
 await browser.close();
 process.exit(ok ? 0 : 1);

@@ -1,5 +1,21 @@
 import { BUTTONS } from "#/ai/index.ts";
-import { BTN, NEUTRAL, ST, bySlot, cloneWorld, createWorld, groundAt, isReacting, meleeOf, packPad, setState, stepWorld, type Fighter, type SimEvent, type World } from "#/sim/index.ts";
+import {
+  BTN,
+  NEUTRAL,
+  ST,
+  bySlot,
+  cloneWorld,
+  createWorld,
+  groundAt,
+  isReacting,
+  meleeOf,
+  packPad,
+  setState,
+  stepWorld,
+  type Fighter,
+  type SimEvent,
+  type World,
+} from "#/sim/index.ts";
 import type { BurstId, Button, Lever } from "#/tuning/index.ts";
 
 export const HERO = 0;
@@ -45,7 +61,9 @@ export type Habit = (b: Bout) => number;
 export const still: Habit = () => NEUTRAL;
 export const squirm: Habit = ({ w, blows, foe }) => {
   if (!blows.length || foe.yellowLock) return NEUTRAL;
-  return w.frame % 4 < 2 ? packPad({ x: -1, y: 0, btn: BTN.jump }) : packPad({ x: 1, y: 0, btn: 0 });
+  return w.frame % 4 < 2
+    ? packPad({ x: -1, y: 0, btn: BTN.jump })
+    : packPad({ x: 1, y: 0, btn: 0 });
 };
 
 export interface Spot {
@@ -65,22 +83,56 @@ export function stand(w: World, slot: number, { x, z, yaw }: Spot): Fighter {
   return Object.assign(bySlot(w, slot)!, { x, z, yaw, y: groundAt(w.stage, x, z, 60) });
 }
 
-const BESIDE = [[MATE, -34, -52], [3, 150, 60]] as const;
+const BESIDE = [
+  [MATE, -34, -52],
+  [3, 150, 60],
+] as const;
 
-export function setting({ stage, machines, burst, whole }: Casting, spot: Spot, apart: number): World {
-  const w = createWorld({ stage, seed: 5, training: true, slots: machines.map((machine) => ({ machine, burst })) });
+export function setting(
+  { stage, machines, burst, whole }: Casting,
+  spot: Spot,
+  apart: number,
+): World {
+  const w = createWorld({
+    stage,
+    seed: 5,
+    training: true,
+    slots: machines.map((machine) => ({ machine, burst })),
+  });
   const [s, k] = [Math.sin(spot.yaw), Math.cos(spot.yaw)];
   for (const [slot, ahead, aside] of BESIDE) {
-    if (whole) stand(w, slot, { x: spot.x + s * ahead + k * aside, z: spot.z + k * ahead - s * aside, yaw: spot.yaw + (slot === MATE ? 0 : Math.PI) });
+    if (whole)
+      stand(w, slot, {
+        x: spot.x + s * ahead + k * aside,
+        z: spot.z + k * ahead - s * aside,
+        yaw: spot.yaw + (slot === MATE ? 0 : Math.PI),
+      });
     else setState(bySlot(w, slot)!, ST.dead, GONE);
   }
   stand(w, HERO, spot).target = FOE;
-  stand(w, FOE, { x: spot.x + Math.sin(spot.yaw) * apart, z: spot.z + Math.cos(spot.yaw) * apart, yaw: spot.yaw + Math.PI }).target = HERO;
+  stand(w, FOE, {
+    x: spot.x + Math.sin(spot.yaw) * apart,
+    z: spot.z + Math.cos(spot.yaw) * apart,
+    yaw: spot.yaw + Math.PI,
+  }).target = HERO;
   return w;
 }
 
-const LINKS: Partial<Record<SimEvent["t"], By>> = { step: "step", dash: "dash", morph: "morph", burst: "burst" };
-const TOLD: ReadonlySet<SimEvent["t"]> = new Set(["deflect", "counter", "mode", "tow", "call", "cut", "super"]);
+const LINKS: Partial<Record<SimEvent["t"], By>> = {
+  step: "step",
+  dash: "dash",
+  morph: "morph",
+  burst: "burst",
+};
+const TOLD: ReadonlySet<SimEvent["t"]> = new Set([
+  "deflect",
+  "counter",
+  "mode",
+  "tow",
+  "call",
+  "cut",
+  "super",
+]);
 const doing = (f: Fighter): string => (f.meleeKey ? meleeOf(f)!.id : (f.action?.id ?? ""));
 
 export class Bout {
@@ -97,7 +149,12 @@ export class Bout {
   loose: number;
   forced: number;
 
-  constructor(start: World, habit: Habit = still, from?: Bout, w: World = cloneWorld(from?.w ?? start)) {
+  constructor(
+    start: World,
+    habit: Habit = still,
+    from?: Bout,
+    w: World = cloneWorld(from?.w ?? start),
+  ) {
     this.start = start;
     this.habit = habit;
     this.w = w;
@@ -143,7 +200,8 @@ export class Bout {
     for (const e of w.events) {
       if (e.a === HERO) {
         const link = LINKS[e.t];
-        if (link && (e.t !== "morph" || e.v)) this.moves.push({ at, by: link, id: link, stage: 0, auto: false, x, y });
+        if (link && (e.t !== "morph" || e.v))
+          this.moves.push({ at, by: link, id: link, stage: 0, auto: false, x, y });
         if (e.t === "cancel") by = e.v ? "cut" : "route";
         if (e.t === "hit") this.hurt++;
         if (TOLD.has(e.t)) this.notes.push({ at, t: e.t, id: e.s.split("|")[0]! });
@@ -155,9 +213,23 @@ export class Bout {
       this.blows.push({ at, dmg: e.v, id: e.s.split("|")[0]! });
     }
     const now = doing(hero);
-    if (!now || (now === id && hero.meleeStage === stage && (hero.meleeKey ? hero.meleePhase >= phase : hero.moveFrame > 1 || hero.moveFrame >= af))) return;
+    if (
+      !now ||
+      (now === id &&
+        hero.meleeStage === stage &&
+        (hero.meleeKey ? hero.meleePhase >= phase : hero.moveFrame > 1 || hero.moveFrame >= af))
+    )
+      return;
     const next = now === id && hero.meleeStage === stage + 1;
-    this.moves.push({ at, by: by ?? (next ? "chain" : id ? "fork" : "open"), id: now, stage: hero.meleeStage, auto: next && meleeOf(hero)!.auto === true, x: hero.input.cmdX as Way, y: hero.input.cmdY as Way });
+    this.moves.push({
+      at,
+      by: by ?? (next ? "chain" : id ? "fork" : "open"),
+      id: now,
+      stage: hero.meleeStage,
+      auto: next && meleeOf(hero)!.auto === true,
+      x: hero.input.cmdX as Way,
+      y: hero.input.cmdY as Way,
+    });
   }
 
   wait(frames: number, press?: Press): void {
@@ -171,7 +243,8 @@ export class Bout {
 
   begin(press: Press, patience = 40): boolean {
     const n = this.moves.length;
-    for (let i = 0; i < patience && this.moves.length === n; i++) this.step(i % 4 ? { ...press, btn: 0 } : press);
+    for (let i = 0; i < patience && this.moves.length === n; i++)
+      this.step(i % 4 ? { ...press, btn: 0 } : press);
     return this.moves.length > n;
   }
 }

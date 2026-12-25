@@ -20,11 +20,29 @@ type Sum = [pull: number, spread: number, n: number];
 const flags = flagsOf(process.argv.slice(2));
 const matches = Number(flags.get("matches") ?? 24000);
 const now = weightsOf(flags.get("from"));
-const groupsOf = (weights: object): Record<string, Record<string, number>> => weights as Record<string, Record<string, number>>;
+const groupsOf = (weights: object): Record<string, Record<string, number>> =>
+  weights as Record<string, Record<string, number>>;
 const seed = Number(flags.get("seed") ?? 1);
 const PART = 50;
-const TRAITS = Object.entries(CPU.weights).flatMap(([group, o]) => Object.keys(o).map((key): Trait => ({ id: `${group}.${key}`, group, key, now: groupsOf(now)[group]![key]!, factor: 1.35 })));
-const MOVES = MACHINES.map((m) => [...PLAYS.values()].filter((p) => p.id.startsWith(`${m.id}.`) && p.weight > 0).map((p): Trait => ({ id: p.id, now: now.use[p.id] ?? p.weight, first: p.weight, factor: 2.5 })));
+const TRAITS = Object.entries(CPU.weights).flatMap(([group, o]) =>
+  Object.keys(o).map((key): Trait => ({
+    id: `${group}.${key}`,
+    group,
+    key,
+    now: groupsOf(now)[group]![key]!,
+    factor: 1.35,
+  })),
+);
+const MOVES = MACHINES.map((m) =>
+  [...PLAYS.values()]
+    .filter((p) => p.id.startsWith(`${m.id}.`) && p.weight > 0)
+    .map((p): Trait => ({
+      id: p.id,
+      now: now.use[p.id] ?? p.weight,
+      first: p.weight,
+      factor: 2.5,
+    })),
+);
 const ALL = [...TRAITS, ...MOVES.flat()];
 
 const dice = (n: number): (() => number) => {
@@ -55,7 +73,16 @@ if (!isMainThread) {
         });
         return { machine, burst: Math.floor(r() * 4) as BurstId, weights, signs };
       });
-      const t = playMatch({ stage: k % 3, seed: seed * 1e6 + k * 7919, slots: crew.map(({ machine, burst }) => ({ machine, burst })) }, 4, undefined, crew.map((q) => q.weights));
+      const t = playMatch(
+        {
+          stage: k % 3,
+          seed: seed * 1e6 + k * 7919,
+          slots: crew.map(({ machine, burst }) => ({ machine, burst })),
+        },
+        4,
+        undefined,
+        crew.map((q) => q.weights),
+      );
       crew.forEach(({ signs }, slot) => {
         const won = t.winner === 2 ? 0 : t.winner === slot >> 1 ? 0.5 : -0.5;
         for (const [id, sign] of signs) {
@@ -71,31 +98,50 @@ if (!isMainThread) {
 } else {
   const total = new Map(ALL.map((q) => [q.id, [0, 0, 0] as Sum]));
   let next = 0;
-  await Promise.all(Array.from({ length: Math.max(1, cpus().length) }, () => new Promise<unknown>((ok, no) => {
-    const w = new Worker(new URL(import.meta.url), { argv: process.argv.slice(2) });
-    const go = (): void => {
-      if (next >= matches) return void w.terminate().then(ok);
-      w.postMessage(next);
-      next += PART;
-    };
-    w.on("error", no);
-    w.on("message", (rows: [string, Sum][]) => {
-      for (const [id, row] of rows) row.forEach((v, i) => (total.get(id)![i]! += v));
-      go();
-    });
-    go();
-  })));
+  await Promise.all(
+    Array.from(
+      { length: Math.max(1, cpus().length) },
+      () =>
+        new Promise<unknown>((ok, no) => {
+          const w = new Worker(new URL(import.meta.url), { argv: process.argv.slice(2) });
+          const go = (): void => {
+            if (next >= matches) return void w.terminate().then(ok);
+            w.postMessage(next);
+            next += PART;
+          };
+          w.on("error", no);
+          w.on("message", (rows: [string, Sum][]) => {
+            for (const [id, row] of rows) row.forEach((v, i) => (total.get(id)![i]! += v));
+            go();
+          });
+          go();
+        }),
+    ),
+  );
   const rows = ALL.map((q) => {
     const [pull, spread, n] = total.get(q.id)!;
     return { ...q, swing: (200 * pull) / n, sure: pull / Math.sqrt(spread) };
   }).sort((a, b) => b.sure - a.sure);
-  for (const q of rows) if (Math.abs(q.sure) > 2) console.log(`${q.id} ${Number(q.now.toPrecision(3))} ${q.swing > 0 ? "+" : ""}${q.swing.toFixed(1)}% (${Math.abs(q.sure).toFixed(1)}σ)`);
+  for (const q of rows)
+    if (Math.abs(q.sure) > 2)
+      console.log(
+        `${q.id} ${Number(q.now.toPrecision(3))} ${q.swing > 0 ? "+" : ""}${q.swing.toFixed(1)}% (${Math.abs(q.sure).toFixed(1)}σ)`,
+      );
   const out = flags.get("out");
   if (out) {
     const clip = (v: number): number => Math.max(-1, Math.min(1, v));
-    const moved = (q: (typeof rows)[number]): number => (q.first === undefined ? q.now * q.factor ** clip(q.sure / 6) : Math.min(q.first * 4, Math.max(q.first / 4, q.now * q.factor ** clip(q.sure / 4))));
+    const moved = (q: (typeof rows)[number]): number =>
+      q.first === undefined
+        ? q.now * q.factor ** clip(q.sure / 6)
+        : Math.min(q.first * 4, Math.max(q.first / 4, q.now * q.factor ** clip(q.sure / 4)));
     const firstOf = (q: Trait): number => q.first ?? groupsOf(CPU.weights)[q.group!]![q.key!]!;
-    const next = rows.flatMap((q) => (Math.abs(q.sure) > 2 ? [[q.id, Number(moved(q).toPrecision(3))]] : q.now === firstOf(q) ? [] : [[q.id, q.now]]));
+    const next = rows.flatMap((q) =>
+      Math.abs(q.sure) > 2
+        ? [[q.id, Number(moved(q).toPrecision(3))]]
+        : q.now === firstOf(q)
+          ? []
+          : [[q.id, q.now]],
+    );
     writeFileSync(out, JSON.stringify(Object.fromEntries(next), null, 1));
   }
 }

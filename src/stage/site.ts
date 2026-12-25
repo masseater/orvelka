@@ -30,7 +30,8 @@ const FOOT = 0.92;
 const { cells, side, reach } = SITE;
 const pitch = side / cells;
 const centre = (i: number): number => ((i + 0.5) / cells - 0.5) * side;
-const cellOf = (x: number): number => Math.min(cells, Math.max(0, Math.round((x / side + 0.5) * cells)));
+const cellOf = (x: number): number =>
+  Math.min(cells, Math.max(0, Math.round((x / side + 0.5) * cells)));
 
 const chance = (i: number, k: number, salt: number): number => {
   let h = Math.imul(i, 374761393) ^ Math.imul(k, 668265263) ^ Math.imul(salt, 2147483629);
@@ -39,7 +40,8 @@ const chance = (i: number, k: number, salt: number): number => {
 };
 
 const smooth = (t: number): number => t * t * (3 - 2 * t);
-const ease = (a: number, b: number, x: number): number => smooth(Math.min(1, Math.max(0, (x - a) / (b - a))));
+const ease = (a: number, b: number, x: number): number =>
+  smooth(Math.min(1, Math.max(0, (x - a) / (b - a))));
 
 const roll = (x: number, z: number, size: number, salt: number): number => {
   const [u, v] = [x / size, z / size];
@@ -50,24 +52,45 @@ const roll = (x: number, z: number, size: number, salt: number): number => {
   return (top * (1 - b) + foot * b) * 2 - 1;
 };
 
-const curved = (path: readonly V2[]): V2[] => path.flatMap((p, i) => {
-  const [o, q, r] = [path[i - 1] ?? p, path[i + 1], path[i + 2] ?? path[i + 1]];
-  if (!q || !r) return [p];
-  return Array.from({ length: 6 }, (_, k): V2 => {
-    const t = k / 6;
-    const along = (n: 0 | 1): number => 0.5 * (2 * p[n] + (q[n] - o[n]) * t + (2 * o[n] - 5 * p[n] + 4 * q[n] - r[n]) * t * t + (3 * p[n] - o[n] - 3 * q[n] + r[n]) * t ** 3);
-    return [along(0), along(1)];
+const curved = (path: readonly V2[]): V2[] =>
+  path.flatMap((p, i) => {
+    const [o, q, r] = [path[i - 1] ?? p, path[i + 1], path[i + 2] ?? path[i + 1]];
+    if (!q || !r) return [p];
+    return Array.from({ length: 6 }, (_, k): V2 => {
+      const t = k / 6;
+      const along = (n: 0 | 1): number =>
+        0.5 *
+        (2 * p[n] +
+          (q[n] - o[n]) * t +
+          (2 * o[n] - 5 * p[n] + 4 * q[n] - r[n]) * t * t +
+          (3 * p[n] - o[n] - 3 * q[n] + r[n]) * t ** 3);
+      return [along(0), along(1)];
+    });
   });
-});
 
 const field = (): Float32Array => new Float32Array(cells * cells).fill(FAR);
-const lower = (out: Float32Array) => (i: number, d: number): void => {
-  if (d < out[i]!) out[i] = d;
-};
+const lower =
+  (out: Float32Array) =>
+  (i: number, d: number): void => {
+    if (d < out[i]!) out[i] = d;
+  };
 
-function press(x0: number, z0: number, x1: number, z1: number, away: (x: number, z: number) => number, mark: (i: number, d: number) => void): void {
-  const [i0, i1, k0, k1] = [cellOf(x0 - SPREAD), cellOf(x1 + SPREAD), cellOf(z0 - SPREAD), cellOf(z1 + SPREAD)];
-  for (let k = k0; k < k1; k++) for (let i = i0; i < i1; i++) mark(k * cells + i, away(centre(i), centre(k)));
+function press(
+  x0: number,
+  z0: number,
+  x1: number,
+  z1: number,
+  away: (x: number, z: number) => number,
+  mark: (i: number, d: number) => void,
+): void {
+  const [i0, i1, k0, k1] = [
+    cellOf(x0 - SPREAD),
+    cellOf(x1 + SPREAD),
+    cellOf(z0 - SPREAD),
+    cellOf(z1 + SPREAD),
+  ];
+  for (let k = k0; k < k1; k++)
+    for (let i = i0; i < i1; i++) mark(k * cells + i, away(centre(i), centre(k)));
 }
 
 function pressPath(out: Float32Array, path: readonly V2[]): void {
@@ -76,11 +99,18 @@ function pressPath(out: Float32Array, path: readonly V2[]): void {
     if (!a) return;
     const [dx, dz] = [b[0] - a[0], b[1] - a[1]];
     const long = dx * dx + dz * dz;
-    press(Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1]), (x, z) => {
-      const t = Math.min(1, Math.max(0, ((x - a[0]) * dx + (z - a[1]) * dz) / long));
-      const [u, v] = [x - a[0] - dx * t, z - a[1] - dz * t];
-      return Math.sqrt(u * u + v * v);
-    }, lower(out));
+    press(
+      Math.min(a[0], b[0]),
+      Math.min(a[1], b[1]),
+      Math.max(a[0], b[0]),
+      Math.max(a[1], b[1]),
+      (x, z) => {
+        const t = Math.min(1, Math.max(0, ((x - a[0]) * dx + (z - a[1]) * dz) / long));
+        const [u, v] = [x - a[0] - dx * t, z - a[1] - dz * t];
+        return Math.sqrt(u * u + v * v);
+      },
+      lower(out),
+    );
   });
 }
 
@@ -92,13 +122,20 @@ const RUSTED = /^(hull|deck|ship\.(stern|bow))$/;
 function pressSolid(s: Standing, mark: (i: number, d: number) => void): void {
   const wide = s.t === "cyl" ? s.r : Math.sqrt(s.hx * s.hx + s.hz * s.hz);
   const [c, n] = s.t === "cyl" ? [1, 0] : [Math.cos(s.yaw), Math.sin(s.yaw)];
-  press(s.x - wide, s.z - wide, s.x + wide, s.z + wide, (x, z) => {
-    const [dx, dz] = [x - s.x, z - s.z];
-    if (s.t === "cyl") return Math.sqrt(dx * dx + dz * dz) - s.r;
-    const [u, v] = [Math.abs(dx * c - dz * n) - s.hx, Math.abs(dx * n + dz * c) - s.hz];
-    const [p, q] = [Math.max(u, 0), Math.max(v, 0)];
-    return Math.sqrt(p * p + q * q) + Math.min(Math.max(u, v), 0);
-  }, mark);
+  press(
+    s.x - wide,
+    s.z - wide,
+    s.x + wide,
+    s.z + wide,
+    (x, z) => {
+      const [dx, dz] = [x - s.x, z - s.z];
+      if (s.t === "cyl") return Math.sqrt(dx * dx + dz * dz) - s.r;
+      const [u, v] = [Math.abs(dx * c - dz * n) - s.hx, Math.abs(dx * n + dz * c) - s.hz];
+      const [p, q] = [Math.max(u, 0), Math.max(v, 0)];
+      return Math.sqrt(p * p + q * q) + Math.min(Math.max(u, v), 0);
+    },
+    mark,
+  );
 }
 
 export function raze(site: Uint8Array, was: Uint8Array, s: Solid, gone: boolean): void {
@@ -109,10 +146,37 @@ export function raze(site: Uint8Array, was: Uint8Array, s: Solid, gone: boolean)
   });
 }
 
-export const PANS = { turn: 0.21, across: [-600, -470, -352, -246, -128, -12, 96, 208, 330, 446, 600], shortest: 112, longest: 178, bank: 3.6, wet: 0.5, bed: [27, 43], wall: 1.5 };
+export const PANS = {
+  turn: 0.21,
+  across: [-600, -470, -352, -246, -128, -12, 96, 208, 330, 446, 600],
+  shortest: 112,
+  longest: 178,
+  bank: 3.6,
+  wet: 0.5,
+  bed: [27, 43],
+  wall: 1.5,
+};
 const haul: V2[][] = [
-  [[460, -236], [300, -214], [168, -178], [72, -96], [-38, -44], [-150, -44], [-262, -8], [-352, -34], [-460, -84]],
-  [[104, 460], [128, 330], [118, 214], [52, 96], [36, 22], [44, -46], [72, -96]],
+  [
+    [460, -236],
+    [300, -214],
+    [168, -178],
+    [72, -96],
+    [-38, -44],
+    [-150, -44],
+    [-262, -8],
+    [-352, -34],
+    [-460, -84],
+  ],
+  [
+    [104, 460],
+    [128, 330],
+    [118, 214],
+    [52, 96],
+    [36, 22],
+    [44, -46],
+    [72, -96],
+  ],
 ];
 export const HAUL = haul.map(curved);
 
@@ -132,7 +196,13 @@ const column = (i: number): { left: number; right: number; from: number; long: n
 const pan = (i: number, k: number): Pan => {
   const { left, right, from, long } = column(i);
   const wet = chance(i, k, 14) < PANS.wet;
-  return { from, long, k, salted: Math.min(1, Math.max(0, 0.5 - (left + right) / 2200 + (chance(i, k, 13) - 0.5) * 0.7)), use: wet ? "wet" : chance(i, k, 15) < 0.6 ? "raked" : "crust" };
+  return {
+    from,
+    long,
+    k,
+    salted: Math.min(1, Math.max(0, 0.5 - (left + right) / 2200 + (chance(i, k, 13) - 0.5) * 0.7)),
+    use: wet ? "wet" : chance(i, k, 15) < 0.6 ? "raked" : "crust",
+  };
 };
 
 export function rakedBeds(): V2[] {
@@ -141,7 +211,13 @@ export function rakedBeds(): V2[] {
     const { left, right, from, long } = column(i);
     for (let k = Math.floor((from - EDGE) / long); k * long - from < EDGE; k++) {
       if (pan(i, k).use !== "raked") continue;
-      for (let u = left + PANS.bed[0]! / 2; u < right - PANS.bed[0]! / 2; u += PANS.bed[0]!) for (let v = k * long - from + PANS.bed[1]! / 2; v < (k + 1) * long - from - PANS.bed[1]! / 4; v += PANS.bed[1]!) out.push([u * cosine + v * sine, v * cosine - u * sine]);
+      for (let u = left + PANS.bed[0]! / 2; u < right - PANS.bed[0]! / 2; u += PANS.bed[0]!)
+        for (
+          let v = k * long - from + PANS.bed[1]! / 2;
+          v < (k + 1) * long - from - PANS.bed[1]! / 4;
+          v += PANS.bed[1]!
+        )
+          out.push([u * cosine + v * sine, v * cosine - u * sine]);
     }
   }
   return out.filter(([x, z]) => Math.max(Math.abs(x), Math.abs(z)) < EDGE - 40);
@@ -156,7 +232,10 @@ const saltworks = (): Plan => {
   return {
     ways: HAUL,
     spot(x, z, o) {
-      const [px, pz] = [x + roll(x, z, 74, 1) * 5 + roll(x, z, 17, 2) * 1.6, z + roll(x, z, 74, 3) * 5 + roll(x, z, 17, 4) * 1.6];
+      const [px, pz] = [
+        x + roll(x, z, 74, 1) * 5 + roll(x, z, 17, 2) * 1.6,
+        z + roll(x, z, 74, 3) * 5 + roll(x, z, 17, 4) * 1.6,
+      ];
       const [u, v] = [px * cosine - pz * sine, px * sine + pz * cosine];
       const i = PANS.across.findIndex((edge) => u < edge) - 1;
       const { left, right, from, long } = column(i);
@@ -164,7 +243,8 @@ const saltworks = (): Plan => {
       const key = i * 64 + k + 32;
       const { use, salted } = known.get(key) ?? known.set(key, pan(i, k)).get(key)!;
       const wall = Math.min(u - left, right - u, walled(v + from, long)) - PANS.bank;
-      const bed = Math.min(walled(u - left, PANS.bed[0]!), walled(v + from, PANS.bed[1]!)) - PANS.wall;
+      const bed =
+        Math.min(walled(u - left, PANS.bed[0]!), walled(v + from, PANS.bed[1]!)) - PANS.wall;
       return {
         shore: Math.min(use === "raked" ? Math.min(wall, bed) : wall, o.way - 11, o.hill),
         kind: use === "wet" ? KIND.fresh + (KIND.briny - KIND.fresh) * salted : KIND[use],
@@ -184,7 +264,15 @@ export function survey(stage: Stage, hues: readonly number[]): Uint8Array {
   for (const path of plan?.ways ?? []) pressPath(ways, path);
   const [tops, hue] = [new Float32Array(cells * cells), new Uint32Array(cells * cells)];
   stage.solids.forEach((s, own) => {
-    if (s.t === "hill") press(s.x - s.r, s.z - s.r, s.x + s.r, s.z + s.r, (x, z) => Math.sqrt((x - s.x) ** 2 + (z - s.z) ** 2) - s.r * FOOT, lower(hills));
+    if (s.t === "hill")
+      press(
+        s.x - s.r,
+        s.z - s.r,
+        s.x + s.r,
+        s.z + s.r,
+        (x, z) => Math.sqrt((x - s.x) ** 2 + (z - s.z) ** 2) - s.r * FOOT,
+        lower(hills),
+      );
     if (s.t === "hill" || !grounded(s)) return;
     const [top, rusty] = [topOf(s), RUSTED.test(s.tag)];
     pressSolid(s, (i, d) => {
@@ -198,23 +286,43 @@ export function survey(stage: Stage, hues: readonly number[]): Uint8Array {
   const layer = cells * cells * 4;
   const out = new Uint8Array(layer * SITE.layers);
   const byte = (v: number): number => Math.round(Math.min(1, Math.max(0, v)) * 255);
-  for (let k = 0, i = 0; k < cells; k++) for (let j = 0; j < cells; j++, i++) {
-    const [x, z] = [centre(j), centre(k)];
-    const s = plan?.spot(x, z, { way: ways[i]!, iron: irons[i]!, hill: hills[i]! }) ?? { shore: -reach, kind: 0, way: FAR, stain: 0, strew: 0 };
-    const shore = Math.min(reach, Math.max(-reach, Math.min(s.shore, EDGE - Math.max(Math.abs(x), Math.abs(z)))));
-    shores[i] = shore;
-    out.set([byte(0.5 + shore / (2 * reach)), byte(s.kind), byte(s.way / reach), byte(s.stain)], i * 4);
-    out.set([0, 0, byte(ease(9, 0, solids[i]!)), byte(s.strew)], layer + i * 4);
-    out.set([byte(tops[i]! / SITE.tall), byte(solids[i]! / SITE.gap), 0, 0], layer * 2 + i * 4);
-    out.set([hue[i]! >> 16, (hue[i]! >> 8) & 255, hue[i]! & 255, 255], layer * 3 + i * 4);
-  }
-  for (let k = 0; k < cells; k++) for (let j = 0; j < cells; j++) {
-    const read = (a: number, b: number): number => shores[Math.min(cells - 1, Math.max(0, b)) * cells + Math.min(cells - 1, Math.max(0, a))]!;
-    const o = layer + (k * cells + j) * 4;
-    out[o] = byte(0.5 + (read(j + 1, k) - read(j - 1, k)) / (4 * pitch));
-    out[o + 1] = byte(0.5 + (read(j, k + 1) - read(j, k - 1)) / (4 * pitch));
-  }
+  for (let k = 0, i = 0; k < cells; k++)
+    for (let j = 0; j < cells; j++, i++) {
+      const [x, z] = [centre(j), centre(k)];
+      const s = plan?.spot(x, z, { way: ways[i]!, iron: irons[i]!, hill: hills[i]! }) ?? {
+        shore: -reach,
+        kind: 0,
+        way: FAR,
+        stain: 0,
+        strew: 0,
+      };
+      const shore = Math.min(
+        reach,
+        Math.max(-reach, Math.min(s.shore, EDGE - Math.max(Math.abs(x), Math.abs(z)))),
+      );
+      shores[i] = shore;
+      out.set(
+        [byte(0.5 + shore / (2 * reach)), byte(s.kind), byte(s.way / reach), byte(s.stain)],
+        i * 4,
+      );
+      out.set([0, 0, byte(ease(9, 0, solids[i]!)), byte(s.strew)], layer + i * 4);
+      out.set([byte(tops[i]! / SITE.tall), byte(solids[i]! / SITE.gap), 0, 0], layer * 2 + i * 4);
+      out.set([hue[i]! >> 16, (hue[i]! >> 8) & 255, hue[i]! & 255, 255], layer * 3 + i * 4);
+    }
+  for (let k = 0; k < cells; k++)
+    for (let j = 0; j < cells; j++) {
+      const read = (a: number, b: number): number =>
+        shores[Math.min(cells - 1, Math.max(0, b)) * cells + Math.min(cells - 1, Math.max(0, a))]!;
+      const o = layer + (k * cells + j) * 4;
+      out[o] = byte(0.5 + (read(j + 1, k) - read(j - 1, k)) / (4 * pitch));
+      out[o + 1] = byte(0.5 + (read(j, k + 1) - read(j, k - 1)) / (4 * pitch));
+    }
   return out;
 }
 
-export const roomAt = (stage: Stage, x: number, z: number, r: number, corner = 1): boolean => stage.solids.every((s) => s.t === "hill" || Math.hypot(x - s.x, z - s.z) > r + ("r" in s ? s.r : Math.hypot(s.hx, s.hz) * corner));
+export const roomAt = (stage: Stage, x: number, z: number, r: number, corner = 1): boolean =>
+  stage.solids.every(
+    (s) =>
+      s.t === "hill" ||
+      Math.hypot(x - s.x, z - s.z) > r + ("r" in s ? s.r : Math.hypot(s.hx, s.hz) * corner),
+  );

@@ -31,14 +31,32 @@ const SHOULDER = 3.5;
 export const HEART = 9;
 export const PARTING = { lens: 0.5, spread: 8, soft: 1.7, close: 18 };
 const CONE = (PARTING.lens + PARTING.spread) * PARTING.soft;
-const SPOTS = [[0, 3], [0, HEART], [0, 16], [-SHOULDER, HEART], [SHOULDER, HEART]] as const;
+const SPOTS = [
+  [0, 3],
+  [0, HEART],
+  [0, 16],
+  [-SHOULDER, HEART],
+  [SHOULDER, HEART],
+] as const;
 const SWELL = 1.2;
 const VAST = /^(quay|ship)/;
 
 export const hostsOf = (stage: Stage): number[] => {
   const first = (tag: string): number => stage.solids.findIndex((s) => s.tag === tag) + 1;
-  const crane = stage.solids.reduce((best, s, i) => (s.tag === "gantry" && (best < 0 || s.x < stage.solids[best]!.x) ? i : best), -1) + 1;
-  return stage.solids.map((s, i) => (s.t === "hill" ? 0 : s.tag === "beam" ? crane : s.tag.startsWith("ship") ? first("ship.stern") : i + 1));
+  const crane =
+    stage.solids.reduce(
+      (best, s, i) => (s.tag === "gantry" && (best < 0 || s.x < stage.solids[best]!.x) ? i : best),
+      -1,
+    ) + 1;
+  return stage.solids.map((s, i) =>
+    s.t === "hill"
+      ? 0
+      : s.tag === "beam"
+        ? crane
+        : s.tag.startsWith("ship")
+          ? first("ship.stern")
+          : i + 1,
+  );
 };
 
 export function spanOf(g: BufferGeometry, host: number, start: number, count: number): Span {
@@ -52,7 +70,13 @@ export function spanOf(g: BufferGeometry, host: number, start: number, count: nu
     lo.min(v);
     hi.max(v);
   }
-  return { host, start, count, at: v.copy(lo).add(hi).multiplyScalar(0.5).toArray(), r: lo.distanceTo(hi) / 2 };
+  return {
+    host,
+    start,
+    count,
+    at: v.copy(lo).add(hi).multiplyScalar(0.5).toArray(),
+    r: lo.distanceTo(hi) / 2,
+  };
 }
 
 export function share(shape: BufferGeometry, start: number, count: number): BufferGeometry {
@@ -87,16 +111,23 @@ export class Glass {
     this.state = state;
     const owner = hostsOf(stage);
     this.shown = panes.map(() => []);
-    this.hosts = panes.flatMap(({ hosts }, pane) => hosts.map((span) => {
-      const bodies = stage.solids.flatMap((s, i) => {
-        if (owner[i] !== span.host || s.t === "hill") return [];
-        const solid = s.t === "cyl" ? { ...s, r: s.r * SWELL } : s;
-        return [{ solid: s, alone: { ...stage, solids: [solid] } }];
-      });
-      state[span.host]!.set(0, bodies.some((b) => VAST.test(b.solid.tag)) ? 1 : 0, 0, 0);
-      return { ...patchOf(span), host: span.host, pane, away: 0, bodies };
-    }));
-    this.meshes = panes.map(({ shape, hosts, material }, pane) => Object.assign(new Quilt(shape, material, hosts.length, () => this.shown[pane]!), { renderOrder: -1, visible: false }));
+    this.hosts = panes.flatMap(({ hosts }, pane) =>
+      hosts.map((span) => {
+        const bodies = stage.solids.flatMap((s, i) => {
+          if (owner[i] !== span.host || s.t === "hill") return [];
+          const solid = s.t === "cyl" ? { ...s, r: s.r * SWELL } : s;
+          return [{ solid: s, alone: { ...stage, solids: [solid] } }];
+        });
+        state[span.host]!.set(0, bodies.some((b) => VAST.test(b.solid.tag)) ? 1 : 0, 0, 0);
+        return { ...patchOf(span), host: span.host, pane, away: 0, bodies };
+      }),
+    );
+    this.meshes = panes.map(({ shape, hosts, material }, pane) =>
+      Object.assign(new Quilt(shape, material, hosts.length, () => this.shown[pane]!), {
+        renderOrder: -1,
+        visible: false,
+      }),
+    );
   }
 
   private lies(h: Host): boolean {
@@ -105,14 +136,24 @@ export class Glass {
 
   private hides(h: Host, eye: Vector3, at: Vector3): boolean {
     const { side, p } = this;
-    return !this.lies(h) && h.bodies.some(({ solid, alone }) => within(solid, eye) || SPOTS.some(([x, y]) => {
-      p.copy(at).addScaledVector(side, x);
-      return segmentHit(alone, eye.x, eye.y, eye.z, p.x, at.y + y, p.z) >= 0;
-    }));
+    return (
+      !this.lies(h) &&
+      h.bodies.some(
+        ({ solid, alone }) =>
+          within(solid, eye) ||
+          SPOTS.some(([x, y]) => {
+            p.copy(at).addScaledVector(side, x);
+            return segmentHit(alone, eye.x, eye.y, eye.z, p.x, at.y + y, p.z) >= 0;
+          }),
+      )
+    );
   }
 
   tick(i: number, eye: Vector3, at: Vector3 | null): void {
-    const s = (this.sights[i] ??= { fade: new Float32Array(this.hosts.length), hold: new Uint8Array(this.hosts.length) });
+    const s = (this.sights[i] ??= {
+      fade: new Float32Array(this.hosts.length),
+      hold: new Uint8Array(this.hosts.length),
+    });
     if (!at) {
       s.fade.fill(0);
       s.hold.fill(0);
@@ -139,7 +180,12 @@ export class Glass {
       if (!at || this.lies(h)) return;
       const { center, radius } = h.ball;
       h.away = center.distanceTo(eye);
-      if (fade > 0 || h.away < radius + PARTING.close || line.closestPointToPoint(center, true, p).distanceTo(center) < radius + CONE) shown[h.pane]!.push(h);
+      if (
+        fade > 0 ||
+        h.away < radius + PARTING.close ||
+        line.closestPointToPoint(center, true, p).distanceTo(center) < radius + CONE
+      )
+        shown[h.pane]!.push(h);
     });
     shown.forEach((list, k) => {
       list.sort((a, b) => b.away - a.away);

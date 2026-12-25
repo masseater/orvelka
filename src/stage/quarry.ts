@@ -29,16 +29,21 @@ async function wantedFor({ id }: Stage): Promise<Wanted> {
   return { id, file: url ? await fetched(url) : null };
 }
 
-const errands = new Errands(() => new Worker(new URL("./quarry.worker.ts", import.meta.url), { type: "module" }));
-const send = (stage: Stage): Promise<Rock> => errands.run<Slabs, Rock>(wantedFor(stage), rockFrom, () => cut(stage));
+const errands = new Errands(
+  () => new Worker(new URL("./quarry.worker.ts", import.meta.url), { type: "module" }),
+);
+const send = (stage: Stage): Promise<Rock> =>
+  errands.run<Slabs, Rock>(wantedFor(stage), rockFrom, () => cut(stage));
 
 export function quarry(stage: Stage): Promise<void> {
   if (ready.has(stage.id) || typeof Worker === "undefined") return Promise.resolve();
   let p = coming.get(stage.id);
   if (!p) {
-    p = send(stage).then((rock) => {
-      if (!ready.has(stage.id)) ready.set(stage.id, rock);
-    }).finally(() => coming.delete(stage.id));
+    p = send(stage)
+      .then((rock) => {
+        if (!ready.has(stage.id)) ready.set(stage.id, rock);
+      })
+      .finally(() => coming.delete(stage.id));
     coming.set(stage.id, p);
   }
   return p;

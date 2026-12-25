@@ -18,8 +18,12 @@ page.on("console", (m) => m.type() === "error" && faults.push(m.text().slice(0, 
 const cdp: CDPSession = await page.context().newCDPSession(page);
 const wires = new Map<string, Set<string>>();
 let id = "";
-cdp.on("WebAudio.contextCreated", (e) => { if (e.context.contextType === "realtime") id = e.context.contextId; });
-cdp.on("WebAudio.nodesConnected", (e) => wires.set(e.sourceId, (wires.get(e.sourceId) ?? new Set()).add(e.destinationId)));
+cdp.on("WebAudio.contextCreated", (e) => {
+  if (e.context.contextType === "realtime") id = e.context.contextId;
+});
+cdp.on("WebAudio.nodesConnected", (e) =>
+  wires.set(e.sourceId, (wires.get(e.sourceId) ?? new Set()).add(e.destinationId)),
+);
 cdp.on("WebAudio.nodesDisconnected", (e) => {
   if (e.destinationId) wires.get(e.sourceId)?.delete(e.destinationId);
   if (!e.destinationId || !wires.get(e.sourceId)?.size) wires.delete(e.sourceId);
@@ -37,8 +41,13 @@ await page.addInitScript(() => {
       this.tap.fftSize = 2048;
     }
   };
-  const link: (this: AudioNode, to: AudioNode | AudioParam, ...rest: number[]) => AudioNode = Object.getOwnPropertyDescriptor(AudioNode.prototype, "connect")!.value;
-  AudioNode.prototype.connect = function (this: AudioNode, to: AudioNode | AudioParam, ...rest: number[]) {
+  const link: (this: AudioNode, to: AudioNode | AudioParam, ...rest: number[]) => AudioNode =
+    Object.getOwnPropertyDescriptor(AudioNode.prototype, "connect")!.value;
+  AudioNode.prototype.connect = function (
+    this: AudioNode,
+    to: AudioNode | AudioParam,
+    ...rest: number[]
+  ) {
     if (window.live && to === window.live.destination) link.call(this, window.live.tap);
     return link.call(this, to, ...rest);
   } as typeof AudioNode.prototype.connect;
@@ -77,7 +86,13 @@ await page.evaluate(async () => {
     }
   }, 16);
   setInterval(() => {
-    window.log.push([performance.now() - from, level(window.live.tap), window.live.currentTime - base, o.match?.view.staging?.phase === "play" && !o.match.world.over, level(ear)]);
+    window.log.push([
+      performance.now() - from,
+      level(window.live.tap),
+      window.live.currentTime - base,
+      o.match?.view.staging?.phase === "play" && !o.match.world.over,
+      level(ear),
+    ]);
   }, 40);
 });
 let failed = false;
@@ -86,8 +101,22 @@ for (let t = 0; t < +secs; t += 10) {
   const { realtimeData: r } = await cdp.send("WebAudio.getRealtimeData", { contextId: id });
   const log = await page.evaluate(() => window.log.splice(0));
   const last = log.at(-1)!;
-  const row = { 秒: t + 10, 負荷: +r.renderCapacity.toFixed(3), 時計の遅れ: +(last[0] / 1000 - last[2]).toFixed(3), 無音: +(log.filter((x) => x[1] < -60).length / log.length).toFixed(3), 曲の無音: +(log.filter((x) => x[4] < -60 && x[3]).length / log.length).toFixed(3), 最小dB: +Math.min(...log.map((x) => x[1])).toFixed(1), 部品: wires.size, 戦闘: +(log.filter((x) => x[3]).length / log.length).toFixed(2) };
-  const bad = row.負荷 > LIMIT.capacity || Math.abs(row.時計の遅れ) > LIMIT.drift || row.無音 > LIMIT.quiet || row.曲の無音 > LIMIT.rest || row.部品 > LIMIT.nodes;
+  const row = {
+    秒: t + 10,
+    負荷: +r.renderCapacity.toFixed(3),
+    時計の遅れ: +(last[0] / 1000 - last[2]).toFixed(3),
+    無音: +(log.filter((x) => x[1] < -60).length / log.length).toFixed(3),
+    曲の無音: +(log.filter((x) => x[4] < -60 && x[3]).length / log.length).toFixed(3),
+    最小dB: +Math.min(...log.map((x) => x[1])).toFixed(1),
+    部品: wires.size,
+    戦闘: +(log.filter((x) => x[3]).length / log.length).toFixed(2),
+  };
+  const bad =
+    row.負荷 > LIMIT.capacity ||
+    Math.abs(row.時計の遅れ) > LIMIT.drift ||
+    row.無音 > LIMIT.quiet ||
+    row.曲の無音 > LIMIT.rest ||
+    row.部品 > LIMIT.nodes;
   failed ||= bad;
   console.log(bad ? "✕" : "○", JSON.stringify(row));
 }

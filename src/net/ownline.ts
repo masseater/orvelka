@@ -51,11 +51,17 @@ export class OwnLine {
       const removedBeforeThisBout = !away.has(no) && a.boutCount !== boutCount;
       if (returned || removedBeforeThisBout) absences.delete(no);
     }
-    const noticed = [...away].filter(([no, { silent }]) => !absences.has(no) || (silent && !absences.get(no)!.silent));
-    for (const [no, { silent }] of noticed) absences.set(no, { noticedAt: now, boutCount, silent, ownLineWorked: null });
+    const noticed = [...away].filter(
+      ([no, { silent }]) => !absences.has(no) || (silent && !absences.get(no)!.silent),
+    );
+    for (const [no, { silent }] of noticed)
+      absences.set(no, { noticedAt: now, boutCount, silent, ownLineWorked: null });
     if (!boutIsOn || !away.size) this.probe = null;
     else if (!this.probe || noticed.length) this.askSite(now);
-    for (const a of absences.values()) a.ownLineWorked ??= this.siteReached ?? (this.probe && now - a.noticedAt >= SITE_ANSWERS_WITHIN_MS ? false : null);
+    for (const a of absences.values())
+      a.ownLineWorked ??=
+        this.siteReached ??
+        (this.probe && now - a.noticedAt >= SITE_ANSWERS_WITHIN_MS ? false : null);
   }
 
   askAgain(now: number): void {

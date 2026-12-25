@@ -36,11 +36,15 @@ const TABLE = {
 export type ReactionKind = keyof typeof TABLE;
 export type HitKind = Exclude<ReactionKind, "forced">;
 export const REACTIONS: Readonly<Record<ReactionKind, Held | Thrown>> = TABLE;
-export const HIT_KINDS = (Object.keys(TABLE) as ReactionKind[]).filter((k): k is Exclude<HitKind, "hold"> => k !== "forced" && k !== "hold");
+export const HIT_KINDS = (Object.keys(TABLE) as ReactionKind[]).filter(
+  (k): k is Exclude<HitKind, "hold"> => k !== "forced" && k !== "hold",
+);
 
 export const launches = (kind: ReactionKind): boolean => REACTIONS[kind].state === "knock";
 const keyed = (test: (r: Held | Thrown) => boolean): ((kind: ReactionKind | "") => boolean) => {
-  const kinds: ReadonlySet<string> = new Set(Object.entries(REACTIONS).flatMap(([k, r]) => (test(r) ? [k] : [])));
+  const kinds: ReadonlySet<string> = new Set(
+    Object.entries(REACTIONS).flatMap(([k, r]) => (test(r) ? [k] : [])),
+  );
   return (kind) => kinds.has(kind);
 };
 export const untechable = keyed((r) => r.state === "knock" && r.ukemi === undefined);

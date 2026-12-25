@@ -50,7 +50,12 @@ export class Booth {
     this.el.classList.toggle("open", now < this.until);
     this.el.classList.toggle("tallied", !!tally);
     if (this.tally.textContent !== tally) this.tally.textContent = tally;
-    const html = levers.map(({ id, key, text, value }) => `<span data-id="${id}"><kbd>${esc(key)}</kbd>${esc(text)}${value ? `<b>${esc(value)}</b>` : ""}</span>`).join("");
+    const html = levers
+      .map(
+        ({ id, key, text, value }) =>
+          `<span data-id="${id}"><kbd>${esc(key)}</kbd>${esc(text)}${value ? `<b>${esc(value)}</b>` : ""}</span>`,
+      )
+      .join("");
     if (html === this.drawn) return;
     this.drawn = html;
     this.bar.innerHTML = html;

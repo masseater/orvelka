@@ -68,7 +68,13 @@ export class Hud implements Billing {
   sit(slot: number): void {
     const { b } = this;
     this.slot = slot;
-    [this.rack, this.hull, this.ensign, this.sights, this.lookout] = [new Rack(b), new Hull(b), new Ensign(b), new Sights(b), new Lookout()];
+    [this.rack, this.hull, this.ensign, this.sights, this.lookout] = [
+      new Rack(b),
+      new Hull(b),
+      new Ensign(b),
+      new Sights(b),
+      new Lookout(),
+    ];
     this.notices = [];
     for (const s of this.slates) s.wipe();
   }
@@ -95,7 +101,11 @@ export class Hud implements Billing {
     this.home ??= me.team;
     this.threats = this.lookout.list(w, me);
     this.rack.tick(w, me);
-    this.hull.tick(me, w.events.some((e) => e.t === "hit" && e.a === this.slot), [this.rack.ready("chargeShot"), this.rack.ready("chargeMelee")]);
+    this.hull.tick(
+      me,
+      w.events.some((e) => e.t === "hit" && e.a === this.slot),
+      [this.rack.ready("chargeShot"), this.rack.ready("chargeMelee")],
+    );
     this.forces.tick(w, me);
     this.chart.tick();
     this.sights.tick(w, me);
@@ -103,12 +113,14 @@ export class Hud implements Billing {
     for (const e of w.events) {
       if (e.t === "kill") {
         const v = bySlot(w, e.a)!;
-        if (v.team !== me.team) this.notice("ゲキハ", `${spec(v).kana}  -${e.v}`, this.paint(me.team), 110);
+        if (v.team !== me.team)
+          this.notice("ゲキハ", `${spec(v).kana}  -${e.v}`, this.paint(me.team), 110);
         else if (v !== me) this.notice("アイカタ ダウン", `-${e.v}`, ALERT, 100);
       }
       if (e.t === "deflect" && e.a === this.slot) this.notice("ハジイタ", "", SEA, 40);
     }
-    if (this.ensign.tick(me)) this.notice(me.ex >= 100 ? "ゼンカクセイ" : "ハンカクセイ", CHORD, BURST[me.burstType]!, 100);
+    if (this.ensign.tick(me))
+      this.notice(me.ex >= 100 ? "ゼンカクセイ" : "ハンカクセイ", CHORD, BURST[me.burstType]!, 100);
     for (const n of this.notices) n.age++;
     this.notices = this.notices.filter((n) => n.age < n.life);
   }
@@ -129,32 +141,93 @@ export class Hud implements Billing {
     g.lineJoin = "miter";
     const { hud } = view.staging;
     const show = hud * (1 - (view.cutin.now?.open ?? 0));
-    const { rack, hull, sights, slates: [top, port, starboard] } = this;
+    const {
+      rack,
+      hull,
+      sights,
+      slates: [top, port, starboard],
+    } = this;
     const moved = this.beats !== this.drawn;
     this.drawn = this.beats;
     if (moved) this.turn = 1 - this.turn;
-    if (show >= 1) sights.draw(w, view, this.index, me, this.paint, this.names, this.forces.said, this.threats, vw, vh, rack.height);
+    if (show >= 1)
+      sights.draw(
+        w,
+        view,
+        this.index,
+        me,
+        this.paint,
+        this.names,
+        this.forces.said,
+        this.threats,
+        vw,
+        vh,
+        rack.height,
+      );
     const part = (x: number, y: number, run: () => void, k = show): void => {
       g.save();
       g.translate(x * (1 - k), y * (1 - k));
       run();
       g.restore();
     };
-    const panel = (slate: Slate, on: number, boxes: readonly Box[], x: number, y: number, run: () => void, k = show): void => {
+    const panel = (
+      slate: Slate,
+      on: number,
+      boxes: readonly Box[],
+      x: number,
+      y: number,
+      run: () => void,
+      k = show,
+    ): void => {
       if (k >= 1) return slate.draw(b, s, boxes, moved && on === this.turn, run);
       slate.wipe();
       part(x, y, run, k);
     };
-    if (hud > 0) panel(top, 0, this.forces.boxes(vw), 0, -240, () => this.forces.draw(w, me, home, this.paint, this.names, vw), hud);
+    if (hud > 0)
+      panel(
+        top,
+        0,
+        this.forces.boxes(vw),
+        0,
+        -240,
+        () => this.forces.draw(w, me, home, this.paint, this.names, vw),
+        hud,
+      );
     if (show > 0) {
       const y = vh - CREST - 100 - ROUND;
-      panel(port, 0, [[0, y - RIM, 40 + ROUND + RIM, y + ROUND], [0, y + ROUND, HULL + 20, vh]], -460, 0, () => {
-        hull.draw(me, this.paint(me.team), vh, y);
-        this.chart.draw(w, me, this.paint, view.viewers[this.index]!.follow.heading, Math.atan(Math.tan((CAMERA.fov * Math.PI) / 360) * (vw / vh)), 40 + ROUND, y);
-      });
+      panel(
+        port,
+        0,
+        [
+          [0, y - RIM, 40 + ROUND + RIM, y + ROUND],
+          [0, y + ROUND, HULL + 20, vh],
+        ],
+        -460,
+        0,
+        () => {
+          hull.draw(me, this.paint(me.team), vh, y);
+          this.chart.draw(
+            w,
+            me,
+            this.paint,
+            view.viewers[this.index]!.follow.heading,
+            Math.atan(Math.tan((CAMERA.fov * Math.PI) / 360) * (vw / vh)),
+            40 + ROUND,
+            y,
+          );
+        },
+      );
       rack.covered = sights.covered;
       panel(starboard, 1, rack.boxes(vw, vh), 460, 0, () => rack.draw(vw, vh));
-      if (alive(me)) part(-60, 360, () => this.ensign.draw(me, hull.boost(me, vw, vh, sights.crossed, vh - rack.height - 34, vw - 400), vw, sights.crossed));
+      if (alive(me))
+        part(-60, 360, () =>
+          this.ensign.draw(
+            me,
+            hull.boost(me, vw, vh, sights.crossed, vh - rack.height - 34, vw - 400),
+            vw,
+            sights.crossed,
+          ),
+        );
     }
     if (show >= 1) {
       sights.chain(vw, vh);
@@ -174,7 +247,14 @@ export class Hud implements Billing {
     b.g.fillRect(x, y, w * Math.min(1, me.stateFrame / Math.max(1, me.stateLength)), 72);
     const words = (color: string): void => {
       b.text("サイシュツゲキ", x + 24, y + 48, 32, color);
-      b.text(String(Math.max(1, Math.ceil((me.stateLength - me.stateFrame) / 60))), x + w - 24, y + 55, 52, color, "right");
+      b.text(
+        String(Math.max(1, Math.ceil((me.stateLength - me.stateFrame) / 60))),
+        x + w - 24,
+        y + 55,
+        52,
+        color,
+        "right",
+      );
     };
     const cut = x + w * Math.min(1, me.stateFrame / Math.max(1, me.stateLength));
     b.part(x, y, cut - x, 72, () => words(INK));
@@ -192,7 +272,17 @@ export class Hud implements Billing {
       const head = b.wide(n.text, 40);
       const w = Math.max(260, head + 76);
       const x = vw / 2 - CLEAR_OF_FOE - w - (1 - t) * 70;
-      b.area([[x, y], [x + w, y], [x + w - 14, y + 29], [x + w, y + 58], [x, y + 58], [x + 14, y + 29]], alpha(INK, 0.88));
+      b.area(
+        [
+          [x, y],
+          [x + w, y],
+          [x + w - 14, y + 29],
+          [x + w, y + 58],
+          [x, y + 58],
+          [x + 14, y + 29],
+        ],
+        alpha(INK, 0.88),
+      );
       b.text(n.text, x + w / 2, y + 43, 40, n.color, "center");
       if (n.sub) {
         const sub = b.wide(n.sub, 20, BODY) + 36;

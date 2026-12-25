@@ -1,15 +1,29 @@
 import { describe, expect, test } from "vite-plus/test";
 import { ST, bySlot } from "#/sim/index.ts";
 import { close, ready, rig } from "#/trials/index.ts";
-import { CARDS, MACHINES, SHAPED, actionsOf, isMelee, variantsOf, type ActionDef, type MoveCard } from "#/tuning/index.ts";
+import {
+  CARDS,
+  MACHINES,
+  SHAPED,
+  actionsOf,
+  isMelee,
+  variantsOf,
+  type ActionDef,
+  type MoveCard,
+} from "#/tuning/index.ts";
 import { formsOf, linesOf, stockOf, type Item } from "./stock.ts";
 
 const LASTS = new Set(["mine", "wall", "drone", "fog", "pool"]);
 const lasting = (c: MoveCard): boolean => {
   if (isMelee(c.def) || c.weapon === "super" || c.weapon === "counter") return false;
-  return !!c.def.assist || !!c.def.mode?.frames || !!c.def.spawns?.some((s) => LASTS.has(s.shot.kind) && s.shot.life >= 60);
+  return (
+    !!c.def.assist ||
+    !!c.def.mode?.frames ||
+    !!c.def.spawns?.some((s) => LASTS.has(s.shot.kind) && s.shot.life >= 60)
+  );
 };
-const sorted = <T>(list: readonly T[]): T[] => list.toSorted((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+const sorted = <T>(list: readonly T[]): T[] =>
+  list.toSorted((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 
 describe.each(MACHINES.map((m, i) => [m.name, i] as const))("%s の武装欄", (_, machine) => {
   const m = MACHINES[machine]!;
@@ -18,21 +32,40 @@ describe.each(MACHINES.map((m, i) => [m.name, i] as const))("%s の武装欄", (
     return { r, f: bySlot(r.w, 0)! };
   };
 
-  test.each([...m.modes.map((q, i) => [q.name, i, false] as const), ...(m.morph ? [[m.morph.name, 0, true] as const] : [])])("%s のとき、使える武装と全部の弾倉とレバー技が、一度ずつ出る", (_name, mode, fly) => {
+  test.each([
+    ...m.modes.map((q, i) => [q.name, i, false] as const),
+    ...(m.morph ? [[m.morph.name, 0, true] as const] : []),
+  ])("%s のとき、使える武装と全部の弾倉とレバー技が、一度ずつ出る", (_name, mode, fly) => {
     const lines = linesOf(machine, mode, fly);
     const a = m.actions;
     const wing = fly ? m.morph!.arms : {};
-    const now = [...SHAPED.map((k) => wing[k] ?? a[k][mode] ?? a[k][0]), a.chargeShot, a.chargeMelee].filter((q): q is ActionDef => q !== undefined);
+    const now = [
+      ...SHAPED.map((k) => wing[k] ?? a[k][mode] ?? a[k][0]),
+      a.chargeShot,
+      a.chargeMelee,
+    ].filter((q): q is ActionDef => q !== undefined);
     expect(lines.map((l) => l.act.id)).toEqual(now.map((q) => q.id));
     const kept = actionsOf(m).flatMap((q, i) => (q?.ammo ? [i] : []));
-    expect(sorted(lines.flatMap((l) => [l.slot, ...l.tabs.map((t) => t.slot)]).filter((i) => i >= 0))).toEqual(sorted(kept));
-    for (const l of lines) expect(sorted([...l.levers, ...l.tabs.flatMap((t) => (t.lever && t.mode === undefined ? [t.lever] : []))]), l.act.id).toEqual(sorted(variantsOf(l.act).map(([k]) => k)));
+    expect(
+      sorted(lines.flatMap((l) => [l.slot, ...l.tabs.map((t) => t.slot)]).filter((i) => i >= 0)),
+    ).toEqual(sorted(kept));
+    for (const l of lines)
+      expect(
+        sorted([
+          ...l.levers,
+          ...l.tabs.flatMap((t) => (t.lever && t.mode === undefined ? [t.lever] : [])),
+        ]),
+        l.act.id,
+      ).toEqual(sorted(variantsOf(l.act).map(([k]) => k)));
   });
 
   test("溜めは、弾があってもなくても溜まり具合が出る", () => {
     const { r, f } = seat();
     const by = (key: string): Item | undefined => stockOf(r.w, f).find((q) => q.line.key === key);
-    for (const [key, hold, need] of [["chargeShot", "shotHold", m.charge.shot], ["chargeMelee", "meleeHold", m.charge.melee]] as const) {
+    for (const [key, hold, need] of [
+      ["chargeShot", "shotHold", m.charge.shot],
+      ["chargeMelee", "meleeHold", m.charge.melee],
+    ] as const) {
       if (!m.actions[key]) continue;
       f.input[hold] = need / 2;
       expect(by(key)!.hold).toBeCloseTo(0.5);
@@ -56,7 +89,11 @@ describe.each(MACHINES.map((m, i) => [m.name, i] as const))("%s の武装欄", (
     }
   });
 
-  test.each([...CARDS.values()].filter((c) => c.machine === machine && lasting(c)).map((c) => [(c.def as ActionDef).label, c] as const))("%s は、続いている間の残り時間が減っていくのが見える", (_name, c) => {
+  test.each(
+    [...CARDS.values()]
+      .filter((c) => c.machine === machine && lasting(c))
+      .map((c) => [(c.def as ActionDef).label, c] as const),
+  )("%s は、続いている間の残り時間が減っていくのが見える", (_name, c) => {
     const { r, f } = seat(close(c) ? 20 : 110);
     const seen: number[] = [];
     r.play([ready(f, c)], 120, (w) => {
@@ -72,14 +109,18 @@ describe.each(MACHINES.map((m, i) => [m.name, i] as const))("%s の武装欄", (
     const { f } = seat();
     const names = (fly: boolean): string[] => {
       f.state = fly ? ST.morph : ST.ground;
-      return formsOf(f).filter((s) => s.on).map((s) => s.name);
+      return formsOf(f)
+        .filter((s) => s.on)
+        .map((s) => s.name);
     };
     const boat = m.morph ? [m.morph.name] : [];
     if (m.modes.length < 2) {
       expect([names(false), names(true)]).toEqual(m.morph ? [["人型"], boat] : [[], []]);
       return;
     }
-    const wound = m.modes.findIndex((_q, i) => i > 0 && [m.actions.main, m.actions.sub].flat().some((a) => a.mode?.wind === i));
+    const wound = m.modes.findIndex(
+      (_q, i) => i > 0 && [m.actions.main, m.actions.sub].flat().some((a) => a.mode?.wind === i),
+    );
     m.modes.forEach((q, i) => {
       f.mode = i;
       const now = i === 0 && wound > 0 ? [] : [q.name];

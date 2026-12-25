@@ -41,7 +41,14 @@ function bumps(stage: Stage, { x, z, yaw }: Spot): number {
 
 function fenced(stage: Stage, { x, z, yaw }: Spot): number {
   const [s, k] = heading(yaw);
-  return Math.max(0, ...FENCE.reach.flatMap((u) => [x + s * u, z + k * u]).map((q) => Math.abs(q) - stage.half + FENCE.gap)) * FENCE.rate;
+  return (
+    Math.max(
+      0,
+      ...FENCE.reach
+        .flatMap((u) => [x + s * u, z + k * u])
+        .map((q) => Math.abs(q) - stage.half + FENCE.gap),
+    ) * FENCE.rate
+  );
 }
 
 function airy(stage: Stage, { x, z, yaw }: Spot, side: number): number {
@@ -67,7 +74,8 @@ function vista(stage: Stage, { x, z, yaw }: Spot, side: number): number {
     const away = -(dx * k - dz * s) * side;
     const along = dx * s + dz * k;
     const tall = "y1" in o ? o.y1 : "h" in o ? o.h : o.h1;
-    if (away > VISTA[0] && away < VISTA[1] && Math.abs(along) < away * 0.8) n += Math.min(1, tall / 50);
+    if (away > VISTA[0] && away < VISTA[1] && Math.abs(along) < away * 0.8)
+      n += Math.min(1, tall / 50);
   }
   return Math.min(1, n / 5);
 }
@@ -91,7 +99,12 @@ export interface Place extends Spot {
   side: -1 | 1;
 }
 
-export function placesOf(stage: Stage, solid: Obstacle, sun: readonly [number, number, number], count: number): Place[] {
+export function placesOf(
+  stage: Stage,
+  solid: Obstacle,
+  sun: readonly [number, number, number],
+  count: number,
+): Place[] {
   const lit = Math.atan2(sun[0], sun[2]);
   const list: (Place & { score: number })[] = [];
   for (let x = EDGE - stage.half; x <= stage.half - EDGE; x += GRID) {
@@ -102,14 +115,25 @@ export function placesOf(stage: Stage, solid: Obstacle, sun: readonly [number, n
           const warm = Math.cos(yaw + (side * Math.PI) / 2 - lit);
           const spot = { x, z, yaw, side };
           const rough = warm < 0.6 ? Infinity : bumps(stage, spot);
-          if (rough < Infinity) list.push({ ...spot, score: warm * 0.6 + airy(stage, spot, side) * 2 + vista(stage, spot, side) * 1.2 - rough * 0.15 - mess(stage, solid, spot, side) * 14 - fenced(stage, spot) });
+          if (rough < Infinity)
+            list.push({
+              ...spot,
+              score:
+                warm * 0.6 +
+                airy(stage, spot, side) * 2 +
+                vista(stage, spot, side) * 1.2 -
+                rough * 0.15 -
+                mess(stage, solid, spot, side) * 14 -
+                fenced(stage, spot),
+            });
         }
       }
     }
   }
   const out: typeof list = [];
   for (const p of list.sort((a, b) => b.score - a.score)) {
-    if (out.length < count && out.every((q) => Math.hypot(p.x - q.x, p.z - q.z) > APART)) out.push(p);
+    if (out.length < count && out.every((q) => Math.hypot(p.x - q.x, p.z - q.z) > APART))
+      out.push(p);
   }
   return out;
 }

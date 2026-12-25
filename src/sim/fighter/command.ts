@@ -1,14 +1,49 @@
 import { atan2 } from "#/math.ts";
 import { LINK, armOf, refill, startAction } from "#/sim/action/index.ts";
-import { burstRouteOpen, cutOpen, forkFor, forkLive, leverOf, routeLive, routeOpen } from "#/sim/cancel.ts";
-import { alive, endAction, fixed, isFree, isMeleeAct, isReacting, noCmd, setState } from "#/sim/condition.ts";
+import {
+  burstRouteOpen,
+  cutOpen,
+  forkFor,
+  forkLive,
+  leverOf,
+  routeLive,
+  routeOpen,
+} from "#/sim/cancel.ts";
+import {
+  alive,
+  endAction,
+  fixed,
+  isFree,
+  isMeleeAct,
+  isReacting,
+  noCmd,
+  setState,
+} from "#/sim/condition.ts";
 import { ARM, PRESS, joined, takeQueued } from "#/sim/input.ts";
 import { needsLoading } from "#/sim/magazine.ts";
 import { CHAIN, bladeOf, startMelee, targetIsFloored } from "#/sim/melee/index.ts";
-import { basis, stand, startDash, startJump, startMorph, startStep, stepShut } from "#/sim/move/index.ts";
+import {
+  basis,
+  stand,
+  startDash,
+  startJump,
+  startMorph,
+  startStep,
+  stepShut,
+} from "#/sim/move/index.ts";
 import { ST, ammoSlot, burstOf, bySlot, meleeOf, type Fighter, type World } from "#/sim/state.ts";
 import { allReleased, isStriking, missed } from "#/sim/timing.ts";
-import { CARDS, CMD, SYSTEM, stays, type ActionDef, type Cmd, type MeleeKey, type MoveKey, type Weapon } from "#/tuning/index.ts";
+import {
+  CARDS,
+  CMD,
+  SYSTEM,
+  stays,
+  type ActionDef,
+  type Cmd,
+  type MeleeKey,
+  type MoveKey,
+  type Weapon,
+} from "#/tuning/index.ts";
 import { startSuper, tryBurst } from "./burst.ts";
 import { afterPlanned, insteadOfPlanned, plan } from "./planned.ts";
 
@@ -27,7 +62,10 @@ function aimsAtFallen(w: World, f: Fighter): boolean {
   return foe !== undefined && !alive(foe) && w.fighters.some((o) => o.team !== f.team && alive(o));
 }
 
-const slipped = (f: Fighter, a: ActionDef): boolean => !f.rounds && (f.meleeKey ? f.stateFrame : f.moveFrame) <= SYSTEM.input.chord && joined(f.input, CARDS.get(a.id)!.weapon as Weapon);
+const slipped = (f: Fighter, a: ActionDef): boolean =>
+  !f.rounds &&
+  (f.meleeKey ? f.stateFrame : f.moveFrame) <= SYSTEM.input.chord &&
+  joined(f.input, CARDS.get(a.id)!.weapon as Weapon);
 
 export function command(w: World, f: Fighter): void {
   const i = f.input;
@@ -61,9 +99,17 @@ export function command(w: World, f: Fighter): void {
   if (f.state === ST.step && f.stateFrame < SYSTEM.input.stepHold) return;
   if (early) return;
 
-  if (f.state === ST.morph && (cmd === CMD.morph || cmd === CMD.step || cmd === CMD.dash || cmd === CMD.jump || cmd === CMD.guard)) {
+  if (
+    f.state === ST.morph &&
+    (cmd === CMD.morph ||
+      cmd === CMD.step ||
+      cmd === CMD.dash ||
+      cmd === CMD.jump ||
+      cmd === CMD.guard)
+  ) {
     if (cmd === CMD.dash) f.plunge = 1;
-    if ((cmd === CMD.morph || cmd === CMD.step) && i.cmdY > 0 && !i.cmdX) f.veer = SYSTEM.morph.veer.frames;
+    if ((cmd === CMD.morph || cmd === CMD.step) && i.cmdY > 0 && !i.cmdX)
+      f.veer = SYSTEM.morph.veer.frames;
     noCmd(f);
     return;
   }
@@ -86,7 +132,12 @@ export function command(w: World, f: Fighter): void {
     return;
   }
   if (cmd === CMD.step) {
-    if (f.boost <= 0 || fixed(f) || (acting && !isMeleeAct(f) && burstOf(f)?.shotStep !== true && !routeOpen(f, "step"))) return takeQueued(i);
+    if (
+      f.boost <= 0 ||
+      fixed(f) ||
+      (acting && !isMeleeAct(f) && burstOf(f)?.shotStep !== true && !routeOpen(f, "step"))
+    )
+      return takeQueued(i);
     if (stepShut(f, i.cmdX, i.cmdY)) {
       i.cmd = CMD.none;
       return takeQueued(i);
@@ -118,8 +169,12 @@ export function command(w: World, f: Fighter): void {
     const to: MoveKey = `melee.${key}`;
     if (aimsAtFallen(w, f)) return;
     const still = stays(meleeOf(f), f.meleeKey, f.meleeStage, key as MeleeKey);
-    if (f.meleeKey && !missed(f) && (still || !routeLive(f, to))) return f.meleeStage + 1 < meleeOf(f)!.stages.length && !targetIsFloored(w, f) ? plan(f, CHAIN) : afterPlanned(w, f);
-    if (busy && (still || !canCancel(f, cmd, to))) return isStriking(f) && !missed(f) ? insteadOfPlanned(f) : undefined;
+    if (f.meleeKey && !missed(f) && (still || !routeLive(f, to)))
+      return f.meleeStage + 1 < meleeOf(f)!.stages.length && !targetIsFloored(w, f)
+        ? plan(f, CHAIN)
+        : afterPlanned(w, f);
+    if (busy && (still || !canCancel(f, cmd, to)))
+      return isStriking(f) && !missed(f) ? insteadOfPlanned(f) : undefined;
     noCmd(f);
     startMelee(w, f, busy ? LINK.route : LINK.none);
     return;
@@ -132,7 +187,10 @@ export function command(w: World, f: Fighter): void {
   const slip = busy && !cut && slipped(f, a);
   const to = CARDS.get(a.id)!.key as MoveKey;
   const open = !busy || slip || (cut ? cutOpen(f, a) : canCancel(f, cmd, to));
-  if (!open && !(spent && f.action && ammoSlot(f.action) === ammoSlot(a) && allReleased(f.action, f.moveFrame))) {
+  if (
+    !open &&
+    !(spent && f.action && ammoSlot(f.action) === ammoSlot(a) && allReleased(f.action, f.moveFrame))
+  ) {
     if (cut || fixed(f) || !isStriking(f)) return;
     return routeLive(f, to) ? insteadOfPlanned(f) : afterPlanned(w, f);
   }
@@ -142,7 +200,14 @@ export function command(w: World, f: Fighter): void {
     return;
   }
   if (slip) f.boost = Math.min(SYSTEM.boostMax, f.boost + (f.action?.cost ?? 0));
-  const thin = busy && !slip && !cut && cmd !== CMD.main && a.weapon === "shot" && f.burstLeft === 0 && !a.spawns?.every((s) => s.shot.kind === "drone");
+  const thin =
+    busy &&
+    !slip &&
+    !cut &&
+    cmd !== CMD.main &&
+    a.weapon === "shot" &&
+    f.burstLeft === 0 &&
+    !a.spawns?.every((s) => s.shot.kind === "drone");
   noCmd(f);
   startAction(w, f, a, busy && !slip ? (cut ? LINK.cut : LINK.route) : LINK.none, thin);
 }

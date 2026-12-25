@@ -12,7 +12,9 @@ export class Masher {
   }
 
   private r(n: number): number {
-    this.seed = Math.imul(this.seed ^ (this.seed >>> 15), 0x2c1b3c6d) ^ Math.imul(this.seed + 0x9e37, 0x297a2d39);
+    this.seed =
+      Math.imul(this.seed ^ (this.seed >>> 15), 0x2c1b3c6d) ^
+      Math.imul(this.seed + 0x9e37, 0x297a2d39);
     return (this.seed >>> 0) % n;
   }
 
@@ -26,7 +28,8 @@ export class Masher {
     const n = 4 + this.r(24);
     const k = this.r(100);
     if (k < 8) return `${d}C ${d} ${d}C ${d}*8 ${this.any(["5", "8"])}B 5*24`;
-    if (k < 28) return `${d}C ${d} ${d}C ${d}*${n} ${this.any(["5*6", `${e}C*9 ${e}*20`, `5 5C*9 ${e}*24`, `${e}${this.any(FACES)} ${e}*6`])}`;
+    if (k < 28)
+      return `${d}C ${d} ${d}C ${d}*${n} ${this.any(["5*6", `${e}C*9 ${e}*20`, `5 5C*9 ${e}*24`, `${e}${this.any(FACES)} ${e}*6`])}`;
     if (k < 62) return `${e}${this.any(FACES)} ${d}*${n} ${e}${this.any(FACES)} 5*${this.r(12)}`;
     if (k < 74) return `${d}${this.any(["A", "B"])}*118 ${e}${this.any(FACES)} 5*${this.r(20)}`;
     if (k < 80) return `${d} 5 ${d}*9 5C ${d}*12`;

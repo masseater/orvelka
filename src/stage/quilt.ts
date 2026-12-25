@@ -1,4 +1,13 @@
-import { Frustum, Matrix4, Mesh, Sphere, Vector3, type BufferGeometry, type Camera, type Material } from "three/webgpu";
+import {
+  Frustum,
+  Matrix4,
+  Mesh,
+  Sphere,
+  Vector3,
+  type BufferGeometry,
+  type Camera,
+  type Material,
+} from "three/webgpu";
 
 export interface Span {
   host: number;
@@ -11,14 +20,23 @@ export interface Span {
 const WORD = Uint32Array.BYTES_PER_ELEMENT;
 const FACE = 3;
 const UNMOVED = { id: -1, version: 0 };
-const BATCHED = { isBatchedMesh: true, _matricesTexture: UNMOVED, _indirectTexture: UNMOVED, _colorsTexture: null };
+const BATCHED = {
+  isBatchedMesh: true,
+  _matricesTexture: UNMOVED,
+  _indirectTexture: UNMOVED,
+  _colorsTexture: null,
+};
 
 export interface Patch {
   start: number;
   count: number;
   ball: Sphere;
 }
-export const patchOf = ({ start, count, at, r }: Span): Patch => ({ start, count, ball: new Sphere(new Vector3(...at), r) });
+export const patchOf = ({ start, count, at, r }: Span): Patch => ({
+  start,
+  count,
+  ball: new Sphere(new Vector3(...at), r),
+});
 
 export class Quilt extends Mesh {
   private readonly pick: (camera: Camera) => readonly Patch[];
@@ -33,7 +51,12 @@ export class Quilt extends Mesh {
   private readonly sight = new Frustum();
   private readonly lens = new Matrix4();
 
-  constructor(shape: BufferGeometry, material: Material, most: number, pick: (camera: Camera) => readonly Patch[]) {
+  constructor(
+    shape: BufferGeometry,
+    material: Material,
+    most: number,
+    pick: (camera: Camera) => readonly Patch[],
+  ) {
     super(shape, material);
     this.pick = pick;
     Object.assign(this, BATCHED);
@@ -46,7 +69,11 @@ export class Quilt extends Mesh {
 
   override onBeforeRender(_renderer: unknown, _scene: unknown, camera: Camera): void {
     const [starts, counts] = [this._multiDrawStarts, this._multiDrawCounts];
-    this.sight.setFromProjectionMatrix(this.lens.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem, camera.reversedDepth);
+    this.sight.setFromProjectionMatrix(
+      this.lens.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+      camera.coordinateSystem,
+      camera.reversedDepth,
+    );
     let n = 0;
     for (const { start, count, ball } of this.pick(camera)) {
       if (!this.sight.intersectsSphere(ball)) continue;

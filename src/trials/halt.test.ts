@@ -12,7 +12,14 @@ function filled(o: Parameters<typeof rig>[1] = {}): Rig & { all: Quartet } {
   for (const f of r.w.fighters) f.ex = 100;
   return { ...r, all: r.w.fighters as Quartet };
 }
-const still = (w: World): number => hashWorld({ ...w, frame: 0, halt: 0, haltBy: -1, fighters: w.fighters.map((f) => ({ ...f, input: createInput() })) });
+const still = (w: World): number =>
+  hashWorld({
+    ...w,
+    frame: 0,
+    halt: 0,
+    haltBy: -1,
+    fighters: w.fighters.map((f) => ({ ...f, input: createInput() })),
+  });
 const bursts = (r: Rig): number[] => r.log.filter((e) => e.t === "burst").map((e) => e.f);
 
 describe("覚醒の発動で止まる時間", () => {
@@ -47,17 +54,31 @@ describe("覚醒の発動で止まる時間", () => {
     return r.all[0];
   };
   const doing = (f: Fighter): string => `${f.state} ${f.meleeKey || f.action?.id}`;
-  test.each([["格闘", "5B"], ["射撃", "5A"], ["特殊射撃", "5X"], ["ジャンプ", "5C"], ["ステップ", "6 5 6"]])("発動した本人が止まっている間に1回だけ押した%sも、動けるようになると出る", (_, key) => {
+  test.each([
+    ["格闘", "5B"],
+    ["射撃", "5A"],
+    ["特殊射撃", "5X"],
+    ["ジャンプ", "5C"],
+    ["ステップ", "6 5 6"],
+  ])("発動した本人が止まっている間に1回だけ押した%sも、動けるようになると出る", (_, key) => {
     const idle = doing(pressed("5", 1));
-    expect([1, halt >> 1, halt - 4].filter((wait) => doing(pressed(key, wait)) === idle)).toEqual([]);
+    expect([1, halt >> 1, halt - 4].filter((wait) => doing(pressed(key, wait)) === idle)).toEqual(
+      [],
+    );
   });
   test("カットインを見てから押した覚醒は、覚醒技になる。発動のときに続けて押した分は数えない", () => {
-    expect([4, mash - 2, mash + 1, halt - 4].map((wait) => pressed("5E", wait).superUsed)).toEqual([0, 0, 1, 1]);
+    expect([4, mash - 2, mash + 1, halt - 4].map((wait) => pressed("5E", wait).superUsed)).toEqual([
+      0, 0, 1, 1,
+    ]);
   });
   test("溜めは増えも減りもしない。満ちた溜めを離すと、動き出してから撃つ", () => {
     const need = MACHINES[HALYARD]!.charge.shot;
     const [holding, letting, firing] = [0, 0, 0].map(() => filled());
-    for (const [r, had] of [[holding, 20], [letting, 20], [firing, need]] as const) {
+    for (const [r, had] of [
+      [holding, 20],
+      [letting, 20],
+      [firing, need],
+    ] as const) {
       r!.play(["5A*2", "5*2"]);
       r!.all[0].input.shotHold = had;
       r!.play(["5A", "5E"]);
@@ -66,7 +87,9 @@ describe("覚醒の発動で止まる時間", () => {
     letting!.play([`5*${halt}`]);
     expect([holding!.all[0].input.shotHold, letting!.all[0].input.shotHold]).toEqual([21, 21]);
     firing!.play([`5*${halt}`]);
-    expect(firing!.log.filter((e) => e.t === "charge" && e.a === 0 && e.s === "halyard.cs")).toEqual([]);
+    expect(
+      firing!.log.filter((e) => e.t === "charge" && e.a === 0 && e.s === "halyard.cs"),
+    ).toEqual([]);
     firing!.play(["5"]);
     expect(firing!.all[0].action?.id).toBe("halyard.cs");
   });

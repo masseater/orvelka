@@ -1,16 +1,38 @@
 import { describe, expect, test } from "vite-plus/test";
-import { cloneWorld, createWorld, hashWorld, segmentHit, type Brittle, type World } from "#/sim/index.ts";
+import {
+  cloneWorld,
+  createWorld,
+  hashWorld,
+  segmentHit,
+  type Brittle,
+  type World,
+} from "#/sim/index.ts";
 import { enter, rig, struck, type Rig } from "#/trials/index.ts";
-import { CARDS, STAGES, SYSTEM, isMelee, machineIndex, type ActionDef, type Solid } from "#/tuning/index.ts";
+import {
+  CARDS,
+  STAGES,
+  SYSTEM,
+  isMelee,
+  machineIndex,
+  type ActionDef,
+  type Solid,
+} from "#/tuning/index.ts";
 import { restart } from "./rerun.ts";
 
 const brittle = (s: Solid): s is Brittle => "hp" in s && s.hp !== undefined;
-const FRAGILE = STAGES.flatMap((stage, index) => stage.solids.flatMap((s, i) => (brittle(s) ? [{ stage, index, i, s }] : [])));
+const FRAGILE = STAGES.flatMap((stage, index) =>
+  stage.solids.flatMap((s, i) => (brittle(s) ? [{ stage, index, i, s }] : [])),
+);
 const TAGS = [...new Map(FRAGILE.map((q) => [q.s.tag, q])).entries()];
 const HALYARD = machineIndex("halyard");
 const wide = (s: Brittle): number => (s.t === "cyl" ? s.r : Math.hypot(s.hx, s.hz));
 
-function behind({ stage, index, s }: (typeof FRAGILE)[number], machine: number, gap = 30, solids: Solid[] = [s]): Rig {
+function behind(
+  { stage, index, s }: (typeof FRAGILE)[number],
+  machine: number,
+  gap = 30,
+  solids: Solid[] = [s],
+): Rig {
   const r = rig([machine, null, HALYARD, null], { stage: index });
   r.w.stage = { ...r.w.stage, solids };
   const [me, foe] = r.w.fighters;
@@ -19,21 +41,33 @@ function behind({ stage, index, s }: (typeof FRAGILE)[number], machine: number, 
   expect(stage.solids).toContain(s);
   return r;
 }
-const seen = (w: World, s: Brittle): boolean => segmentHit(w.stage, s.x, s.y0 + 9, s.z + 60, s.x, s.y0 + 9, s.z - 60) < 0;
+const seen = (w: World, s: Brittle): boolean =>
+  segmentHit(w.stage, s.x, s.y0 + 9, s.z + 60, s.x, s.y0 + 9, s.z - 60) < 0;
 const broken = (r: Rig): number => r.log.filter((e) => e.t === "crumble").length;
 
 describe("壊れる障害物", () => {
   test("どのステージにも壊れるものと壊れないものがあり、番号は機体の番号と重ならない", () => {
     for (const { solids } of STAGES) {
       expect(solids.filter(brittle).length).toBeGreaterThan(10);
-      expect(solids.filter((s) => s.t === "box" && !brittle(s) && s.y1 >= SYSTEM.body.height).length).toBeGreaterThan(2);
+      expect(
+        solids.filter((s) => s.t === "box" && !brittle(s) && s.y1 >= SYSTEM.body.height).length,
+      ).toBeGreaterThan(2);
     }
     expect(Math.min(...FRAGILE.map((q) => q.i))).toBeGreaterThan(3);
   });
   test("壊れるものの上には、何も載っていない", () => {
     for (const { stage, s } of FRAGILE) {
-      const above = stage.solids.filter((o) => (o.t === "box" || o.t === "cyl") && o !== s && Math.abs(o.y0 - s.y1) < 3 && Math.hypot(o.x - s.x, o.z - s.z) < wide(s) + ("r" in o ? o.r : Math.hypot(o.hx, o.hz)));
-      expect(above.map((o) => o.tag), `${s.tag} (${s.x},${s.z})`).toEqual([]);
+      const above = stage.solids.filter(
+        (o) =>
+          (o.t === "box" || o.t === "cyl") &&
+          o !== s &&
+          Math.abs(o.y0 - s.y1) < 3 &&
+          Math.hypot(o.x - s.x, o.z - s.z) < wide(s) + ("r" in o ? o.r : Math.hypot(o.hx, o.hz)),
+      );
+      expect(
+        above.map((o) => o.tag),
+        `${s.tag} (${s.x},${s.z})`,
+      ).toEqual([]);
     }
   });
   test.each(TAGS)("%s は主射1〜4発で崩れ、崩れたら射線も当たりも消える", (_, spot) => {
@@ -43,7 +77,15 @@ describe("壊れる障害物", () => {
     r.w.stage = { ...r.w.stage, solids: [s, spot.stage.solids[other]!] };
     let shots = 0;
     for (; !broken(r) && shots < 6; shots++) {
-      Object.assign(r.w.fighters[0]!, { x: s.x, z: s.z + wide(s) + 30, y: s.y0, vx: 0, vy: 0, vz: 0, ammo: r.w.fighters[0]!.ammo.map(() => 9) });
+      Object.assign(r.w.fighters[0]!, {
+        x: s.x,
+        z: s.z + wide(s) + 30,
+        y: s.y0,
+        vx: 0,
+        vy: 0,
+        vz: 0,
+        ammo: r.w.fighters[0]!.ammo.map(() => 9),
+      });
       expect(seen(r.w, s)).toBe(false);
       r.play(["5A 5*59"]);
     }
@@ -52,37 +94,59 @@ describe("壊れる障害物", () => {
     expect(r.w.walls[i]).toBe(0);
     expect(r.w.walls[other]).toBe(1);
     expect(seen(r.w, s)).toBe(true);
-    expect(r.log.filter((e) => e.t === "chip" || e.t === "crumble").map((e) => [e.t, e.a, e.b, e.s])).toEqual([...Array.from({ length: shots - 1 }, () => ["chip", i, 0, "halyard.main"]), ["crumble", i, 0, "halyard.main"]]);
+    expect(
+      r.log.filter((e) => e.t === "chip" || e.t === "crumble").map((e) => [e.t, e.a, e.b, e.s]),
+    ).toEqual([
+      ...Array.from({ length: shots - 1 }, () => ["chip", i, 0, "halyard.main"]),
+      ["crumble", i, 0, "halyard.main"],
+    ]);
     expect(spot.stage.solids).toContain(s);
   });
   test("足を止めて撃つ照射は1本を1秒以内に抜き、太い照射は、真ん中が外れても幅が触れた柱を削る", () => {
     const beams = [...CARDS.values()].flatMap((c) => {
-      const q = isMelee(c.def) || c.def.glide || c.weapon !== "spShot" ? undefined : c.def.spawns?.find((sp) => sp.shot.kind === "laser");
+      const q =
+        isMelee(c.def) || c.def.glide || c.weapon !== "spShot"
+          ? undefined
+          : c.def.spawns?.find((sp) => sp.shot.kind === "laser");
       return q ? [{ c, radius: q.shot.radius }] : [];
     });
     expect(beams.filter((q) => q.radius > 6).length).toBeGreaterThan(0);
     const spot = TAGS.find(([tag]) => tag === "saltstack")![1];
-    for (const { c, radius } of beams) for (const aside of radius > 6 ? [0, wide(spot.s) + radius * 0.6] : [0]) {
-      const r = behind(spot, c.machine);
-      for (const f of r.w.fighters) f.x += aside;
-      r.play([`${enter(r.w.fighters[0]!, c)} 5*150`]);
-      const [first, last] = [r.log.find((e) => e.t === "chip"), r.log.find((e) => e.t === "crumble")];
-      expect(first, c.id).toBeDefined();
-      expect(last?.f ?? Infinity, c.id).toBeLessThan(first!.f + 60);
-    }
+    for (const { c, radius } of beams)
+      for (const aside of radius > 6 ? [0, wide(spot.s) + radius * 0.6] : [0]) {
+        const r = behind(spot, c.machine);
+        for (const f of r.w.fighters) f.x += aside;
+        r.play([`${enter(r.w.fighters[0]!, c)} 5*150`]);
+        const [first, last] = [
+          r.log.find((e) => e.t === "chip"),
+          r.log.find((e) => e.t === "crumble"),
+        ];
+        expect(first, c.id).toBeDefined();
+        expect(last?.f ?? Infinity, c.id).toBeLessThan(first!.f + 60);
+      }
   });
   test("爆風は、届く範囲の壊れるものをまとめて壊す", () => {
     const grove = FRAGILE.filter((q) => q.s.tag === "coral" && q.s.x < 0 && q.s.z > 0);
     expect(grove).toHaveLength(3);
     const c = CARDS.get("kedge.spshot")!;
     const { dmg } = (c.def as ActionDef).spawns![0]!.shot;
-    const r = behind(grove[0]!, c.machine, 30, grove.map((q) => q.s));
-    const mid = { x: grove.reduce((n, q) => n + q.s.x / 3, 0), z: grove.reduce((n, q) => n + q.s.z / 3, 0) };
+    const r = behind(
+      grove[0]!,
+      c.machine,
+      30,
+      grove.map((q) => q.s),
+    );
+    const mid = {
+      x: grove.reduce((n, q) => n + q.s.x / 3, 0),
+      z: grove.reduce((n, q) => n + q.s.z / 3, 0),
+    };
     Object.assign(r.w.fighters[1]!, mid);
     Object.assign(r.w.fighters[0]!, { x: mid.x + 100, z: mid.z });
     r.play([`${enter(r.w.fighters[0]!, c)} 5*120`]);
     const told = r.log.filter((e) => e.t === "crumble");
-    expect(told.map((e) => e.a).toSorted((a, b) => a - b)).toEqual(grove.map((q) => q.i).toSorted((a, b) => a - b));
+    expect(told.map((e) => e.a).toSorted((a, b) => a - b)).toEqual(
+      grove.map((q) => q.i).toSorted((a, b) => a - b),
+    );
     expect(told.map((e) => [e.f, e.v])).toEqual(told.map(() => [told[0]!.f, dmg]));
   });
   test.each([
@@ -101,7 +165,9 @@ describe("壊れる障害物", () => {
     const chips = r.log.filter((e) => e.t === "chip");
     expect(chips.length).toBeGreaterThan(0);
     expect(chips.length).toBeLessThanOrEqual(most);
-    expect(new Set(chips.map((e) => `${e.a} ${e.b} ${e.s}`))).toEqual(new Set([`${spot.i} 0 ${id}`]));
+    expect(new Set(chips.map((e) => `${e.a} ${e.b} ${e.s}`))).toEqual(
+      new Set([`${spot.i} 0 ${id}`]),
+    );
   });
   test("呼んだ助っ人の刃でも削れる", () => {
     const c = CARDS.get("foghorn.spshot.side")!;
@@ -161,7 +227,8 @@ describe("壊れる障害物", () => {
     foe!.z = me!.z - 14;
     let carried = false;
     r.play([`${enter(me!, c)} 5*150`], 0, (w) => {
-      if (w.events.some((e) => e.t === "crumble" && e.b === 0 && e.s === "")) carried = foe!.grip !== null;
+      if (w.events.some((e) => e.t === "crumble" && e.b === 0 && e.s === ""))
+        carried = foe!.grip !== null;
     });
     expect(broken(r)).toBe(1);
     expect(carried).toBe(true);
@@ -188,7 +255,11 @@ describe("壊れる障害物", () => {
     expect(mate!.y).toBe(0);
   });
   test("壊れ方は写しへ移り、照合の値を変え、位置を戻すと元に戻る", () => {
-    const w = createWorld({ stage: 0, seed: 1, slots: [{ machine: 0, burst: 0 }, null, { machine: 1, burst: 0 }, null] });
+    const w = createWorld({
+      stage: 0,
+      seed: 1,
+      slots: [{ machine: 0, burst: 0 }, null, { machine: 1, burst: 0 }, null],
+    });
     const copy = cloneWorld(w);
     copy.walls[9] = 0.5;
     expect(w.walls[9]).toBe(1);

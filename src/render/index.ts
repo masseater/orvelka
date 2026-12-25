@@ -7,5 +7,17 @@ export { density, fit } from "./density.ts";
 export { grainTexture } from "./grain.ts";
 export { HitBoxes } from "./hitboxes.ts";
 export { Insert } from "./inset.ts";
-export { either, either3, f1, f2, f3, f4, power, type F1, type F2, type F3, type F4 } from "./node.ts";
+export {
+  either,
+  either3,
+  f1,
+  f2,
+  f3,
+  f4,
+  power,
+  type F1,
+  type F2,
+  type F3,
+  type F4,
+} from "./node.ts";
 export { createPipeline, type Quality, type ViewPipeline } from "./pipeline.ts";

@@ -15,8 +15,22 @@ export interface BladeRow {
   stroke: number;
 }
 
-const LIMB: Record<Exclude<Tool, Barrel | "blade" | "pole" | "barL" | "barR">, string> = { fistR: "@wristR", fistL: "@wristL", legR: "@toeR", legL: "@toeL", head: "@head", body: "@elbowL" };
-const GIRTH: Record<keyof typeof LIMB, number> = { fistR: 1.7, fistL: 1.7, legR: 2, legL: 2, head: 2.4, body: 3 };
+const LIMB: Record<Exclude<Tool, Barrel | "blade" | "pole" | "barL" | "barR">, string> = {
+  fistR: "@wristR",
+  fistL: "@wristL",
+  legR: "@toeR",
+  legL: "@toeL",
+  head: "@head",
+  body: "@elbowL",
+};
+const GIRTH: Record<keyof typeof LIMB, number> = {
+  fistR: 1.7,
+  fistL: 1.7,
+  legR: 2,
+  legL: 2,
+  head: 2.4,
+  body: 3,
+};
 const ROWS = 6;
 const GLEAM = 9;
 const KINK = 1.3;
@@ -116,7 +130,14 @@ export class Actor {
 
   private row(tool: Tool, age: number): BladeRow {
     const [a, b, girth = 0] = this.edge(tool);
-    return { a: [a.x, a.y, a.z], b: [b.x, b.y, b.z], age, life: this.motion.deed?.wake ?? GLEAM, girth, stroke: this.strokes };
+    return {
+      a: [a.x, a.y, a.z],
+      b: [b.x, b.y, b.z],
+      age,
+      life: this.motion.deed?.wake ?? GLEAM,
+      girth,
+      stroke: this.strokes,
+    };
   }
 
   touch(p: readonly [number, number, number]): [number, number, number] | null {
@@ -125,11 +146,25 @@ export class Actor {
     const { a, b } = row;
     const way = [b[0] - a[0], b[1] - a[1], b[2] - a[2]] as const;
     const long = way[0] ** 2 + way[1] ** 2 + way[2] ** 2 || 1;
-    const k = Math.min(0.92, Math.max(0.3, ((p[0] - a[0]) * way[0] + (p[1] - a[1]) * way[1] + (p[2] - a[2]) * way[2]) / long));
-    const at = [a[0] + way[0] * k, a[1] + way[1] * k, a[2] + way[2] * k] as [number, number, number];
+    const k = Math.min(
+      0.92,
+      Math.max(
+        0.3,
+        ((p[0] - a[0]) * way[0] + (p[1] - a[1]) * way[1] + (p[2] - a[2]) * way[2]) / long,
+      ),
+    );
+    const at = [a[0] + way[0] * k, a[1] + way[1] * k, a[2] + way[2] * k] as [
+      number,
+      number,
+      number,
+    ];
     const far = Math.hypot(at[0] - p[0], at[1] - p[1], at[2] - p[2]);
     const pull = Math.max(0.15, 1 - 4 / Math.max(4, far));
-    return [at[0] + (p[0] - at[0]) * pull, at[1] + (p[1] - at[1]) * pull, at[2] + (p[2] - at[2]) * pull];
+    return [
+      at[0] + (p[0] - at[0]) * pull,
+      at[1] + (p[1] - at[1]) * pull,
+      at[2] + (p[2] - at[2]) * pull,
+    ];
   }
 
   private edge(tool: Tool): [root: Vector3, tip: Vector3, girth?: number] {
@@ -137,11 +172,23 @@ export class Actor {
     if (tool === "pole" && m["gunL"]) return [this.point("gunL", [0, 0, -5]), this.point("gunL")];
     if (tool === "blade" && m["blade"]) {
       const { id } = this.rig.model;
-      if (id === "halyard") return [this.point("blade", [0, 0, 4.4]), this.point("blade", [0, 0, BEAM])];
-      return [m["bladeRoot"] ? this.point("bladeRoot", [0, 0, HILT[id] ?? 4]) : this.point("blade", [0, 0, -5]), this.point("blade")];
+      if (id === "halyard")
+        return [this.point("blade", [0, 0, 4.4]), this.point("blade", [0, 0, BEAM])];
+      return [
+        m["bladeRoot"]
+          ? this.point("bladeRoot", [0, 0, HILT[id] ?? 4])
+          : this.point("blade", [0, 0, -5]),
+        this.point("blade"),
+      ];
     }
-    if (tool === "cannonL" || tool === "cannonR") return [this.point(tool, [0, 0, -4.6]), this.point(tool)];
-    const rim = tool === "fistR" || tool === "fistL" ? this.motion.grown?.edge(tool === "fistR" ? "R" : "L") : tool === "barL" || tool === "barR" ? this.motion.winch?.edge(tool === "barL" ? "barFL" : "barBR") : null;
+    if (tool === "cannonL" || tool === "cannonR")
+      return [this.point(tool, [0, 0, -4.6]), this.point(tool)];
+    const rim =
+      tool === "fistR" || tool === "fistL"
+        ? this.motion.grown?.edge(tool === "fistR" ? "R" : "L")
+        : tool === "barL" || tool === "barR"
+          ? this.motion.winch?.edge(tool === "barL" ? "barFL" : "barBR")
+          : null;
     if (rim) return [this.point(rim.bone, rim.root), this.point(rim.bone, rim.tip)];
     const limb = (tool in LIMB ? tool : "fistR") as keyof typeof LIMB;
     return [this.point(LIMB[limb], [0, 0, -1.4]), this.point(LIMB[limb], [0, 0, 0.6]), GIRTH[limb]];
@@ -169,8 +216,11 @@ export class Actor {
   }
 
   point(name: string, off: [number, number, number] = [0, 0, 0]): Vector3 {
-    if (name[0] === "@") return this.rig.bones[name.slice(1)]!.localToWorld(this.v.set(...off)).clone();
+    if (name[0] === "@")
+      return this.rig.bones[name.slice(1)]!.localToWorld(this.v.set(...off)).clone();
     const m = this.rig.model.muzzles[name]!;
-    return this.rig.bones[m.bone]!.localToWorld(this.v.set(m.at[0] + off[0], m.at[1] + off[1], m.at[2] + off[2])).clone();
+    return this.rig.bones[m.bone]!.localToWorld(
+      this.v.set(m.at[0] + off[0], m.at[1] + off[1], m.at[2] + off[2]),
+    ).clone();
   }
 }

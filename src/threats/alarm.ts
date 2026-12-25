@@ -8,8 +8,10 @@ export const SOON = 15;
 const LOOK = 90;
 const GAP = 12;
 
-const begins = (w: World, slot: number): boolean => w.events.some((e) => e.a === slot && (e.t === "charge" || e.t === "super"));
-const lands = (w: World, slot: number): boolean => w.events.some((e) => e.t === "hit" && e.a === slot);
+const begins = (w: World, slot: number): boolean =>
+  w.events.some((e) => e.a === slot && (e.t === "charge" || e.t === "super"));
+const lands = (w: World, slot: number): boolean =>
+  w.events.some((e) => e.t === "hit" && e.a === slot);
 
 export interface Notice {
   span: number;
@@ -51,7 +53,14 @@ const FLYING = MACHINES.flatMap((m, i) => (m.draft ? [] : [i]));
 function match(seed: number, level: number, all: Hearing): void {
   let r = seed * 7919 + 13;
   const roll = (n: number): number => (r = (r * 48271) % 2147483647) % n;
-  const w = createWorld({ stage: roll(3), seed, slots: [0, 1, 2, 3].map(() => ({ machine: FLYING[roll(FLYING.length)]!, burst: roll(4) as BurstId })) });
+  const w = createWorld({
+    stage: roll(3),
+    seed,
+    slots: [0, 1, 2, 3].map(() => ({
+      machine: FLYING[roll(FLYING.length)]!,
+      burst: roll(4) as BurstId,
+    })),
+  });
   const minds = w.fighters.map((f) => new Cpu(f.slot, level, seed * 10 + f.slot));
   const me = bySlot(w, 0)!;
   const look = new Lookout();
@@ -61,7 +70,10 @@ function match(seed: number, level: number, all: Hearing): void {
   const told: Set<number>[] = [];
   let struck = -LOOK;
   for (let n = 0; n < 75 * 60 && !w.over; n++) {
-    stepWorld(w, minds.map((m) => m.think(w)));
+    stepWorld(
+      w,
+      minds.map((m) => m.think(w)),
+    );
     for (const e of w.events) if (e.t === "charge" || e.t === "super") begun.set(`${e.a}${e.s}`, n);
     const list = look.list(w, me).filter((t) => t.kind !== "lock");
     free[n] = n + boundFor(me);
@@ -82,16 +94,32 @@ function match(seed: number, level: number, all: Hearing): void {
       const since = Math.max(0, n - LOOK, begun.get(`${e.b}${e.s}`) ?? n - 40);
       if (free.slice(since, n).filter((q) => q <= n - 3).length < SOON) continue;
       all.fair++;
-      if (told.slice(Math.max(0, n - LOOK), n - SOON + 1).some((who, i, a) => i > a.length - GAP - 1 && (who.has(e.b) || who.has(-1)))) all.told++;
+      if (
+        told
+          .slice(Math.max(0, n - LOOK), n - SOON + 1)
+          .some((who, i, a) => i > a.length - GAP - 1 && (who.has(e.b) || who.has(-1)))
+      )
+        all.told++;
       else all.late[e.s] = (all.late[e.s] ?? 0) + 1;
     }
   }
 }
 
 export function listen(seeds: readonly number[], level: number): Hearing {
-  const all: Hearing = { frames: 0, shown: 0, stuck: 0, hits: 0, fair: 0, told: 0, calls: 0, late: {} };
+  const all: Hearing = {
+    frames: 0,
+    shown: 0,
+    stuck: 0,
+    hits: 0,
+    fair: 0,
+    told: 0,
+    calls: 0,
+    late: {},
+  };
   for (const seed of seeds) match(seed, level, all);
   return all;
 }
 
-export const FIRED = [...CARDS.values()].filter((c) => !MACHINES[c.machine]!.draft && c.weapon !== "counter");
+export const FIRED = [...CARDS.values()].filter(
+  (c) => !MACHINES[c.machine]!.draft && c.weapon !== "counter",
+);

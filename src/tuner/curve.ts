@@ -54,9 +54,17 @@ export class Curve {
       if (!g) return;
       const [x, y] = this.at(e);
       const { span, top } = this.shown!;
-      this.move(g.id, g.pull(g.way === "x" ? Math.max(0, ((x - PAD.l) / (this.w - PAD.l - PAD.r)) * span) : Math.max(0, ((this.h - PAD.b - y) / (this.h - PAD.t - PAD.b)) * top)));
+      this.move(
+        g.id,
+        g.pull(
+          g.way === "x"
+            ? Math.max(0, ((x - PAD.l) / (this.w - PAD.l - PAD.r)) * span)
+            : Math.max(0, ((this.h - PAD.b - y) / (this.h - PAD.t - PAD.b)) * top),
+        ),
+      );
     });
-    for (const t of ["pointerup", "pointercancel"] as const) svg.addEventListener(t, () => (this.held = null));
+    for (const t of ["pointerup", "pointercancel"] as const)
+      svg.addEventListener(t, () => (this.held = null));
     new ResizeObserver(() => this.shown && this.draw(this.shown)).observe(svg);
   }
 
@@ -70,7 +78,9 @@ export class Curve {
   }
 
   private y(v: number): number {
-    return this.h - PAD.b - (Math.min(this.shown!.top, v) / this.shown!.top) * (this.h - PAD.t - PAD.b);
+    return (
+      this.h - PAD.b - (Math.min(this.shown!.top, v) / this.shown!.top) * (this.h - PAD.t - PAD.b)
+    );
   }
 
   draw(p: Plot): void {
@@ -78,23 +88,44 @@ export class Curve {
     this.w = this.svg.clientWidth;
     this.h = this.svg.clientHeight;
     if (!this.w) return;
-    const path = (points: readonly Point[]): string => points.filter((q) => q[0] <= p.span).map((q, i) => `${i ? "L" : "M"}${this.x(q[0]).toFixed(1)} ${this.y(q[1]).toFixed(1)}`).join("");
+    const path = (points: readonly Point[]): string =>
+      points
+        .filter((q) => q[0] <= p.span)
+        .map((q, i) => `${i ? "L" : "M"}${this.x(q[0]).toFixed(1)} ${this.y(q[1]).toFixed(1)}`)
+        .join("");
     const floor = this.y(0);
     const grid = `${p.xs.map(([at, name]) => `<path class="grid" d="M${this.x(at)} ${PAD.t}V${floor}"/><text x="${this.x(at)}" y="${this.h - 7}" text-anchor="middle">${name}</text>`).join("")}${p.ys.map((v) => `<path class="grid" d="M${PAD.l} ${this.y(v)}H${this.w - PAD.r}"/><text x="${PAD.l - 6}" y="${this.y(v) + 4}" text-anchor="end">${v}</text>`).join("")}`;
     const box = (q: Point, text: string, [dx, dy, anchor]: Grip["tag"]): Box => {
       const w = wide(text, SIZE);
-      return [this.x(q[0]) + dx - w * { start: 0, middle: 0.5, end: 1 }[anchor], this.y(q[1]) + dy - SIZE * 0.86, w, SIZE];
+      return [
+        this.x(q[0]) + dx - w * { start: 0, middle: 0.5, end: 1 }[anchor],
+        this.y(q[1]) + dy - SIZE * 0.86,
+        w,
+        SIZE,
+      ];
     };
-    const taken = p.grips.flatMap((g): Box[] => [box(g.at, g.name, g.tag), [this.x(g.at[0]) - 9, this.y(g.at[1]) - 9, 18, 18]]);
-    const tag = (points: readonly Point[], { text, at, tag: spot }: NonNullable<Line["name"]>): string => {
-      const best = clearest(ALONG.map((k) => box(points[Math.min(points.length - 1, Math.round(at * k))]!, text, spot)), taken, [this.w, this.h]);
+    const taken = p.grips.flatMap((g): Box[] => [
+      box(g.at, g.name, g.tag),
+      [this.x(g.at[0]) - 9, this.y(g.at[1]) - 9, 18, 18],
+    ]);
+    const tag = (
+      points: readonly Point[],
+      { text, at, tag: spot }: NonNullable<Line["name"]>,
+    ): string => {
+      const best = clearest(
+        ALONG.map((k) => box(points[Math.min(points.length - 1, Math.round(at * k))]!, text, spot)),
+        taken,
+        [this.w, this.h],
+      );
       taken.push(best);
       return `<text class="mark" x="${best[0].toFixed(1)}" y="${(best[1] + SIZE * 0.86).toFixed(1)}">${text}</text>`;
     };
     const lines = p.lines.map(({ kind, points, fill, name }) => {
       const [first, last] = [points[0], points.findLast((q) => q[0] <= p.span)];
       if (!first || !last) return "";
-      const area = fill ? `<path class="fill ${kind}" d="${path(points)}L${this.x(last[0]).toFixed(1)} ${floor}L${this.x(first[0]).toFixed(1)} ${floor}Z"/>` : "";
+      const area = fill
+        ? `<path class="fill ${kind}" d="${path(points)}L${this.x(last[0]).toFixed(1)} ${floor}L${this.x(first[0]).toFixed(1)} ${floor}Z"/>`
+        : "";
       return `${area}<path class="line ${kind}" d="${path(points)}"/>${name ? tag(points, name) : ""}`;
     });
     const grips = p.grips.map((g) => {

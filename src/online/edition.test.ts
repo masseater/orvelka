@@ -3,7 +3,9 @@ import { isOutdated } from "./edition.ts";
 
 const page = (name: string): string => `<script type="module" src="./assets/${name}"></script>`;
 const visit = (answer: () => Promise<unknown>): void => {
-  vi.stubGlobal("document", { querySelector: () => ({ getAttribute: () => "./assets/index-old.js" }) });
+  vi.stubGlobal("document", {
+    querySelector: () => ({ getAttribute: () => "./assets/index-old.js" }),
+  });
   vi.stubGlobal("fetch", answer);
 };
 

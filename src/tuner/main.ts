@@ -3,13 +3,37 @@ import { BattleView } from "#/battle/index.ts";
 import { Devices, defaultBindings } from "#/controls/index.ts";
 import { Foundry, crew } from "#/mech/index.ts";
 import { restart } from "#/records/index.ts";
-import { BTN, NEUTRAL, ST, bySlot, createWorld, groundAt, packPad, stepWorld, type Fighter } from "#/sim/index.ts";
+import {
+  BTN,
+  NEUTRAL,
+  ST,
+  bySlot,
+  createWorld,
+  groundAt,
+  packPad,
+  stepWorld,
+  type Fighter,
+} from "#/sim/index.ts";
 import { createRenderer, quarry } from "#/stage/index.ts";
 import { parse } from "#/trials/index.ts";
 import { STAGES, SYSTEM } from "#/tuning/index.ts";
 import { Curve } from "./curve.ts";
 import { Field, type Spot } from "./field.ts";
-import { GROUPS, KNOBS, LIVE, MARKS, keyOf, knobOf, raw, shown, stopOf, write, type Group, type Knob, type Values } from "./knobs.ts";
+import {
+  GROUPS,
+  KNOBS,
+  LIVE,
+  MARKS,
+  keyOf,
+  knobOf,
+  raw,
+  shown,
+  stopOf,
+  write,
+  type Group,
+  type Knob,
+  type Values,
+} from "./knobs.ts";
 import { WALL, type Site } from "./measure.ts";
 import { studyOf, type Study } from "./plots.ts";
 import { RIDERS, bodyOf, riderOf, type Rider } from "./riders.ts";
@@ -28,7 +52,11 @@ interface Store {
 }
 interface Host {
   use?: (name: string) => Promise<unknown>;
-  hot?: { snapshot(f: () => object): void; ready?(f: (d: { state?: Saved }) => void): void; data?: { state?: Saved } };
+  hot?: {
+    snapshot(f: () => object): void;
+    ready?(f: (d: { state?: Saved }) => void): void;
+    data?: { state?: Saved };
+  };
 }
 interface Saved {
   form: number;
@@ -44,7 +72,9 @@ if (import.meta.env.PROD) {
     const url = from instanceof Request ? from.url : String(from);
     if (!url.endsWith(".bin")) return plain(from, how);
     const packed = await plain(`${url}.txt`, how);
-    return packed.ok ? new Response(Uint8Array.from(atob(await packed.text()), (c) => c.charCodeAt(0))) : packed;
+    return packed.ok
+      ? new Response(Uint8Array.from(atob(await packed.text()), (c) => c.charCodeAt(0)))
+      : packed;
   };
 }
 
@@ -59,32 +89,88 @@ const SCENES: readonly Scene[] = [
   { id: "hand", name: "自分で動かす" },
   { id: "tap", name: "離す", group: "step", script: "5*14 6 5 6 5*74 4 5 4 5*60" },
   { id: "hold", name: "入れっぱなし", group: "step", script: "5*14 6 5 6*46 5*44 4 5 4*46 5*30" },
-  { id: "chain", name: "左右に続ける", group: "step", script: "5*14 6 5 6*9 4 5 4*9 6 5 6*9 4 5 4*9 5*50" },
+  {
+    id: "chain",
+    name: "左右に続ける",
+    group: "step",
+    script: "5*14 6 5 6*9 4 5 4*9 6 5 6*9 4 5 4*9 5*50",
+  },
   { id: "air", name: "空中で", group: "step", script: "5*14 5C*40 5*3 6 5 6 5*90 5*30" },
   { id: "hop", name: "ステップから跳ぶ", group: "step", script: "5*14 6 5 6 5*6 5C*22 5*80 5*20" },
-  { id: "soar", name: "ダッシュから跳ぶ", group: "inertia", script: "5*14 6C 6 6C 6*12 5C*20 5*76 5*24" },
-  { id: "turn", name: "跳んで曲がる", group: "inertia", script: "5*14 6C 6 6C 6*12 5C*4 8C*16 8*60 5*30" },
-  { id: "shot", name: "ダッシュから撃つ", group: "inertia", script: "5*14 5C*34 5 6C 6 6C 6*14 5S 5*96 5*20" },
-  { id: "wall", name: "壁にぶつかる", group: "inertia", script: "5*14 6C 6 6C 6*10 5C*46 5*70 5*20", at: WALL },
-  { id: "quick", name: "小刻みに出す", group: "dash", script: "5*14 6C 6 6C 6*13 6C 6 6C 6*13 6C 6 6C 6*13 5*80", at: LONG },
+  {
+    id: "soar",
+    name: "ダッシュから跳ぶ",
+    group: "inertia",
+    script: "5*14 6C 6 6C 6*12 5C*20 5*76 5*24",
+  },
+  {
+    id: "turn",
+    name: "跳んで曲がる",
+    group: "inertia",
+    script: "5*14 6C 6 6C 6*12 5C*4 8C*16 8*60 5*30",
+  },
+  {
+    id: "shot",
+    name: "ダッシュから撃つ",
+    group: "inertia",
+    script: "5*14 5C*34 5 6C 6 6C 6*14 5S 5*96 5*20",
+  },
+  {
+    id: "wall",
+    name: "壁にぶつかる",
+    group: "inertia",
+    script: "5*14 6C 6 6C 6*10 5C*46 5*70 5*20",
+    at: WALL,
+  },
+  {
+    id: "quick",
+    name: "小刻みに出す",
+    group: "dash",
+    script: "5*14 6C 6 6C 6*13 6C 6 6C 6*13 6C 6 6C 6*13 5*80",
+    at: LONG,
+  },
   { id: "long", name: "出し続ける", group: "dash", script: "5*14 6C 6 6C 6*150 5*70", at: LONG },
   { id: "away", name: "後ろへ出す", group: "dash", script: "5*14 2C 2 2C 2*30 5*70" },
   { id: "round", name: "曲がる", group: "turn", script: "5*14 6C 6 6C 6*12 9*20 8*40 5*70" },
-  { id: "back", name: "切り返す", group: "turn", script: "5*14 6C 6 6C 6*18 9*4 8*5 7*5 4*46 5*60" },
+  {
+    id: "back",
+    name: "切り返す",
+    group: "turn",
+    script: "5*14 6C 6 6C 6*18 9*4 8*5 7*5 4*46 5*60",
+  },
   { id: "stop", name: "離して止まる", group: "turn", script: "5*14 6C 6 6C 6*16 5*66" },
   { id: "drop", name: "空中で離す", group: "turn", script: "5*14 5C*34 5 6C 6 6C 6*16 5*76 5*20" },
   { id: "walk", name: "歩く", group: "turn", script: "5*14 6*80 4*80 5*20" },
   { id: "short", name: "20コマ押す", group: "jump", script: "5*14 5C*20 5*96" },
   { id: "tapped", name: "ちょんと押す", group: "jump", script: "5*14 5C*3 5*70 5C*3 5*70" },
   { id: "full", name: "押し続ける", group: "jump", script: "5*14 5C*260 5*90" },
-  { id: "free", name: "ダッシュから離して跳ぶ", group: "jump", script: "5*14 6C 6 6C 6*12 5C*20 5*96" },
-  { id: "flat", name: "ダッシュから入れて跳ぶ", group: "jump", script: "5*14 6C 6 6C 6*12 6C*20 6*30 5*70" },
-  { id: "again", name: "落ちる途中でまた跳ぶ", group: "jump", script: "5*14 5C*40 5*34 5C*24 5*30 5C*20 5*90" },
+  {
+    id: "free",
+    name: "ダッシュから離して跳ぶ",
+    group: "jump",
+    script: "5*14 6C 6 6C 6*12 5C*20 5*96",
+  },
+  {
+    id: "flat",
+    name: "ダッシュから入れて跳ぶ",
+    group: "jump",
+    script: "5*14 6C 6 6C 6*12 6C*20 6*30 5*70",
+  },
+  {
+    id: "again",
+    name: "落ちる途中でまた跳ぶ",
+    group: "jump",
+    script: "5*14 5C*40 5*34 5C*24 5*30 5C*20 5*90",
+  },
   { id: "soft", name: "余らせて着地", group: "land", script: "5*14 5C*24 5*110" },
   { id: "tired", name: "残り3割で着地", group: "land", script: "5*14 5C*105 5*160" },
   { id: "empty", name: "使い切って着地", group: "land", script: "5*14 5C*170 5*180" },
 ];
-const PACES = [["1", 1, "等速"], ["2", 0.5, "半分"], ["4", 0.25, "4分の1"]] as const;
+const PACES = [
+  ["1", 1, "等速"],
+  ["2", 0.5, "半分"],
+  ["4", 0.25, "4分の1"],
+] as const;
 const DOTS = 220;
 
 const state: Saved = { form: FORM, mine: { ...LIVE }, rider: 0, tab: "dash", scene: "quick" };
@@ -131,11 +217,32 @@ let script: number[] = [];
 let clock = 0;
 let press: { go: string; age: number } | null = null;
 let trail: { dots: InstancedMesh; n: number }[] = [];
-const REST = { x: 0, y: 0, z: 0, step: 0, total: 0, high: 0, air: 0, down: 0, boost: 1, on: "" as "step" | "drift" | "" };
+const REST = {
+  x: 0,
+  y: 0,
+  z: 0,
+  step: 0,
+  total: 0,
+  high: 0,
+  air: 0,
+  down: 0,
+  boost: 1,
+  on: "" as "step" | "drift" | "",
+};
 let mark = { ...REST };
 
 function setup() {
-  return { stage: 0, seed: 7, training: true, slots: [{ machine: RIDERS[state.rider]!.machine, burst: 0 as const }, null, { machine: 0, burst: 0 as const }, null] };
+  return {
+    stage: 0,
+    seed: 7,
+    training: true,
+    slots: [
+      { machine: RIDERS[state.rider]!.machine, burst: 0 as const },
+      null,
+      { machine: 0, burst: 0 as const },
+      null,
+    ],
+  };
 }
 
 function place(): void {
@@ -143,7 +250,13 @@ function place(): void {
   const [x, z, tx, tz] = SCENES.find((s) => s.id === state.scene)!.at ?? HERE;
   const [me, foe] = [bySlot(world, 0)!, bySlot(world, 2)!];
   const yaw = Math.atan2(tx - x, tz - z);
-  Object.assign(me, { x, z, y: groundAt(world.stage, x, z, 0), yaw, mode: RIDERS[state.rider]!.mode });
+  Object.assign(me, {
+    x,
+    z,
+    y: groundAt(world.stage, x, z, 0),
+    yaw,
+    mode: RIDERS[state.rider]!.mode,
+  });
   Object.assign(foe, { x: tx, z: tz, y: groundAt(world.stage, tx, tz, 0), yaw: yaw + Math.PI });
   clock = 0;
   wipe();
@@ -169,7 +282,12 @@ function dot(k: 0 | 1, x: number, y: number, z: number, flat = true): void {
   t.dots.instanceMatrix.needsUpdate = true;
 }
 
-const LEAN: Record<string, [-1 | 0 | 1, -1 | 0 | 1]> = { "8": [0, 1], "2": [0, -1], "4": [-1, 0], "6": [1, 0] };
+const LEAN: Record<string, [-1 | 0 | 1, -1 | 0 | 1]> = {
+  "8": [0, 1],
+  "2": [0, -1],
+  "4": [-1, 0],
+  "6": [1, 0],
+};
 function touched(): number {
   if (!press) return NEUTRAL;
   const n = press.age++;
@@ -199,8 +317,11 @@ function tick(): void {
 
 function measure(was: number): void {
   const me = bySlot(world, 0)!;
-  const text = state.tab === "jump" ? soaring(me) : state.tab === "land" ? landing(me, was) : running(me, was);
-  $("#meter").innerHTML = text.map(([v, unit, what], i) => `<b${i ? ' class="drift"' : ""}>${v}</b> ${unit} ${what}`).join("<br>");
+  const text =
+    state.tab === "jump" ? soaring(me) : state.tab === "land" ? landing(me, was) : running(me, was);
+  $("#meter").innerHTML = text
+    .map(([v, unit, what], i) => `<b${i ? ' class="drift"' : ""}>${v}</b> ${unit} ${what}`)
+    .join("<br>");
 }
 
 type Said = [value: string, unit: string, what: string][];
@@ -209,7 +330,11 @@ function running(me: Fighter, was: number): Said {
   const main = sprint ? ST.dash : ST.step;
   const v = Math.hypot(me.vx, me.vz);
   const starts = world.events.some((e) => e.a === 0 && e.t === (sprint ? "dash" : "step"));
-  const lets = state.tab === "inertia" && me.state !== was && [ST.rise, ST.dashEnd, ST.act].includes(me.state as 1) && v > 1;
+  const lets =
+    state.tab === "inertia" &&
+    me.state !== was &&
+    [ST.rise, ST.dashEnd, ST.act].includes(me.state as 1) &&
+    v > 1;
   const y = groundAt(world.stage, me.x, me.z, me.y + 2) + 0.35;
   if ((starts && !(sprint && mark.on)) || (lets && mark.on !== "drift")) {
     wipe();
@@ -226,12 +351,23 @@ function running(me: Fighter, was: number): Said {
     if (mark.on === "drift") {
       mark.total = far;
       if (v > 0.08) dot(1, me.x, y, me.z);
-      if (v < 0.05 || (me.state === ST.dash && !sprint) || (state.tab === "inertia" && was === ST.land && me.state !== ST.land)) mark.on = "";
+      if (
+        v < 0.05 ||
+        (me.state === ST.dash && !sprint) ||
+        (state.tab === "inertia" && was === ST.land && me.state !== ST.land)
+      )
+        mark.on = "";
     }
   }
   const said: Said = [];
-  if (mark.step) said.push([mark.step.toFixed(mark.step < 100 ? 1 : 0), "m", sprint ? "ダッシュ" : "ステップ"]);
-  if (mark.total > mark.step + 0.4) said.push([(mark.total - mark.step).toFixed(mark.total < 100 ? 1 : 0), "m", mark.step ? "そのあとの慣性" : "勢いで進んだ距離"]);
+  if (mark.step)
+    said.push([mark.step.toFixed(mark.step < 100 ? 1 : 0), "m", sprint ? "ダッシュ" : "ステップ"]);
+  if (mark.total > mark.step + 0.4)
+    said.push([
+      (mark.total - mark.step).toFixed(mark.total < 100 ? 1 : 0),
+      "m",
+      mark.step ? "そのあとの慣性" : "勢いで進んだ距離",
+    ]);
   return said;
 }
 
@@ -246,14 +382,25 @@ function soaring(me: Fighter): Said {
     mark.air++;
     dot(me.state === ST.rise ? 0 : 1, me.x, me.y + 0.8, me.z, false);
   }
-  return mark.air ? [[mark.high.toFixed(0), "m", "高さ"], [(mark.air / 60).toFixed(1), "秒", "空中"]] : [];
+  return mark.air
+    ? [
+        [mark.high.toFixed(0), "m", "高さ"],
+        [(mark.air / 60).toFixed(1), "秒", "空中"],
+      ]
+    : [];
 }
 
 function landing(me: Fighter, was: number): Said {
-  if (me.state === ST.land && was !== ST.land) mark = { ...REST, boost: me.boost / SYSTEM.boostMax };
+  if (me.state === ST.land && was !== ST.land)
+    mark = { ...REST, boost: me.boost / SYSTEM.boostMax };
   if (me.state === ST.land) mark.down++;
   if (me.state === ST.rise) mark.down = 0;
-  return mark.down ? [[String(mark.down), "コマ", "着地の硬直"], [`${Math.round(mark.boost * 100)}`, "%", "残っていたブースト"]] : [];
+  return mark.down
+    ? [
+        [String(mark.down), "コマ", "着地の硬直"],
+        [`${Math.round(mark.boost * 100)}`, "%", "残っていたブースト"],
+      ]
+    : [];
 }
 
 let last = 0;
@@ -297,7 +444,9 @@ function fit(): void {
 
 function pick(id: string): void {
   state.scene = id;
-  script = parse((SCENES.find((s) => s.id === id)!.script ?? "5").replace("5S", `5${stopOf(state.rider).key}`));
+  script = parse(
+    (SCENES.find((s) => s.id === id)!.script ?? "5").replace("5S", `5${stopOf(state.rider).key}`),
+  );
   if (id !== "hand") place();
   paint();
 }
@@ -316,7 +465,8 @@ function change(to: Values): void {
     return [id, Math.min(k.max, Math.max(k.min, Math.round(to[id]! / k.step) * k.step))] as const;
   });
   if (next.some(([, v]) => !Number.isFinite(v))) return paint();
-  if (!other && next.every(([id, v]) => Math.abs(shown(id, state.mine, state.rider) - v) < 1e-6)) return;
+  if (!other && next.every(([id, v]) => Math.abs(shown(id, state.mine, state.rider) - v) < 1e-6))
+    return;
   if (sliding !== ids.join() || other) keep();
   sliding = ids.join();
   for (const [id, v] of next) {
@@ -333,9 +483,15 @@ function apply(): void {
   paint();
 }
 
-const near = (a: Values, b: Values, knobs: readonly Knob[]): boolean => knobs.every((k) => Math.abs(shown(k.id, a, state.rider) - shown(k.id, b, state.rider)) < k.step * 0.6);
+const near = (a: Values, b: Values, knobs: readonly Knob[]): boolean =>
+  knobs.every(
+    (k) => Math.abs(shown(k.id, a, state.rider) - shown(k.id, b, state.rider)) < k.step * 0.6,
+  );
 const show = (k: Knob, v: number): string => v.toFixed(k.step < 1 ? 1 : 0);
-const over = (base: Values, at: Partial<Values>): Values => Object.fromEntries(Object.entries({ ...base, ...at }).filter((q): q is [string, number] => q[1] !== undefined));
+const over = (base: Values, at: Partial<Values>): Values =>
+  Object.fromEntries(
+    Object.entries({ ...base, ...at }).filter((q): q is [string, number] => q[1] !== undefined),
+  );
 const swap = (to: Values): void => {
   keep();
   sliding = "";
@@ -348,33 +504,65 @@ function paint(): void {
   const { rider } = state;
   const key = (id: string): string => keyOf(id, rider);
   const base = Object.fromEntries(g.knobs.map((k) => [key(k.id), LIVE[key(k.id)]]));
-  const presets = g.presets.map((p) => ({ name: p.name, at: { ...base, ...Object.fromEntries(Object.entries(p.at).map(([id, v]) => [key(id), knobOf(id).from(v, rider)])) } }));
-  $("#tabs").querySelectorAll("button").forEach((b) => {
-    b.setAttribute("aria-selected", String(b.dataset["id"] === g.id));
-    b.classList.toggle("moved", moved().some(([k]) => GROUPS.find((q) => q.id === b.dataset["id"])!.knobs.includes(k)));
-  });
-  $("#scenes").replaceChildren(...SCENES.filter((s) => !s.group || s.group === g.id).map((s) => button(s.name, state.scene === s.id, () => pick(s.id))));
+  const presets = g.presets.map((p) => ({
+    name: p.name,
+    at: {
+      ...base,
+      ...Object.fromEntries(
+        Object.entries(p.at).map(([id, v]) => [key(id), knobOf(id).from(v, rider)]),
+      ),
+    },
+  }));
+  $("#tabs")
+    .querySelectorAll("button")
+    .forEach((b) => {
+      b.setAttribute("aria-selected", String(b.dataset["id"] === g.id));
+      b.classList.toggle(
+        "moved",
+        moved().some(([k]) => GROUPS.find((q) => q.id === b.dataset["id"])!.knobs.includes(k)),
+      );
+    });
+  $("#scenes").replaceChildren(
+    ...SCENES.filter((s) => !s.group || s.group === g.id).map((s) =>
+      button(s.name, state.scene === s.id, () => pick(s.id)),
+    ),
+  );
   $("#versus").replaceChildren(
-    ...[{ name: "既定", at: base }, ...presets].map((p) => button(p.name, !other && near(state.mine, over(LIVE, p.at), g.knobs), () => swap(over(state.mine, p.at)))),
-    button("既定と比べる", other, () => {
-      other = !other;
-      apply();
-    }, "versus"),
-    button("戻す", false, () => {
-      const back = past.pop();
-      if (!back) return;
-      other = false;
-      sliding = "";
-      state.mine = back;
-      apply();
-    }, "undo"),
+    ...[{ name: "既定", at: base }, ...presets].map((p) =>
+      button(p.name, !other && near(state.mine, over(LIVE, p.at), g.knobs), () =>
+        swap(over(state.mine, p.at)),
+      ),
+    ),
+    button(
+      "既定と比べる",
+      other,
+      () => {
+        other = !other;
+        apply();
+      },
+      "versus",
+    ),
+    button(
+      "戻す",
+      false,
+      () => {
+        const back = past.pop();
+        if (!back) return;
+        other = false;
+        sliding = "";
+        state.mine = back;
+        apply();
+      },
+      "undo",
+    ),
   );
   for (const k of g.knobs) {
     const row = $(`#k-${k.id}`);
     const [v, was] = [shown(k.id, now(), rider), shown(k.id, LIVE, rider)];
     const input = row.querySelector<HTMLInputElement>("input[type=range]")!;
     const box = row.querySelector<HTMLInputElement>("input[type=number]")!;
-    const along = (q: number): string => `${Math.min(100, Math.max(0, ((q - k.min) / (k.max - k.min)) * 100))}%`;
+    const along = (q: number): string =>
+      `${Math.min(100, Math.max(0, ((q - k.min) / (k.max - k.min)) * 100))}%`;
     input.value = String(v);
     if (document.activeElement !== box) box.value = show(k, v);
     row.style.setProperty("--at", along(v));
@@ -382,12 +570,24 @@ function paint(): void {
     row.classList.toggle("moved", Math.abs(v - was) > k.step / 2);
     row.hidden = Boolean(k.idle?.(rider));
   }
-  $("#knobs").querySelectorAll<HTMLElement>("section").forEach((s) => (s.hidden = s.dataset["id"] !== g.id));
-  document.querySelectorAll("#knobs section:not([hidden]) .mine").forEach((h) => (h.textContent = `${RIDERS[rider]!.name} だけ`));
-  document.querySelectorAll("#knobs section:not([hidden]) summary").forEach((h) => (h.textContent = `全機の細かい値（${g.knobs.filter((k) => k.fine && !k.idle?.(rider)).length}）`));
+  $("#knobs")
+    .querySelectorAll<HTMLElement>("section")
+    .forEach((s) => (s.hidden = s.dataset["id"] !== g.id));
+  document
+    .querySelectorAll("#knobs section:not([hidden]) .mine")
+    .forEach((h) => (h.textContent = `${RIDERS[rider]!.name} だけ`));
+  document
+    .querySelectorAll("#knobs section:not([hidden]) summary")
+    .forEach(
+      (h) =>
+        (h.textContent = `全機の細かい値（${g.knobs.filter((k) => k.fine && !k.idle?.(rider)).length}）`),
+    );
   $("#map").hidden = !g.map;
   $<HTMLSelectElement>("#machine").value = String(rider);
-  $("#tags").innerHTML = state.scene === "hand" ? "<b>W A S D</b>レバー（2回押すとステップ）<b>Space</b>跳ぶ（2回押すとダッシュ）<b>J U</b>撃つ<b>K</b>斬る" : "";
+  $("#tags").innerHTML =
+    state.scene === "hand"
+      ? "<b>W A S D</b>レバー（2回押すとステップ）<b>Space</b>跳ぶ（2回押すとダッシュ）<b>J U</b>撃つ<b>K</b>斬る"
+      : "";
   $("aside").classList.toggle("other", other);
   facts();
 }
@@ -414,12 +614,16 @@ function facts(): void {
     curve.draw(plot);
     spread(tabOf());
     $("#note").textContent = `${plot.note}。細い線は既定`;
-    const cell = (v: number, digits = 0, unit = ""): string => (Number.isFinite(v) ? `${v.toFixed(digits)} <i>${unit}</i>` : "―");
-    $("#facts").innerHTML = `<thead><tr><td></td><th>いま</th><th>既定</th></tr></thead><tbody>${is.rows.map(([name, v, unit, digits], i) => {
-      const old = was.rows[i]![1];
-      const same = cell(v, digits, unit) === cell(old, digits, unit);
-      return `<tr${same ? "" : ' class="moved"'}><th scope="row">${name}</th><td>${cell(v, digits, unit)}</td><td>${cell(old, digits, unit)}</td></tr>`;
-    }).join("")}</tbody>`;
+    const cell = (v: number, digits = 0, unit = ""): string =>
+      Number.isFinite(v) ? `${v.toFixed(digits)} <i>${unit}</i>` : "―";
+    $("#facts").innerHTML =
+      `<thead><tr><td></td><th>いま</th><th>既定</th></tr></thead><tbody>${is.rows
+        .map(([name, v, unit, digits], i) => {
+          const old = was.rows[i]![1];
+          const same = cell(v, digits, unit) === cell(old, digits, unit);
+          return `<tr${same ? "" : ' class="moved"'}><th scope="row">${name}</th><td>${cell(v, digits, unit)}</td><td>${cell(old, digits, unit)}</td></tr>`;
+        })
+        .join("")}</tbody>`;
   });
 }
 
@@ -430,23 +634,41 @@ const part = (id: string, v: Values, r: number): number => {
 };
 function spread({ id, map }: Group): void {
   if (!map) return;
-  const spot = (v: Values, r: number): Spot => [part(map.x, v, r), part(map.y, v, r) ** (map.crowd ?? 1)];
+  const spot = (v: Values, r: number): Spot => [
+    part(map.x, v, r),
+    part(map.y, v, r) ** (map.crowd ?? 1),
+  ];
   const { machine } = RIDERS[state.rider]!;
   const base = spot(now(), riderOf(machine));
   const apart = (q: { id: number } & Pick<Rider, "mode" | "machine">): boolean => {
     const at = spot(now(), q.id);
-    return q.id === state.rider || !q.mode || (q.machine === machine && Math.hypot(at[0] - base[0], at[1] - base[1]) > 0.02);
+    return (
+      q.id === state.rider ||
+      !q.mode ||
+      (q.machine === machine && Math.hypot(at[0] - base[0], at[1] - base[1]) > 0.02)
+    );
   };
   field.draw({
     ends: map.ends,
     dots: SHOWN.filter(apart).map((q) => ({ id: q.id, name: q.name, at: spot(now(), q.id) })),
-    marks: id === "jump" ? MARKS.map((q) => ({ name: q.name, at: [q.light, q.float] as const })) : [],
-    mine: state.rider, was: spot(LIVE, state.rider),
+    marks:
+      id === "jump" ? MARKS.map((q) => ({ name: q.name, at: [q.light, q.float] as const })) : [],
+    mine: state.rider,
+    was: spot(LIVE, state.rider),
   });
 }
 function roam(to: Spot): void {
   const { x, y, crowd = 1 } = tabOf().map!;
-  change(Object.fromEntries(([[x, to[0]], [y, to[1] ** (1 / crowd)]] as const).map(([id, k]) => [id, knobOf(id).min + k * (knobOf(id).max - knobOf(id).min)])));
+  change(
+    Object.fromEntries(
+      (
+        [
+          [x, to[0]],
+          [y, to[1] ** (1 / crowd)],
+        ] as const
+      ).map(([id, k]) => [id, knobOf(id).min + k * (knobOf(id).max - knobOf(id).min)]),
+    ),
+  );
 }
 
 function board(rider: number): void {
@@ -471,32 +693,53 @@ function button(text: string, on: boolean, go: () => void, cls = ""): HTMLButton
 }
 
 function build(): void {
-  $("#tabs").replaceChildren(...GROUPS.map((g) => {
-    const b = button(g.name, false, () => {
-      state.tab = g.id;
-      pick(SCENES.find((s) => s.group === g.id)!.id);
-    });
-    b.dataset["id"] = g.id;
-    b.setAttribute("role", "tab");
-    b.removeAttribute("aria-pressed");
-    return b;
-  }));
-  $("#knobs").replaceChildren(...GROUPS.map((g) => {
-    const s = document.createElement("section");
-    s.dataset["id"] = g.id;
-    const rows = (list: readonly Knob[]): string => list.map((k) => `<div class="knob" id="k-${k.id}"><label for="r-${k.id}">${k.name}</label><span class="num"><input type="number" id="n-${k.id}" aria-label="${k.name}" min="${k.min}" max="${k.max}" step="${k.step}" inputmode="decimal"><i>${k.unit}</i></span><input type="range" id="r-${k.id}" min="${k.min}" max="${k.max}" step="${k.step}"><p>${k.help}</p></div>`).join("");
-    const [own, all, fine] = [g.knobs.filter((k) => k.own), g.knobs.filter((k) => !k.own && !k.fine), g.knobs.filter((k) => k.fine)];
-    s.innerHTML = [own.length && `<h2 class="mine"></h2>${rows(own)}`, all.length && `<h2>全機</h2>${rows(all)}`, fine.length && `<details><summary></summary><div>${rows(fine)}</div></details>`].filter(Boolean).join("");
-    for (const k of g.knobs) {
-      const at = (q: string): HTMLInputElement => s.querySelector<HTMLInputElement>(q)!;
-      at(`#r-${k.id}`).oninput = (e) => change({ [k.id]: Number((e.target as HTMLInputElement).value) });
-      at(`#n-${k.id}`).onchange = (e) => {
-        change({ [k.id]: Number((e.target as HTMLInputElement).value) });
-        paint();
-      };
-    }
-    return s;
-  }));
+  $("#tabs").replaceChildren(
+    ...GROUPS.map((g) => {
+      const b = button(g.name, false, () => {
+        state.tab = g.id;
+        pick(SCENES.find((s) => s.group === g.id)!.id);
+      });
+      b.dataset["id"] = g.id;
+      b.setAttribute("role", "tab");
+      b.removeAttribute("aria-pressed");
+      return b;
+    }),
+  );
+  $("#knobs").replaceChildren(
+    ...GROUPS.map((g) => {
+      const s = document.createElement("section");
+      s.dataset["id"] = g.id;
+      const rows = (list: readonly Knob[]): string =>
+        list
+          .map(
+            (k) =>
+              `<div class="knob" id="k-${k.id}"><label for="r-${k.id}">${k.name}</label><span class="num"><input type="number" id="n-${k.id}" aria-label="${k.name}" min="${k.min}" max="${k.max}" step="${k.step}" inputmode="decimal"><i>${k.unit}</i></span><input type="range" id="r-${k.id}" min="${k.min}" max="${k.max}" step="${k.step}"><p>${k.help}</p></div>`,
+          )
+          .join("");
+      const [own, all, fine] = [
+        g.knobs.filter((k) => k.own),
+        g.knobs.filter((k) => !k.own && !k.fine),
+        g.knobs.filter((k) => k.fine),
+      ];
+      s.innerHTML = [
+        own.length && `<h2 class="mine"></h2>${rows(own)}`,
+        all.length && `<h2>全機</h2>${rows(all)}`,
+        fine.length && `<details><summary></summary><div>${rows(fine)}</div></details>`,
+      ]
+        .filter(Boolean)
+        .join("");
+      for (const k of g.knobs) {
+        const at = (q: string): HTMLInputElement => s.querySelector<HTMLInputElement>(q)!;
+        at(`#r-${k.id}`).oninput = (e) =>
+          change({ [k.id]: Number((e.target as HTMLInputElement).value) });
+        at(`#n-${k.id}`).onchange = (e) => {
+          change({ [k.id]: Number((e.target as HTMLInputElement).value) });
+          paint();
+        };
+      }
+      return s;
+    }),
+  );
   const machines = document.createElement("select");
   machines.id = "machine";
   machines.ariaLabel = "機体";
@@ -505,10 +748,15 @@ function build(): void {
   $("#who").replaceChildren(machines);
   const paces = document.createElement("div");
   paces.className = "row";
-  const paintPaces = (): void => paces.replaceChildren(...PACES.map(([, k, name]) => button(name, pace === k, () => {
-    pace = k;
-    paintPaces();
-  })));
+  const paintPaces = (): void =>
+    paces.replaceChildren(
+      ...PACES.map(([, k, name]) =>
+        button(name, pace === k, () => {
+          pace = k;
+          paintPaces();
+        }),
+      ),
+    );
   paintPaces();
   $("#options").replaceChildren(paces);
   document.querySelectorAll<HTMLElement>("[data-go]").forEach((b) => {
@@ -526,12 +774,25 @@ function build(): void {
 
 const ALL = RIDERS.map((_, r) => r);
 const moved = (): [Knob, number][] =>
-  KNOBS.flatMap((k) => (k.own ? ALL.filter((r) => keyOf(k.id, r) in state.mine) : [state.rider]).filter((r) => Math.abs(shown(k.id, state.mine, r) - shown(k.id, LIVE, r)) >= k.step * 0.6).map((r): [Knob, number] => [k, r]));
-const words = (): string => [RIDERS[state.rider]!.name, ...GROUPS.flatMap((g) => {
-  const list = moved().filter(([k]) => g.knobs.includes(k));
-  return list.length ? [`${g.name}: ${list.map(([k, m]) => `${k.own ? `${RIDERS[m]!.name} ` : ""}${k.name} ${show(k, shown(k.id, state.mine, m))}${k.unit}`).join("、")}`] : [];
-})].join("\n");
-const changed = (): Values => Object.fromEntries(moved().map(([k, m]) => [keyOf(k.id, m), state.mine[keyOf(k.id, m)]!]));
+  KNOBS.flatMap((k) =>
+    (k.own ? ALL.filter((r) => keyOf(k.id, r) in state.mine) : [state.rider])
+      .filter((r) => Math.abs(shown(k.id, state.mine, r) - shown(k.id, LIVE, r)) >= k.step * 0.6)
+      .map((r): [Knob, number] => [k, r]),
+  );
+const words = (): string =>
+  [
+    RIDERS[state.rider]!.name,
+    ...GROUPS.flatMap((g) => {
+      const list = moved().filter(([k]) => g.knobs.includes(k));
+      return list.length
+        ? [
+            `${g.name}: ${list.map(([k, m]) => `${k.own ? `${RIDERS[m]!.name} ` : ""}${k.name} ${show(k, shown(k.id, state.mine, m))}${k.unit}`).join("、")}`,
+          ]
+        : [];
+    }),
+  ].join("\n");
+const changed = (): Values =>
+  Object.fromEntries(moved().map(([k, m]) => [keyOf(k.id, m), state.mine[keyOf(k.id, m)]!]));
 
 async function copy(): Promise<void> {
   const text = `${words()}\n${JSON.stringify(changed())}`;
@@ -553,11 +814,20 @@ function prompter(text: string): void {
 
 async function decide(): Promise<void> {
   write(state.mine);
-  const data = { at: new Date().toISOString(), machine: RIDERS[state.rider]!.name, words: words(), changed: changed(), raw: raw() };
+  const data = {
+    at: new Date().toISOString(),
+    machine: RIDERS[state.rider]!.name,
+    words: words(),
+    changed: changed(),
+    raw: raw(),
+  };
   write(now());
   say("保存している");
   try {
-    const db = (await Promise.race([host?.use?.("db"), new Promise((r) => setTimeout(() => r(null), 12000))])) as Store | null | undefined;
+    const db = (await Promise.race([
+      host?.use?.("db"),
+      new Promise((r) => setTimeout(() => r(null), 12000)),
+    ])) as Store | null | undefined;
     if (!db) throw new Error("db");
     await db.doc(`picks/${data.at.replaceAll(/[^0-9]/g, "")}`).set(data);
     say("保存した。チャットで一言くれれば、すぐゲームに入れる");
@@ -572,7 +842,8 @@ async function open(): Promise<void> {
   $("#boot").hidden = false;
   const list = crew([RIDERS[state.rider]!.machine, 0]);
   let n = 0;
-  const step = (): void => void ($("#load").textContent = `${Math.round((++n / (list.length + 2)) * 100)}%`);
+  const step = (): void =>
+    void ($("#load").textContent = `${Math.round((++n / (list.length + 2)) * 100)}%`);
   await quarry(STAGES[0]!);
   step();
   for (const i of list) {
@@ -584,9 +855,18 @@ async function open(): Promise<void> {
   view = null;
   world = createWorld(setup());
   fit();
-  const next = new BattleView(renderer, world, [{ slot: 0, target: renderer.getCanvasTarget() }], matchMedia("(max-width: 820px)").matches ? "low" : "mid");
+  const next = new BattleView(
+    renderer,
+    world,
+    [{ slot: 0, target: renderer.getCanvasTarget() }],
+    matchMedia("(max-width: 820px)").matches ? "low" : "mid",
+  );
   trail = [0xf2a900, 0x35d3e6].map((color, i) => {
-    const dots = new InstancedMesh(new SphereGeometry(i ? 0.55 : 0.8, 14, 8), new MeshBasicNodeMaterial({ color, transparent: true, depthWrite: false, opacity: 0.95 }), DOTS);
+    const dots = new InstancedMesh(
+      new SphereGeometry(i ? 0.55 : 0.8, 14, 8),
+      new MeshBasicNodeMaterial({ color, transparent: true, depthWrite: false, opacity: 0.95 }),
+      DOTS,
+    );
     dots.frustumCulled = false;
     dots.renderOrder = 2;
     dots.count = 0;
@@ -609,7 +889,11 @@ function start(d: { state?: Saved }): void {
   write(state.mine);
   build();
   pick(state.scene);
-  void open().then(() => requestAnimationFrame(frame), (e: unknown) => ($("#boot").textContent = `読み込めなかった: ${e instanceof Error ? e.message : String(e)}`));
+  void open().then(
+    () => requestAnimationFrame(frame),
+    (e: unknown) =>
+      ($("#boot").textContent = `読み込めなかった: ${e instanceof Error ? e.message : String(e)}`),
+  );
 }
 
 new ResizeObserver(() => {

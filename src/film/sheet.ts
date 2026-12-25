@@ -9,7 +9,10 @@ export class Sheet {
   private count = 0;
 
   constructor(many: number) {
-    this.board = Object.assign(document.createElement("canvas"), { width: COLS * SMALL.w, height: Math.ceil(many / COLS) * SMALL.h });
+    this.board = Object.assign(document.createElement("canvas"), {
+      width: COLS * SMALL.w,
+      height: Math.ceil(many / COLS) * SMALL.h,
+    });
     this.pen = this.board.getContext("2d", { alpha: false })!;
     this.pen.font = "700 20px monospace";
   }

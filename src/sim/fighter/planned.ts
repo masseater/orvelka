@@ -50,7 +50,10 @@ export function runNext(w: World, f: Fighter): void {
 
 export function plan(f: Fighter, next: number): void {
   const { cmdX, cmdY, leanAge } = f.input;
-  const led = Math.floor(f.plannedPress / 9) === Math.floor(next / 9) && f.plannedPress % 9 !== 4 && leanAge <= SYSTEM.input.leanBuffer;
+  const led =
+    Math.floor(f.plannedPress / 9) === Math.floor(next / 9) &&
+    f.plannedPress % 9 !== 4 &&
+    leanAge <= SYSTEM.input.leanBuffer;
   if (cmdX || cmdY || !led) f.plannedPress = next;
   noCmd(f);
 }

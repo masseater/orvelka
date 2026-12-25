@@ -1,6 +1,28 @@
 import { Ledger, rerun, type Cause, type Log, type Wound } from "#/records/index.ts";
 import { unpackWords } from "#/replay/index.ts";
-import { BTN, NEUTRAL, ST, alive, bySlot, cloneWorld, createInput, hashWorld, isReacting, lever, lockOn, lockState, meleeOf, packPad, readInput, spec, stepWorld, type Fighter, type InputState, type SimEvent, type World } from "#/sim/index.ts";
+import {
+  BTN,
+  NEUTRAL,
+  ST,
+  alive,
+  bySlot,
+  cloneWorld,
+  createInput,
+  hashWorld,
+  isReacting,
+  lever,
+  lockOn,
+  lockState,
+  meleeOf,
+  packPad,
+  readInput,
+  spec,
+  stepWorld,
+  type Fighter,
+  type InputState,
+  type SimEvent,
+  type World,
+} from "#/sim/index.ts";
 import { CMD, MACHINES, SYSTEM, actionsOf, type MachineSpec } from "#/tuning/index.ts";
 import { bend, type Edit } from "./bend.ts";
 
@@ -125,8 +147,14 @@ export interface Sheet {
   scenes: { at: number; slot: number; beats: Beat[] }[];
 }
 
-const NAMES = Object.fromEntries(Object.entries(ST).map(([k, v]) => [v, k])) as Record<number, string>;
-const ORDERS = Object.fromEntries(Object.entries(CMD).map(([k, v]) => [v, k])) as Record<number, string>;
+const NAMES = Object.fromEntries(Object.entries(ST).map(([k, v]) => [v, k])) as Record<
+  number,
+  string
+>;
+const ORDERS = Object.fromEntries(Object.entries(CMD).map(([k, v]) => [v, k])) as Record<
+  number,
+  string
+>;
 const RISEN: ReadonlySet<string> = new Set<Way>(["hop", "low", "jump"]);
 const FAST = 0.8;
 const READY = 50;
@@ -149,18 +177,29 @@ const untechable = (f: Fighter & { hard?: number }): boolean => {
 };
 const sourceOf = (e: SimEvent): string => e.s.split("|")[0]!;
 const doing = (f: Fighter): string => meleeOf(f)?.id ?? f.action?.id ?? "";
-const apart = (a: Fighter, b: Fighter | undefined): number => (b ? Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) : Number.NaN);
+const apart = (a: Fighter, b: Fighter | undefined): number =>
+  b ? Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) : Number.NaN;
 
 function wayOf(f: Fighter, now: Way | ""): Way | "" {
   switch (f.state) {
-    case ST.dash: return "dash";
-    case ST.step: return "step";
-    case ST.morph: return "morph";
-    case ST.act: return f.meleeKey || f.action?.glide || f.action?.dive ? "lunge" : "aim";
-    case ST.rise: return f.hop === 2 ? "low" : f.hop ? "hop" : "jump";
-    case ST.fall: return RISEN.has(now) || !now ? now : "let";
-    case ST.dashEnd: case ST.stepEnd: case ST.slide: return "let";
-    default: return "";
+    case ST.dash:
+      return "dash";
+    case ST.step:
+      return "step";
+    case ST.morph:
+      return "morph";
+    case ST.act:
+      return f.meleeKey || f.action?.glide || f.action?.dive ? "lunge" : "aim";
+    case ST.rise:
+      return f.hop === 2 ? "low" : f.hop ? "hop" : "jump";
+    case ST.fall:
+      return RISEN.has(now) || !now ? now : "let";
+    case ST.dashEnd:
+    case ST.stepEnd:
+    case ST.slide:
+      return "let";
+    default:
+      return "";
   }
 }
 
@@ -190,7 +229,21 @@ class Eye {
   readonly last = new Map<string, Use>();
   private readonly shadow: InputState = createInput();
   private readonly asked = new Map<string, "done" | "lost" | "empty">();
-  private was: { st: number; what: string; x: number; y: number; z: number; v: number; vx: number; vz: number; dry: boolean; hurt: boolean; hits: number; stage: number; burstReady: boolean };
+  private was: {
+    st: number;
+    what: string;
+    x: number;
+    y: number;
+    z: number;
+    v: number;
+    vx: number;
+    vz: number;
+    dry: boolean;
+    hurt: boolean;
+    hits: number;
+    stage: number;
+    burstReady: boolean;
+  };
   private leg: Live | null = null;
   private blow: Use | null = null;
   private fell: Fell | null = null;
@@ -199,17 +252,57 @@ class Eye {
   private ops = 0;
   private woke = 0;
 
-  constructor(f: Fighter, who: Who, level: number, tries: ((leg: Live, seat: Seat) => Trip[]) | null) {
+  constructor(
+    f: Fighter,
+    who: Who,
+    level: number,
+    tries: ((leg: Live, seat: Seat) => Trip[]) | null,
+  ) {
     this.tries = tries;
     this.seat = {
-      slot: f.slot, machine: MACHINES[f.machine]!.id, who, level, frames: 0, time: {}, air: { n: 0, fast: 0, sum: 0 }, range: [], red: 0, turns: 0, press: 0,
-      legs: [], lands: [], fells: [], uses: [], asks: {}, full: {}, bare: {}, clicks: 0, ex: { ready: 0, used: 0, tried: 0, missed: 0 }, dealt: 0, kills: 0, deaths: 0,
+      slot: f.slot,
+      machine: MACHINES[f.machine]!.id,
+      who,
+      level,
+      frames: 0,
+      time: {},
+      air: { n: 0, fast: 0, sum: 0 },
+      range: [],
+      red: 0,
+      turns: 0,
+      press: 0,
+      legs: [],
+      lands: [],
+      fells: [],
+      uses: [],
+      asks: {},
+      full: {},
+      bare: {},
+      clicks: 0,
+      ex: { ready: 0, used: 0, tried: 0, missed: 0 },
+      dealt: 0,
+      kills: 0,
+      deaths: 0,
     };
     this.was = this.look(f);
   }
 
   private look(f: Fighter): Eye["was"] {
-    return { st: f.state, what: doing(f), x: f.x, y: f.y, z: f.z, v: pace(f), vx: f.vx, vz: f.vz, dry: f.boost <= 0, hurt: isReacting(f), hits: f.hitsLanded, stage: f.meleeStage, burstReady: f.burstLeft > 0 ? !f.superUsed : f.ex >= READY };
+    return {
+      st: f.state,
+      what: doing(f),
+      x: f.x,
+      y: f.y,
+      z: f.z,
+      v: pace(f),
+      vx: f.vx,
+      vz: f.vz,
+      dry: f.boost <= 0,
+      hurt: isReacting(f),
+      hits: f.hitsLanded,
+      stage: f.meleeStage,
+      burstReady: f.burstLeft > 0 ? !f.superUsed : f.ex >= READY,
+    };
   }
 
   placed(f: Fighter, t: number): void {
@@ -226,8 +319,11 @@ class Eye {
     const { seat, was } = this;
     const own = w.events.filter((e) => e.a === f.slot);
     seat.time[NAMES[f.state]!] = (seat.time[NAMES[f.state]!] ?? 0) + 1;
-    if (f.state !== was.st || doing(f) !== was.what) this.beats.push({ at: t, kind: "do", id: doing(f) || NAMES[f.state]!, v: pace(f) });
-    for (const e of w.events) if (e.t === "hit" && (e.a === f.slot || e.b === f.slot)) this.beats.push({ at: t, kind: e.a === f.slot ? "hurt" : "hit", id: sourceOf(e), v: e.v });
+    if (f.state !== was.st || doing(f) !== was.what)
+      this.beats.push({ at: t, kind: "do", id: doing(f) || NAMES[f.state]!, v: pace(f) });
+    for (const e of w.events)
+      if (e.t === "hit" && (e.a === f.slot || e.b === f.slot))
+        this.beats.push({ at: t, kind: e.a === f.slot ? "hurt" : "hit", id: sourceOf(e), v: e.v });
     this.travel(w, f, t, own, before);
     this.command(f, t, own);
     this.rouse(f, t);
@@ -240,18 +336,56 @@ class Eye {
     this.was = this.look(f);
   }
 
-  private travel(w: World, f: Fighter, t: number, own: readonly SimEvent[], before: World | null): void {
+  private travel(
+    w: World,
+    f: Fighter,
+    t: number,
+    own: readonly SimEvent[],
+    before: World | null,
+  ): void {
     const { seat, was } = this;
     const { leg } = this;
     const way = wayOf(f, leg?.way ?? "");
-    const fresh = own.some((e) => e.t === "dash" || e.t === "step") || (f.state === ST.rise && was.st !== ST.rise) || (f.state === ST.act && doing(f) !== was.what);
-    if (leg && !fresh && (leg.way === way || (RISEN.has(leg.way) && RISEN.has(way)))) leg.way = way as Way;
+    const fresh =
+      own.some((e) => e.t === "dash" || e.t === "step") ||
+      (f.state === ST.rise && was.st !== ST.rise) ||
+      (f.state === ST.act && doing(f) !== was.what);
+    if (leg && !fresh && (leg.way === way || (RISEN.has(leg.way) && RISEN.has(way))))
+      leg.way = way as Way;
     else {
       this.settle(way || (isReacting(f) ? "hurt" : NAMES[f.state]!));
       if (way) {
         const start = { at: t, world: before };
-        const [from, root] = !leg ? ["" as const, start] : leg.way === "let" ? [leg.from, leg.root] : [leg.way, leg.start];
-        this.leg = { way, from, to: "", at: t, v: was.v, kick: 0, same: false, n: 0, far: 0, rise: 0, up: 0, down: 0, v15: Number.NaN, v30: Number.NaN, lean: 0, cut: false, tried: [], x: was.x, y: was.y, z: was.z, sum: 0, start, root };
+        const [from, root] = !leg
+          ? ["" as const, start]
+          : leg.way === "let"
+            ? [leg.from, leg.root]
+            : [leg.way, leg.start];
+        this.leg = {
+          way,
+          from,
+          to: "",
+          at: t,
+          v: was.v,
+          kick: 0,
+          same: false,
+          n: 0,
+          far: 0,
+          rise: 0,
+          up: 0,
+          down: 0,
+          v15: Number.NaN,
+          v30: Number.NaN,
+          lean: 0,
+          cut: false,
+          tried: [],
+          x: was.x,
+          y: was.y,
+          z: was.z,
+          sum: 0,
+          start,
+          root,
+        };
       }
       if (way === "dash" || way === "step") this.ops++;
     }
@@ -282,8 +416,19 @@ class Eye {
     if (f.grounded && f.state !== ST.land) this.left = t;
     for (const e of own) {
       if (e.t !== "land") continue;
-      const eyes = w.fighters.filter((o) => o.team !== f.team && alive(o) && o.target === f.slot && lockOn(w, o, f).red).length;
-      seat.lands.push({ at: t, lag: f.stateLength, left: f.boost / SYSTEM.boostMax, air: t - this.left, ops: this.ops, eyes, held: false, idle: Number.NaN });
+      const eyes = w.fighters.filter(
+        (o) => o.team !== f.team && alive(o) && o.target === f.slot && lockOn(w, o, f).red,
+      ).length;
+      seat.lands.push({
+        at: t,
+        lag: f.stateLength,
+        left: f.boost / SYSTEM.boostMax,
+        air: t - this.left,
+        ops: this.ops,
+        eyes,
+        held: false,
+        idle: Number.NaN,
+      });
       this.ops = 0;
     }
   }
@@ -293,7 +438,12 @@ class Eye {
     this.leg = null;
     if (!leg) return;
     const { x: _x, y: _y, z: _z, sum, start: _start, root: _root, ...rest } = leg;
-    this.seat.legs.push({ ...rest, to, lean: sum / leg.n, tried: this.tries?.(leg, this.seat) ?? [] });
+    this.seat.legs.push({
+      ...rest,
+      to,
+      lean: sum / leg.n,
+      tried: this.tries?.(leg, this.seat) ?? [],
+    });
   }
 
   private command(f: Fighter, t: number, own: readonly SimEvent[]): void {
@@ -302,7 +452,16 @@ class Eye {
     const m = MACHINES[f.machine]!;
     const moved = shadow.x !== i.x || shadow.y !== i.y || shadow.btn !== i.btn;
     if (moved) this.seat.press++;
-    readInput(shadow, packPad({ x: i.x as 0, y: i.y as 0, btn: i.btn }), m.charge.shot, m.charge.melee, was.st === ST.guard || was.st === ST.guardHit, m.morph !== undefined, false, was.burstReady);
+    readInput(
+      shadow,
+      packPad({ x: i.x as 0, y: i.y as 0, btn: i.btn }),
+      m.charge.shot,
+      m.charge.melee,
+      was.st === ST.guard || was.st === ST.guardHit,
+      m.morph !== undefined,
+      false,
+      was.burstReady,
+    );
     const paired = shadow.next;
     shadow.next = CMD.none;
     if (f.state !== was.st || doing(f) !== was.what) this.flush();
@@ -341,11 +500,19 @@ class Eye {
   }
 
   private rally(f: Fighter, own: readonly SimEvent[]): void {
-    const { shadow, seat: { ex } } = this;
+    const {
+      shadow,
+      seat: { ex },
+    } = this;
     if (own.some((e) => e.t === "burst")) ex.used++;
     if (f.ex < READY || f.burstLeft > 0) return;
     ex.ready++;
-    if ((shadow.btn & FACE) !== FACE || (shadow.prevBtn & FACE) === FACE || Math.max(shadow.shotAge, shadow.meleeAge, shadow.jumpAge) > TOGETHER) return;
+    if (
+      (shadow.btn & FACE) !== FACE ||
+      (shadow.prevBtn & FACE) === FACE ||
+      Math.max(shadow.shotAge, shadow.meleeAge, shadow.jumpAge) > TOGETHER
+    )
+      return;
     ex.tried++;
     if (shadow.cmd !== CMD.burst) ex.missed++;
   }
@@ -368,7 +535,14 @@ class Eye {
     if (this.blow && doing(f) !== this.blow.id) {
       const { blow } = this;
       blow.stage = was.stage;
-      blow.to = f.state === ST.act ? doing(f) : isReacting(f) ? "hurt" : f.state === ST.dash || f.state === ST.step || f.state === ST.rise ? NAMES[f.state]! : "";
+      blow.to =
+        f.state === ST.act
+          ? doing(f)
+          : isReacting(f)
+            ? "hurt"
+            : f.state === ST.dash || f.state === ST.step || f.state === ST.rise
+              ? NAMES[f.state]!
+              : "";
       blow.slip = blow.to === "" && was.stage > 0 && was.hits === 0;
       this.blow = null;
     }
@@ -377,7 +551,20 @@ class Eye {
       if (shot?.end === "off") shot.end = shot.red ? "miss" : "green";
       if (e.t !== "charge" && e.t !== "super") continue;
       const lock = lockState(w, f);
-      const use: Use = { id: e.s, at: t, red: f.redLock > 0, far: apart(f, lock.target), after: was.what || NAMES[was.st]!, hits: 0, dmg: 0, near: Number.NaN, end: f.action?.spawns?.length ? "off" : f.redLock ? "miss" : "green", stage: 0, slip: false, to: "" };
+      const use: Use = {
+        id: e.s,
+        at: t,
+        red: f.redLock > 0,
+        far: apart(f, lock.target),
+        after: was.what || NAMES[was.st]!,
+        hits: 0,
+        dmg: 0,
+        near: Number.NaN,
+        end: f.action?.spawns?.length ? "off" : f.redLock ? "miss" : "green",
+        stage: 0,
+        slip: false,
+        to: "",
+      };
       seat.uses.push(use);
       this.last.set(e.s, use);
       if (f.meleeKey) this.blow = use;
@@ -439,7 +626,15 @@ class Range {
     for (const e of w.events) {
       if (e.t !== "hit" && e.t !== "guard" && e.t !== "deflect") continue;
       const id = e.t === "hit" ? sourceOf(e) : "";
-      const near = [...shots.values()].filter((q) => eyes.get(e.b)?.last.get(q.use.id) && q.target === e.a && (!id || q.use.id === id)).sort((a, b) => Math.hypot(a.x - e.x, a.y - e.y, a.z - e.z) - Math.hypot(b.x - e.x, b.y - e.y, b.z - e.z))[0];
+      const near = [...shots.values()]
+        .filter(
+          (q) => eyes.get(e.b)?.last.get(q.use.id) && q.target === e.a && (!id || q.use.id === id),
+        )
+        .sort(
+          (a, b) =>
+            Math.hypot(a.x - e.x, a.y - e.y, a.z - e.z) -
+            Math.hypot(b.x - e.x, b.y - e.y, b.z - e.z),
+        )[0];
       const use = near?.use ?? (id ? eyes.get(e.b)?.last.get(id) : undefined);
       if (!use) continue;
       if (e.t !== "hit") {
@@ -455,20 +650,31 @@ class Range {
       const use = eyes.get(s.owner)?.last.get(s.source);
       if (!use) continue;
       now.add(s.id);
-      const q = shots.get(s.id) ?? { use, target: s.target, near: Number.POSITIVE_INFINITY, track: s.tracking, cut: !s.tracking && s.spec.home > 0, x: s.x, y: s.y, z: s.z };
+      const q = shots.get(s.id) ?? {
+        use,
+        target: s.target,
+        near: Number.POSITIVE_INFINITY,
+        track: s.tracking,
+        cut: !s.tracking && s.spec.home > 0,
+        x: s.x,
+        y: s.y,
+        z: s.z,
+      };
       shots.set(s.id, q);
       const v = bySlot(w, s.target);
-      if (v) q.near = Math.min(q.near, Math.hypot(v.x - s.x, v.y + SYSTEM.body.center - s.y, v.z - s.z));
+      if (v)
+        q.near = Math.min(q.near, Math.hypot(v.x - s.x, v.y + SYSTEM.body.center - s.y, v.z - s.z));
       q.cut ||= q.track === 1 && s.tracking === 0 && cut.has(s.target);
       Object.assign(q, { track: s.tracking, x: s.x, y: s.y, z: s.z });
     }
-    for (const [id, q] of shots) if (!now.has(id)) {
-      shots.delete(id);
-      const { use } = q;
-      if (use.end === "hit" || use.end === "guard" || q.target < 0) continue;
-      use.near = Math.min(Number.isNaN(use.near) ? q.near : use.near, q.near);
-      if (use.end !== "cut" && use.red) use.end = q.cut ? "cut" : "dodge";
-    }
+    for (const [id, q] of shots)
+      if (!now.has(id)) {
+        shots.delete(id);
+        const { use } = q;
+        if (use.end === "hit" || use.end === "guard" || q.target < 0) continue;
+        use.near = Math.min(Number.isNaN(use.near) ? q.near : use.near, q.near);
+        if (use.end !== "cut" && use.red) use.end = q.cut ? "cut" : "dodge";
+      }
   }
 }
 
@@ -486,7 +692,18 @@ class Chains {
     const had = ledger.wounds.length;
     ledger.after(w);
     for (const wound of ledger.wounds.slice(had)) {
-      const chain: Chain = { at: t, by: wound.by, on: wound.slot, cause: wound.cause, blind: wound.blind, dmg: 0, hits: 0, n: 0, path: [], out: "" };
+      const chain: Chain = {
+        at: t,
+        by: wound.by,
+        on: wound.slot,
+        cause: wound.cause,
+        blind: wound.blind,
+        dmg: 0,
+        hits: 0,
+        n: 0,
+        path: [],
+        out: "",
+      };
       open.set(wound.slot, { chain, wound });
       list.push(chain);
     }
@@ -515,27 +732,38 @@ export function study(log: Log, trials: readonly (readonly Edit[])[] = []): Shee
   let end: World | undefined;
   let before: World | null = null;
   let t = 0;
-  const tried = ({ root: { world, at: from }, at, n }: Live, { slot, machine }: Seat): Trip[] => trials.map((edits) => {
-    const undo = world && bend(edits, machine);
-    if (!undo) return { far: Number.NaN, up: Number.NaN };
-    const w = cloneWorld(world);
-    const f = bySlot(w, slot)!;
-    let [x, y, z, up] = [f.x, f.y, f.z, 0];
-    for (let i = from; i < at + n; i++) {
-      if (i === at) [x, y, z] = [f.x, f.y, f.z];
-      stepWorld(w, tracks.map((q) => q[i - 1] ?? NEUTRAL));
-      if (i >= at) up = Math.max(up, f.y - y);
-    }
-    undo();
-    return { far: Math.hypot(f.x - x, f.z - z), up };
-  });
+  const tried = ({ root: { world, at: from }, at, n }: Live, { slot, machine }: Seat): Trip[] =>
+    trials.map((edits) => {
+      const undo = world && bend(edits, machine);
+      if (!undo) return { far: Number.NaN, up: Number.NaN };
+      const w = cloneWorld(world);
+      const f = bySlot(w, slot)!;
+      let [x, y, z, up] = [f.x, f.y, f.z, 0];
+      for (let i = from; i < at + n; i++) {
+        if (i === at) [x, y, z] = [f.x, f.y, f.z];
+        stepWorld(
+          w,
+          tracks.map((q) => q[i - 1] ?? NEUTRAL),
+        );
+        if (i >= at) up = Math.max(up, f.y - y);
+      }
+      undo();
+      return { far: Math.hypot(f.x - x, f.z - z), up };
+    });
   for (const w of rerun(log)) {
     if (!t++) {
-      eyes = new Map(w.fighters.filter((f) => !training || own.includes(f.slot)).map((f) => {
-        const mine = own.includes(f.slot);
-        const who = mine ? "me" : log.online?.people[f.slot] ? "man" : "cpu";
-        return [f.slot, new Eye(f, who, log.levels?.[f.slot] ?? -1, mine && trials.length ? tried : null)];
-      }));
+      eyes = new Map(
+        w.fighters
+          .filter((f) => !training || own.includes(f.slot))
+          .map((f) => {
+            const mine = own.includes(f.slot);
+            const who = mine ? "me" : log.online?.people[f.slot] ? "man" : "cpu";
+            return [
+              f.slot,
+              new Eye(f, who, log.levels?.[f.slot] ?? -1, mine && trials.length ? tried : null),
+            ];
+          }),
+      );
       range = new Range(eyes);
     } else chains.see(w, t);
     if (resets.has(t)) for (const f of w.fighters) eyes.get(f.slot)?.placed(f, t);
@@ -554,12 +782,24 @@ export function study(log: Log, trials: readonly (readonly Edit[])[] = []): Shee
     return Object.assign(e.seat, { dealt: f.dealt, kills: f.kills, deaths: f.deaths });
   });
   return {
-    at: log.at, rev: log.rev, mode: log.mode ?? "", stage: log.setup.stage, frames: t, ok: hashWorld(end!) === log.hash, over: log.over ?? true,
+    at: log.at,
+    rev: log.rev,
+    mode: log.mode ?? "",
+    stage: log.setup.stage,
+    frames: t,
+    ok: hashWorld(end!) === log.hash,
+    over: log.over ?? true,
     won: end!.winner < 0 || end!.winner > 1 || !own.length ? null : end!.winner === own[0]! >> 1,
-    late: log.late ?? 0, refresh: log.refresh ?? Number.NaN, pad: log.pad ?? false, seats, chains: chains.list,
-    scenes: marks.flatMap((at) => own.flatMap((slot) => {
-      const beats = eyes.get(slot)?.beats.filter((b) => b.at > at - BEFORE && b.at <= at + AFTER);
-      return beats ? [{ at, slot, beats }] : [];
-    })),
+    late: log.late ?? 0,
+    refresh: log.refresh ?? Number.NaN,
+    pad: log.pad ?? false,
+    seats,
+    chains: chains.list,
+    scenes: marks.flatMap((at) =>
+      own.flatMap((slot) => {
+        const beats = eyes.get(slot)?.beats.filter((b) => b.at > at - BEFORE && b.at <= at + AFTER);
+        return beats ? [{ at, slot, beats }] : [];
+      }),
+    ),
   };
 }

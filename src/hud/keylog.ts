@@ -1,11 +1,29 @@
-import { BODY, GOLD, INK, ROSE, SALT, SEA, alpha, strokesFor, trace, type Brush } from "#/lettering/index.ts";
+import {
+  BODY,
+  GOLD,
+  INK,
+  ROSE,
+  SALT,
+  SEA,
+  alpha,
+  strokesFor,
+  trace,
+  type Brush,
+} from "#/lettering/index.ts";
 import { running, seam, type Exit } from "#/links.ts";
 import { BTN, ST, bySlot, meleeOf, unpackPad, type SimEvent, type World } from "#/sim/index.ts";
 import { CARDS, SYSTEM, derived, type MoveCard } from "#/tuning/index.ts";
 
 const KEEP = 24;
 const LATE = 45;
-const COMMAND: Partial<Record<SimEvent["t"], string>> = { step: "ステップ", dash: "ダッシュ", morph: "変形", burst: "覚醒", ukemi: "受け身", load: "装填" };
+const COMMAND: Partial<Record<SimEvent["t"], string>> = {
+  step: "ステップ",
+  dash: "ダッシュ",
+  morph: "変形",
+  burst: "覚醒",
+  ukemi: "受け身",
+  load: "装填",
+};
 const JUMP = ["ジャンプ", "慣性ジャンプ", "低い慣性ジャンプ", "起き上がり"];
 
 type Tie = Exit | "on";
@@ -76,18 +94,38 @@ export class KeyLog {
     else if (t === "charge" || t === "super") {
       const card = CARDS.get(s)!;
       const { joint } = this;
-      const from = joint?.to === s && this.clock - joint.at <= 1 ? joint.from : derived(card) || t === "super" ? this.since(1) : null;
-      this.raise(card.def.label, card, from && (seam(from, card) ?? "on"), card.weapon === "chargeShot" || card.weapon === "chargeMelee" || card.weapon === "counter");
+      const from =
+        joint?.to === s && this.clock - joint.at <= 1
+          ? joint.from
+          : derived(card) || t === "super"
+            ? this.since(1)
+            : null;
+      this.raise(
+        card.def.label,
+        card,
+        from && (seam(from, card) ?? "on"),
+        card.weapon === "chargeShot" || card.weapon === "chargeMelee" || card.weapon === "counter",
+      );
     } else if (t === "jump") {
       const from = this.since(v === 1 || v === 2 ? SYSTEM.input.hopSettled + 1 : 0);
       if (v || from) this.raise(JUMP[v]!, null, from && "leave");
-    } else if (COMMAND[t] && !(t === "morph" && !v) && !(t === "load" && v)) this.raise(COMMAND[t], null, this.since(0) && (t === "burst" || t === "load" ? "on" : "leave"), t === "step");
+    } else if (COMMAND[t] && !(t === "morph" && !v) && !(t === "load" && v))
+      this.raise(
+        COMMAND[t],
+        null,
+        this.since(0) && (t === "burst" || t === "load" ? "on" : "leave"),
+        t === "step",
+      );
   }
 
   private raise(text: string, card: MoveCard | null, tie: Tie | null, latest = false): void {
     const { rungs } = this;
     let at = 0;
-    for (let i = 0, back = 0; !latest && i < rungs.length && back < LATE; back += rungs[i++]!.held) {
+    for (
+      let i = 0, back = 0;
+      !latest && i < rungs.length && back < LATE;
+      back += rungs[i++]!.held
+    ) {
       if (rungs[i]!.pressed) at = i;
       if (rungs[i]!.pressed || rungs[i]!.feats.length) break;
     }
@@ -99,11 +137,16 @@ export class KeyLog {
     const end = TOP + ROWS * STEP;
     b.part(0, TOP - 2, 520, end - TOP + 2, () => {
       this.rungs.forEach((r, i) => rung(b, r, TOP + i * STEP));
-      const feats = this.rungs.flatMap((r, i) => r.feats.map((f, k) => ({ f, k, y: TOP + i * STEP + (STEP - GAP) / 2 })).reverse());
+      const feats = this.rungs.flatMap((r, i) =>
+        r.feats.map((f, k) => ({ f, k, y: TOP + i * STEP + (STEP - GAP) / 2 })).reverse(),
+      );
       feats.forEach(({ f, y }, i) => {
         const older = feats[i + 1];
         if (!f.tie || older?.y === y) return;
-        for (const [wide, color] of [[9, alpha(INK, 0.8)], [5, TIE[f.tie]]] as const) {
+        for (const [wide, color] of [
+          [9, alpha(INK, 0.8)],
+          [5, TIE[f.tie]],
+        ] as const) {
           g.fillStyle = color;
           g.fillRect(MAST - wide / 2, y, wide, (older?.y ?? end) - y);
         }
@@ -126,7 +169,15 @@ export class KeyLog {
       g.fillStyle = fresh ? SALT : alpha(INK, card ? 0.84 : 0.56);
       g.fillRect(x, y, lead + long + 10, high);
       if (card) trace(g, strokesFor(card.def), x + lead - 15, mid, 0.58, ink);
-      if (card && derived(card)) b.area([[x + 6, mid - 6], [x + 15, mid], [x + 6, mid + 6]], ink);
+      if (card && derived(card))
+        b.area(
+          [
+            [x + 6, mid - 6],
+            [x + 15, mid],
+            [x + 6, mid + 6],
+          ],
+          ink,
+        );
       b.fit(text, x + lead, mid + size * 0.36, size, long + 1, ink);
       b.bolts([[MAST, mid]], alpha(INK, 0.8), 8);
       b.bolts([[MAST, mid]], tie ? TIE[tie] : SALT, 5.5);
@@ -138,10 +189,20 @@ export class KeyLog {
 const [TOP, STEP, GAP, ROWS, MAST] = [112, 28, 2, 15, 226];
 const TIE: Record<Tie, string> = { leave: SEA, enter: ROSE, fall: GOLD, on: SALT };
 const DISCS: readonly [string, string, number][] = [
-  ["A", GOLD, BTN.shot | BTN.sub | BTN.spShot | BTN.burst], ["B", ROSE, BTN.melee | BTN.sub | BTN.spMelee | BTN.burst],
-  ["C", SEA, BTN.jump | BTN.spShot | BTN.spMelee | BTN.burst], ["D", SALT, BTN.search],
+  ["A", GOLD, BTN.shot | BTN.sub | BTN.spShot | BTN.burst],
+  ["B", ROSE, BTN.melee | BTN.sub | BTN.spMelee | BTN.burst],
+  ["C", SEA, BTN.jump | BTN.spShot | BTN.spMelee | BTN.burst],
+  ["D", SALT, BTN.search],
 ];
-const ARROW: readonly (readonly [number, number])[] = [[-9.5, -3.4], [1, -3.4], [1, -9], [11, 0], [1, 9], [1, 3.4], [-9.5, 3.4]];
+const ARROW: readonly (readonly [number, number])[] = [
+  [-9.5, -3.4],
+  [1, -3.4],
+  [1, -9],
+  [11, 0],
+  [1, 9],
+  [1, 3.4],
+  [-9.5, 3.4],
+];
 
 function rung(b: Brush, { x, y, btn, held }: Rung, top: number): void {
   const { g } = b;
@@ -151,7 +212,16 @@ function rung(b: Brush, { x, y, btn, held }: Rung, top: number): void {
   b.text(String(Math.min(99, held)), 60, mid + 7.5, 21, SALT, "right");
   if (x || y) {
     const a = Math.atan2(-y, x);
-    b.area(ARROW.map(([u, v]) => [84 + u * Math.cos(a) - v * Math.sin(a), mid + u * Math.sin(a) + v * Math.cos(a)] as const), SALT);
+    b.area(
+      ARROW.map(
+        ([u, v]) =>
+          [
+            84 + u * Math.cos(a) - v * Math.sin(a),
+            mid + u * Math.sin(a) + v * Math.cos(a),
+          ] as const,
+      ),
+      SALT,
+    );
   } else {
     b.bolts([[84, mid]], alpha(SALT, 0.22), 10);
     b.text("N", 84, mid + 5.5, 15, SALT, "center");

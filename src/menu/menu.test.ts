@@ -17,7 +17,8 @@ function set() {
   };
   return { menu, heard, feed, wait: (ms: number) => menu.feed([], (now += ms)), at: () => now };
 }
-const plain = (n: number, more: Partial<Row> = {}): Row[] => Array.from({ length: n }, (_, i) => ({ id: `r${i}`, label: `行${i}`, ...more }));
+const plain = (n: number, more: Partial<Row> = {}): Row[] =>
+  Array.from({ length: n }, (_, i) => ({ id: `r${i}`, label: `行${i}`, ...more }));
 
 describe("選ぶ", () => {
   it("押すと端から端へ回り、押し続けたくり返しは端で止まる", () => {
@@ -47,7 +48,9 @@ describe("選ぶ", () => {
   it("使えない行を決めると、理由を出して何も起きない", () => {
     const t = set();
     let did = 0;
-    t.menu.open(make({ rows: [{ id: "x", label: "", off: "つながっていない", act: () => did++ }] }));
+    t.menu.open(
+      make({ rows: [{ id: "x", label: "", off: "つながっていない", act: () => did++ }] }),
+    );
     t.feed("ok");
     expect(did).toBe(0);
     expect(t.menu.word).toBe("つながっていない");
@@ -57,7 +60,19 @@ describe("選ぶ", () => {
   it("変えられない行を左右に動かすと、理由を出して値は変わらない", () => {
     const t = set();
     let v = 5;
-    t.menu.open(make({ rows: [{ id: "x", label: "", value: () => String(v), change: (d) => (v += d), off: "決めるのは部屋主" }] }));
+    t.menu.open(
+      make({
+        rows: [
+          {
+            id: "x",
+            label: "",
+            value: () => String(v),
+            change: (d) => (v += d),
+            off: "決めるのは部屋主",
+          },
+        ],
+      }),
+    );
     t.feed("right");
     expect(v).toBe(5);
     expect(t.menu.word).toBe("決めるのは部屋主");
@@ -67,7 +82,14 @@ describe("選ぶ", () => {
   it("マウスで ◀ を押すと減り、▶ を押すと増える", () => {
     const t = set();
     let v = 5;
-    t.menu.open(make({ rows: [...plain(1), { id: "x", label: "", value: () => String(v), change: (d) => (v += d) }] }));
+    t.menu.open(
+      make({
+        rows: [
+          ...plain(1),
+          { id: "x", label: "", value: () => String(v), change: (d) => (v += d) },
+        ],
+      }),
+    );
     t.menu.press(1, "less");
     t.menu.press(1, "less");
     expect(v).toBe(3);
@@ -78,7 +100,8 @@ describe("選ぶ", () => {
 });
 
 describe("取り消せない操作", () => {
-  const page = (did: { n: number }): Page => make({ rows: [{ id: "x", label: "消す", sure: "消える", act: () => did.n++ }, ...plain(1)] });
+  const page = (did: { n: number }): Page =>
+    make({ rows: [{ id: "x", label: "消す", sure: "消える", act: () => did.n++ }, ...plain(1)] });
 
   it("2回目で初めて実行し、連打では実行しない", () => {
     const t = set();
@@ -117,7 +140,22 @@ describe("取り消せない操作", () => {
 });
 
 describe("一覧から選ぶ", () => {
-  const table = (v: { at: number }): Page => make({ rows: [{ id: "x", label: "", table: { columns: [[1, 2, 3], [4, 5, 6], [7]], name: String, at: () => v.at, pick: (n) => (v.at = n) } }, ...plain(1)] });
+  const table = (v: { at: number }): Page =>
+    make({
+      rows: [
+        {
+          id: "x",
+          label: "",
+          table: {
+            columns: [[1, 2, 3], [4, 5, 6], [7]],
+            name: String,
+            at: () => v.at,
+            pick: (n) => (v.at = n),
+          },
+        },
+        ...plain(1),
+      ],
+    });
 
   it("決めると一覧に入り、上下左右で動き、戻ると元の値に戻る", () => {
     const t = set();
@@ -164,8 +202,20 @@ describe("文字の欄", () => {
   const room = (more: Partial<Row> = {}) => {
     const t = set();
     const code = { text: "", sent: 0 };
-    const entry = { at: () => code.text, set: (v: string) => (code.text = v), size: 4, letters: "23456789ABCDEFGHJKLMNPQRSTUVWXYZ" };
-    t.menu.open(make({ rows: [...plain(1), { id: "code", label: "コード", entry, act: () => code.sent++, ...more }] }));
+    const entry = {
+      at: () => code.text,
+      set: (v: string) => (code.text = v),
+      size: 4,
+      letters: "23456789ABCDEFGHJKLMNPQRSTUVWXYZ",
+    };
+    t.menu.open(
+      make({
+        rows: [
+          ...plain(1),
+          { id: "code", label: "コード", entry, act: () => code.sent++, ...more },
+        ],
+      }),
+    );
     return { ...t, code, type: (text: string) => Array.from(text).forEach((c) => t.menu.type(c)) };
   };
 
@@ -213,7 +263,16 @@ describe("文字の欄", () => {
     const t = room();
     const off = "4文字そろっていない";
     const spec = t.menu.spec!;
-    t.menu.open({ id: "c", make: () => ({ ...spec, rows: spec.rows.map((r) => ({ ...r, ...(r.entry && t.code.text.length < 4 ? { off } : {}) })) }) });
+    t.menu.open({
+      id: "c",
+      make: () => ({
+        ...spec,
+        rows: spec.rows.map((r) => ({
+          ...r,
+          ...(r.entry && t.code.text.length < 4 ? { off } : {}),
+        })),
+      }),
+    });
     const ok = (): string | undefined => t.menu.hints().find((h) => h.on === "ok")?.text;
     t.feed("down", "ok");
     expect(ok()).toBeUndefined();
@@ -230,7 +289,15 @@ describe("文字の欄", () => {
   });
 
   it("自由な文字の欄は、漢字も絵文字も1文字ずつ数え、見えない文字と余りを捨てる。決めると端の空白を落とす", () => {
-    const t = room({ entry: { at: () => t.code.text, set: (v) => (t.code.text = v), size: 4, letters: "アイウ", free: true } });
+    const t = room({
+      entry: {
+        at: () => t.code.text,
+        set: (v) => (t.code.text = v),
+        size: 4,
+        letters: "アイウ",
+        free: true,
+      },
+    });
     t.feed("down", "ok");
     t.menu.write(" 南\u202E𠮷\n");
     expect([t.code.text, t.menu.typing!.caret]).toEqual([" 南𠮷", 3]);
@@ -266,7 +333,17 @@ describe("画面の行き来", () => {
   it("戻ると、開いたときに選んでいた行へ戻る。行が増減していても同じ行を指す", () => {
     const t = set();
     let extra = 0;
-    const home: Page = { id: "home", make: () => ({ title: "", back: null, rows: [...plain(extra), { id: "go", label: "", act: () => t.menu.open(make({ rows: plain(2) }, "next")) }] }) };
+    const home: Page = {
+      id: "home",
+      make: () => ({
+        title: "",
+        back: null,
+        rows: [
+          ...plain(extra),
+          { id: "go", label: "", act: () => t.menu.open(make({ rows: plain(2) }, "next")) },
+        ],
+      }),
+    };
     t.menu.open(home);
     t.feed("ok");
     expect(t.menu.path).toEqual(["home", "next"]);
@@ -281,7 +358,17 @@ describe("画面の行き来", () => {
   it("画面が変わったコマの残りの入力は、次の画面へ届かない", () => {
     const t = set();
     let did = 0;
-    t.menu.open(make({ rows: [{ id: "x", label: "", act: () => t.menu.open(make({ rows: [{ id: "y", label: "", act: () => did++ }] }, "b")) }] }));
+    t.menu.open(
+      make({
+        rows: [
+          {
+            id: "x",
+            label: "",
+            act: () => t.menu.open(make({ rows: [{ id: "y", label: "", act: () => did++ }] }, "b")),
+          },
+        ],
+      }),
+    );
     t.menu.feed([cue("ok"), cue("ok")], 1);
     expect(did).toBe(0);
     expect(t.menu.page).toBe("b");
@@ -302,8 +389,25 @@ describe("画面の行き来", () => {
   it("一覧の途中で詳しい画面を開いて戻ると、続きから選べる。詳しい画面で決めると、一覧は閉じる", () => {
     const t = set();
     const v = { at: 1 };
-    const detail = make({ more: () => ({ text: "", act: () => t.menu.pop() }), rows: [{ id: "y", label: "", act: () => t.menu.pop(true) }] }, "detail");
-    t.menu.open(make({ rows: [{ id: "x", label: "", more: () => ({ text: "詳しく", act: () => t.menu.open(detail) }), table: { columns: [[1, 2, 3]], name: String, at: () => v.at, pick: (n) => (v.at = n) } }] }));
+    const detail = make(
+      {
+        more: () => ({ text: "", act: () => t.menu.pop() }),
+        rows: [{ id: "y", label: "", act: () => t.menu.pop(true) }],
+      },
+      "detail",
+    );
+    t.menu.open(
+      make({
+        rows: [
+          {
+            id: "x",
+            label: "",
+            more: () => ({ text: "詳しく", act: () => t.menu.open(detail) }),
+            table: { columns: [[1, 2, 3]], name: String, at: () => v.at, pick: (n) => (v.at = n) },
+          },
+        ],
+      }),
+    );
     t.feed("ok", "down", "more");
     expect(t.menu.page).toBe("detail");
     t.feed("more");
@@ -319,7 +423,19 @@ describe("画面の行き来", () => {
   it("詳しい画面の無い行と、文字を打っている間は、何も開かない", () => {
     const t = set();
     const open = (): void => t.menu.open(make({ rows: plain(1) }, "detail"));
-    t.menu.open(make({ rows: [...plain(1), { id: "x", label: "", more: () => ({ text: "詳しく", act: open }), entry: { size: 6, at: () => "", set: () => undefined, letters: "AB" } }] }));
+    t.menu.open(
+      make({
+        rows: [
+          ...plain(1),
+          {
+            id: "x",
+            label: "",
+            more: () => ({ text: "詳しく", act: open }),
+            entry: { size: 6, at: () => "", set: () => undefined, letters: "AB" },
+          },
+        ],
+      }),
+    );
     t.feed("more", "down", "ok", "more");
     expect([t.menu.page, t.heard]).toEqual(["a", ["move", "ok"]]);
   });
@@ -327,7 +443,12 @@ describe("画面の行き来", () => {
   it("START は、出撃できる画面なら行に関わらず出撃する", () => {
     const t = set();
     let did = "";
-    t.menu.open(make({ start: () => (did += "出撃"), rows: [{ id: "x", label: "", act: () => (did += "行") }] }));
+    t.menu.open(
+      make({
+        start: () => (did += "出撃"),
+        rows: [{ id: "x", label: "", act: () => (did += "行") }],
+      }),
+    );
     t.feed("start");
     expect(did).toBe("出撃");
   });
@@ -342,25 +463,49 @@ describe("操作の案内", () => {
   const table = { columns: [[0], [1], [2]], name: String, at: () => 0, pick: () => undefined };
 
   it("行の種類が変わっても3つまでに収まり、◀ ▶ が見えている行では左右を書かない", () => {
-    expect(hints({ id: "x", label: "", act: () => undefined })).toEqual(["move 選ぶ", "ok 決める", "back 戻る"]);
+    expect(hints({ id: "x", label: "", act: () => undefined })).toEqual([
+      "move 選ぶ",
+      "ok 決める",
+      "back 戻る",
+    ]);
     expect(hints({ id: "x", label: "", table })).toEqual(["move 選ぶ", "ok 一覧", "back 戻る"]);
-    expect(hints({ id: "x", label: "", change: () => undefined })).toEqual(["move 選ぶ", "ok 切り替える", "back 戻る"]);
-    expect(hints({ id: "x", label: "", gauge: { at: () => 0, set: () => undefined, steps: 4 } })).toEqual(["move 選ぶ", "side 変える", "back 戻る"]);
+    expect(hints({ id: "x", label: "", change: () => undefined })).toEqual([
+      "move 選ぶ",
+      "ok 切り替える",
+      "back 戻る",
+    ]);
+    expect(
+      hints({ id: "x", label: "", gauge: { at: () => 0, set: () => undefined, steps: 4 } }),
+    ).toEqual(["move 選ぶ", "side 変える", "back 戻る"]);
   });
 
   it("文字を入れる行は、まだ使えない間も入れ方を出す。使えない普通の行は、決めるを出さない", () => {
     const entry = { size: 6, at: () => "", set: () => undefined, letters: "AB" };
-    expect(hints({ id: "x", label: "", entry, off: "あと6文字", act: () => undefined })).toEqual(["move 選ぶ", "ok 文字を入れる", "back 戻る"]);
-    expect(hints({ id: "x", label: "", off: "理由", act: () => undefined })).toEqual(["move 選ぶ", "back 戻る"]);
+    expect(hints({ id: "x", label: "", entry, off: "あと6文字", act: () => undefined })).toEqual([
+      "move 選ぶ",
+      "ok 文字を入れる",
+      "back 戻る",
+    ]);
+    expect(hints({ id: "x", label: "", off: "理由", act: () => undefined })).toEqual([
+      "move 選ぶ",
+      "back 戻る",
+    ]);
   });
 
   it("全ての向きの使い道を画面が決めていれば、それを1つにまとめて書く", () => {
     const change = (): void => undefined;
-    expect(hints({ id: "x", label: "", change, act: () => undefined }, { all: "技と機体" })).toEqual(["all 技と機体", "ok 決める", "back 戻る"]);
-    expect(hints({ id: "x", label: "", change }, { all: "技と機体" })).toEqual(["all 技と機体", "back 戻る"]);
+    expect(
+      hints({ id: "x", label: "", change, act: () => undefined }, { all: "技と機体" }),
+    ).toEqual(["all 技と機体", "ok 決める", "back 戻る"]);
+    expect(hints({ id: "x", label: "", change }, { all: "技と機体" })).toEqual([
+      "all 技と機体",
+      "back 戻る",
+    ]);
   });
 
   it("ボタンを待っている間は、やめ方だけを出す", () => {
-    expect(hints({ id: "x", label: "", act: () => undefined }, { asking: () => "Esc" })).toEqual(["Esc やめる"]);
+    expect(hints({ id: "x", label: "", act: () => undefined }, { asking: () => "Esc" })).toEqual([
+      "Esc やめる",
+    ]);
   });
 });

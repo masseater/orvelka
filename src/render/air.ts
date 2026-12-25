@@ -1,4 +1,16 @@
-import { cameraPosition, exp, float, min, mix, output, positionWorld, smoothstep, uniform, vec3, vec4 } from "three/tsl";
+import {
+  cameraPosition,
+  exp,
+  float,
+  min,
+  mix,
+  output,
+  positionWorld,
+  smoothstep,
+  uniform,
+  vec3,
+  vec4,
+} from "three/tsl";
 import { Color, Vector3, type Node, type NodeBuilder, type NodeMaterial } from "three/webgpu";
 import { clamp } from "#/math.ts";
 import { either3, f1, f3, type F1, type F3, type F4 } from "./node.ts";
@@ -43,7 +55,13 @@ export class Air {
     this.dir = [d.x, d.y, d.z];
     this.sun = uniform(d);
     this.light = uniform(vec(gain(lin(look.sun), look.sunPower / Math.PI)));
-    this.sky = uniform(vec([0, 1, 2].map((i) => (mid[i]! * 0.6 + haze[i]! * 0.4) * 0.5 + (mid[i]! * look.ambient) / Math.PI) as V));
+    this.sky = uniform(
+      vec(
+        [0, 1, 2].map(
+          (i) => (mid[i]! * 0.6 + haze[i]! * 0.4) * 0.5 + (mid[i]! * look.ambient) / Math.PI,
+        ) as V,
+      ),
+    );
     this.bounce = uniform(vec(gain(ground, 0.22)));
     this.haze = uniform(vec([0, 1, 2].map((i) => haze[i]! + (mid[i]! - haze[i]!) * 0.35) as V));
     this.thick = HALF / look.half;
@@ -56,7 +74,14 @@ export class Air {
 
   tones(c: V): { dim: V; sun: V } {
     const [sun, sky, under] = [this.light.value, this.sky.value, this.bounce.value];
-    return { dim: [c[0] * (sky.x * 0.8 + under.x * 0.3), c[1] * (sky.y * 0.8 + under.y * 0.3), c[2] * (sky.z * 0.8 + under.z * 0.3)], sun: [c[0] * sun.x, c[1] * sun.y, c[2] * sun.z] };
+    return {
+      dim: [
+        c[0] * (sky.x * 0.8 + under.x * 0.3),
+        c[1] * (sky.y * 0.8 + under.y * 0.3),
+        c[2] * (sky.z * 0.8 + under.z * 0.3),
+      ],
+      sun: [c[0] * sun.x, c[1] * sun.y, c[2] * sun.z],
+    };
   }
 
   facing(face: number, lit: number): number {
@@ -64,14 +89,18 @@ export class Air {
   }
 
   fog(): Node<"vec4"> {
-    return vec4(mix(output.xyz, f3(this.haze), this.fade(f3(positionWorld))), output.w) as unknown as Node<"vec4">;
+    return vec4(
+      mix(output.xyz, f3(this.haze), this.fade(f3(positionWorld))),
+      output.w,
+    ) as unknown as Node<"vec4">;
   }
 }
 
 export const HAZY = 0.4;
 export function pierce(m: NodeMaterial, share: number): void {
   const thick = m.setupFog.bind(m) as (b: NodeBuilder, out: Node) => Node;
-  m.setupFog = ((b: NodeBuilder, out: Node) => mix(out as F4, thick(b, out) as F4, share)) as unknown as typeof m.setupFog;
+  m.setupFog = ((b: NodeBuilder, out: Node) =>
+    mix(out as F4, thick(b, out) as F4, share)) as unknown as typeof m.setupFog;
 }
 
 const OWN = lin(0x12c2ea);
@@ -105,9 +134,17 @@ export class Sides {
 export function flame(t: F1): F3 {
   const p = t.mul(t).mul(t).mul(9);
   const glow = smoothstep(0.2, 0.52, t);
-  return f3(vec3(
-    p.add(glow.mul(0.82)),
-    p.mul(0.6).mul(smoothstep(0.15, 0.75, t)).add(glow.mul(0.2)),
-    p.mul(0.3).mul(smoothstep(0.45, 1, t)).add(glow.mul(0.012)),
-  ));
+  return f3(
+    vec3(
+      p.add(glow.mul(0.82)),
+      p
+        .mul(0.6)
+        .mul(smoothstep(0.15, 0.75, t))
+        .add(glow.mul(0.2)),
+      p
+        .mul(0.3)
+        .mul(smoothstep(0.45, 1, t))
+        .add(glow.mul(0.012)),
+    ),
+  );
 }

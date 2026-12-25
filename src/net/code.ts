@@ -12,19 +12,25 @@ export function newCode(): string {
   return code;
 }
 
-export const isCode = (v: string): boolean => v.length === CODE_LENGTH && Array.from(v).every((c) => CODE_LETTERS.includes(c));
+export const isCode = (v: string): boolean =>
+  v.length === CODE_LENGTH && Array.from(v).every((c) => CODE_LETTERS.includes(c));
 
 export function codeFromHash(hash: string): string | null {
   const code = new URLSearchParams(hash.replace(/^#/, "")).get("room")?.toUpperCase() ?? "";
   return isCode(code) ? code : null;
 }
 
-export const inviteLink = (code: string, page: string): string => `${page.split("#")[0]}#room=${code}`;
+export const inviteLink = (code: string, page: string): string =>
+  `${page.split("#")[0]}#room=${code}`;
 
 export async function keysOf(code: string): Promise<{ room: string; secret: string }> {
   const bytes = (s: string): Uint8Array<ArrayBuffer> => new TextEncoder().encode(s);
   const base = await crypto.subtle.importKey("raw", bytes(code), "PBKDF2", false, ["deriveBits"]);
-  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: bytes("orvelka"), iterations: KEY_STRETCH_ROUNDS }, base, 512);
+  const bits = await crypto.subtle.deriveBits(
+    { name: "PBKDF2", hash: "SHA-256", salt: bytes("orvelka"), iterations: KEY_STRETCH_ROUNDS },
+    base,
+    512,
+  );
   const hex = Array.from(new Uint8Array(bits), (b) => b.toString(16).padStart(2, "0")).join("");
   return { room: hex.slice(0, 64), secret: hex.slice(64) };
 }

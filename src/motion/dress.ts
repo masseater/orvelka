@@ -11,8 +11,14 @@ const DT = 1 / 60;
 const SNAP = 0.24;
 const SHAFT = 0.743;
 const Y = new Vector3(0, 1, 0);
-const LINES: readonly (readonly string[])[] = [["tailA", "tailB", "tailC"], ["hoistA", "hoistB", "hoistC"]];
-const HANG: Readonly<Record<string, readonly [number, number, number]>> = { tailC: [0, -3.4, -0.6], hoistC: [0, -1, 0] };
+const LINES: readonly (readonly string[])[] = [
+  ["tailA", "tailB", "tailC"],
+  ["hoistA", "hoistB", "hoistC"],
+];
+const HANG: Readonly<Record<string, readonly [number, number, number]>> = {
+  tailC: [0, -3.4, -0.6],
+  hoistC: [0, -1, 0],
+};
 const CREST = ["crestA", "crestB", "crestC", "crestD"] as const;
 const FAN = new Quaternion();
 const WAVE = new Quaternion();
@@ -38,7 +44,10 @@ interface Flag {
   way: Vector3;
 }
 
-const turnOf = (body: Body, name: string): Quaternion => body.rig.bones["root"]!.quaternion.clone().multiply(new Quaternion().setFromRotationMatrix(chain(body.rig.bones[name]!, new Matrix4())));
+const turnOf = (body: Body, name: string): Quaternion =>
+  body.rig.bones["root"]!.quaternion.clone().multiply(
+    new Quaternion().setFromRotationMatrix(chain(body.rig.bones[name]!, new Matrix4())),
+  );
 
 export class Dress {
   readonly body: Body;
@@ -61,13 +70,24 @@ export class Dress {
     this.t = seed * 1.7;
     const r = body.rest;
     for (const names of LINES) {
-      const tails = names.filter((n) => r[n]).map((bone, i): Tail => {
-        const rest = r[names[i + 1] ?? ""]?.clone() ?? new Vector3(...(HANG[bone] ?? [0, -1.7, -1.4]));
-        return { bone, rest: rest.normalize(), dir: new Vector3(0, -1, 0), v: new Vector3(), q: new Quaternion() };
-      });
+      const tails = names
+        .filter((n) => r[n])
+        .map((bone, i): Tail => {
+          const rest =
+            r[names[i + 1] ?? ""]?.clone() ?? new Vector3(...(HANG[bone] ?? [0, -1.7, -1.4]));
+          return {
+            bone,
+            rest: rest.normalize(),
+            dir: new Vector3(0, -1, 0),
+            v: new Vector3(),
+            q: new Quaternion(),
+          };
+        });
       if (tails.length) this.lines.push({ root: body.rig.bones[names[0]!]!.parent!.name, tails });
     }
-    for (const m of BOTH) if (r[`flag${m}`]) this.flags[m] = { a: 0, v: 0, tip: null, wind: new Vector3(), way: new Vector3() };
+    for (const m of BOTH)
+      if (r[`flag${m}`])
+        this.flags[m] = { a: 0, v: 0, tip: null, wind: new Vector3(), way: new Vector3() };
   }
 
   reset(): void {
@@ -102,27 +122,52 @@ export class Dress {
     this.t += DT;
   }
 
-  ride(jolt: number, aim: Record<Side, number>, arm: Record<Side, number> = { R: jolt, L: jolt }): Part {
+  ride(
+    jolt: number,
+    aim: Record<Side, number>,
+    arm: Record<Side, number> = { R: jolt, L: jolt },
+  ): Part {
     const { x, y, z } = this.sway;
     const calm = 1 - 0.7 * Math.max(aim.R, aim.L);
     const r = 1 - aim.R;
     const l = 1 - aim.L;
     return {
-      py: Math.min(0, y) * 1.6 - jolt * 1.1, pz: -jolt * 2.4, waistX: (z * 0.2 - y * 0.16) * calm - jolt * 0.14, chestX: (z * 0.36 - y * 0.3) * calm - jolt * 0.32, chestZ: -x * 0.36 * calm, waistZ: -x * 0.18 * calm,
-      rx: -z * 0.8 * r, lx: -z * l, rz: (x * 0.6 + Math.max(-0.25, y) * 0.8) * r, lz: (-x * 0.7 + Math.max(-0.25, y)) * l,
-      re: (y * 0.5 - Math.abs(z) * 0.3) * r - arm.R * 1.5 * aim.R, le: (y * 0.7 - Math.abs(z) * 0.35) * l - arm.L * 1.5 * aim.L,
-      sailBack: -z * 0.9 + jolt * 0.8, sailUp: y * 1.4, skirt: Math.abs(z) * 0.5 + Math.max(0, y) * 0.8, headX: (y * 0.25 - z * 0.2) * calm + jolt * 0.35,
+      py: Math.min(0, y) * 1.6 - jolt * 1.1,
+      pz: -jolt * 2.4,
+      waistX: (z * 0.2 - y * 0.16) * calm - jolt * 0.14,
+      chestX: (z * 0.36 - y * 0.3) * calm - jolt * 0.32,
+      chestZ: -x * 0.36 * calm,
+      waistZ: -x * 0.18 * calm,
+      rx: -z * 0.8 * r,
+      lx: -z * l,
+      rz: (x * 0.6 + Math.max(-0.25, y) * 0.8) * r,
+      lz: (-x * 0.7 + Math.max(-0.25, y)) * l,
+      re: (y * 0.5 - Math.abs(z) * 0.3) * r - arm.R * 1.5 * aim.R,
+      le: (y * 0.7 - Math.abs(z) * 0.35) * l - arm.L * 1.5 * aim.L,
+      sailBack: -z * 0.9 + jolt * 0.8,
+      sailUp: y * 1.4,
+      skirt: Math.abs(z) * 0.5 + Math.max(0, y) * 0.8,
+      headX: (y * 0.25 - z * 0.2) * calm + jolt * 0.35,
     };
   }
 
-  wear(p: Pose, f: Fighter, jolt: number, aim: Record<Side, number> & { y: number; p: number }): void {
+  wear(
+    p: Pose,
+    f: Fighter,
+    jolt: number,
+    aim: Record<Side, number> & { y: number; p: number },
+  ): void {
     const { body, t } = this;
     const { bones } = body.rig;
     const { id } = body.rig.model;
     const { x: sx, y: sy, z: sz } = this.sway;
     for (const m of BOTH) {
       const s = SIDE[m];
-      const wide = clamp(p.sail + (m === "L" ? p.sailL : 0) + 0.02 * Math.sin(t * 2.3 + s), 0, 1.35);
+      const wide = clamp(
+        p.sail + (m === "L" ? p.sailL : 0) + 0.02 * Math.sin(t * 2.3 + s),
+        0,
+        1.35,
+      );
       const lift = clamp(wide * 0.75 + p.sailUp * 0.5, -0.05, 2);
       const back = clamp(p.sailBack, -0.08 - 0.9 * Math.max(0, lift), 1.25);
       body.set(`sail${m}`, back * 0.7, s * (-wide * 0.35), s * lift, "ZYX");
@@ -141,7 +186,8 @@ export class Dress {
       body.set("cannonR", lift, -wide, 0);
     }
     if (id === "kedge") {
-      this.reel += (f.action && /^kedge\.(spshot|cs|super)/.test(f.action.id) ? 0.2 : 0) + this.speed * 0.006;
+      this.reel +=
+        (f.action && /^kedge\.(spshot|cs|super)/.test(f.action.id) ? 0.2 : 0) + this.speed * 0.006;
       grow("short", f.mode ? 0 : 1);
       grow("long", f.mode ? 1 : 0);
       body.set("drum", this.reel, 0, 0);
@@ -149,9 +195,20 @@ export class Dress {
     }
     if (bones["fan"]) {
       body.set("fan", -0.1 - p.pack * 0.16 + sz * 0.25, sx * 0.2, 0);
-      body.set("index", 0, 0, clamp(Math.sin(t * 0.6) * 0.3 + p.pack * 0.6 + sx * 0.6, -0.75, 0.75));
+      body.set(
+        "index",
+        0,
+        0,
+        clamp(Math.sin(t * 0.6) * 0.3 + p.pack * 0.6 + sx * 0.6, -0.75, 0.75),
+      );
     }
-    if (bones["lens"]) body.set("lens", clamp(-p.pitch * 0.5 - p.chestX * 0.5 - aim.p * aim.R, -0.4, 0.5) + sz * 0.2, sx * 0.25, t * 0.12 + jolt * 0.6);
+    if (bones["lens"])
+      body.set(
+        "lens",
+        clamp(-p.pitch * 0.5 - p.chestX * 0.5 - aim.p * aim.R, -0.4, 0.5) + sz * 0.2,
+        sx * 0.25,
+        t * 0.12 + jolt * 0.6,
+      );
     if (bones["rack"]) body.set("rack", 0.16 + sz * 0.18, 0, sx * 0.25);
     if (bones["shell"]) body.set("shell", this.furl * 0.45 + sz * 0.08 - sy * 0.08, 0, sx * 0.06);
     if (bones["stalkL"]) {
@@ -159,20 +216,42 @@ export class Dress {
       const open = 1 - fold / 1.85;
       for (const m of BOTH) {
         const s = SIDE[m];
-        body.set(`stalk${m}`, fold + sz * 0.5 - sy * 0.3 + jolt * 0.3 + 0.05 * open * Math.sin(t * 1.3 + s), 0, sx * 0.4 + s * 0.05 * open * Math.sin(t * 0.8 + s * 2));
-        body.set(`scope${m}`, -fold * 0.98 - sz * 0.3, open * 0.55 * Math.sin(t * 0.55 + s * 1.7) * Math.sin(t * 0.23 + s), 0);
+        body.set(
+          `stalk${m}`,
+          fold + sz * 0.5 - sy * 0.3 + jolt * 0.3 + 0.05 * open * Math.sin(t * 1.3 + s),
+          0,
+          sx * 0.4 + s * 0.05 * open * Math.sin(t * 0.8 + s * 2),
+        );
+        body.set(
+          `scope${m}`,
+          -fold * 0.98 - sz * 0.3,
+          open * 0.55 * Math.sin(t * 0.55 + s * 1.7) * Math.sin(t * 0.23 + s),
+          0,
+        );
       }
     }
     if (bones["motorL"]) {
       const lift = ease(clamp(p.heat * 1.6 - 0.35, 0, 1));
       const tip = clamp(p.sailBack, -0.1, 1.25) * 0.7;
-      for (const m of BOTH) body.set(`motor${m}`, -1.02 * lift - tip * lift + sz * 0.3, 0, -SIDE[m] * clamp(p.sail * 0.75 + p.sailUp * 0.5, 0, 1.3) * 0.8 * lift, "ZYX");
+      for (const m of BOTH)
+        body.set(
+          `motor${m}`,
+          -1.02 * lift - tip * lift + sz * 0.3,
+          0,
+          -SIDE[m] * clamp(p.sail * 0.75 + p.sailUp * 0.5, 0, 1.3) * 0.8 * lift,
+          "ZYX",
+        );
     }
     if (bones["boomL"]) {
-      const drop = mix(mix(SHAFT, 0.36, clamp((-f.vy - 0.2) * 2.5, 0, 1)), mix(0.14, 1.02, this.climb), ease(p.heat * 1.3));
+      const drop = mix(
+        mix(SHAFT, 0.36, clamp((-f.vy - 0.2) * 2.5, 0, 1)),
+        mix(0.14, 1.02, this.climb),
+        ease(p.heat * 1.3),
+      );
       const tail = clamp(SHAFT - tilt - drop, -0.42, 0.7) + sz * 0.3 - sy * 0.12;
       const lift = clamp(p.sailUp * 0.5 - sy * 0.5 + 0.03 * Math.sin(t * 1.4), -0.35, 0.6);
-      const rise = f.state === ST.getUp ? ease(f.stateFrame / 4) * (1 - ease((f.stateFrame - 10) / 8)) : 0;
+      const rise =
+        f.state === ST.getUp ? ease(f.stateFrame / 4) * (1 - ease((f.stateFrame - 10) / 8)) : 0;
       const sweep = clamp(p.sailBack * 0.5 + sz * 0.34 - p.sail * 0.3 + rise * 0.5, -0.5, 0.75);
       for (const m of BOTH) {
         const s = SIDE[m];
@@ -181,7 +260,15 @@ export class Dress {
       }
     }
     if (bones["crestA"]) {
-      const open = clamp(0.06 + ease(clamp(p.sail - 0.2, 0, 1)) * 0.34 + (f.burstLeft > 0 ? 0.2 : 0) + sz * 0.16 + 0.02 * Math.sin(t * 3.1), 0, 0.8);
+      const open = clamp(
+        0.06 +
+          ease(clamp(p.sail - 0.2, 0, 1)) * 0.34 +
+          (f.burstLeft > 0 ? 0.2 : 0) +
+          sz * 0.16 +
+          0.02 * Math.sin(t * 3.1),
+        0,
+        0.8,
+      );
       for (const n of CREST) {
         const { turn } = body.rig.model.craft!.pose[n]!;
         bones[n]!.quaternion.identity().slerp(FAN.fromArray(turn!), open);
@@ -190,11 +277,21 @@ export class Dress {
     const { shut } = body.rig.model;
     if (shut) this.furl = mix(this.furl, ease(clamp(p.pack, 0, 1)), 0.24);
     for (const n in shut) {
-      WAVE.setFromEuler(LEAN.set(sz * 0.24 - sy * 0.18, 0, sx * 0.18 + (n.endsWith("L") ? 0.02 : -0.02) * Math.sin(t * 1.2)));
+      WAVE.setFromEuler(
+        LEAN.set(
+          sz * 0.24 - sy * 0.18,
+          0,
+          sx * 0.18 + (n.endsWith("L") ? 0.02 : -0.02) * Math.sin(t * 1.2),
+        ),
+      );
       bones[n]!.quaternion.identity().slerp(FAN.fromArray(shut[n]!), this.furl).premultiply(WAVE);
     }
     if (bones["bugle"]) {
-      this.horn = mix(this.horn, +(f.meleeKey ? !!stageOf(f)?.spawns?.length : f.action?.move === "stop"), 0.12);
+      this.horn = mix(
+        this.horn,
+        +(f.meleeKey ? !!stageOf(f)?.spawns?.length : f.action?.move === "stop"),
+        0.12,
+      );
       const lift = clamp(-aim.p * this.horn - tilt * 0.7, -0.45, 0.4);
       body.set("bugle", lift - jolt * 0.5, clamp(aim.y * this.horn, -0.35, 0.35), 0);
       body.set("piper", lift * 0.5 + sz * 0.1, 0, sx * 0.1);
@@ -205,7 +302,9 @@ export class Dress {
     const turn = new Quaternion().setFromAxisAngle(Y, at.yaw);
     const { bones, model } = this.body.rig;
     for (const n in model.shut) {
-      const parent = new Quaternion().setFromRotationMatrix(chain(bones[n]!.parent as Bone, new Matrix4()));
+      const parent = new Quaternion().setFromRotationMatrix(
+        chain(bones[n]!.parent as Bone, new Matrix4()),
+      );
       const want = parent.clone().multiply(bones[n]!.quaternion);
       const now = (this.drift[n] ??= want.clone());
       now.slerp(want, Math.max(0.3, 1 - 0.22 / Math.max(0.001, now.angleTo(want))));
@@ -217,14 +316,30 @@ export class Dress {
         const rest = s.rest.clone().applyQuaternion(parent);
         const wave = Math.sin(this.t * 5.4 - i * 0.9) * (0.05 + 0.04 * i);
         const upturned = clamp(rest.y + 0.1, 0, 1);
-        const want = rest.clone().multiplyScalar(0.5 - 0.42 * upturned).add(new Vector3(-v.x * 0.55 + wave * Math.cos(at.yaw), -0.62 - v.y * 0.55, -v.z * 0.55 - wave * Math.sin(at.yaw))).normalize();
+        const want = rest
+          .clone()
+          .multiplyScalar(0.5 - 0.42 * upturned)
+          .add(
+            new Vector3(
+              -v.x * 0.55 + wave * Math.cos(at.yaw),
+              -0.62 - v.y * 0.55,
+              -v.z * 0.55 - wave * Math.sin(at.yaw),
+            ),
+          )
+          .normalize();
         const w = 13 - i * 2;
-        s.v.addScaledVector(want.sub(s.dir), w * w * DT).multiplyScalar(Math.exp(-1.6 * w * DT)).clampLength(0, 13);
+        s.v
+          .addScaledVector(want.sub(s.dir), w * w * DT)
+          .multiplyScalar(Math.exp(-1.6 * w * DT))
+          .clampLength(0, 13);
         const dir = s.dir.clone().addScaledVector(s.v, DT).normalize();
         const wide = rest.angleTo(dir);
         const most = (i ? 0.95 : 0.75) + 0.8 * upturned;
         if (wide > most) dir.lerp(rest, 1 - most / wide).normalize();
-        const q = new Quaternion().setFromUnitVectors(s.rest, dir.clone().applyQuaternion(parent.clone().invert()));
+        const q = new Quaternion().setFromUnitVectors(
+          s.rest,
+          dir.clone().applyQuaternion(parent.clone().invert()),
+        );
         const turned = s.q.angleTo(q);
         if (turned > SNAP) q.copy(s.q.clone().slerp(q, SNAP / turned));
         s.q.copy(q);
@@ -240,8 +355,19 @@ export class Dress {
       if (!flag) continue;
       const pole = this.body.rig.bones[m === "R" ? "blade" : "pole"]!;
       const world = turn.clone().multiply(turnOf(this.body, pole.name));
-      const tip = new Vector3(0, 0, 6).applyMatrix4(chain(pole, new Matrix4())).applyQuaternion(this.body.rig.bones["root"]!.quaternion).applyQuaternion(turn).add(new Vector3(at.x, at.y, at.z));
-      flag.wind.lerp(tip.clone().sub(flag.tip ?? tip).multiplyScalar(-1.2).add(new Vector3(0.05, -0.5, 0.03)), 0.4);
+      const tip = new Vector3(0, 0, 6)
+        .applyMatrix4(chain(pole, new Matrix4()))
+        .applyQuaternion(this.body.rig.bones["root"]!.quaternion)
+        .applyQuaternion(turn)
+        .add(new Vector3(at.x, at.y, at.z));
+      flag.wind.lerp(
+        tip
+          .clone()
+          .sub(flag.tip ?? tip)
+          .multiplyScalar(-1.2)
+          .add(new Vector3(0.05, -0.5, 0.03)),
+        0.4,
+      );
       flag.tip = tip;
       const inv = world.clone().invert();
       const wind = flag.wind.clone().applyQuaternion(inv);
@@ -249,10 +375,16 @@ export class Dress {
       const off = m === "R" ? Math.PI / 2 : -Math.PI / 2;
       const now = Math.hypot(way.x, way.y) > 0.2 ? Math.atan2(way.y, way.x) - off : flag.a;
       const k = clamp(Math.hypot(wind.x, wind.y) / 0.5, 0.1, 2.4);
-      flag.v += (-wrap(now - Math.atan2(wind.y, wind.x) + off) * 60 * k - flag.v * 10 * Math.sqrt(k)) * DT;
+      flag.v +=
+        (-wrap(now - Math.atan2(wind.y, wind.x) + off) * 60 * k - flag.v * 10 * Math.sqrt(k)) * DT;
       flag.a = wrap(now + clamp(flag.v * DT, -0.3, 0.3));
       flag.way.set(Math.cos(flag.a + off), Math.sin(flag.a + off), 0).applyQuaternion(world);
-      this.body.set(`flag${m}`, 0, 0, flag.a + 0.1 * Math.sin(this.t * 7 + SIDE[m]) + 0.05 * Math.sin(this.t * 13.1));
+      this.body.set(
+        `flag${m}`,
+        0,
+        0,
+        flag.a + 0.1 * Math.sin(this.t * 7 + SIDE[m]) + 0.05 * Math.sin(this.t * 13.1),
+      );
     }
   }
 }

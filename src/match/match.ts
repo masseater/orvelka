@@ -10,7 +10,15 @@ import { Ledger, Recount, restart, type LogEntry, type Turn } from "#/records/in
 import { HitBoxes } from "#/render/index.ts";
 import { REV, packWords, unpackWords, type SavedReplay } from "#/replay/index.ts";
 import type { SaveData } from "#/save/index.ts";
-import { NEUTRAL, bySlot, cloneWorld, createWorld, hashWorld, stepWorld, type World } from "#/sim/index.ts";
+import {
+  NEUTRAL,
+  bySlot,
+  cloneWorld,
+  createWorld,
+  hashWorld,
+  stepWorld,
+  type World,
+} from "#/sim/index.ts";
 import { SQUADS, type MatchConfig } from "#/sortie/index.ts";
 import { DRILLS, Drill, Training } from "#/training/index.ts";
 import { Director } from "./director.ts";
@@ -18,7 +26,14 @@ import { Director } from "./director.ts";
 export interface Result {
   winner: number;
   frames: number;
-  fighters: { slot: number; machine: number; dealt: number; kills: number; deaths: number; team: number }[];
+  fighters: {
+    slot: number;
+    machine: number;
+    dealt: number;
+    kills: number;
+    deaths: number;
+    team: number;
+  }[];
   hash: number;
   replay: SavedReplay;
 }
@@ -32,7 +47,8 @@ const WARMED = 6;
 const HITCH = 25;
 const DRY = 45;
 
-const tape = (t: Timeline, frames: number): number[][] => SEATS.map((n) => Array.from({ length: frames }, (_, f) => t.settledWords[n]!.at(f)));
+const tape = (t: Timeline, frames: number): number[][] =>
+  SEATS.map((n) => Array.from({ length: frames }, (_, f) => t.settledWords[n]!.at(f)));
 
 export class Match {
   readonly renderer: WebGPURenderer;
@@ -79,7 +95,15 @@ export class Match {
   ended: Result | null = null;
   steps = 0;
 
-  constructor(renderer: WebGPURenderer, cfg: MatchConfig, devices: Devices, sound: Sound, save: SaveData, fit: Fit, host: HTMLElement) {
+  constructor(
+    renderer: WebGPURenderer,
+    cfg: MatchConfig,
+    devices: Devices,
+    sound: Sound,
+    save: SaveData,
+    fit: Fit,
+    host: HTMLElement,
+  ) {
     this.renderer = renderer;
     this.cfg = cfg;
     this.devices = devices;
@@ -88,16 +112,30 @@ export class Match {
     this.fit = fit;
     this.world = cfg.live?.playback.world ?? createWorld(cfg.setup);
     this.play = cfg.replay ? unpackWords(cfg.replay.words) : this.watched ? [[], [], [], []] : null;
-    this.drill = cfg.drill ? new Drill(DRILLS.find((d) => d.id === cfg.drill)!, (a) => this.keyName(0, a)) : null;
+    this.drill = cfg.drill
+      ? new Drill(
+          DRILLS.find((d) => d.id === cfg.drill)!,
+          (a) => this.keyName(0, a),
+        )
+      : null;
     this.drill?.place(this.world);
-    if (cfg.clip && this.play) while (this.world.frame < cfg.clip.from) stepWorld(this.world, this.words());
-    const views = cfg.humans.length ? cfg.humans.map((h) => h.slot) : [cfg.clip?.slot ?? cfg.replay?.seat ?? 0];
-    this.minds = cfg.drill || cfg.live ? [] : this.world.fighters.filter((f) => !cfg.humans.some((h) => h.slot === f.slot) || cfg.mode === "bench").map((f) => new Cpu(f.slot, cfg.levels[f.slot] ?? 2, cfg.setup.seed));
+    if (cfg.clip && this.play)
+      while (this.world.frame < cfg.clip.from) stepWorld(this.world, this.words());
+    const views = cfg.humans.length
+      ? cfg.humans.map((h) => h.slot)
+      : [cfg.clip?.slot ?? cfg.replay?.seat ?? 0];
+    this.minds =
+      cfg.drill || cfg.live
+        ? []
+        : this.world.fighters
+            .filter((f) => !cfg.humans.some((h) => h.slot === f.slot) || cfg.mode === "bench")
+            .map((f) => new Cpu(f.slot, cfg.levels[f.slot] ?? 2, cfg.setup.seed));
     this.rumbles = cfg.mode === "bench" ? [] : cfg.humans.map((h) => new Rumble(h.slot));
     this.training = cfg.mode === "training" && !cfg.drill ? new Training(views[0]!, 2) : null;
     if (this.training) this.training.options = { ...save.training };
     const targets = [renderer.getCanvasTarget()];
-    if (views.length > 1) targets.push((this.extra = new CanvasTarget(document.createElement("canvas"))));
+    if (views.length > 1)
+      targets.push((this.extra = new CanvasTarget(document.createElement("canvas"))));
     host.replaceChildren(...targets.map((t) => t.domElement as HTMLCanvasElement));
     views.forEach((slot, i) => {
       const c = document.createElement("canvas");
@@ -106,13 +144,26 @@ export class Match {
       this.huds.push(new Hud(c, slot, i));
     });
     const staged = !cfg.clip && !cfg.drill && cfg.mode !== "training" && cfg.mode !== "bench";
-    this.view = new BattleView(renderer, this.world, views.map((slot, i) => ({ slot, target: targets[i]! })), cfg.mode === "bench" ? "high" : save.settings.quality, {
-      opening: !staged ? null : cfg.brief || cfg.mode === "replay" ? "brief" : "full", ends: staged, fixed: !!cfg.live,
-    });
-    const names = cfg.names ?? cfg.replay?.names ?? (views.length > 1 ? Object.fromEntries(views.map((slot, i) => [slot, `${i + 1}P`])) : null);
+    this.view = new BattleView(
+      renderer,
+      this.world,
+      views.map((slot, i) => ({ slot, target: targets[i]! })),
+      cfg.mode === "bench" ? "high" : save.settings.quality,
+      {
+        opening: !staged ? null : cfg.brief || cfg.mode === "replay" ? "brief" : "full",
+        ends: staged,
+        fixed: !!cfg.live,
+      },
+    );
+    const names =
+      cfg.names ??
+      cfg.replay?.names ??
+      (views.length > 1 ? Object.fromEntries(views.map((slot, i) => [slot, `${i + 1}P`])) : null);
     if (names) for (const h of this.huds) h.names = names;
     if (cfg.kind === "watch") for (const h of this.huds) h.squads = SQUADS;
-    if (cfg.title) for (const h of this.huds) h.heading = { mark: `ダイ${(cfg.course?.leg ?? 0) + 1}セン`, title: cfg.title };
+    if (cfg.title)
+      for (const h of this.huds)
+        h.heading = { mark: `ダイ${(cfg.course?.leg ?? 0) + 1}セン`, title: cfg.title };
     for (const v of this.view.viewers) v.follow.shake = save.settings.shake;
     if (this.aside) this.view.home = bySlot(this.world, views[0]!)!.team;
     this.boxes = new HitBoxes(this.view.arena.scene);
@@ -129,7 +180,9 @@ export class Match {
   async rehearse(): Promise<void> {
     const { view } = this;
     const w = cloneWorld(this.world);
-    const minds = w.fighters.map((f) => new Cpu(f.slot, this.cfg.levels[f.slot] ?? 2, this.cfg.setup.seed));
+    const minds = w.fighters.map(
+      (f) => new Cpu(f.slot, this.cfg.levels[f.slot] ?? 2, this.cfg.setup.seed),
+    );
     for (let i = 0; i < DRY; i++) {
       const words = [NEUTRAL, NEUTRAL, NEUTRAL, NEUTRAL];
       for (const m of minds) words[m.slot] = m.think(w);
@@ -157,7 +210,8 @@ export class Match {
     const play = this.play!;
     this.auto = true;
     this.director ??= new Director(this.huds[0]!.slot, this.world, (w) => {
-      if (this.watched) play.forEach((t, i) => t.push(this.minds.find((m) => m.slot === i)?.think(w) ?? NEUTRAL));
+      if (this.watched)
+        play.forEach((t, i) => t.push(this.minds.find((m) => m.slot === i)?.think(w) ?? NEUTRAL));
       return play.map((t) => t[w.frame] ?? NEUTRAL);
     });
   }
@@ -165,7 +219,11 @@ export class Match {
   private get solo(): number {
     if (this.huds.length < 2) return 0;
     const { ended } = this;
-    if (ended) return Math.max(0, this.huds.findIndex((h) => bySlot(this.world, h.slot)!.team === ended.winner));
+    if (ended)
+      return Math.max(
+        0,
+        this.huds.findIndex((h) => bySlot(this.world, h.slot)!.team === ended.winner),
+      );
     return this.view.staging.whole ? 0 : -1;
   }
 
@@ -218,7 +276,8 @@ export class Match {
     if (this.play) return this.play.map((t) => t[this.world.frame] ?? NEUTRAL);
     const out = [NEUTRAL, NEUTRAL, NEUTRAL, NEUTRAL];
     for (const m of this.minds) out[m.slot] = m.think(this.world);
-    if (this.cfg.mode !== "bench") for (const h of this.cfg.humans) out[h.slot] = this.devices.read(h.devices);
+    if (this.cfg.mode !== "bench")
+      for (const h of this.cfg.humans) out[h.slot] = this.devices.read(h.devices);
     this.drill?.words(this.world, out);
     if (this.training) {
       const [a, b] = this.training.pads(this.world, out[this.cfg.humans[0]!.slot]!);
@@ -265,12 +324,14 @@ export class Match {
     const phase = playback.frameAt(at);
     const waits = s.t + 1 - s.span;
     this.bout = playback.bout ?? this.bout;
-    if (!playback.bout || (s.t < 0 && phase < waits)) return this.run(gap, 1, () => {
-      this.beats++;
-      this.pose();
-    });
+    if (!playback.bout || (s.t < 0 && phase < waits))
+      return this.run(gap, 1, () => {
+        this.beats++;
+        this.pose();
+      });
     this.bank = 0;
-    const { steps, alpha } = phase < 0 ? framesDue(waits, phase, this.refresh) : playback.due(at, this.refresh);
+    const { steps, alpha } =
+      phase < 0 ? framesDue(waits, phase, this.refresh) : playback.due(at, this.refresh);
     this.part = alpha;
     if (phase < 0) return this.enter(steps);
     s.close();
@@ -315,14 +376,21 @@ export class Match {
     this.steps++;
     this.training?.after(world);
     if (world.over === 1) this.sealed = this.seal(world, this.tracks);
-    if (!this.ended && (this.cfg.clip ? world.over === AFTER || world.frame >= this.cfg.clip.until : world.over >= AFTER && !(show && view.staging.ends))) this.finish();
+    if (
+      !this.ended &&
+      (this.cfg.clip
+        ? world.over === AFTER || world.frame >= this.cfg.clip.until
+        : world.over >= AFTER && !(show && view.staging.ends))
+    )
+      this.finish();
     if (show) this.present(last);
   }
 
   private present(last: boolean): void {
     const { world, view } = this;
     this.spend("mind", () => {
-      if (this.director && (this.auto || (this.watched && world.over))) this.sit(this.director.follow(world));
+      if (this.director && (this.auto || (this.watched && world.over)))
+        this.sit(this.director.follow(world));
     });
     this.spend("look", () => {
       view.staging.watch(world);
@@ -336,11 +404,29 @@ export class Match {
 
   private ears(): Ear[] {
     const apart = this.solo < 0;
-    return this.huds.map((h, i) => ({ slot: h.slot, heading: this.view.viewers[i]!.follow.heading, bias: apart ? (i ? 0.55 : -0.55) : 0 }));
+    return this.huds.map((h, i) => ({
+      slot: h.slot,
+      heading: this.view.viewers[i]!.follow.heading,
+      bias: apart ? (i ? 0.55 : -0.55) : 0,
+    }));
   }
 
   hear(w: World): void {
-    this.spend("sound", () => this.sound.battle(w, this.ears(), this.huds.map((h) => (this.save.settings.alerts && !this.watched && !this.view.staging.holds && !this.view.cutin.on ? h.threats : [])), this.view.bodies()));
+    this.spend("sound", () =>
+      this.sound.battle(
+        w,
+        this.ears(),
+        this.huds.map((h) =>
+          this.save.settings.alerts &&
+          !this.watched &&
+          !this.view.staging.holds &&
+          !this.view.cutin.on
+            ? h.threats
+            : [],
+        ),
+        this.view.bodies(),
+      ),
+    );
     this.rumbles.forEach((r, i) => {
       const k = r.feel(w, performance.now());
       if (k) this.devices.shake(this.cfg.humans[i]!.devices, k);
@@ -358,11 +444,32 @@ export class Match {
     const names = w.fighters.length;
     const hash = hashWorld(w);
     return {
-      winner: w.winner, frames: w.frame, hash,
+      winner: w.winner,
+      frames: w.frame,
+      hash,
       replay: this.cfg.replay ?? {
-        name: `${this.cfg.live ? "通信 " : ""}${names === 2 ? "1対1" : "2対2"} ${w.stage.kana}`, at: Date.now(), setup: this.cfg.setup, words: packWords(words), frames: words[0]!.length, hash, winner: w.winner, seat: this.cfg.humans[0]?.slot ?? (w.fighters.find((f) => f.team === w.winner) ?? w.fighters[0]!).slot, rev: REV, kept: false, ...(this.cfg.names ? { names: this.cfg.names } : {}),
+        name: `${this.cfg.live ? "通信 " : ""}${names === 2 ? "1対1" : "2対2"} ${w.stage.kana}`,
+        at: Date.now(),
+        setup: this.cfg.setup,
+        words: packWords(words),
+        frames: words[0]!.length,
+        hash,
+        winner: w.winner,
+        seat:
+          this.cfg.humans[0]?.slot ??
+          (w.fighters.find((f) => f.team === w.winner) ?? w.fighters[0]!).slot,
+        rev: REV,
+        kept: false,
+        ...(this.cfg.names ? { names: this.cfg.names } : {}),
       },
-      fighters: w.fighters.map((f) => ({ slot: f.slot, machine: f.machine, dealt: f.dealt, kills: f.kills, deaths: f.deaths, team: f.team })),
+      fighters: w.fighters.map((f) => ({
+        slot: f.slot,
+        machine: f.machine,
+        dealt: f.dealt,
+        kills: f.kills,
+        deaths: f.deaths,
+        team: f.team,
+      })),
     };
   }
 
@@ -378,16 +485,49 @@ export class Match {
     const { cfg, world, tracks, marks, turns, late, refresh, devices, bout } = this;
     const { live, levels, drill, course, humans } = cfg;
     if (!humans.length || cfg.mode === "bench") return null;
-    const { replay } = this.ended ?? this.sealed ?? (bout ? this.seal(bout.timeline.settledWorld, tape(bout.timeline, bout.timeline.settledFrame)) : this.seal(world, tracks));
-    return replay.frames ? {
-      ...replay, at: this.born, mode: live ? "online" : drill ? "drill" : (cfg.kind ?? cfg.mode), over: world.over > 0, own: humans.map((h) => h.slot), levels, pad: devices.lastKind === "pad", refresh, late, marks, turns, drill, course,
-      online: live && bout ? { people: live.playback.plan.seats.map((no) => no !== null), delay: bout.inputDelay, auto: bout.decided.map((t) => Array.from({ length: replay.frames }, (_, f) => t.at(f)).filter((k) => k >= CPU_PLAYS).length) } : null,
-    } : null;
+    const { replay } =
+      this.ended ??
+      this.sealed ??
+      (bout
+        ? this.seal(bout.timeline.settledWorld, tape(bout.timeline, bout.timeline.settledFrame))
+        : this.seal(world, tracks));
+    return replay.frames
+      ? {
+          ...replay,
+          at: this.born,
+          mode: live ? "online" : drill ? "drill" : (cfg.kind ?? cfg.mode),
+          over: world.over > 0,
+          own: humans.map((h) => h.slot),
+          levels,
+          pad: devices.lastKind === "pad",
+          refresh,
+          late,
+          marks,
+          turns,
+          drill,
+          course,
+          online:
+            live && bout
+              ? {
+                  people: live.playback.plan.seats.map((no) => no !== null),
+                  delay: bout.inputDelay,
+                  auto: bout.decided.map(
+                    (t) =>
+                      Array.from({ length: replay.frames }, (_, f) => t.at(f)).filter(
+                        (k) => k >= CPU_PLAYS,
+                      ).length,
+                  ),
+                }
+              : null,
+        }
+      : null;
   }
 
   private finish(): void {
     const { recount, world, tracks } = this;
-    this.ended = recount ? this.seal(recount.world, recount.words) : (this.sealed ?? this.seal(world, tracks));
+    this.ended = recount
+      ? this.seal(recount.world, recount.words)
+      : (this.sealed ?? this.seal(world, tracks));
   }
 
   private lap(now: number): number {
@@ -397,7 +537,8 @@ export class Match {
     if (gap < 60) {
       this.gaps.push(gap);
       if (this.gaps.length > 50) this.gaps.shift();
-      if (this.gaps.length > 20) this.refresh = this.gaps.slice().sort((a, b) => a - b)[Math.floor(this.gaps.length / 2)]!;
+      if (this.gaps.length > 20)
+        this.refresh = this.gaps.slice().sort((a, b) => a - b)[Math.floor(this.gaps.length / 2)]!;
     }
     return gap;
   }
@@ -434,16 +575,24 @@ export class Match {
     }
     if (this.beats !== before) this.devices.settle();
     if (!mute) this.draw(this.part);
-    if (!mute && !this.paused) this.frames?.show({ now, frame: this.world.frame, seat: this.huds[0]!.slot, scale: this.view.viewers[0]!.pipe.scale, quality: this.save.settings.quality });
+    if (!mute && !this.paused)
+      this.frames?.show({
+        now,
+        frame: this.world.frame,
+        seat: this.huds[0]!.slot,
+        scale: this.view.viewers[0]!.pipe.scale,
+        quality: this.save.settings.quality,
+      });
     if (++this.drawn === WARMED) this.cfg.live?.drawn();
   }
 
   idle(now: number, mute = false): void {
     const { staging } = this.view;
-    if (this.ended && staging.holds) this.run(this.lap(now), 1, () => {
-      staging.beat();
-      this.view.tick();
-    });
+    if (this.ended && staging.holds)
+      this.run(this.lap(now), 1, () => {
+        staging.beat();
+        this.view.tick();
+      });
     else this.skip();
     if (!mute) this.draw(this.part);
   }
@@ -454,14 +603,28 @@ export class Match {
     const { solo } = this;
     this.spend("look", () => {
       this.boxes.update(this.world, this.training?.options.boxes ?? false);
-      this.view.frame(s.holds ? part : Math.min(1, this.flow + s.pace * part), (i) => (this.cfg.mode === "bench" ? 16 / 9 : this.wide(i) / innerHeight), part, (i) => solo < 0 || solo === i);
+      this.view.frame(
+        s.holds ? part : Math.min(1, this.flow + s.pace * part),
+        (i) => (this.cfg.mode === "bench" ? 16 / 9 : this.wide(i) / innerHeight),
+        part,
+        (i) => solo < 0 || solo === i,
+      );
     });
-    this.spend("hud", () => this.huds.forEach((h, i) => {
-      if (solo >= 0 && solo !== i) return;
-      h.draw(this.world, this.view);
-      if (i === 0 && !this.ended) this.drill?.draw(h.canvas.getContext("2d")!, h.canvas.width, h.canvas.height);
-      if (i === 0) this.training?.draw(h.canvas.getContext("2d")!, this.world, h.canvas.width, h.canvas.height);
-    }));
+    this.spend("hud", () =>
+      this.huds.forEach((h, i) => {
+        if (solo >= 0 && solo !== i) return;
+        h.draw(this.world, this.view);
+        if (i === 0 && !this.ended)
+          this.drill?.draw(h.canvas.getContext("2d")!, h.canvas.width, h.canvas.height);
+        if (i === 0)
+          this.training?.draw(
+            h.canvas.getContext("2d")!,
+            this.world,
+            h.canvas.width,
+            h.canvas.height,
+          );
+      }),
+    );
   }
 
   look(d: 1 | -1): void {

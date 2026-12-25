@@ -54,8 +54,19 @@ export class Watch {
         const after = step(i + 1);
         const jerk = Math.min(a.angleTo(before), a.angleTo(after));
         const d = p[i]!.clone().sub(p[i - 1]!);
-        const e = Math.min(d.distanceTo(p[i - 1]!.clone().sub(p[i - 2]!)), d.distanceTo(p[i + 1]!.clone().sub(p[i]!)));
-        if (jerk > turn || e > slip) out.push({ bone, frame: i, turn: +jerk.toFixed(2), slip: +e.toFixed(2), was: this.notes[i - 1]!, now: this.notes[i]! });
+        const e = Math.min(
+          d.distanceTo(p[i - 1]!.clone().sub(p[i - 2]!)),
+          d.distanceTo(p[i + 1]!.clone().sub(p[i]!)),
+        );
+        if (jerk > turn || e > slip)
+          out.push({
+            bone,
+            frame: i,
+            turn: +jerk.toFixed(2),
+            slip: +e.toFixed(2),
+            was: this.notes[i - 1]!,
+            now: this.notes[i]!,
+          });
       }
     }
     return out;
@@ -65,7 +76,11 @@ export class Watch {
 export const sceneOf = (f: Fighter): string =>
   `${NAME[f.state]}${f.grounded ? "" : "^"}${f.meleeKey ? `:${f.meleeKey}${f.meleeStage}.${f.meleePhase}@${f.moveFrame}` : f.action ? `:${f.action.id}@${f.moveFrame}` : `@${f.stateFrame}`}`;
 
-export function scripted(machine: number, script: string, o: { dist?: number; extra?: number; foe?: string; rival?: number } = {}): Watch {
+export function scripted(
+  machine: number,
+  script: string,
+  o: { dist?: number; extra?: number; foe?: string; rival?: number } = {},
+): Watch {
   const { w } = rig([machine, null, o.rival ?? (machine === 1 ? 0 : 1)], { dist: o.dist ?? 90 });
   const words = parse(script);
   const other = parse(o.foe ?? "5*1");

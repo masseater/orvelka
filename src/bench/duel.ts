@@ -11,7 +11,11 @@ export async function duel(q: URLSearchParams): Promise<void> {
   document.body.append(renderer.domElement);
   const num = numbers(q);
   const [stage, me] = [num("s", 0), num("me", 0)];
-  const { w } = rig(seats(q.get("p") ?? "0,-,1,-"), { dist: num("dist", 90), stage, burst: num("burst", 0) as BurstId });
+  const { w } = rig(seats(q.get("p") ?? "0,-,1,-"), {
+    dist: num("dist", 90),
+    stage,
+    burst: num("burst", 0) as BurstId,
+  });
   if (!q.has("flat")) w.stage = STAGES[stage]!;
   for (const f of w.fighters) f.ex = num("ex", 0);
   const words = [q.get("in") ?? "5*1", "5*1", q.get("foe") ?? "5*1", "5*1"].map(parse);
@@ -26,12 +30,19 @@ export async function duel(q: URLSearchParams): Promise<void> {
   if (!q.has("bare")) document.body.append(board);
   const hud = new Hud(board, me, 0);
   for (let t = 0; t < until; t++) {
-    stepWorld(w, words.map((l) => l[t] ?? NEUTRAL));
+    stepWorld(
+      w,
+      words.map((l) => l[t] ?? NEUTRAL),
+    );
     view.tick();
     hud.tick(w);
   }
   view.frame(1, () => innerWidth / innerHeight);
   view.frame(1, () => innerWidth / innerHeight);
   hud.draw(w, view);
-  window.benchInfo = { tris: renderer.info.render.triangles, calls: renderer.info.render.drawCalls, st: w.fighters.map((f) => [f.state, f.hp, Math.round(f.boost)]) };
+  window.benchInfo = {
+    tris: renderer.info.render.triangles,
+    calls: renderer.info.render.drawCalls,
+    st: w.fighters.map((f) => [f.state, f.hp, Math.round(f.boost)]),
+  };
 }

@@ -1,1 +1,11 @@
-export { DELAYS, QUALITIES, SCALES, load, saveOf, store, watch, wipe, type SaveData } from "./save.ts";
+export {
+  DELAYS,
+  QUALITIES,
+  SCALES,
+  load,
+  saveOf,
+  store,
+  watch,
+  wipe,
+  type SaveData,
+} from "./save.ts";

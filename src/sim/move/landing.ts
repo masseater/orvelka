@@ -12,7 +12,10 @@ export function landingFrames(f: Fighter): number {
   const left = f.boost / SYSTEM.boostMax;
   let n = SYSTEM.landing.base;
   if (f.boost <= 0) n = SYSTEM.landing.overheat;
-  else if (left < SYSTEM.landing.growsBelow) n = SYSTEM.landing.base + (SYSTEM.landing.nearEmpty - SYSTEM.landing.base) * (1 - left / SYSTEM.landing.growsBelow);
+  else if (left < SYSTEM.landing.growsBelow)
+    n =
+      SYSTEM.landing.base +
+      (SYSTEM.landing.nearEmpty - SYSTEM.landing.base) * (1 - left / SYSTEM.landing.growsBelow);
   return Math.round(n * (f.burstLeft > 0 ? SYSTEM.ex.landingRate : 1));
 }
 
@@ -41,7 +44,14 @@ export function travel(f: Fighter): void {
 }
 
 const onOwnPool = (w: World, f: Fighter): boolean =>
-  w.shots.some((s) => s.spec.kind === "pool" && !s.dead && s.team === f.team && len2(f.x - s.x, f.z - s.z) < s.spec.radius && Math.abs(f.y - s.y) < 1);
+  w.shots.some(
+    (s) =>
+      s.spec.kind === "pool" &&
+      !s.dead &&
+      s.team === f.team &&
+      len2(f.x - s.x, f.z - s.z) < s.spec.radius &&
+      Math.abs(f.y - s.y) < 1,
+  );
 
 function skipOnGround(w: World, f: Fighter): boolean {
   const q = spec(f).skip;

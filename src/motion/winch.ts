@@ -26,7 +26,10 @@ const DRIVE = 14;
 const RUN = 7;
 const TURBINE = 0.2;
 const DROOP = -0.1;
-const HANG: Record<"F" | "B", { way: readonly [number, number, number]; face: readonly [number, number, number] }> = {
+const HANG: Record<
+  "F" | "B",
+  { way: readonly [number, number, number]; face: readonly [number, number, number] }
+> = {
   F: { way: [0.56, -0.64, -0.52], face: [0.7, 0.7, 0.1] },
   B: { way: [0.3, -0.7, -0.65], face: [0.3, 0.7, -0.6] },
 };
@@ -45,7 +48,9 @@ interface Spoke {
 
 const frame = (way: Vector3, face: Vector3): Quaternion => {
   const z = face.clone().addScaledVector(way, -face.dot(way)).normalize();
-  return new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(way.clone().cross(z), way, z));
+  return new Quaternion().setFromRotationMatrix(
+    new Matrix4().makeBasis(way.clone().cross(z), way, z),
+  );
 };
 
 export const barWay = (bar: Bar): { way: Vector3; face: Vector3 } => {
@@ -89,7 +94,21 @@ export class Winch {
     this.body = body;
     const { bones } = body.rig;
     this.coils = [1, 2, 3].map((n) => bones[`coil${n}`]!);
-    this.spokes = Object.fromEntries(BARS.map((n): [Bar, Spoke] => [n, { bone: bones[n]!, way: barWay(n).way, up: raised(n), lag: LAG[n], x: 0, vx: 0, z: 0, vz: 0 }])) as Record<Bar, Spoke>;
+    this.spokes = Object.fromEntries(
+      BARS.map((n): [Bar, Spoke] => [
+        n,
+        {
+          bone: bones[n]!,
+          way: barWay(n).way,
+          up: raised(n),
+          lag: LAG[n],
+          x: 0,
+          vx: 0,
+          z: 0,
+          vz: 0,
+        },
+      ]),
+    ) as Record<Bar, Spoke>;
   }
 
   tick(w: World, f: Fighter, reel: Reel | undefined, still: boolean, jumped: boolean): void {
@@ -109,7 +128,12 @@ export class Winch {
     const pay = clamp(count - this.wound, -PAY, PAY);
     this.wound += pay;
     const boat = f.state === ST.morph ? TURBINE + 0.08 * Math.hypot(f.vx, f.vz) : 0;
-    this.drum = wrap(this.drum + (Math.abs(by) > 0.02 ? by * 1.5 : -TAU * pay) + (f.mode === REVERSE ? 0.2 : 0) - boat);
+    this.drum = wrap(
+      this.drum +
+        (Math.abs(by) > 0.02 ? by * 1.5 : -TAU * pay) +
+        (f.mode === REVERSE ? 0.2 : 0) -
+        boat,
+    );
     const lap = wrap(this.angle) - this.angle;
     this.angle += lap;
     if (this.home !== null) this.home += lap;
@@ -118,13 +142,22 @@ export class Winch {
   private count(f: Fighter): number {
     if (f.mode === REVERSE) return Math.min(MOST, f.modeLeft / UNWIND);
     const a = f.action;
-    if (a?.id === "capstan.super") return f.moveFrame < a.start ? MOST * ease((f.moveFrame - 4) / (a.start - 6)) : MOST - ((f.moveFrame - a.start) / 9 + 1) * (MOST / 8);
-    const more = a?.mode && "wind" in a.mode && f.moveFrame < a.start ? ease((f.moveFrame - 3) / (a.start - 3)) : 0;
+    if (a?.id === "capstan.super")
+      return f.moveFrame < a.start
+        ? MOST * ease((f.moveFrame - 4) / (a.start - 6))
+        : MOST - ((f.moveFrame - a.start) / 9 + 1) * (MOST / 8);
+    const more =
+      a?.mode && "wind" in a.mode && f.moveFrame < a.start
+        ? ease((f.moveFrame - 3) / (a.start - 3))
+        : 0;
     return clamp(f.mode + more, 0, MOST);
   }
 
   private driven(reel: Reel): void {
-    const last = this.goal !== null && Math.abs(reel.at - this.goal - reel.v) < 0.5 ? this.goal : reel.at - reel.v;
+    const last =
+      this.goal !== null && Math.abs(reel.at - this.goal - reel.v) < 0.5
+        ? this.goal
+        : reel.at - reel.v;
     const x = wrap(this.angle - last);
     const [gap, v] = settle(x, (this.rate - reel.v) * 60, DRIVE, 0.9);
     this.angle += gap - x + reel.at - last;
@@ -138,7 +171,12 @@ export class Winch {
     const v = this.rate * 60;
     if (this.home === null) {
       const need = Math.abs(v) / RUN;
-      this.home = Math.abs(v) < 0.6 ? Math.round(this.angle / TAU) * TAU : v < 0 ? Math.floor((this.angle - need) / TAU) * TAU : Math.ceil((this.angle + need) / TAU) * TAU;
+      this.home =
+        Math.abs(v) < 0.6
+          ? Math.round(this.angle / TAU) * TAU
+          : v < 0
+            ? Math.floor((this.angle - need) / TAU) * TAU
+            : Math.ceil((this.angle + need) / TAU) * TAU;
     }
     const [gap, next] = settle(this.angle - this.home, v, RUN, 0.98);
     this.angle = this.home + gap;
@@ -150,7 +188,11 @@ export class Winch {
     const { bones } = this.body.rig;
     const root = bones["root"]!;
     root.updateMatrix();
-    const at = this.body.spot("waist").applyMatrix4(root.matrix).applyAxisAngle(UP, base.yaw).add(new Vector3(base.x, base.y, base.z));
+    const at = this.body
+      .spot("waist")
+      .applyMatrix4(root.matrix)
+      .applyAxisAngle(UP, base.yaw)
+      .add(new Vector3(base.x, base.y, base.z));
     if (jumped) {
       this.at.copy(at);
       this.v.set(0, 0, 0);
@@ -160,16 +202,17 @@ export class Winch {
       const a = v.clone().sub(this.v).applyAxisAngle(UP, -base.yaw);
       this.at.copy(at);
       this.v.copy(v);
-      if (!jumped) for (const n of BARS) {
-        const s = this.spokes[n];
-        const side = Math.sign(s.way.x);
-        s.vx += push(a.z) - push(a.y) * 0.8;
-        s.vz -= push(a.x) + push(a.y) * 0.35 * side;
-        [s.x, s.vx] = settle(s.x, s.vx, 7 * s.lag, 0.24);
-        [s.z, s.vz] = settle(s.z, s.vz, 7.6 * s.lag, 0.26);
-        s.x = clamp(s.x, -0.4, 0.6);
-        s.z = clamp(s.z, -0.4, 0.4);
-      }
+      if (!jumped)
+        for (const n of BARS) {
+          const s = this.spokes[n];
+          const side = Math.sign(s.way.x);
+          s.vx += push(a.z) - push(a.y) * 0.8;
+          s.vz -= push(a.x) + push(a.y) * 0.35 * side;
+          [s.x, s.vx] = settle(s.x, s.vx, 7 * s.lag, 0.24);
+          [s.z, s.vz] = settle(s.z, s.vz, 7.6 * s.lag, 0.26);
+          s.x = clamp(s.x, -0.4, 0.6);
+          s.z = clamp(s.z, -0.4, 0.4);
+        }
     }
     bones["bars"]!.quaternion.setFromAxisAngle(UP, this.angle);
     this.turn();
@@ -179,7 +222,11 @@ export class Winch {
     for (const n of BARS) {
       const s = this.spokes[n];
       const sway = new Quaternion().setFromEuler(new Euler(s.x * free, 0, s.z * free));
-      s.bone.quaternion.copy(back).multiply(sway).multiply(ring).multiply(new Quaternion().slerp(s.up, ease(this.lift)));
+      s.bone.quaternion
+        .copy(back)
+        .multiply(sway)
+        .multiply(ring)
+        .multiply(new Quaternion().slerp(s.up, ease(this.lift)));
     }
     bones["grapple"]!.scale.setScalar(this.claw < 0.05 ? NIL : ease(this.claw));
     this.coils.forEach((bone, i) => {
@@ -200,6 +247,10 @@ export class Winch {
 
   edge(n: Bar): { bone: string; root: [number, number, number]; tip: [number, number, number] } {
     const { way } = this.spokes[n];
-    return { bone: `@${n}`, root: way.clone().multiplyScalar(EDGE[0]).toArray(), tip: way.clone().multiplyScalar(EDGE[1]).toArray() };
+    return {
+      bone: `@${n}`,
+      root: way.clone().multiplyScalar(EDGE[0]).toArray(),
+      tip: way.clone().multiplyScalar(EDGE[1]).toArray(),
+    };
   }
 }

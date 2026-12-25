@@ -106,7 +106,11 @@ export interface Cell {
 
 const AGAIN = 350;
 const flat = (t: Grid): number[] => t.columns.flat();
-const fitting = (text: string, letters: string): string => Array.from(text.normalize("NFKC"), (c) => [c, c.toUpperCase(), c.toLowerCase()].find((x) => letters.includes(x)) ?? "").join("");
+const fitting = (text: string, letters: string): string =>
+  Array.from(
+    text.normalize("NFKC"),
+    (c) => [c, c.toUpperCase(), c.toLowerCase()].find((x) => letters.includes(x)) ?? "",
+  ).join("");
 const plain = (text: string): string => text.normalize("NFC").replace(/\p{C}/gu, "");
 export const turns = (r: Row): boolean => !!(r.change || r.gauge || r.table);
 
@@ -377,7 +381,12 @@ export class Menu {
       t.caret = to;
     } else {
       const now = text[t.caret] ? letters.indexOf(text[t.caret]!) : -1;
-      const to = now < 0 ? (go === "up" ? 0 : letters.length - 1) : (now + (go === "up" ? 1 : -1) + letters.length) % letters.length;
+      const to =
+        now < 0
+          ? go === "up"
+            ? 0
+            : letters.length - 1
+          : (now + (go === "up" ? 1 : -1) + letters.length) % letters.length;
       text[t.caret] = letters[to]!;
       set(text.join(""));
     }
@@ -402,7 +411,10 @@ export class Menu {
     if (!e || !t) return;
     const text = e.at();
     if (key === "Backspace" || key === "Delete") {
-      const at = key === "Delete" || (t.caret === e.size - 1 && text.length === e.size) ? t.caret : t.caret - 1;
+      const at =
+        key === "Delete" || (t.caret === e.size - 1 && text.length === e.size)
+          ? t.caret
+          : t.caret - 1;
       if (at < 0 || at >= text.length) return;
       e.set(text.slice(0, at) + text.slice(at + 1));
       t.caret = at;
@@ -430,7 +442,9 @@ export class Menu {
     const i = this.row?.entry ? this.at : rows.findIndex((r) => r.entry);
     const e = rows[i]?.entry;
     if (!e) return;
-    const fit = Array.from(e.free ? plain(text).trim() : fitting(e.read?.(text) ?? text, e.letters)).slice(0, e.size);
+    const fit = Array.from(
+      e.free ? plain(text).trim() : fitting(e.read?.(text) ?? text, e.letters),
+    ).slice(0, e.size);
     if (!fit.length) return this.blip("no");
     this.go(i, false);
     this.typing = { caret: Math.min(e.size - 1, fit.length), was: this.typing?.was ?? e.at() };
@@ -483,7 +497,10 @@ export class Menu {
     }
     if (r.table && flat(r.table).length > 2) {
       const v = r.table.at();
-      const col = Math.max(0, r.table.columns.findIndex((c) => c.includes(v)));
+      const col = Math.max(
+        0,
+        r.table.columns.findIndex((c) => c.includes(v)),
+      );
       const line = Math.max(0, r.table.columns[col]!.indexOf(v));
       this.cell = { col, line, want: line, was: v };
       this.word = "";
@@ -559,14 +576,43 @@ export class Menu {
     if (!s) return [];
     const quit = s.asking?.();
     if (quit) return [{ on: "back", text: "やめる", key: quit }];
-    if (this.typing) return [{ on: "all", text: "文字と桁", pad: !!r!.entry!.free }, ...(!r!.off ? [{ on: "ok" as const, text: "決める" }] : this.filled ? [{ on: "ok" as const, text: "次の桁" }] : []), { on: "back", text: "やめる" }];
-    if (this.cell) return [{ on: "all", text: "選ぶ" }, { on: "ok", text: "決める" }, { on: "back", text: "やめる" }];
-    if (this.armed) return [{ on: "ok", text: "実行する" }, { on: "back", text: "やめる" }];
+    if (this.typing)
+      return [
+        { on: "all", text: "文字と桁", pad: !!r!.entry!.free },
+        ...(!r!.off
+          ? [{ on: "ok" as const, text: "決める" }]
+          : this.filled
+            ? [{ on: "ok" as const, text: "次の桁" }]
+            : []),
+        { on: "back", text: "やめる" },
+      ];
+    if (this.cell)
+      return [
+        { on: "all", text: "選ぶ" },
+        { on: "ok", text: "決める" },
+        { on: "back", text: "やめる" },
+      ];
+    if (this.armed)
+      return [
+        { on: "ok", text: "実行する" },
+        { on: "back", text: "やめる" },
+      ];
     const out: Hint[] = [];
     if (s.all) out.push({ on: "all", text: s.all });
-    else if (s.rows.length > 1) out.push({ on: r?.col !== undefined && !turns(r) ? "all" : "move", text: "選ぶ" });
+    else if (s.rows.length > 1)
+      out.push({ on: r?.col !== undefined && !turns(r) ? "all" : "move", text: "選ぶ" });
     if (r?.gauge) out.push({ on: "side", text: "変える" });
-    if (r && (r.entry || (!r.off && (r.act || (turns(r) && !r.gauge && !s.all))))) out.push({ on: "ok", text: r.entry ? "文字を入れる" : r.act ? "決める" : r.table && flat(r.table).length > 2 ? "一覧" : "切り替える" });
+    if (r && (r.entry || (!r.off && (r.act || (turns(r) && !r.gauge && !s.all)))))
+      out.push({
+        on: "ok",
+        text: r.entry
+          ? "文字を入れる"
+          : r.act
+            ? "決める"
+            : r.table && flat(r.table).length > 2
+              ? "一覧"
+              : "切り替える",
+      });
     if (s.back !== null) out.push({ on: "back", text: s.backLabel ?? "戻る" });
     return out;
   }

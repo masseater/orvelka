@@ -1,7 +1,7 @@
 minimumReleaseAgeExclude:
   - "@r_masseater/quorvane@0.1.0"
 patchedDependencies:
-  '@trystero-p2p/nostr@0.27.0': patches/@trystero-p2p__nostr@0.27.0.patch # exit: 時刻を渡す口（dmotz/trystero#219）が Trystero に入る
+  "@trystero-p2p/nostr@0.27.0": patches/@trystero-p2p__nostr@0.27.0.patch # exit: 時刻を渡す口（dmotz/trystero#219）が Trystero に入る
 permissions:
   "@r_masseater/quorvane":
     skills: false

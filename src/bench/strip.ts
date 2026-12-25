@@ -1,4 +1,12 @@
-import { CylinderGeometry, Group, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PerspectiveCamera, PlaneGeometry } from "three/webgpu";
+import {
+  CylinderGeometry,
+  Group,
+  Mesh,
+  MeshBasicNodeMaterial,
+  MeshStandardNodeMaterial,
+  PerspectiveCamera,
+  PlaneGeometry,
+} from "three/webgpu";
 import { mechOf, refine } from "#/mech/index.ts";
 import { Motion, createRig, type ShowName } from "#/motion/index.ts";
 import { NEUTRAL, ST, stepWorld, type Fighter } from "#/sim/index.ts";
@@ -14,8 +22,12 @@ export async function strip(q: URLSearchParams): Promise<void> {
   const id = q.get("m") ?? "halyard";
   const index = MACHINES.findIndex((m) => m.id === id);
   const range = Number(q.get("dist") ?? (q.has("move") ? 44 : 60));
-  const script = (f: Fighter): string => (q.has("move") ? scriptOf(f, q.get("move")!, q.has("air")) : (q.get("in") ?? "5*200"));
-  const times = q.has("t") || !q.has("move") ? listed("t", "10,20,30,40,50,60") : pick(index, script, { dist: range, move: q.get("move")! });
+  const script = (f: Fighter): string =>
+    q.has("move") ? scriptOf(f, q.get("move")!, q.has("air")) : (q.get("in") ?? "5*200");
+  const times =
+    q.has("t") || !q.has("move")
+      ? listed("t", "10,20,30,40,50,60")
+      : pick(index, script, { dist: range, move: q.get("move")! });
   const cols = num("cols", times.length);
   const rows = Math.ceil(times.length / cols);
   const gap = num("gap", 20);
@@ -42,7 +54,13 @@ export async function strip(q: URLSearchParams): Promise<void> {
   const kneel = num("kneel", 12);
   const act = (t: number): void => {
     const down = show === "enter" && t < kneel;
-    Object.assign(f, { target: -1, state: down ? ST.land : ST.ground, stateFrame: down ? t : t - kneel, stateLength: down ? 38 : 0, vy: down && !t ? -1.6 : 0 });
+    Object.assign(f, {
+      target: -1,
+      state: down ? ST.land : ST.ground,
+      stateFrame: down ? t : t - kneel,
+      stateLength: down ? 38 : 0,
+      vy: down && !t ? -1.6 : 0,
+    });
     motion.show = down ? null : { name: show!, t: show === "enter" ? t - kneel : t };
   };
   let n = 0;
@@ -54,7 +72,10 @@ export async function strip(q: URLSearchParams): Promise<void> {
       m.mirror(motion);
       m.apply(1);
       if (id === "halyard" && m.cur.blade > 0.5) {
-        const glow = new Mesh(new CylinderGeometry(0.22, 0.3, 11, 8).rotateX(Math.PI / 2).translate(0, 0, 5.5), new MeshBasicNodeMaterial({ color: 0xff7a1a }));
+        const glow = new Mesh(
+          new CylinderGeometry(0.22, 0.3, 11, 8).rotateX(Math.PI / 2).translate(0, 0, 5.5),
+          new MeshBasicNodeMaterial({ color: 0xff7a1a }),
+        );
         const at = mech.muzzles["blade"]!;
         glow.position.set(...at.at);
         r.bones[at.bone]!.add(glow);
@@ -77,11 +98,18 @@ export async function strip(q: URLSearchParams): Promise<void> {
         const g2 = new Group();
         g2.add(r2.mesh);
         g2.rotation.y = at.yaw + theta;
-        g2.position.set(g.position.x + dx * Math.cos(theta) + dz * Math.sin(theta), g.position.y + dy, g.position.z - dx * Math.sin(theta) + dz * Math.cos(theta));
+        g2.position.set(
+          g.position.x + dx * Math.cos(theta) + dz * Math.sin(theta),
+          g.position.y + dy,
+          g.position.z - dx * Math.sin(theta) + dz * Math.cos(theta),
+        );
         if (Math.hypot(dx, dz) < gap) scene.add(g2);
       }
       {
-        const floor = new Mesh(new PlaneGeometry(gap * 0.96, 16), new MeshStandardNodeMaterial({ color: 0xa89a7c, roughness: 0.95 }));
+        const floor = new Mesh(
+          new PlaneGeometry(gap * 0.96, 16),
+          new MeshStandardNodeMaterial({ color: 0xa89a7c, roughness: 0.95 }),
+        );
         floor.rotation.x = -Math.PI / 2;
         floor.position.set(g.position.x, (rows - 1 - row) * drop, 0);
         floor.receiveShadow = true;
@@ -96,7 +124,10 @@ export async function strip(q: URLSearchParams): Promise<void> {
     if (show) act(t);
     else stepWorld(w, [inputs[t] ?? NEUTRAL, NEUTRAL, foe[t] ?? NEUTRAL, NEUTRAL]);
     if (!t) strike(w, f, q.get("struck"));
-    const other = pal ? (slot: number): Motion | undefined => (slot === prey.slot ? pal : slot === f.slot ? motion : undefined) : undefined;
+    const other = pal
+      ? (slot: number): Motion | undefined =>
+          slot === prey.slot ? pal : slot === f.slot ? motion : undefined
+      : undefined;
     motion.tick(w, f, other);
     pal?.tick(w, prey, other);
     w.events.length = 0;
@@ -108,7 +139,10 @@ export async function strip(q: URLSearchParams): Promise<void> {
   scene.add(sun, sun.target);
   const fov = 12;
   const height = rows * drop;
-  const dist = Math.max(height / 2 / Math.tan((fov * Math.PI) / 360), (gap * cols) / 2 / Math.tan((fov * Math.PI) / 360) / (W / H));
+  const dist = Math.max(
+    height / 2 / Math.tan((fov * Math.PI) / 360),
+    (gap * cols) / 2 / Math.tan((fov * Math.PI) / 360) / (W / H),
+  );
   const cam = new PerspectiveCamera(fov, W / H, 1, dist * 3);
   const cy = height / 2 - 1.5;
   const el = (num("el", 5.7) * Math.PI) / 180;

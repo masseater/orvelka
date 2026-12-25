@@ -1,5 +1,12 @@
 import { TUNES, type Tune } from "#/audio/index.ts";
-import { ACTIONS, DEVICES, barred, defaultBindings, isPad, type Bindings } from "#/controls/index.ts";
+import {
+  ACTIONS,
+  DEVICES,
+  barred,
+  defaultBindings,
+  isPad,
+  type Bindings,
+} from "#/controls/index.ts";
 import { between, flag, loose, whole } from "#/loose.ts";
 import { cleanName } from "#/net/index.ts";
 import type { Quality } from "#/render/index.ts";
@@ -58,7 +65,17 @@ const KEY = "orvelka.save.v1";
 
 export const DELAYS = 6;
 
-const freshSettings = (): Settings => ({ quality: "mid", scale: FITTED, shake: 1, rumble: 1, sfx: 0.8, music: 0.55, tune: "", alerts: true, fps: false });
+const freshSettings = (): Settings => ({
+  quality: "mid",
+  scale: FITTED,
+  shake: 1,
+  rumble: 1,
+  sfx: 0.8,
+  music: 0.55,
+  tune: "",
+  alerts: true,
+  fps: false,
+});
 
 function settingsOf(raw: unknown, aged: boolean): Settings {
   const d = loose(raw);
@@ -66,10 +83,17 @@ function settingsOf(raw: unknown, aged: boolean): Settings {
   const want = between(d["scale"], 0, 1, base.scale);
   return {
     quality: QUALITIES.find((x) => x === d["quality"]) ?? base.quality,
-    scale: aged && want === 1 ? FITTED : [...SCALES].sort((a, b) => Math.abs(a - want) - Math.abs(b - want))[0]!,
-    shake: between(d["shake"], 0, 1, base.shake), rumble: between(d["rumble"], 0, 1, base.rumble), sfx: between(d["sfx"], 0, 1, base.sfx), music: between(d["music"], 0, 1, base.music),
+    scale:
+      aged && want === 1
+        ? FITTED
+        : [...SCALES].sort((a, b) => Math.abs(a - want) - Math.abs(b - want))[0]!,
+    shake: between(d["shake"], 0, 1, base.shake),
+    rumble: between(d["rumble"], 0, 1, base.rumble),
+    sfx: between(d["sfx"], 0, 1, base.sfx),
+    music: between(d["music"], 0, 1, base.music),
     tune: Object.keys(TUNES).find((k): k is Tune => k === d["tune"]) ?? base.tune,
-    alerts: flag(d["alerts"], base.alerts), fps: flag(d["fps"], base.fps),
+    alerts: flag(d["alerts"], base.alerts),
+    fps: flag(d["fps"], base.fps),
   };
 }
 
@@ -78,13 +102,22 @@ function bindingsOf(raw: unknown): Bindings {
   const saved = loose(raw);
   for (const id of DEVICES) {
     const old = loose(saved[id]);
-    const fits = (v: unknown): v is string => typeof v === "string" && (v === "" || (isPad(id) ? /^(b\d{1,2}|x\d[+-]|x9:\d)$/.test(v) : /^[A-Za-z][A-Za-z0-9]{0,30}$/.test(v) && !barred(v)));
+    const fits = (v: unknown): v is string =>
+      typeof v === "string" &&
+      (v === "" ||
+        (isPad(id)
+          ? /^(b\d{1,2}|x\d[+-]|x9:\d)$/.test(v)
+          : /^[A-Za-z][A-Za-z0-9]{0,30}$/.test(v) && !barred(v)));
     const given = ACTIONS.filter((a) => fits(old[a]) && (a === "pause" || old[a] !== "Escape"));
     const set = { ...base[id] };
     for (const a of given) set[a] = old[a] as string;
     const used = new Set<string>();
     const settle = (a: (typeof ACTIONS)[number]): void => {
-      if (used.has(set[a])) set[a] = [base[id][a], base[id].burst].find((c) => !used.has(c) && !given.some((g) => set[g] === c)) ?? "";
+      if (used.has(set[a]))
+        set[a] =
+          [base[id][a], base[id].burst].find(
+            (c) => !used.has(c) && !given.some((g) => set[g] === c),
+          ) ?? "";
       if (set[a]) used.add(set[a]);
     };
     given.forEach(settle);
@@ -96,26 +129,42 @@ function bindingsOf(raw: unknown): Bindings {
 
 function counts(raw: unknown, ids: readonly [string, number][]): Record<string, number> {
   const d = loose(raw);
-  return Object.fromEntries(ids.filter(([id]) => typeof d[id] === "number" && (d[id] as number) > 0).map(([id, max]) => [id, Math.round(between(d[id], 0, max, 0))]));
+  return Object.fromEntries(
+    ids
+      .filter(([id]) => typeof d[id] === "number" && (d[id] as number) > 0)
+      .map(([id, max]) => [id, Math.round(between(d[id], 0, max, 0))]),
+  );
 }
 
 function trainingOf(raw: unknown): TrainingOptions {
   const d = loose(raw);
   const base = defaultTraining();
-  const out = { ...base, dummy: DUMMY.find((x) => x.id === d["dummy"] && x.id !== "play")?.id ?? base.dummy };
-  for (const k of ["keys", "stun", "boost", "homing", "boxes", "heal", "ex"] as const) out[k] = flag(d[k], base[k]);
+  const out = {
+    ...base,
+    dummy: DUMMY.find((x) => x.id === d["dummy"] && x.id !== "play")?.id ?? base.dummy,
+  };
+  for (const k of ["keys", "stun", "boost", "homing", "boxes", "heal", "ex"] as const)
+    out[k] = flag(d[k], base[k]);
   return out;
 }
 
 function lotsOf(raw: unknown): Past {
   const d = loose(raw);
-  const list = (v: unknown): number[] => [...new Set(Array.isArray(v) ? v.filter((x): x is number => whole(x, 0, MACHINES.length - 1)) : [])];
+  const list = (v: unknown): number[] => [
+    ...new Set(
+      Array.isArray(v) ? v.filter((x): x is number => whole(x, 0, MACHINES.length - 1)) : [],
+    ),
+  ];
   return { own: list(d["own"]), rest: list(d["rest"]) };
 }
 
 function onlineOf(raw: unknown): Online {
   const d = loose(raw);
-  return { name: cleanName(d["name"]), delay: whole(d["delay"], 0, DELAYS) ? d["delay"] : 0, hands: d["hands"] === 2 ? 2 : 1 };
+  return {
+    name: cleanName(d["name"]),
+    delay: whole(d["delay"], 0, DELAYS) ? d["delay"] : 0,
+    hands: d["hands"] === 2 ? 2 : 1,
+  };
 }
 
 export function saveOf(raw: unknown): SaveData {
@@ -127,10 +176,21 @@ export function saveOf(raw: unknown): SaveData {
     settings: settingsOf(d["settings"], !("fits" in d)),
     fits: { battle: pixels(fits["battle"]), room: pixels(fits["room"]) },
     bindings: bindingsOf(d["bindings"]),
-    course: counts(d["course"], COURSES.map((c) => [c.id, c.legs.length])),
-    lessons: Object.fromEntries(Object.entries(loose(d["lessons"])).filter(([, v]) => v === 1)) as Record<string, number>,
-    replays: (Array.isArray(d["replays"]) ? d["replays"] : []).map(replayOf).filter((r) => r !== null).slice(0, RECENT + KEPT),
-    last: Object.fromEntries(Object.entries(last).filter(([, v]) => Number.isInteger(v))) as Record<string, number>,
+    course: counts(
+      d["course"],
+      COURSES.map((c) => [c.id, c.legs.length]),
+    ),
+    lessons: Object.fromEntries(
+      Object.entries(loose(d["lessons"])).filter(([, v]) => v === 1),
+    ) as Record<string, number>,
+    replays: (Array.isArray(d["replays"]) ? d["replays"] : [])
+      .map(replayOf)
+      .filter((r) => r !== null)
+      .slice(0, RECENT + KEPT),
+    last: Object.fromEntries(Object.entries(last).filter(([, v]) => Number.isInteger(v))) as Record<
+      string,
+      number
+    >,
     lots: lotsOf(d["lots"]),
     training: trainingOf(d["training"]),
     online: onlineOf(d["online"]),

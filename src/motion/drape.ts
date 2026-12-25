@@ -10,14 +10,37 @@ const NONE = new Quaternion();
 const VIEWS = 48;
 
 const FLAPS: readonly (readonly [name: string, limit: number, carry?: readonly string[]])[] = [
-  ["skirtB", 1.1], ["rack", 0.7], ["keel", 0.7],
-  ["floatL", 1.7], ["floatR", 1.7], ["tailL", 1.6, ["screwL"]], ["tailR", 1.6, ["screwR"]], ["boomL", 1.5], ["boomR", 1.5],
-  ["sailL", 1.4, ["motorL", "jibL"]], ["sailR", 1.4, ["motorR", "jibR"]], ["motorL", 1.2], ["motorR", 1.2],
-  ["tailA", 1.6], ["tailB", 1.6], ["tailC", 1.6],
-  ["hoistA", 2.2], ["hoistB", 2.2], ["hoistC", 2.2],
-  ["crestA", 0.6], ["crestB", 0.6], ["crestC", 0.6], ["crestD", 0.6],
-  ["bugle", 1.0], ["piper", 0.65],
-  ["scuteAL", 1.4], ["scuteAR", 1.4], ["scuteBL", 1.4], ["scuteBR", 1.4], ["scuteCL", 1.2], ["scuteCR", 1.2],
+  ["skirtB", 1.1],
+  ["rack", 0.7],
+  ["keel", 0.7],
+  ["floatL", 1.7],
+  ["floatR", 1.7],
+  ["tailL", 1.6, ["screwL"]],
+  ["tailR", 1.6, ["screwR"]],
+  ["boomL", 1.5],
+  ["boomR", 1.5],
+  ["sailL", 1.4, ["motorL", "jibL"]],
+  ["sailR", 1.4, ["motorR", "jibR"]],
+  ["motorL", 1.2],
+  ["motorR", 1.2],
+  ["tailA", 1.6],
+  ["tailB", 1.6],
+  ["tailC", 1.6],
+  ["hoistA", 2.2],
+  ["hoistB", 2.2],
+  ["hoistC", 2.2],
+  ["crestA", 0.6],
+  ["crestB", 0.6],
+  ["crestC", 0.6],
+  ["crestD", 0.6],
+  ["bugle", 1.0],
+  ["piper", 0.65],
+  ["scuteAL", 1.4],
+  ["scuteAR", 1.4],
+  ["scuteBL", 1.4],
+  ["scuteBR", 1.4],
+  ["scuteCL", 1.2],
+  ["scuteCR", 1.2],
 ];
 
 interface Cloth {
@@ -33,7 +56,12 @@ interface Flap extends Cloth {
 
 export function huskOf(model: MechModel, name: string): Vector3[] {
   const at = new Vector3();
-  for (let q = model.bones.find((b) => b.name === name); q; q = model.bones.find((n) => n.name === q!.parent)) at.add(new Vector3(...q.at));
+  for (
+    let q = model.bones.find((b) => b.name === name);
+    q;
+    q = model.bones.find((n) => n.name === q!.parent)
+  )
+    at.add(new Vector3(...q.at));
   const pos = model.solid.getAttribute("position");
   const ways = Array.from({ length: VIEWS }, (_, i) => {
     const y = 1 - (2 * i + 1) / VIEWS;
@@ -43,14 +71,18 @@ export function huskOf(model: MechModel, name: string): Vector3[] {
   });
   const best = ways.map(() => ({ d: -Infinity, k: -1 }));
   const v = new Vector3();
-  for (const p of model.parts) if (p.bone === name) for (let k = p.from; k < p.to; k++) {
-    v.fromBufferAttribute(pos as never, k);
-    ways.forEach((w, i) => {
-      const d = v.dot(w);
-      if (d > best[i]!.d) best[i] = { d, k };
-    });
-  }
-  return [...new Set(best.map((b) => b.k))].filter((k) => k >= 0).map((k) => new Vector3().fromBufferAttribute(pos as never, k).sub(at));
+  for (const p of model.parts)
+    if (p.bone === name)
+      for (let k = p.from; k < p.to; k++) {
+        v.fromBufferAttribute(pos as never, k);
+        ways.forEach((w, i) => {
+          const d = v.dot(w);
+          if (d > best[i]!.d) best[i] = { d, k };
+        });
+      }
+  return [...new Set(best.map((b) => b.k))]
+    .filter((k) => k >= 0)
+    .map((k) => new Vector3().fromBufferAttribute(pos as never, k).sub(at));
 }
 
 export class Drape {
@@ -64,8 +96,19 @@ export class Drape {
   private readonly rest = new Quaternion();
 
   constructor(model: MechModel, bones: Record<string, Bone>) {
-    const cloth = (name: string): Cloth[] => (bones[name] ? [{ bone: bones[name], husk: huskOf(model, name) }] : []).filter((c) => c.husk.length);
-    for (const [name, limit, carry = []] of FLAPS) for (const own of cloth(name)) this.flaps.push({ ...own, limit, carry: carry.flatMap(cloth), turn: new Quaternion(), shown: new Quaternion() });
+    const cloth = (name: string): Cloth[] =>
+      (bones[name] ? [{ bone: bones[name], husk: huskOf(model, name) }] : []).filter(
+        (c) => c.husk.length,
+      );
+    for (const [name, limit, carry = []] of FLAPS)
+      for (const own of cloth(name))
+        this.flaps.push({
+          ...own,
+          limit,
+          carry: carry.flatMap(cloth),
+          turn: new Quaternion(),
+          shown: new Quaternion(),
+        });
   }
 
   private lowest(x: Cloth, deep: number, floor: number): number {

@@ -37,14 +37,17 @@ function watchedRelays() {
   openAll();
   const from = performance.now();
   const watch = new RelayWatch({
-    getRelaySockets: () => Object.fromEntries(relays.map((relay, i) => [`${i}`, relay as unknown as WebSocket])),
+    getRelaySockets: () =>
+      Object.fromEntries(relays.map((relay, i) => [`${i}`, relay as unknown as WebSocket])),
     setRelayConnectivity: (mode) => {
       if (mode === "auto") openAll();
       return "auto";
     },
   });
   return {
-    watch, relays: () => relays, reopenedAt: () => opened.slice(1).map((at) => Math.round((at - from) / 1000)),
+    watch,
+    relays: () => relays,
+    reopenedAt: () => opened.slice(1).map((at) => Math.round((at - from) / 1000)),
     wait: (ms: number) => {
       for (let k = 0; k < ms; k += 100) {
         vi.advanceTimersByTime(100);

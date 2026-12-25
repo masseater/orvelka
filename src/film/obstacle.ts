@@ -12,8 +12,13 @@ export type Obstacle = (x: number, y: number, z: number) => boolean;
 export function obstaclesOf(stage: Stage, shapes: readonly BufferGeometry[]): Obstacle {
   const half = stage.half + MARGIN;
   const n = Math.ceil((half * 2) / CELL);
-  const cell = (x: number, z: number): number => (Math.max(Math.abs(x), Math.abs(z)) < half ? Math.floor((x + half) / CELL) * n + Math.floor((z + half) / CELL) : -1);
-  const floor = Float32Array.from({ length: n * n }, (_, i) => surfaceAt(stage, (Math.floor(i / n) + 0.5) * CELL - half, ((i % n) + 0.5) * CELL - half));
+  const cell = (x: number, z: number): number =>
+    Math.max(Math.abs(x), Math.abs(z)) < half
+      ? Math.floor((x + half) / CELL) * n + Math.floor((z + half) / CELL)
+      : -1;
+  const floor = Float32Array.from({ length: n * n }, (_, i) =>
+    surfaceAt(stage, (Math.floor(i / n) + 0.5) * CELL - half, ((i % n) + 0.5) * CELL - half),
+  );
   const full = new Uint8Array(n * n * LAYERS);
   for (const shape of shapes) {
     const at = shape.getAttribute("position");
@@ -24,8 +29,20 @@ export function obstaclesOf(stage: Stage, shapes: readonly BufferGeometry[]): Ob
     };
     for (let i = 0; i < Math.min(order.count, shape.drawRange.count); i += 3) {
       const [a, b, c] = [corner(i), corner(i + 1), corner(i + 2)];
-      const [u, v] = [b, c].map((q) => [q[0] - a[0], q[1] - a[1], q[2] - a[2]] as const) as [readonly [number, number, number], readonly [number, number, number]];
-      const parts = Math.max(1, Math.ceil(Math.max(Math.hypot(...u), Math.hypot(...v), Math.hypot(u[0] - v[0], u[1] - v[1], u[2] - v[2])) / CELL));
+      const [u, v] = [b, c].map((q) => [q[0] - a[0], q[1] - a[1], q[2] - a[2]] as const) as [
+        readonly [number, number, number],
+        readonly [number, number, number],
+      ];
+      const parts = Math.max(
+        1,
+        Math.ceil(
+          Math.max(
+            Math.hypot(...u),
+            Math.hypot(...v),
+            Math.hypot(u[0] - v[0], u[1] - v[1], u[2] - v[2]),
+          ) / CELL,
+        ),
+      );
       for (let p = 0; p <= parts; p++) {
         for (let q = 0; q <= parts - p; q++) {
           const [s, t] = [p / parts, q / parts];

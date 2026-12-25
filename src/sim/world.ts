@@ -15,10 +15,17 @@ import { ST, bySlot, emit, stageOf, type Fighter, type World } from "./state.ts"
 import { plough } from "./walls.ts";
 
 const CROSSING: ReadonlySet<PathKind> = new Set<PathKind>(["through", "over"]);
-const ghost = (f: Fighter): boolean => !alive(f) || f.state === ST.knock || f.grip !== null || stageOf(f)?.path !== undefined;
+const ghost = (f: Fighter): boolean =>
+  !alive(f) || f.state === ST.knock || f.grip !== null || stageOf(f)?.path !== undefined;
 function presses(f: Fighter, v: Fighter): boolean {
   const way = stageOf(f)?.path?.way;
-  return way !== undefined && !CROSSING.has(way) && f.moveTarget === v.slot && alive(v) && v.grip === null;
+  return (
+    way !== undefined &&
+    !CROSSING.has(way) &&
+    f.moveTarget === v.slot &&
+    alive(v) &&
+    v.grip === null
+  );
 }
 
 function separate(w: World, shoving: boolean): void {
@@ -29,7 +36,11 @@ function separate(w: World, shoving: boolean): void {
       const q = w.fighters[b]!;
       const shared = !ghost(p) && !ghost(q);
       const [one, other] = shoving ? [q, p] : [p, q];
-      const [mine, theirs] = shared ? (shoving ? [0.5, 0.5] : [0, 0]) : [presses(one, other) ? 1 : 0, presses(other, one) ? 1 : 0];
+      const [mine, theirs] = shared
+        ? shoving
+          ? [0.5, 0.5]
+          : [0, 0]
+        : [presses(one, other) ? 1 : 0, presses(other, one) ? 1 : 0];
       if (mine + theirs === 0 || Math.abs(p.y - q.y) > SYSTEM.body.height - 2) continue;
       const dx = q.x - p.x;
       const dz = q.z - p.z;
@@ -57,7 +68,10 @@ function haul(w: World, v: Fighter): void {
   const [x, y, z] = muzzle(by, v.grip!.at);
   const [dx, dy, dz] = [x - v.x, y - v.y, z - v.z];
   const whirl = spinOf(w, by);
-  const most = SYSTEM.melee.path.tugMax + len3(by.vx, by.vy, by.vz) + Math.abs(whirl) * len2(v.grip!.at[0], v.grip!.at[2]);
+  const most =
+    SYSTEM.melee.path.tugMax +
+    len3(by.vx, by.vy, by.vz) +
+    Math.abs(whirl) * len2(v.grip!.at[0], v.grip!.at[2]);
   const k = Math.min(1, most / Math.max(0.01, len3(dx, dy, dz)));
   const at = { x: v.x + dx * k, y: v.y + dy * k, z: v.z + dz * k, vx: dx * k, vy: 0, vz: dz * k };
   const [ax, az] = [at.x, at.z];
@@ -89,7 +103,18 @@ export function stepWorld(w: World, inputs: readonly number[]): void {
   const halted = w.halt > 0;
   for (const f of w.fighters) {
     const m = MACHINES[f.machine]!;
-    readInput(f.input, inputs[f.slot] ?? NEUTRAL, m.charge.shot, m.charge.melee, f.state === ST.guard || f.state === ST.guardHit, m.morph !== undefined, f.state === ST.land || f.state === ST.burst, burstReady(f), halted || f.hitstop > 0, halted);
+    readInput(
+      f.input,
+      inputs[f.slot] ?? NEUTRAL,
+      m.charge.shot,
+      m.charge.melee,
+      f.state === ST.guard || f.state === ST.guardHit,
+      m.morph !== undefined,
+      f.state === ST.land || f.state === ST.burst,
+      burstReady(f),
+      halted || f.hitstop > 0,
+      halted,
+    );
   }
   if (halted) {
     for (const f of w.fighters) readSignals(w, f);
@@ -104,7 +129,14 @@ export function stepWorld(w: World, inputs: readonly number[]): void {
   for (const f of w.fighters) {
     if (f.state === ST.dead) continue;
     if (f.state === ST.knock) plough(w, f, f.lastHitBy);
-    pushOut(w.stage, f, f.state === ST.dash || f.state === ST.step || f.state === ST.morph || (f.state === ST.act && (f.meleeKey !== "" || !!f.action?.glide)));
+    pushOut(
+      w.stage,
+      f,
+      f.state === ST.dash ||
+        f.state === ST.step ||
+        f.state === ST.morph ||
+        (f.state === ST.act && (f.meleeKey !== "" || !!f.action?.glide)),
+    );
     meetGround(w, f);
   }
   separate(w, false);
@@ -119,7 +151,8 @@ export function stepWorld(w: World, inputs: readonly number[]): void {
     if (f.state !== ST.dead && f.hp <= 0) kill(w, f.slot);
     else if (f.state === ST.dead) {
       f.stateFrame++;
-      if (f.stateFrame >= f.stateLength && !w.over && w.gauge[f.team as 0 | 1] > 0) respawn(w, f.slot);
+      if (f.stateFrame >= f.stateLength && !w.over && w.gauge[f.team as 0 | 1] > 0)
+        respawn(w, f.slot);
     }
   }
   if (!w.over) {

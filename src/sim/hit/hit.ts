@@ -2,7 +2,15 @@ import { atan2, clamp, len2 } from "#/math.ts";
 import { endAction, isReacting, limp, setState } from "#/sim/condition.ts";
 import { groundAt } from "#/sim/stage.ts";
 import { ST, burstOf, emit, spec, type Fighter, type World } from "#/sim/state.ts";
-import { REACTIONS, SYSTEM, launches, type Fells, type Grip, type HitKind, type ReactionKind } from "#/tuning/index.ts";
+import {
+  REACTIONS,
+  SYSTEM,
+  launches,
+  type Fells,
+  type Grip,
+  type HitKind,
+  type ReactionKind,
+} from "#/tuning/index.ts";
 import { armored, braced, facingError, shielded, tier, walled } from "./defence.ts";
 
 export interface Hit {
@@ -46,11 +54,17 @@ export function pile(down: number, add: number, fells: Fells = "always"): number
   const { brink, downLimit } = SYSTEM.damage;
   const sum = Math.ceil((down + add) * 100 - 1e-6) / 100;
   if (fells === "must") return Math.max(sum, downLimit);
-  return fells === "never" || (fells === "late" && down < brink) ? Math.max(down, Math.min(sum, brink)) : sum;
+  return fells === "never" || (fells === "late" && down < brink)
+    ? Math.max(down, Math.min(sum, brink))
+    : sum;
 }
 
 const loft = (w: World, v: Fighter, frames: number): number =>
-  Math.sqrt(2 * SYSTEM.react.knockGravity * Math.max(0, SYSTEM.react.launched.sink * frames - v.y + groundAt(w.stage, v.x, v.z, v.y))) - SYSTEM.react.launched.sink;
+  Math.sqrt(
+    2 *
+      SYSTEM.react.knockGravity *
+      Math.max(0, SYSTEM.react.launched.sink * frames - v.y + groundAt(w.stage, v.x, v.z, v.y)),
+  ) - SYSTEM.react.launched.sink;
 
 export function suffer(f: Fighter, kind: ReactionKind): void {
   const r = REACTIONS[kind];
@@ -58,11 +72,23 @@ export function suffer(f: Fighter, kind: ReactionKind): void {
   f.reaction = kind;
 }
 
-export function toss(w: World, v: Fighter, kind: ReactionKind, vx: number, lift: number, vz: number, aloft = true): void {
+export function toss(
+  w: World,
+  v: Fighter,
+  kind: ReactionKind,
+  vx: number,
+  lift: number,
+  vz: number,
+  aloft = true,
+): void {
   suffer(v, kind);
   if (!aloft) v.stateLength = 0;
   v.grounded = 0;
-  [v.vx, v.vy, v.vz] = [vx, v.stateLength ? Math.max(lift, loft(w, v, v.stateLength + SYSTEM.react.launched.spare)) : lift, vz];
+  [v.vx, v.vy, v.vz] = [
+    vx,
+    v.stateLength ? Math.max(lift, loft(w, v, v.stateLength + SYSTEM.react.launched.spare)) : lift,
+    vz,
+  ];
 }
 
 export function hoist(w: World, by: Fighter, v: Fighter, frames: number): void {
@@ -78,7 +104,8 @@ export function hoist(w: World, by: Fighter, v: Fighter, frames: number): void {
   v.vy = Math.max(v.vy, loft(w, v, frames));
 }
 
-export const stopOf = (h: Hit): number => h.stop ?? (h.heavy ? SYSTEM.react.heavyHitstop : SYSTEM.react.hitstop);
+export const stopOf = (h: Hit): number =>
+  h.stop ?? (h.heavy ? SYSTEM.react.heavyHitstop : SYSTEM.react.hitstop);
 
 export function downRate(by: Fighter, melee: boolean): number {
   const b = burstOf(by);
@@ -87,7 +114,8 @@ export function downRate(by: Fighter, melee: boolean): number {
 
 export function applyHit(w: World, h: Hit): "miss" | "hit" | "guard" | "deflect" | "counter" {
   const v = h.victim;
-  if (v.invincibleLeft > 0 || v.yellowLock || v.state === ST.dead || v.state === ST.enter) return "miss";
+  if (v.invincibleLeft > 0 || v.yellowLock || v.state === ST.dead || v.state === ST.enter)
+    return "miss";
   const angle = h.above ? Math.PI : facingError(v, h.fromX, h.fromZ);
   if (!h.unblockable && shielded(v, angle)) {
     const strong = h.melee && !h.remote && burstOf(h.attacker)?.key === "F";
@@ -120,9 +148,14 @@ export function applyHit(w: World, h: Hit): "miss" | "hit" | "guard" | "deflect"
   const lying = v.state === ST.down;
   let rate = h.rate * (vb ? vb.guard : 1);
   if (ab) rate *= h.melee ? ab.melee : ab.shot;
-  rate *= tier(SYSTEM.guts.attack, h.attacker.hp / h.attacker.hpMax) * tier(SYSTEM.guts.guard[spec(v).cost]!, v.hp / v.hpMax);
+  rate *=
+    tier(SYSTEM.guts.attack, h.attacker.hp / h.attacker.hpMax) *
+    tier(SYSTEM.guts.guard[spec(v).cost]!, v.hp / v.hpMax);
   if (lying) rate *= SYSTEM.damage.downedRate;
-  const additive = Math.max(SYSTEM.damage.floor, 1 - v.correction - (v.guardBuff > 0 && v.correction === 0 ? SYSTEM.damage.guardBuff : 0));
+  const additive = Math.max(
+    SYSTEM.damage.floor,
+    1 - v.correction - (v.guardBuff > 0 && v.correction === 0 ? SYSTEM.damage.guardBuff : 0),
+  );
   let dmg = h.dmg * additive * rate;
   const room = SYSTEM.damage.bigThreshold - v.comboDamage;
   if (dmg > room) dmg = Math.max(0, room) + (dmg - Math.max(0, room)) * SYSTEM.damage.bigRate;
@@ -173,8 +206,22 @@ export function applyHit(w: World, h: Hit): "miss" | "hit" | "guard" | "deflect"
   const own = launches(h.hit);
   const falling = v.state === ST.knock && (!h.melee || h.remote);
   if (forced || own || falling) {
-    const [push, lift] = own ? [h.push, h.lift] : forced ? REACTIONS.forced.launch : h.held ? [SYSTEM.react.push.beam, SYSTEM.react.push.hover] : [SYSTEM.react.push.soft, SYSTEM.react.push.softLift];
-    toss(w, v, forced ? "forced" : own ? h.hit : "float", h.dirX * push, lift, h.dirZ * push, own || !h.held);
+    const [push, lift] = own
+      ? [h.push, h.lift]
+      : forced
+        ? REACTIONS.forced.launch
+        : h.held
+          ? [SYSTEM.react.push.beam, SYSTEM.react.push.hover]
+          : [SYSTEM.react.push.soft, SYSTEM.react.push.softLift];
+    toss(
+      w,
+      v,
+      forced ? "forced" : own ? h.hit : "float",
+      h.dirX * push,
+      lift,
+      h.dirZ * push,
+      own || !h.held,
+    );
     return "hit";
   }
   suffer(v, h.hit);
@@ -195,7 +242,11 @@ export function applyHit(w: World, h: Hit): "miss" | "hit" | "guard" | "deflect"
     const reach = Math.max(0, d - SYSTEM.react.pull.stop);
     v.vx = (dx / d) * reach * SYSTEM.react.pull.speed;
     v.vz = (dz / d) * reach * SYSTEM.react.pull.speed;
-    v.vy = clamp((h.attacker.y - v.y) * SYSTEM.react.pull.lift, -SYSTEM.react.pull.liftMax, SYSTEM.react.pull.liftMax);
+    v.vy = clamp(
+      (h.attacker.y - v.y) * SYSTEM.react.pull.lift,
+      -SYSTEM.react.pull.liftMax,
+      SYSTEM.react.pull.liftMax,
+    );
     if (v.vy > 0) v.grounded = 0;
   }
   return "hit";

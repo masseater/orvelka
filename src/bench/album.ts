@@ -10,14 +10,24 @@ import { rig } from "#/trials/index.ts";
 import { MACHINES, STAGES, type BurstId } from "#/tuning/index.ts";
 import { numbers } from "./query.ts";
 
-export async function screen(q: URLSearchParams, w = innerWidth, h = innerHeight, ratio = devicePixelRatio): Promise<WebGPURenderer> {
+export async function screen(
+  q: URLSearchParams,
+  w = innerWidth,
+  h = innerHeight,
+  ratio = devicePixelRatio,
+): Promise<WebGPURenderer> {
   const renderer = await createRenderer(false, q.has("gl"));
   renderer.setPixelRatio(ratio);
   renderer.setSize(w, h);
   return renderer;
 }
 
-export async function studio(w: number, h: number, wall: number, { antialias = true, exposure = 0.8 } = {}): Promise<{ renderer: WebGPURenderer; scene: Scene }> {
+export async function studio(
+  w: number,
+  h: number,
+  wall: number,
+  { antialias = true, exposure = 0.8 } = {},
+): Promise<{ renderer: WebGPURenderer; scene: Scene }> {
   const renderer = new WebGPURenderer({ antialias });
   renderer.setPixelRatio(devicePixelRatio);
   renderer.setSize(w, h);
@@ -35,7 +45,12 @@ export async function studio(w: number, h: number, wall: number, { antialias = t
   return { renderer, scene };
 }
 
-export function field(q: URLSearchParams, list: Parameters<typeof rig>[0], dist: number, burst: BurstId = 0): World {
+export function field(
+  q: URLSearchParams,
+  list: Parameters<typeof rig>[0],
+  dist: number,
+  burst: BurstId = 0,
+): World {
   const num = numbers(q);
   const { w } = rig(list, { dist, stage: num("s", 0), burst });
   w.stage = STAGES[num("s", 0)]!;
@@ -47,14 +62,39 @@ export function field(q: URLSearchParams, list: Parameters<typeof rig>[0], dist:
 }
 
 export async function loadBattle(renderer: WebGPURenderer, w: World): Promise<void> {
-  await Promise.all([loadTypeface(), stock(), plumes(renderer), ...crew(w.fighters.map((f) => f.machine)).map((i) => refine(MACHINES[i]!.id))]);
+  await Promise.all([
+    loadTypeface(),
+    stock(),
+    plumes(renderer),
+    ...crew(w.fighters.map((f) => f.machine)).map((i) => refine(MACHINES[i]!.id)),
+  ]);
 }
 
-export function battleView(renderer: WebGPURenderer, q: URLSearchParams, w: World, { slots = [0], quality = "mid", craft }: { slots?: number[]; quality?: Quality; craft?: ConstructorParameters<typeof BattleView>[4] } = {}): BattleView {
-  return new BattleView(renderer, w, slots.map((slot) => ({ slot, target: null })), (q.get("quality") ?? quality) as Quality, craft);
+export function battleView(
+  renderer: WebGPURenderer,
+  q: URLSearchParams,
+  w: World,
+  {
+    slots = [0],
+    quality = "mid",
+    craft,
+  }: {
+    slots?: number[];
+    quality?: Quality;
+    craft?: ConstructorParameters<typeof BattleView>[4];
+  } = {},
+): BattleView {
+  return new BattleView(
+    renderer,
+    w,
+    slots.map((slot) => ({ slot, target: null })),
+    (q.get("quality") ?? quality) as Quality,
+    craft,
+  );
 }
 
-const canvas = (width: number, height: number): HTMLCanvasElement => Object.assign(document.createElement("canvas"), { width, height });
+const canvas = (width: number, height: number): HTMLCanvasElement =>
+  Object.assign(document.createElement("canvas"), { width, height });
 
 export class Album {
   private readonly renderer: WebGPURenderer;
@@ -74,14 +114,31 @@ export class Album {
     this.pen = board.getContext("2d")!;
   }
 
-  async shoot(col: number, row: number, frame: () => void, note: string, { over, corner, px = 13, at = [6, 14] }: { over?: (() => void) | undefined; corner?: (() => readonly [number, number]) | undefined; px?: number; at?: readonly [number, number] } = {}): Promise<void> {
+  async shoot(
+    col: number,
+    row: number,
+    frame: () => void,
+    note: string,
+    {
+      over,
+      corner,
+      px = 13,
+      at = [6, 14],
+    }: {
+      over?: (() => void) | undefined;
+      corner?: (() => readonly [number, number]) | undefined;
+      px?: number;
+      at?: readonly [number, number];
+    } = {},
+  ): Promise<void> {
     await finishDraws(this.renderer);
     for (let k = this.warm ? 1 : 0; k < 2; k++) {
       await new Promise(requestAnimationFrame);
       frame();
     }
     this.warm = true;
-    const { pen, w, h } = this, [x, y] = [col * w, row * h];
+    const { pen, w, h } = this,
+      [x, y] = [col * w, row * h];
     if (corner) pen.drawImage(this.renderer.domElement, ...corner(), w, h, x, y, w, h);
     else pen.drawImage(this.renderer.domElement, x, y, w, h);
     if (over) {

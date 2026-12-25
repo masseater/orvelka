@@ -1,4 +1,20 @@
-import { CARDS, SYSTEM, finishes, forkAt, forksOf, trunk, type ActionDef, type Button, type CutKey, type Cuts, type Escape, type Fork, type Lever, type MoveKey, type When } from "#/tuning/index.ts";
+import {
+  CARDS,
+  SYSTEM,
+  finishes,
+  forkAt,
+  forksOf,
+  trunk,
+  type ActionDef,
+  type Button,
+  type CutKey,
+  type Cuts,
+  type Escape,
+  type Fork,
+  type Lever,
+  type MoveKey,
+  type When,
+} from "#/tuning/index.ts";
 import { fixed } from "./condition.ts";
 import { ST, burstOf, meleeOf, spec, type Fighter } from "./state.ts";
 import { firesAt, missed, onLastStage, reached } from "./timing.ts";
@@ -8,7 +24,8 @@ export function moveKey(f: Fighter): string {
   return def ? CARDS.get(def.id)!.key : "";
 }
 
-export const leverOf = (x: number, y: number): Lever | undefined => (x !== 0 ? "side" : y > 0 ? "fore" : y < 0 ? "back" : undefined);
+export const leverOf = (x: number, y: number): Lever | undefined =>
+  x !== 0 ? "side" : y > 0 ? "fore" : y < 0 ? "back" : undefined;
 
 function routeHolds(f: Fighter, to: MoveKey | Escape, holds: (when: When) => boolean): boolean {
   const from = moveKey(f);
@@ -23,13 +40,22 @@ function routeHolds(f: Fighter, to: MoveKey | Escape, holds: (when: When) => boo
   }
   return some;
 }
-export const routeOpen = (f: Fighter, to: MoveKey | Escape): boolean => routeHolds(f, to, (when) => reached(f, when));
-export const routeLive = (f: Fighter, to: MoveKey | Escape): boolean => routeHolds(f, to, (when) => (when !== "hit" && when !== "last") || (!missed(f) && (when === "hit" || onLastStage(f))));
+export const routeOpen = (f: Fighter, to: MoveKey | Escape): boolean =>
+  routeHolds(f, to, (when) => reached(f, when));
+export const routeLive = (f: Fighter, to: MoveKey | Escape): boolean =>
+  routeHolds(
+    f,
+    to,
+    (when) =>
+      (when !== "hit" && when !== "last") || (!missed(f) && (when === "hit" || onLastStage(f))),
+  );
 
 export function burstRouteOpen(f: Fighter, press: string): boolean {
   const b = burstOf(f);
   if (!b || f.action?.weapon !== "shot" || f.moveFrame < firesAt(f.action)) return false;
-  return press === "melee" ? b.shotToMelee : b.shotChain && (press === "main" || press === "sub" || press === "spShot");
+  return press === "melee"
+    ? b.shotToMelee
+    : b.shotChain && (press === "main" || press === "sub" || press === "spShot");
 }
 
 function cutKeysOf(f: Fighter): CutKey[] {
@@ -53,7 +79,12 @@ export function cutOpen(f: Fighter, a: ActionDef): boolean {
 
 export function forksNow(f: Fighter): readonly Fork[] {
   const d = meleeOf(f);
-  return forksOf(f.machine, moveKey(f)).filter((b) => (b.mode === undefined || b.mode === f.mode) && (!b.burst || f.burstLeft > 0) && (!d || forkAt(d, b, f.meleeStage)));
+  return forksOf(f.machine, moveKey(f)).filter(
+    (b) =>
+      (b.mode === undefined || b.mode === f.mode) &&
+      (!b.burst || f.burstLeft > 0) &&
+      (!d || forkAt(d, b, f.meleeStage)),
+  );
 }
 
 export function forkFor(f: Fighter, press: Button, x: number, y: number): Fork | undefined {
@@ -63,7 +94,9 @@ export function forkFor(f: Fighter, press: Button, x: number, y: number): Fork |
 }
 
 export function forkLive(f: Fighter, b: Fork): boolean {
-  return (b.until === undefined || f.moveFrame <= b.until) && ((b.when ?? "hit") !== "hit" || !missed(f));
+  return (
+    (b.until === undefined || f.moveFrame <= b.until) && ((b.when ?? "hit") !== "hit" || !missed(f))
+  );
 }
 
 export function forkOpen(f: Fighter, b: Fork): boolean {

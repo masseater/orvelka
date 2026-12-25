@@ -10,7 +10,12 @@ export const fender: MachineCues = {
     "spmelee.back": wide({ dolly: 1.25 }),
     cs: wide({ dolly: 1.12 }),
     super: reveal({ dolly: 1.22 }),
-    back: both(({ start }) => [{ from: 0, to: start, ease: 9, orbit: 48, dolly: 0.76, rise: -9, focus: 0.5 }], finish({ ease: 6, orbit: 60, dolly: 0.96, fov: 5, rise: -9, roll: 4 })),
+    back: both(
+      ({ start }) => [
+        { from: 0, to: start, ease: 9, orbit: 48, dolly: 0.76, rise: -9, focus: 0.5 },
+      ],
+      finish({ ease: 6, orbit: 60, dolly: 0.96, fov: 5, rise: -9, roll: 4 }),
+    ),
   },
   bouts: {
     n: { each: cut({ dolly: 0.88 }), last: finish({ dolly: 0.74, rise: -9 }) },
@@ -19,6 +24,9 @@ export const fender: MachineCues = {
     b: HEAVY,
     d: RAM,
     slam: HEAVY,
-    throw: { each: cut({ orbit: 50, dolly: 0.8, rise: -8 }), last: finish({ ease: 14, orbit: 70, dolly: 0.92, rise: -13, fov: 4 }) },
+    throw: {
+      each: cut({ orbit: 50, dolly: 0.8, rise: -8 }),
+      last: finish({ ease: 14, orbit: 70, dolly: 0.92, rise: -13, fov: 4 }),
+    },
   },
 };

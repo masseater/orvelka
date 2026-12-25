@@ -16,7 +16,17 @@ import { choose, follow, type Choice, type Size, type View } from "./lens.ts";
 import { obstaclesOf, type Obstacle } from "./obstacle.ts";
 import { placesOf, type Place } from "./place.ts";
 import { Plates, TALL, WIDE, loadFaces } from "./plates.ts";
-import { arrive, clickAt, outlineOf, roomFor, stay, watchFace, watchFall, watchLast, type Act } from "./pose.ts";
+import {
+  arrive,
+  clickAt,
+  outlineOf,
+  roomFor,
+  stay,
+  watchFace,
+  watchFall,
+  watchLast,
+  type Act,
+} from "./pose.ts";
 import { castOf, screenplay } from "./script.ts";
 
 export interface Order {
@@ -38,8 +48,14 @@ const MIDST = 36;
 const GONE = 1e9;
 const COOL = 60;
 
-const canvas = (): HTMLCanvasElement => Object.assign(document.createElement("canvas"), { width: WIDE, height: TALL });
-const takeOf = ({ eye, look, fov }: View): Take => ({ eye: new Vector3(...eye), look: new Vector3(...look), fov, roll: 0 });
+const canvas = (): HTMLCanvasElement =>
+  Object.assign(document.createElement("canvas"), { width: WIDE, height: TALL });
+const takeOf = ({ eye, look, fov }: View): Take => ({
+  eye: new Vector3(...eye),
+  look: new Vector3(...look),
+  fov,
+  roll: 0,
+});
 
 export class Reel {
   private readonly cast: Casting;
@@ -68,7 +84,13 @@ export class Reel {
     const { hero, foe, stage, quality, gl, game, size } = order;
     const cast = castOf(hero, foe, stage, game);
     const list = crew(cast.machines);
-    await Promise.all([loadTypeface(), loadFaces(hero), stock(), quarry(STAGES[stage]!), ...list.map((i) => load(MACHINES[i]!.id, true))]);
+    await Promise.all([
+      loadTypeface(),
+      loadFaces(hero),
+      stock(),
+      quarry(STAGES[stage]!),
+      ...list.map((i) => load(MACHINES[i]!.id, true)),
+    ]);
     await Promise.all(list.map((i) => refine(MACHINES[i]!.id)));
     const renderer = await createRenderer(false, gl);
     renderer.setPixelRatio(1);
@@ -77,7 +99,16 @@ export class Reel {
     const { near, brittle } = rockOf(STAGES[stage]!);
     const solid = obstaclesOf(STAGES[stage]!, [near, brittle.shape]);
     const [here, there] = placesOf(STAGES[stage]!, solid, sunDir, 2);
-    const reel = new Reel(order, cast, setting(cast, here!, 60), renderer.domElement, (w) => new BattleView(renderer, w, [{ slot: HERO, target: null }], quality), [here!, there ?? here!], solid, sunDir);
+    const reel = new Reel(
+      order,
+      cast,
+      setting(cast, here!, 60),
+      renderer.domElement,
+      (w) => new BattleView(renderer, w, [{ slot: HERO, target: null }], quality),
+      [here!, there ?? here!],
+      solid,
+      sunDir,
+    );
     await reel.view.rehearse();
     renderer.frameAutoUpdate = false;
     return reel;
@@ -85,7 +116,16 @@ export class Reel {
 
   readonly view: BattleView;
 
-  private constructor(order: Order, cast: Casting, world: World, screen: HTMLCanvasElement, show: (w: World) => BattleView, places: readonly [Place, Place], solid: Obstacle, sun: readonly [number, number, number]) {
+  private constructor(
+    order: Order,
+    cast: Casting,
+    world: World,
+    screen: HTMLCanvasElement,
+    show: (w: World) => BattleView,
+    places: readonly [Place, Place],
+    solid: Obstacle,
+    sun: readonly [number, number, number],
+  ) {
     this.cast = cast;
     this.world = world;
     this.screen = screen;
@@ -100,12 +140,24 @@ export class Reel {
     const lit = Math.atan2(sun[0], sun[2]);
     const { x, z, yaw, side } = places[0];
     this.side = side;
-    this.stand = { x: x + Math.sin(yaw) * MIDST, z: z + Math.cos(yaw) * MIDST, yaw: lit - side * ALONE };
+    this.stand = {
+      x: x + Math.sin(yaw) * MIDST,
+      z: z + Math.cos(yaw) * MIDST,
+      yaw: lit - side * ALONE,
+    };
     const sizes = [HERO, FOE, MATE].map((slot) => this.sizeOf(slot)) as [Size, Size, Size];
     let past: Choice | null = null;
     this.views = this.clips.map(({ cut, from, frames, alone }, i) => {
       if (!cut || cut.live || order.game) return null;
-      past = choose(follow(cut.bout, from, frames, sizes, alone), this.placeOf(this.clips[i]!), world.stage, solid, sun, past, i);
+      past = choose(
+        follow(cut.bout, from, frames, sizes, alone),
+        this.placeOf(this.clips[i]!),
+        world.stage,
+        solid,
+        sun,
+        past,
+        i,
+      );
       return past.views;
     });
     const { staging } = this.view;
@@ -163,11 +215,16 @@ export class Reel {
   private still({ kind, frames }: Clip, t: number, room: number): View {
     const { world, stand, beat, side } = this;
     const size = this.sizeOf(HERO);
-    return kind === "win" ? watchLast(world, stand, t, frames, side, size, room) : watchFall(world, stand, t, beat, side, size, room);
+    return kind === "win"
+      ? watchLast(world, stand, t, frames, side, size, room)
+      : watchFall(world, stand, t, beat, side, size, room);
   }
 
   private step(t: number, sound: Sound | null, heard = true): void {
-    stepWorld(this.world, [0, 1, 2, 3].map((slot) => this.words[slot]?.[t] ?? NEUTRAL));
+    stepWorld(
+      this.world,
+      [0, 1, 2, 3].map((slot) => this.words[slot]?.[t] ?? NEUTRAL),
+    );
     this.view.tick();
     this.hud.tick(this.world);
     if (heard) this.hear(sound);
@@ -183,7 +240,9 @@ export class Reel {
 
   private pose(t: number, sound: Sound | null): void {
     const last = this.clips[this.now]!.kind === "win";
-    const act = last ? stay(this.world, this.stand, t) : arrive(this.world, this.stand, t, this.beat);
+    const act = last
+      ? stay(this.world, this.stand, t)
+      : arrive(this.world, this.stand, t, this.beat);
     this.play = act.play;
     this.view.tick();
     this.hear(sound, act);
@@ -202,7 +261,18 @@ export class Reel {
   private aim(clip: Clip, n: number, t: number): Take | null {
     if (clip.cut) return this.views[n] ? takeOf(this.views[n][t]!) : null;
     if (clip.kind !== "face") return takeOf(this.still(clip, t, this.room));
-    return takeOf(watchFace(this.world, this.stand, t, clip.frames, this.clips.slice(0, n).filter((s) => s.kind === "face").length, this.side, this.sizeOf(HERO), this.hero.point("@head").toArray()));
+    return takeOf(
+      watchFace(
+        this.world,
+        this.stand,
+        t,
+        clip.frames,
+        this.clips.slice(0, n).filter((s) => s.kind === "face").length,
+        this.side,
+        this.sizeOf(HERO),
+        this.hero.point("@head").toArray(),
+      ),
+    );
   }
 
   draw(i: number): void {
@@ -217,8 +287,17 @@ export class Reel {
       hud.draw(world, view);
       pen.drawImage(glass, 0, 0);
     } else proclaim(brush, world, view, bySlot(world, HERO)!.team, {}, WIDE, TALL);
-    const late = clip.kind === "enter" ? clickAt(world, this.beat) : clip.kind === "win" ? Math.round(2 * this.beat) : 0;
-    plates.paint(clip, t - late, clip.kind === "combo" ? this.clips.filter((s) => s.kind === "combo").indexOf(clip) + 1 : 0);
+    const late =
+      clip.kind === "enter"
+        ? clickAt(world, this.beat)
+        : clip.kind === "win"
+          ? Math.round(2 * this.beat)
+          : 0;
+    plates.paint(
+      clip,
+      t - late,
+      clip.kind === "combo" ? this.clips.filter((s) => s.kind === "combo").indexOf(clip) + 1 : 0,
+    );
     if (i < WIPE) plates.wipe(1 + (i + 1) / WIPE);
     else if (i >= this.length - WIPE) plates.wipe((i - this.length + WIPE + 1) / WIPE);
   }

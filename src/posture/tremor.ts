@@ -40,12 +40,27 @@ const POSE = "pose";
 const SPRING = "motion.join";
 const FINAL = "final";
 const STEPS: readonly Step[] = [
-  ["motion", "close"], ["motion", "poke"], ["body", "legs"], ["body", "arms"], ["body", "level"], ["dress", "wear"], ["body", "wield"], ["motion", "clasp"],
-  ["body", "steady"], ["body", "pads"], ["dress", "trail"], ["clear", "solve"], ["drape", "lay"], ["motion", "clasp"],
+  ["motion", "close"],
+  ["motion", "poke"],
+  ["body", "legs"],
+  ["body", "arms"],
+  ["body", "level"],
+  ["dress", "wear"],
+  ["body", "wield"],
+  ["motion", "clasp"],
+  ["body", "steady"],
+  ["body", "pads"],
+  ["dress", "trail"],
+  ["clear", "solve"],
+  ["drape", "lay"],
+  ["motion", "clasp"],
 ];
 const nameOf = ([part, method]: Step): string => `${part}.${method}`;
 const again = (name: string): string => `${name} 2`;
-const LAYERS = STEPS.reduce<string[]>((all, s) => [...all, all.includes(nameOf(s)) ? again(nameOf(s)) : nameOf(s)], [POSE, SPRING]);
+const LAYERS = STEPS.reduce<string[]>(
+  (all, s) => [...all, all.includes(nameOf(s)) ? again(nameOf(s)) : nameOf(s)],
+  [POSE, SPRING],
+);
 
 type Call = (...a: unknown[]) => unknown;
 type Host = Record<string, Call>;
@@ -135,24 +150,29 @@ export class Seismograph {
     const model = mechOf(machine);
     const pos = model.solid.getAttribute("position");
     const home: Record<string, Vector3> = {};
-    for (const b of model.bones) home[b.name] = new Vector3(...b.at).add(home[b.parent ?? ""] ?? new Vector3());
+    for (const b of model.bones)
+      home[b.name] = new Vector3(...b.at).add(home[b.parent ?? ""] ?? new Vector3());
     const list = model.bones.filter((b) => b.name !== "root" && !WHEEL.test(b.name));
     this.names = list.map((b) => b.name);
     this.parents = list.map((b) => this.names.indexOf(b.parent ?? ""));
     this.mats = list.map(() => new Matrix4());
     this.tips = list.map((b) => {
       const tip = new Vector3();
-      for (const p of model.parts) if (p.bone === b.name) for (let k = p.from; k < p.to; k += 3) {
-        this.v.fromBufferAttribute(pos, k).sub(home[b.name]!);
-        if (this.v.lengthSq() > tip.lengthSq()) tip.copy(this.v);
-      }
+      for (const p of model.parts)
+        if (p.bone === b.name)
+          for (let k = p.from; k < p.to; k += 3) {
+            this.v.fromBufferAttribute(pos, k).sub(home[b.name]!);
+            if (this.v.lengthSq() > tip.lengthSq()) tip.copy(this.v);
+          }
       return tip;
     });
     this.hub = home["pelvis"]!.y;
   }
 
   private listen(): void {
-    const { motion } = this.actor as unknown as { motion: Record<string, Host> & { aimed: unknown; p: unknown; build: Call } };
+    const { motion } = this.actor as unknown as {
+      motion: Record<string, Host> & { aimed: unknown; p: unknown; build: Call };
+    };
     const past = new Set<string>();
     for (const [part, method] of new Map(STEPS.map((s) => [nameOf(s), s])).values()) {
       const host = part === "motion" ? (motion as unknown as Host) : motion[part]!;
@@ -173,7 +193,10 @@ export class Seismograph {
       this.started = this.names.map((n) => bones[n]!.quaternion.clone());
       this.early.clear();
       motion["body"]!["settle"]!();
-      for (const [layer, pose] of [[POSE, motion.aimed], [SPRING, motion.p]] as const) {
+      for (const [layer, pose] of [
+        [POSE, motion.aimed],
+        [SPRING, motion.p],
+      ] as const) {
         bare["torso"]!.call(motion["body"], pose, 0);
         bare["arms"]!.call(motion["body"], pose);
         this.note(layer);
@@ -181,7 +204,8 @@ export class Seismograph {
       build.apply(motion, a);
       for (const key of this.early) {
         const [layer, bone] = key.split("|") as [string, string];
-        if (!this.still(+bone) && this.len < LONG) for (let c = 0; c < 3; c++) this.track.at(layer, +bone * 3 + c)[this.len] = NaN;
+        if (!this.still(+bone) && this.len < LONG)
+          for (let c = 0; c < 3; c++) this.track.at(layer, +bone * 3 + c)[this.len] = NaN;
       }
     };
   }
@@ -226,13 +250,20 @@ export class Seismograph {
     this.last.copy(whole);
     const [c, s] = [Math.cos(f.yaw), Math.sin(f.yaw)];
     const at = this.v.set(0, this.hub, 0).applyMatrix4(root).sub(f);
-    [...this.turned, at.x * c - at.z * s, at.y, at.x * s + at.z * c].forEach((x, k) => (this.track.at(FINAL, this.names.length * 3 + k)[this.len] = x));
+    [...this.turned, at.x * c - at.z * s, at.y, at.x * s + at.z * c].forEach(
+      (x, k) => (this.track.at(FINAL, this.names.length * 3 + k)[this.len] = x),
+    );
     this.scenes.push(sceneOf(f));
     this.len++;
     this.frames++;
   }
 
-  private causeOf(bone: number, from: number, to: number, size: number): Pick<Tremor, "layer" | "trace"> {
+  private causeOf(
+    bone: number,
+    from: number,
+    to: number,
+    size: number,
+  ): Pick<Tremor, "layer" | "trace"> {
     if (bone >= this.names.length) return { layer: "" };
     const [lo, hi] = [Math.max(0, from - 2), Math.min(this.len, to + 3)];
     const seen = LAYERS.flatMap((layer) => {
@@ -240,18 +271,24 @@ export class Seismograph {
       return sizes ? [{ layer, size: Math.max(...sizes) }] : [];
     });
     const layer = seen.find((_, i) => seen.slice(i).every((s) => s.size >= size / 2))?.layer ?? "";
-    if (!this.focus || this.focus.beat !== this.beat || this.focus.bone !== this.names[bone]) return { layer };
+    if (!this.focus || this.focus.beat !== this.beat || this.focus.bone !== this.names[bone])
+      return { layer };
     const sizes = this.track.sizes(FINAL, bone, lo, hi)!;
     const c = sizes.indexOf(Math.max(...sizes));
     const layers = [...seen.map((s) => s.layer), FINAL];
-    const rows = Array.from({ length: hi - lo }, (_, k): Trace["rows"][number] => [lo + k, this.scenes[lo + k]!, ...layers.map((l) => this.track.at(l, bone * 3 + c)[lo + k]!)]);
+    const rows = Array.from({ length: hi - lo }, (_, k): Trace["rows"][number] => [
+      lo + k,
+      this.scenes[lo + k]!,
+      ...layers.map((l) => this.track.at(l, bone * 3 + c)[lo + k]!),
+    ]);
     return { layer, trace: { axis: "xyz"[c]!, layers, rows } };
   }
 
   private flush(): void {
     [...this.names, ...WHOLE].forEach((bone, i) => {
       const e = new Float64Array(this.len);
-      for (let c = 0; c < 3; c++) if (this.len) swings(this.track.at(FINAL, i * 3 + c), this.len, e);
+      for (let c = 0; c < 3; c++)
+        if (this.len) swings(this.track.at(FINAL, i * 3 + c), this.len, e);
       for (let t = 0; t < this.len; t++) {
         const from = t;
         let [size, sum] = [0, 0];
@@ -261,7 +298,17 @@ export class Seismograph {
         }
         if (size < LEAST) continue;
         const to = t - 1;
-        this.found.push({ machine: this.machine, bone, size, sum, beat: this.beat, from, to, scene: this.scenes[(from + to) >> 1]!, ...this.causeOf(i, from, to, size) });
+        this.found.push({
+          machine: this.machine,
+          bone,
+          size,
+          sum,
+          beat: this.beat,
+          from,
+          to,
+          scene: this.scenes[(from + to) >> 1]!,
+          ...this.causeOf(i, from, to, size),
+        });
       }
     });
     this.track.clear();
@@ -276,7 +323,10 @@ export class Seismograph {
   }
 }
 
-export function tremors(machine: number, focus?: Pick<Tremor, "beat" | "bone">): ReturnType<Seismograph["read"]> {
+export function tremors(
+  machine: number,
+  focus?: Pick<Tremor, "beat" | "bone">,
+): ReturnType<Seismograph["read"]> {
   const needle = new Seismograph(MACHINES[machine]!.id, true, focus);
   exercise(machine, (w, f, beat, n, actor) => {
     if (n >= 0) needle.take(w, f, beat, n, actor);

@@ -1,6 +1,30 @@
 import { wrap } from "#/math.ts";
-import { BTN, ST, isReacting, meleeOf, moveKey, packPad, stageTiming, type Fighter } from "#/sim/index.ts";
-import { CARDS, MACHINES, SYSTEM, forkAt, forksOf, isMelee, machineIndex, meleeBy, turnsOf, type ActionDef, type Fork, type MeleeDef, type MeleeKey, type Solid } from "#/tuning/index.ts";
+import {
+  BTN,
+  ST,
+  isReacting,
+  meleeOf,
+  moveKey,
+  packPad,
+  stageTiming,
+  type Fighter,
+} from "#/sim/index.ts";
+import {
+  CARDS,
+  MACHINES,
+  SYSTEM,
+  forkAt,
+  forksOf,
+  isMelee,
+  machineIndex,
+  meleeBy,
+  turnsOf,
+  type ActionDef,
+  type Fork,
+  type MeleeDef,
+  type MeleeKey,
+  type Solid,
+} from "#/tuning/index.ts";
 import { SOAR, parse, rig, type Rig } from "./drive.ts";
 
 interface Leg {
@@ -38,11 +62,26 @@ export interface Run {
   fault: string;
 }
 
-const LEVER: Record<string, [-1 | 0 | 1, -1 | 0 | 1]> = { n: [0, 0], f: [0, 1], s: [1, 0], b: [0, -1], fore: [0, 1], side: [1, 0], back: [0, -1] };
-const PRESS: Record<string, number> = { main: BTN.shot, sub: BTN.sub, spShot: BTN.spShot, spMelee: BTN.spMelee, melee: BTN.melee };
+const LEVER: Record<string, [-1 | 0 | 1, -1 | 0 | 1]> = {
+  n: [0, 0],
+  f: [0, 1],
+  s: [1, 0],
+  b: [0, -1],
+  fore: [0, 1],
+  side: [1, 0],
+  back: [0, -1],
+};
+const PRESS: Record<string, number> = {
+  main: BTN.shot,
+  sub: BTN.sub,
+  spShot: BTN.spShot,
+  spMelee: BTN.spMelee,
+  melee: BTN.melee,
+};
 const FROM: Record<string, string> = { d: "8C 8 8C 8*7 8B", fly: `${SOAR} 5B`, super: "E" };
 const RUN = 27;
-const gapOf = (d: MeleeDef, root: string): number => (root === "d" ? RUN + d.track * 0.8 : root === "fly" ? 110 : 20);
+const gapOf = (d: MeleeDef, root: string): number =>
+  root === "d" ? RUN + d.track * 0.8 : root === "fly" ? 110 : 20;
 const LIMIT = 520;
 const SLACK = 1;
 const AIMED = 25;
@@ -54,8 +93,16 @@ const word = (lever: string | undefined, btn: number): number => {
   return packPad({ x, y, btn });
 };
 const tip = (id: string): string => id.split(".").slice(1).join(".");
-const pressed = (lever: string | undefined, btn: number): Pick<Leg, "lean" | "word"> => ({ lean: word(lever, 0), word: word(lever, btn) });
-const forked = (fork: Fork, leave: number): Leg => ({ leave, ...pressed(fork.lever, PRESS[fork.press]!), key: isMelee(fork.to) ? tip(fork.to.id) : "", to: fork.to });
+const pressed = (lever: string | undefined, btn: number): Pick<Leg, "lean" | "word"> => ({
+  lean: word(lever, 0),
+  word: word(lever, btn),
+});
+const forked = (fork: Fork, leave: number): Leg => ({
+  leave,
+  ...pressed(fork.lever, PRESS[fork.press]!),
+  key: isMelee(fork.to) ? tip(fork.to.id) : "",
+  to: fork.to,
+});
 const turned = (machine: number, k: MeleeKey, leave: number): Leg => {
   const to = MACHINES[machine]!.melee[k];
   return { leave, ...pressed(k, BTN.melee), key: isMelee(to) ? k : "", to };
@@ -63,12 +110,28 @@ const turned = (machine: number, k: MeleeKey, leave: number): Leg => {
 
 export function plansOf(machine: number): Plan[] {
   const m = MACHINES[machine]!;
-  const roots = [...Object.entries(m.melee), ...(m.morph?.arms.melee ? [["fly", m.morph.arms.melee] as const] : []), ["super", m.actions.super] as const].filter((e): e is [string, MeleeDef] => isMelee(e[1]));
-  const plan = (mode: number, root: string, ...legs: Leg[]): Plan => ({ name: [`${m.id}.${root}`, ...legs.map((l) => `${l.leave + 1}>${tip(l.to.id)}`)].join(""), machine, mode, root, legs });
+  const roots = [
+    ...Object.entries(m.melee),
+    ...(m.morph?.arms.melee ? [["fly", m.morph.arms.melee] as const] : []),
+    ["super", m.actions.super] as const,
+  ].filter((e): e is [string, MeleeDef] => isMelee(e[1]));
+  const plan = (mode: number, root: string, ...legs: Leg[]): Plan => ({
+    name: [`${m.id}.${root}`, ...legs.map((l) => `${l.leave + 1}>${tip(l.to.id)}`)].join(""),
+    machine,
+    mode,
+    root,
+    legs,
+  });
   const stagesOf = (d: MeleeDef): number[] => d.stages.map((_, i) => i);
   const turnsAt = (d: MeleeDef, key: string): [mode: number, leave: number, k: MeleeKey][] => {
-    const all = m.modes.flatMap((_, mode) => stagesOf(d).flatMap((leave) => turnsOf(machine, mode, key, leave).map((k): [number, number, MeleeKey] => [mode, leave, k])));
-    return all.filter(([mode, leave, k]) => all.find((q) => q[1] === leave && q[2] === k)![0] === mode);
+    const all = m.modes.flatMap((_, mode) =>
+      stagesOf(d).flatMap((leave) =>
+        turnsOf(machine, mode, key, leave).map((k): [number, number, MeleeKey] => [mode, leave, k]),
+      ),
+    );
+    return all.filter(
+      ([mode, leave, k]) => all.find((q) => q[1] === leave && q[2] === k)![0] === mode,
+    );
   };
   const strung = new Set<string>();
   return roots.flatMap(([root, d]) => {
@@ -79,14 +142,26 @@ export function plansOf(machine: number): Plan[] {
       for (const leave of from) out.push(plan(fork.mode ?? 0, root, forked(fork, leave)));
       if (!isMelee(fork.to) || strung.has(fork.key) || !from.length) continue;
       strung.add(fork.key);
-      for (const [mode, leave, k] of turnsAt(fork.to, fork.key)) out.push(plan(mode, root, forked(fork, from[0]!), turned(machine, k, leave)));
+      for (const [mode, leave, k] of turnsAt(fork.to, fork.key))
+        out.push(plan(mode, root, forked(fork, from[0]!), turned(machine, k, leave)));
     }
-    for (const [mode, leave, k] of turnsAt(d, key)) out.push(plan(mode, root, turned(machine, k, leave)));
+    for (const [mode, leave, k] of turnsAt(d, key))
+      out.push(plan(mode, root, turned(machine, k, leave)));
     return out;
   });
 }
 
-const wall = (x: number, z: number, hx: number, hz: number, y1 = 60): Solid => ({ t: "box", tag: "hull", x, z, hx, hz, yaw: 0, y0: 0, y1 });
+const wall = (x: number, z: number, hx: number, hz: number, y1 = 60): Solid => ({
+  t: "box",
+  tag: "hull",
+  x,
+  z,
+  hx,
+  hz,
+  yaw: 0,
+  y0: 0,
+  y1,
+});
 export const SCENES: readonly Scene[] = [
   { name: "平地" },
   { name: "空中", high: 60 },
@@ -111,7 +186,9 @@ export function place(r: Rig, s: Scene, gap: number): [Fighter, Fighter] {
   Object.assign(foe, { x: 0, z: -10 + shift });
   Object.assign(me, { x: 0, z: -10 + shift + gap });
   Object.assign(more, s.other ? { x: s.other[0], z: s.other[1] } : { x: 800, z: 800 });
-  if (s.high) for (const f of [me, foe]) Object.assign(f, { y: s.high, ...(s.solids ? {} : { grounded: 0, state: ST.fall }) });
+  if (s.high)
+    for (const f of [me, foe])
+      Object.assign(f, { y: s.high, ...(s.solids ? {} : { grounded: 0, state: ST.fall }) });
   me.burstLeft = s.burst ? 900 : 0;
   me.superUsed = 1;
   me.ammo = me.ammo.map(() => 9);
@@ -150,10 +227,13 @@ export function perform(p: Plan, s: Scene, late: boolean): Run {
     else if (isMelee(now) && me.meleeKey === key && me.meleePhase === 1 && !me.plannedPress) {
       const closed = me.meleeStage > 0 && me.meleeStage === now.stages.length - 1;
       const whole = me.hitsLanded >= (now.stages[me.meleeStage]!.hits ?? 1);
-      const ripe = !late || (whole && (closed ? i - last >= SIGHT : me.moveFrame >= stageTiming(me).end - 6));
+      const ripe =
+        !late || (whole && (closed ? i - last >= SIGHT : me.moveFrame >= stageTiming(me).end - 6));
       strung ||= closed && whole;
-      if (me.meleeStage < (leg?.leave ?? now.stages.length - 1) && ripe && !now.auto) mine = i % 2 ? word(undefined, BTN.melee) : NONE;
-      else if (leg && me.meleeStage === leg.leave && ripe) mine = i % 2 ? leg.word : closed ? leg.lean : NONE;
+      if (me.meleeStage < (leg?.leave ?? now.stages.length - 1) && ripe && !now.auto)
+        mine = i % 2 ? word(undefined, BTN.melee) : NONE;
+      else if (leg && me.meleeStage === leg.leave && ripe)
+        mine = i % 2 ? leg.word : closed ? leg.lean : NONE;
     }
     const [x, z] = [me.x, me.z];
     const [was, stage] = [moveKey(me), me.meleeStage];
@@ -161,8 +241,17 @@ export function perform(p: Plan, s: Scene, late: boolean): Run {
     r.step([mine, NONE, first ? (i % 2 ? JUMP : NONE) : (evade[i] ?? NONE), NONE]);
     if (leg && (leg.key ? me.meleeKey === leg.key : me.action === leg.to)) part++;
     const blows = r.log.slice(seen).filter((e) => e.t === "hit" && e.a === foe.slot);
-    if (me.meleePhase === 1 && Math.hypot(foe.x - x, foe.z - z) > SYSTEM.body.radius && r.log.slice(seen).some((e) => e.t === "shoot" && e.a === me.slot && e.s.startsWith(`${meleeOf(me)!.id}|`))) {
-      run.astray = Math.max(run.astray, (Math.abs(wrap(Math.atan2(foe.x - x, foe.z - z) - me.yaw)) * 180) / Math.PI);
+    if (
+      me.meleePhase === 1 &&
+      Math.hypot(foe.x - x, foe.z - z) > SYSTEM.body.radius &&
+      r.log
+        .slice(seen)
+        .some((e) => e.t === "shoot" && e.a === me.slot && e.s.startsWith(`${meleeOf(me)!.id}|`))
+    ) {
+      run.astray = Math.max(
+        run.astray,
+        (Math.abs(wrap(Math.atan2(foe.x - x, foe.z - z) - me.yaw)) * 180) / Math.PI,
+      );
     }
     run.dmg += blows.reduce((n, e) => n + e.v, 0);
     run.hits += blows.length;
@@ -175,25 +264,32 @@ export function perform(p: Plan, s: Scene, late: boolean): Run {
     run.frames = r.w.frame - first;
     const v = Math.hypot(me.x - x, me.z - z);
     run.walked += v;
-    if (me.meleePhase) run.top = Math.max(run.top, v - meleeOf(me)!.pace * SYSTEM.melee.path.overspeed);
-    const done = act ? me.action === act && me.hitsLanded > 0 : meleeOf(me) === target && me.meleeStage === end && me.hitsLanded >= need;
+    if (me.meleePhase)
+      run.top = Math.max(run.top, v - meleeOf(me)!.pace * SYSTEM.melee.path.overspeed);
+    const done = act
+      ? me.action === act && me.hitsLanded > 0
+      : meleeOf(me) === target && me.meleeStage === end && me.hitsLanded >= need;
     const over = blows.some((e) => e.s === target.id) && (done || act !== undefined);
     if (done || over) return run;
     const where = `${was}#${stage + 1}`;
     if (foe.yellowLock) return { ...run, fault: `${where} 締める前に強制ダウン` };
     if (!isReacting(foe)) return { ...run, fault: `${where} 抜けられた` };
     if (foe.state === ST.down) return { ...run, fault: strung ? "" : `${where} 倒れた` };
-    if (!me.meleeKey && !me.action && ++still > 40) return { ...run, fault: `${where} つながらない` };
+    if (!me.meleeKey && !me.action && ++still > 40)
+      return { ...run, fault: `${where} つながらない` };
   }
   return { ...run, fault: first ? "終わらない" : MISS };
 }
 
-export const faultsOf = (p: Plan): string[] => SCENES.flatMap((s) => [false, true].flatMap((late) => {
-  const { fault, top, astray } = perform(p, s, late);
-  const wrong = [
-    ...(!fault || (s.foe && fault === MISS) ? [] : [fault]),
-    ...(top > SLACK ? [`上限より1コマに${top.toFixed(1)}m速く動いた`] : []),
-    ...(astray > AIMED ? [`敵から${astray.toFixed(0)}度それた向きのまま撃った`] : []),
-  ];
-  return wrong.map((q) => `${s.name}${late ? "(遅)" : ""}: ${q}`);
-}));
+export const faultsOf = (p: Plan): string[] =>
+  SCENES.flatMap((s) =>
+    [false, true].flatMap((late) => {
+      const { fault, top, astray } = perform(p, s, late);
+      const wrong = [
+        ...(!fault || (s.foe && fault === MISS) ? [] : [fault]),
+        ...(top > SLACK ? [`上限より1コマに${top.toFixed(1)}m速く動いた`] : []),
+        ...(astray > AIMED ? [`敵から${astray.toFixed(0)}度それた向きのまま撃った`] : []),
+      ];
+      return wrong.map((q) => `${s.name}${late ? "(遅)" : ""}: ${q}`);
+    }),
+  );
