@@ -5,6 +5,7 @@ export default rules({
   kind: "allround",
   hp: 660,
   gun: [2, 16, 6],
+  jet: { form: "rings", tone: 0xffd23c },
   charge: { shot: 100, melee: 110 },
   legs: {
     dash: 2.15,

@@ -1,4 +1,4 @@
-import type { Kind } from "./kinds.ts";
+import type { JetForm, Kind } from "./kinds.ts";
 import type { HitKind } from "./reactions.ts";
 import type { SlideKind } from "./slides.ts";
 
@@ -418,6 +418,7 @@ export interface MachineSpec {
   dashes: number;
   lock: number;
   crawler: boolean;
+  jet: { form: JetForm; tone: number };
   legs: Legs;
   morph?: Morph;
   skip?: Skip;

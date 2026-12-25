@@ -33,6 +33,7 @@ function newcomer(): ReturnType<typeof machine> {
       kind: "gunner",
       hp: 690,
       gun: [0, 9, 0],
+      jet: { form: "cone", tone: 0xff8625 },
       charge: { shot: 105, melee: 110 },
       legs: {
         dash: 3.62,

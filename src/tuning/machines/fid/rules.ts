@@ -7,6 +7,7 @@ export default rules({
   rally: 100,
   lock: 152,
   gun: [-3, 13, 6],
+  jet: { form: "thread", tone: 0xd4ff5e },
   charge: { shot: 85, melee: 100 },
   legs: {
     dash: 4.3,

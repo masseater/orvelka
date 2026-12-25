@@ -31,6 +31,10 @@ export class Peek {
     this.veiled[slot + 1] = k;
   }
 
+  shown(slot: number): number {
+    return (1 - this.veiled[slot + 1]!) ** 2;
+  }
+
   kept(member: F1): F1 {
     return f1(power(float(1).sub(this.veils.element(int(member))), 2));
   }

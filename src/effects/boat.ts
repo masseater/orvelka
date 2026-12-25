@@ -6,6 +6,7 @@ import type { Fighter, World } from "#/sim/index.ts";
 import { gain, xyz } from "#/vec.ts";
 import { under } from "./fighters.ts";
 import { GLOW } from "./glows.ts";
+import { heated } from "./jets.ts";
 import type { Kit } from "./kit.ts";
 
 export function refit(kit: Kit, w: World, f: Fighter, out: boolean): void {
@@ -35,7 +36,7 @@ export function refit(kit: Kit, w: World, f: Fighter, out: boolean): void {
   if (f.y - g < 9) kit.skirt([f.x, g, f.z], 13, { stage, tall: 2.6, alpha: 0.6, life: 34 });
 }
 
-export function ignite(kit: Kit, f: Fighter, a: Actor): void {
+export function ignite(kit: Kit, f: Fighter, a: Actor, tint: V): void {
   const { stern, low, top } = a.motion.helm!.hull;
   const way: V = [Math.sin(f.yaw), 0, Math.cos(f.yaw)];
   const at = xyz(a.rig.bones["root"]!.localToWorld(new Vector3(0, (low + top) / 2, stern)));
@@ -45,7 +46,7 @@ export function ignite(kit: Kit, f: Fighter, a: Actor): void {
     vel: go,
     size: 2.4,
     grow: 1.5,
-    color: [3, 2, 1.1],
+    color: heated(tint, 3, 0.4),
     alpha: 0.7,
     life: 10,
     normal: way,
@@ -69,13 +70,24 @@ export function ignite(kit: Kit, f: Fighter, a: Actor): void {
     at,
     vel: go,
     size: 6.5,
-    color: [3.6, 1.7, 0.5],
+    color: heated(tint, 3.6, 0.2),
     life: 6,
     alpha: 0.7,
     hold: 0.1,
   });
-  kit.sparks(at, 14, 2, { way: gain(way, -0.6), spread: 0.35, life: 14, size: 0.12 });
-  kit.lamps.flash([at[0] - way[0] * 6, at[1] + 1, at[2] - way[2] * 6], [1, 0.72, 0.4], 420, 8);
+  kit.sparks(at, 14, 2, {
+    color: heated(tint, 7, 0.15),
+    way: gain(way, -0.6),
+    spread: 0.35,
+    life: 14,
+    size: 0.12,
+  });
+  kit.lamps.flash(
+    [at[0] - way[0] * 6, at[1] + 1, at[2] - way[2] * 6],
+    heated(tint, 1, 0.5),
+    420,
+    8,
+  );
   kit.quake(f.x, f.y, f.z, 0.3, f.slot);
 }
 

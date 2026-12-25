@@ -1,6 +1,6 @@
 import { Group, type Vector3 } from "three/webgpu";
 import { clamp } from "#/math.ts";
-import { BURST_TINT, type Actor } from "#/motion/index.ts";
+import type { Actor } from "#/motion/index.ts";
 import type { V } from "#/render/index.ts";
 import {
   ST,
@@ -25,7 +25,7 @@ import { Footwork } from "./footwork.ts";
 import { Gunfire } from "./gunfire.ts";
 import { clash, fizzle, hurt, parry, strikeWall } from "./hits.ts";
 import { recall, seek } from "./homing.ts";
-import { jets } from "./jets.ts";
+import { jets, tintOf } from "./jets.ts";
 import { Kit, type Shake } from "./kit.ts";
 import { Mantle } from "./mirage.ts";
 import { glint, shift, tow } from "./modes.ts";
@@ -40,7 +40,7 @@ import { HUES, Seams, mark } from "./seams.ts";
 import { brim, drench, erupt, waterline } from "./stand.ts";
 import { gather, telegraph } from "./telegraph.ts";
 import { moor } from "./tethers.ts";
-import { JET, Volleys } from "./volleys.ts";
+import { Volleys } from "./volleys.ts";
 import { Wakes } from "./wakes.ts";
 import { coil, wound } from "./winding.ts";
 
@@ -157,7 +157,7 @@ export class Effects {
     for (const a of actors) {
       const f = bySlot(w, a.slot)!;
       telegraph(kit, w, f, a, actors, eye);
-      if (f.state !== ST.dead) this.dress(w, f, a);
+      if (f.state !== ST.dead) this.dress(w, f, a, eye);
       this.sand.draw(a.slot, alpha);
     }
     this.pillars.draw(alpha);
@@ -283,14 +283,14 @@ export class Effects {
     aura(kit, w, f);
     brim(kit, w, f);
     this.sand.tick(w.stage, a.slot, keel(f, a, g));
-    this.wakes.tick(w, f, a);
+    this.wakes.tick(w, f, a, tintOf(f));
   }
 
-  private dress(w: World, f: Fighter, a: Actor): void {
+  private dress(w: World, f: Fighter, a: Actor, eye: Vector3): void {
     const { kit } = this;
-    const tint = f.burstLeft > 0 ? BURST_TINT[f.burstType]! : JET;
+    const tint = tintOf(f);
     jets(kit, f, a, tint);
-    this.wakes.draw(f, a, tint);
+    this.wakes.draw(f, a, tint, eye);
     this.blades.draw(f, a);
     barriers(kit, w, f, a);
     ails(kit, w, f, a);

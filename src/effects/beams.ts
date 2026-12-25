@@ -211,9 +211,10 @@ export class Beams {
     );
     const tone = f3(varying(sides.read(f3(C.xyz)), "vShaft"));
     const mist = f1(varying(air.fade(at), "vShaftHaze"));
-    const cool = f3(
-      mix(tone, vec3(0.9, 0.08, 0.01), either(isFlame, smoothstep(0.25, 0.95, u), 0)),
-    );
+    const peak = f1(max(tone.x, max(tone.y, tone.z)).max(0.001));
+    const pure = f3(tone.div(peak));
+    const tail = f3(either3(isFire, vec3(0.9, 0.08, 0.01), pure.mul(tone).mul(0.9)));
+    const cool = f3(mix(tone, tail, either(isFlame, smoothstep(0.25, 0.95, u), 0)));
     const shock = either(
       isFire,
       1,
@@ -243,7 +244,11 @@ export class Beams {
     const white = either3(
       isFire,
       vec3(1.75, 1.25, 0.16),
-      either3(isFlame, vec3(6.2, 4.6, 2.6), vec3(4.6, 4.3, 3.9)),
+      either3(
+        isFlame,
+        f3(vec3(power(pure.x, 0.33), power(pure.y, 0.33), power(pure.z, 0.33)).mul(4.4).add(1.8)),
+        vec3(4.6, 4.3, 3.9),
+      ),
     );
     const lit = f3(
       cool

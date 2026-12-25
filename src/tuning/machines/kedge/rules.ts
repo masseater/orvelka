@@ -15,6 +15,7 @@ export default rules({
   kind: "artillery",
   hp: 570,
   gun: [0, 11, 6],
+  jet: { form: "rope", tone: 0xffa040 },
   charge: { shot: 100, melee: 110 },
   legs: {
     dash: 3.6,

@@ -5,6 +5,7 @@ export default rules({
   kind: "gunner",
   hp: 790,
   gun: [3.6, 12, 12],
+  jet: { form: "screw", tone: 0xff9a3c },
   charge: { shot: 105, melee: 110 },
   legs: {
     dash: 2.2,

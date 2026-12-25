@@ -6,6 +6,7 @@ export default rules({
   hp: 660,
   lock: 255,
   gun: [-5, 17, -1],
+  jet: { form: "soot", tone: 0xffa51a },
   charge: { shot: 110, melee: 110 },
   legs: {
     dash: 2.6,

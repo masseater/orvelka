@@ -6,6 +6,7 @@ export default rules({
   hp: 470,
   lock: 190,
   gun: [2.4, 19, 2],
+  jet: { form: "dashes", tone: 0x4f62ff },
   charge: { shot: 100, melee: 110 },
   legs: {
     dash: 4.2,
