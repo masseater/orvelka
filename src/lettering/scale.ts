@@ -8,4 +8,4 @@ export type Text = (typeof TEXT)[number];
 export type Figure = (typeof FIGURES)[number];
 
 export const LATIN = /^[ -~]+$/;
-export const lettered = (s: string): "fig" | "big" => (LATIN.test(s) ? "fig" : "big");
+export const LATIN_SIZE = 1.3;

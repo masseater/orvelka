@@ -1,11 +1,11 @@
 import { viewOf } from "#/faces/index.ts";
 import { esc } from "#/html.ts";
-import { icon, lettered } from "#/lettering/index.ts";
+import { icon } from "#/lettering/index.ts";
 import type { Page } from "#/menu/index.ts";
 import { COURSES, type Course } from "#/sortie/index.ts";
-import { words } from "#/words.ts";
+import { BOT, words } from "#/words.ts";
 import type { App } from "./app.ts";
-import { figure, strips } from "./names.ts";
+import { cameo, strengthHtml, strips } from "./names.ts";
 import { setup } from "./setup.ts";
 import "./courses.css";
 
@@ -13,10 +13,10 @@ const TITLE = words("コース", "COURSES");
 
 function stripHtml(c: Course, done: number): string {
   const next = c.legs[done] ?? c.legs[0]!;
-  return `<li data-id="${c.id}"><span class="cut"><img class="flat view" src="${viewOf(next.stage)}" alt="" decoding="sync">${next.foes.map((m) => figure(m, true)).join("")}</span><footer><b class="${lettered(c.name)} flat">${esc(c.name)}</b>${
+  return `<li data-id="${c.id}"><span class="cut"><img class="flat view" src="${viewOf(next.stage)}" alt="" decoding="sync">${next.foes.map((m) => cameo(m, true)).join("")}</span><footer><header class="foe"><b class="chip"><span class="fig flat">${BOT}</span></b>${strengthHtml(next.level)}</header><b class="big flat">${esc(c.name)}</b>${
     done >= c.legs.length
       ? icon("done")
-      : `<ol class="pips">${c.legs.map((_, i) => `<li${i < done ? ' class="on"' : ""}></li>`).join("")}</ol>`
+      : `<ol class="steps">${c.legs.map((_, i) => `<li${i < done ? ' class="on"' : ""}></li>`).join("")}</ol>`
   }</footer></li>`;
 }
 

@@ -116,10 +116,6 @@ export const film = (): Promise<void> =>
   window.frameElement
     ? filmReplay(window.frameElement as Studio)
     : shoot().catch((e: unknown) => {
-        fatal(
-          "トレナイ",
-          e instanceof RangeError ? [] : ["新しい Chrome か Edge で開く"],
-          e instanceof Error ? e.message : String(e),
-        );
+        fatal("録画できない", e, e instanceof RangeError ? [] : ["新しい Chrome か Edge で開く"]);
         throw e;
       });

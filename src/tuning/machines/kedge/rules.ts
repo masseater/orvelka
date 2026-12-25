@@ -47,7 +47,7 @@ export default rules({
     a: tracer({
       start: 10,
       total: 26,
-      dmg: 19,
+      dmg: 21,
       n: 4,
       gap: 4,
       ammo: { max: 50, reload: 330, mode: "all" },
@@ -85,7 +85,7 @@ export default rules({
       dmg: 60,
       n: 3,
       gap: 4,
-      ammo: { max: 1, reload: 600 },
+      ammo: { max: 1, reload: 480 },
       speed: 0,
       radius: 7,
       life: 540,
@@ -145,7 +145,7 @@ export default rules({
   chargeShot: call({
     start: 8,
     total: 30,
-    ammo: { max: 1, reload: 480 },
+    ammo: { max: 1, reload: 420 },
     use: { for: "setup", at: [60, 300], weight: 1.9 },
     slip: "flow",
     assist: {

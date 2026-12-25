@@ -8,10 +8,10 @@ import {
   bound,
   boutSetup,
   record,
-  scorePanel,
+  scoresHtml,
   type Series,
 } from "#/records/index.ts";
-import { SQUADS, formOf } from "#/sortie/index.ts";
+import { formOf } from "#/sortie/index.ts";
 import { MACHINES } from "#/tuning/index.ts";
 import { Endless, fixture } from "./endless.ts";
 
@@ -111,7 +111,7 @@ describe("無限CPU戦", () => {
       { bouts: 4, wins: 2.5 },
       { bouts: 4, wins: 1.5 },
     ]);
-    const { html } = scorePanel(score, new Load(), SQUADS);
+    const html = scoresHtml(score, new Load());
     for (const text of ["4試合", "引き分け 1", MACHINES[3]!.kana, "62.5%", "37.5%"])
       expect(html).toContain(text);
     for (const text of [MACHINES[4]!.kana, "GPU", "カクツキ"]) expect(html).not.toContain(text);
@@ -119,7 +119,10 @@ describe("無限CPU戦", () => {
 
   it("描いた重さは、中央値と、重いほうの1%と、25ms を超えた回数で出し、GPU の時間が取れないブラウザでは CPU だけを出す", () => {
     const load = new Load();
-    const said = (): string => scorePanel(blank(), load, SQUADS).html;
+    const said = (): string =>
+      scoresHtml(blank(), load)
+        .replace(/<[^>]+>/g, " ")
+        .replace(/\s+/g, " ");
     for (let i = 0; i < 100; i++) {
       load.pass(i % 50 ? 167 : 400);
       load.spend("cpu", i < 98 ? 61 : 94);
@@ -131,11 +134,11 @@ describe("無限CPU戦", () => {
       load.recent.gpu,
     ]).toEqual([6.1, 9.4, 6.1, Number.NaN]);
     expect(load.hitches).toBeCloseTo((2 * 60000) / (98 * 16.7 + 2 * 40), 6);
-    for (const text of ["CPU</dt><dd>6.1", "下位1% 9.4ms", "カクツキ</dt><dd>69.9"])
+    for (const text of ["CPU 6.1 ms", "下位1% 9.4ms", "カクツキ 69.9 回"])
       expect(said()).toContain(text);
     expect(said()).not.toContain("GPU");
     load.spend("gpu", 53);
-    expect(said()).toContain("GPU</dt><dd>5.3");
+    expect(said()).toContain("GPU 5.3 ms");
   });
 });
 

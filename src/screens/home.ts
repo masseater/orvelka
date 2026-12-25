@@ -1,6 +1,6 @@
 import { tintOf } from "#/faces/index.ts";
 import { esc } from "#/html.ts";
-import { icon, lettered, type Icon } from "#/lettering/index.ts";
+import { icon, type Icon } from "#/lettering/index.ts";
 import type { Page, Row } from "#/menu/index.ts";
 import { ANY, codeFromHash } from "#/net/index.ts";
 import { COURSES, SPREADS } from "#/sortie/index.ts";
@@ -11,19 +11,21 @@ import type { App } from "./app.ts";
 import { courses } from "./courses.ts";
 import { drills, nextDrill } from "./drills.ts";
 import { guide } from "./guide.ts";
-import { machineName, portrait } from "./names.ts";
+import { cameo, labelHtml, machineName, portrait } from "./names.ts";
 import { online } from "./online.ts";
 import { newest, replays } from "./replays.ts";
 import { settings } from "./settings.ts";
 import { KIND_NAME, setup } from "./setup.ts";
+import { title } from "./title.ts";
 import "./home.css";
 
 const SAYS = words(
   {
     versus: "対戦",
     online: "オンライン",
+    training: "トレーニング",
+    practice: "レッスン",
     courses: "コース",
-    practice: "練習",
     replays: "リプレイ",
     watch: "観戦",
     guide: "遊び方",
@@ -35,8 +37,9 @@ const SAYS = words(
   {
     versus: "VERSUS",
     online: "ONLINE",
+    training: "TRAINING",
+    practice: "LESSONS",
     courses: "COURSES",
-    practice: "TRAINING",
     replays: "REPLAYS",
     watch: "WATCH",
     guide: "HOW TO PLAY",
@@ -47,20 +50,16 @@ const SAYS = words(
   },
 );
 
-export const title = (app: App): Page => ({
-  id: "title",
-  make: () => ({
-    title: "ORVELKA",
-    kind: "title",
-    rows: [],
-    back: null,
-    enter: () => app.pose("title"),
-  }),
-});
-
-const LEADS = ["fresnel", "limpet", "ballast", "davit", "bollard", "kedge", "fender"].map((id) =>
-  MACHINES.findIndex((m) => m.id === id),
-);
+const LEADS = [
+  "fresnel",
+  "skipjack",
+  "limpet",
+  "davit",
+  "sextant",
+  "foghorn",
+  "semaphore",
+  "fender",
+].map((id) => MACHINES.findIndex((m) => m.id === id));
 const legs = COURSES.reduce((n, c) => n + c.legs.length, 0);
 
 export function home(app: App): Page {
@@ -91,17 +90,18 @@ export function home(app: App): Page {
           label: SAYS.online,
           act: () => go(online(app, codeFromHash(app.desk.page.split("#")[1] ?? "") ?? "")),
         },
-        {
-          id: "courses",
-          label: SAYS.courses,
-          sub: `${won}/${legs}`,
-          act: () => go(courses(app)),
-        },
+        { id: "training", label: SAYS.training, act: () => go(setup(app, "training")) },
         {
           id: "practice",
           label: SAYS.practice,
           sub: `${learned}/${DRILLS.length}`,
           act: () => go(drills(app), nextDrill(app)),
+        },
+        {
+          id: "courses",
+          label: SAYS.courses,
+          sub: `${won}/${legs}`,
+          act: () => go(courses(app)),
         },
       ];
       const tabs: Row[] = [
@@ -130,17 +130,17 @@ export function home(app: App): Page {
             const leads = LEADS.filter((m) => !sides.flat().includes(m));
             return `<i class="wall lean" data-edge></i><h1 class="fig">ORVELKA</h1>
 <div class="doors lean">
-<section class="versus" data-id="versus">${sides.map(sideHtml).join("")}<footer><b class="${lettered(SAYS.versus)}">${SAYS.versus}</b><ol>${SPREADS.map(
+<section class="versus" data-id="versus">${sides.map(sideHtml).join("")}<footer><b class="big flat">${SAYS.versus}</b><ol>${SPREADS.map(
               (k, n) =>
                 `<li data-pick="${n}"${n === f.spread ? ' class="on"' : ""}><span class="fig flat">${KIND_NAME[k]}</span></li>`,
             ).join("")}</ol></footer></section>
 ${doors
   .map(
     (r, i) =>
-      `<section class="door" data-id="${r.id}" style="--tint:${tintOf(leads[i]!)}"><span class="cut">${portrait(leads[i]!, false)}</span><footer><b class="flat">${esc(r.label)}</b>${r.sub ? `<i class="fig flat">${r.sub}</i>` : ""}</footer></section>`,
+      `<section class="door" data-id="${r.id}" style="--tint:${tintOf(leads[i]!)}"><span class="cut">${portrait(leads[i]!, false)}</span><footer>${labelHtml(r.label)}${r.sub ? `<i class="fig flat">${r.sub}</i>` : ""}</footer></section>`,
   )
   .join("")}
-<nav>${tabs.map((r) => `<b data-id="${r.id}"><span class="flat">${esc(r.label)}</span></b>`).join("")}</nav>
+<nav>${tabs.map((r) => `<span data-id="${r.id}">${labelHtml(r.label)}</span>`).join("")}</nav>
 </div>${f.me === ANY ? "" : `<p class="plate lean"><span class="flat"><i class="fig">${MACHINES[f.me]!.cost}</i><b>${esc(machineName(f.me))}</b></span></p>`}
 <ul class="notes">${note(app.emulated, "warn", SAYS.emulated)}${note(app.blocked, "warn", SAYS.blocked)}${note(app.silent, "mute", SAYS.silent)}</ul>`;
           },
@@ -168,7 +168,7 @@ function crewsOf({ form: f }: App): readonly [readonly number[], readonly number
 }
 
 const sideHtml = (crew: readonly number[], k: number): string =>
-  `<span class="cut ${k ? "foe" : "own"} n${crew.length}">${crew.map((m) => portrait(m, k > 0)).join("")}</span>`;
+  `<span class="side ${k ? "foe" : "own"}">${crew.map((m) => `<span class="cut">${cameo(m, k > 0)}</span>`).join("")}</span>`;
 
 export const firstRow = (app: App): string =>
   Object.keys(app.save.lessons).length +

@@ -1,4 +1,4 @@
-import { lettersInUse } from "#/words.ts";
+import { lettersInUse, tongue } from "#/words.ts";
 import { BODY, FIGURE } from "./palette.ts";
 import { glyphs, type Glyph } from "./strokes.ts";
 
@@ -391,6 +391,7 @@ export function buildFont(weight: number): ArrayBuffer {
 }
 
 export async function loadTypeface(): Promise<void> {
+  document.documentElement.lang = tongue;
   const drafts = (
     [
       ["400", 88],
@@ -404,6 +405,7 @@ export async function loadTypeface(): Promise<void> {
   await Promise.all([
     ...drafts,
     document.fonts.load(`italic 900 1em ${FIGURE}`, "0A"),
+    document.fonts.load('900 1em "Orvelka Latin"', "0A"),
     document.fonts.load(`800 1em ${BODY}`, `0A${lettersInUse()}`),
   ]);
 }

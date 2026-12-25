@@ -390,18 +390,18 @@ describe("巻いた数だけ重くなる一発", () => {
     expect(ids.every((id, i) => i === 0 || dmg(id) > dmg(ids[i - 1]!))).toBe(true);
   });
   test("逆巻きは、巻いた数だけ長く続く。巻いていなければ滑るだけ", () => {
-    const { frames } = (CARDS.get("capstan.spmelee")!.def as ActionDef).mode!;
+    const frames = (CARDS.get("capstan.spmelee")!.def as ActionDef).mode!.frames!;
     const last = (n: number): number => {
       const r = solo("capstan", 170);
       turns(r, n);
       let k = 0;
-      r.play(["6Z 5*700"], 0, () => {
+      r.play([`6Z 5*${frames * 3 + 60}`], 0, () => {
         if (at(r).mode === 4) k++;
       });
       expect(at(r).mode).toBe(0);
       return k;
     };
-    expect([0, 1, 2, 3].map(last)).toEqual([0, 1, 2, 3].map((n) => n * frames!));
+    expect([0, 1, 2, 3].map(last)).toEqual([0, 1, 2, 3].map((n) => n * frames));
   });
   test("変形しているあいだにも巻け、変形中に撃っても緩まない", () => {
     const r = solo("capstan", 400);

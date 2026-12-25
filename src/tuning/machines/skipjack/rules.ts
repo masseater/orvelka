@@ -34,7 +34,7 @@ export default rules({
       start: 15,
       total: 42,
       dmg: 60,
-      ammo: { max: 6, reload: 72, mode: "hand" },
+      ammo: { max: 6, reload: 84, mode: "hand" },
       home: 0.42,
       inRow: 3,
       from: [-2.6, 11.5, 6.4],

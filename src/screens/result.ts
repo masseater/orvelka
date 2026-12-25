@@ -33,6 +33,7 @@ const SAYS = words(
     film: "動画",
     home: "ホーム",
     list: "一覧へ",
+    worst: (cause: string, share: string) => `被弾の${share} ${cause}`,
     strayed: "記録した試合と違う結果になった",
   },
   {
@@ -53,6 +54,7 @@ const SAYS = words(
     film: "Video",
     home: "Home",
     list: "List",
+    worst: (cause, share) => `${share} of hits: ${cause}`,
     strayed: "This replay no longer matches the original match",
   },
 );
@@ -102,7 +104,9 @@ export function result(app: App, outcome: Outcome): Page {
         {
           id: "review",
           label: SAYS.review,
-          ...(worst ? { sub: `${CAUSE[worst.cause].name} ${Math.round(worst.share * 100)}%` } : {}),
+          ...(worst
+            ? { sub: SAYS.worst(CAUSE[worst.cause].name, `${Math.round(worst.share * 100)}%`) }
+            : {}),
           act: () => app.menu.open(review(app, outcome, angles)),
         },
       ]
