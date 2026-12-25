@@ -62,7 +62,7 @@ export class Effects {
     look: StageLook,
     actors: readonly Actor[] = [],
   ) {
-    const kit = new Kit(this.group, look, lamps);
+    const kit = new Kit(this.group, look, lamps, field);
     this.kit = kit;
     this.sand = new Sand(kit);
     this.rubble = new Rubble(kit, field);

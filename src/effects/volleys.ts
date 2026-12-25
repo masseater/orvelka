@@ -417,14 +417,7 @@ export class Volleys {
       ring: 1,
     });
     kit.debris(at, 5, 0.42, at[1], { paint: kit.dust, size: 0.34 });
-    kit.marks.add(GLOW.scar, {
-      at: [at[0], at[1] + 0.22, at[2]],
-      size: 3,
-      color: [0.05, 0.04, 0.035],
-      alpha: 0.55,
-      life: 420,
-      spin: 0,
-    });
+    kit.marks.scar({ at, size: 3, color: [0.05, 0.04, 0.035], alpha: 0.55, life: 420 });
     kit.quake(...at, 0.5);
   }
 
@@ -576,27 +569,25 @@ export class Volleys {
       }
       case "lob":
         if (s.spec.kind !== "drone" || s.age % 40 !== 24) return;
-        glows.add(GLOW.disc, {
-          at: [s.x, groundAt(w.stage, s.x, s.z, s.y + 2) + 0.4, s.z],
+        kit.marks.ring({
+          at: [s.x, groundAt(w.stage, s.x, s.z, s.y + 2), s.z],
           size: 3,
           grow: 0.34,
           color: sides.tone(s.team, 1.1),
           alpha: 0.9,
           life: 26,
-          spin: 0,
           hold: 0.95,
         });
         return;
       case "barnacle":
         if (s.spec.wary && s.age % 48 === 0)
-          glows.add(GLOW.disc, {
-            at: [s.x, groundAt(w.stage, s.x, s.z, s.y + 2) + 0.4, s.z],
+          kit.marks.ring({
+            at: [s.x, groundAt(w.stage, s.x, s.z, s.y + 2), s.z],
             size: 3,
             grow: 0.6,
             color: sides.tone(s.team, 1.1),
             alpha: 0.9,
             life: 30,
-            spin: 0,
             hold: 0.95,
           });
         return;
@@ -803,13 +794,12 @@ export class Volleys {
       });
     const g = groundAt(w.stage, e[0], e[2], e[1] + 3);
     if (s.age % 5 === 0 && e[1] - g < 4)
-      kit.marks.add(GLOW.scar, {
-        at: [e[0], g + 0.24, e[2]],
+      kit.marks.scar({
+        at: [e[0], g, e[2]],
         size: 2.4 + r * 1.3,
         color: [0.03, 0.024, 0.022],
         alpha: 0.7,
         life: 420,
-        spin: 0,
       });
   }
 

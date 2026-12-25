@@ -78,14 +78,13 @@ export function thrown(kit: Kit, w: World, f: Fighter, a: Actor, g: number): voi
 
 export function heave(kit: Kit, w: World, f: Fighter, tone: V): void {
   const g = under(w, f);
-  kit.marks.add(GLOW.disc, {
-    at: [f.x, g + 0.5, f.z],
+  kit.marks.ring({
+    at: [f.x, g, f.z],
     size: 4,
     grow: 2.4,
     color: gain(tone, 2.6),
     alpha: 0.9,
     life: 16,
-    spin: 0,
     hold: 0.85,
   });
   for (let i = 0; i < 12; i++) {
