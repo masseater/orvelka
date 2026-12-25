@@ -1,9 +1,12 @@
 import { SUPPORT, arms, jab, lean } from "#/motion/action-kit.ts";
 import type { MachineMotion } from "#/motion/machine-motion.ts";
 import { FIST, mirrored, on, twist } from "#/motion/melee-kit.ts";
-import { armL, armR, feet, legs } from "#/motion/pose.ts";
+import { armL, armR, feet, legs, type Part } from "#/motion/pose.ts";
 import { SAIL, scenes } from "#/motion/scenes.ts";
 import { at } from "#/motion/show-kit.ts";
+
+const BRACED: Part = { ...SUPPORT, ...lean(0.1) };
+const SIGHTED: Part = { ...SUPPORT, ...lean(0.34), headX: 0.1, py: -4.6 };
 
 export const fresnel: MachineMotion = {
   style: {
@@ -156,12 +159,24 @@ export const fresnel: MachineMotion = {
       legs: "wide",
     },
     super: {
-      ready: { ...SUPPORT, ...lean(0.1) },
+      ready: BRACED,
       aim: "R",
       two: true,
-      kick: 0.6,
+      kick: 1.2,
       legs: "kneel",
       shake: 1.7,
+      score: [
+        [0, {}],
+        [25, { ...SUPPORT, ...lean(0.12) }],
+        [40, BRACED],
+        [80, BRACED],
+        [90, SIGHTED],
+        [95, SIGHTED],
+        [98, { ...SUPPORT, ...lean(-0.34), headX: -0.12, py: -2.6, pz: -3 }],
+        [108, { ...SUPPORT, ...lean(-0.16), py: -1, pz: -2 }],
+        [121, { ...SUPPORT, ...lean(0), pz: -0.6 }],
+        [131, {}],
+      ],
     },
   },
   strikes: {

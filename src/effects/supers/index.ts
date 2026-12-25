@@ -1,6 +1,7 @@
 import { Vector3 } from "three/webgpu";
 import type { Volleys } from "#/effects/volleys.ts";
 import type { Actor } from "#/motion/index.ts";
+import { SYSTEM, type ShotSpec } from "#/tuning/index.ts";
 import { bySlot, type SimEvent, type World } from "#/sim/index.ts";
 import { Ballast } from "./ballast.ts";
 import { Bollard } from "./bollard.ts";
@@ -8,6 +9,8 @@ import { Capstan } from "./capstan.ts";
 import { Davit } from "./davit.ts";
 import { Fender } from "./fender.ts";
 import { Foghorn } from "./foghorn.ts";
+import { Fresnel } from "./fresnel.ts";
+import { Halyard } from "./halyard.ts";
 import { Limpet } from "./limpet.ts";
 import { Outrigger } from "./outrigger.ts";
 import { Semaphore } from "./semaphore.ts";
@@ -22,6 +25,8 @@ const CASTS: Readonly<Record<string, new (b: Backstage, tag: string) => Showpiec
   davit: Davit,
   fender: Fender,
   foghorn: Foghorn,
+  fresnel: Fresnel,
+  halyard: Halyard,
   limpet: Limpet,
   outrigger: Outrigger,
   semaphore: Semaphore,
@@ -100,7 +105,10 @@ export class Supers {
     const spawns = (s.f.action?.id === piece.tag && s.f.action.spawns) || [];
     const n = spawns.some((q) => q.shot.look === look) ? act.sent++ : -1;
     const shot = w.shots.find((q) => q.id === e.b);
-    const flight = shot && this.volleys.stage(shot.id, piece.takes(shot));
+    const spec = spawns[n]?.shot;
+    const flight = shot
+      ? this.volleys.stage(shot.id, piece.takes(shot))
+      : spec && spentAtOnce(s, e, spec);
     if (!flight) return;
     const round = {
       n,
@@ -132,6 +140,25 @@ export class Supers {
       piece.clear();
     }
   }
+}
+
+function spentAtOnce({ f, foe }: Scene, e: SimEvent, spec: ShotSpec): Round["flight"] {
+  const now = new Vector3(e.x, e.y, e.z);
+  const dir = foe
+    ? new Vector3(foe.x, foe.y + SYSTEM.body.center, foe.z).sub(now).normalize()
+    : new Vector3(Math.sin(f.yaw), 0, Math.cos(f.yaw));
+  return {
+    id: e.b,
+    spec,
+    prev: now.clone(),
+    now,
+    off: new Vector3(),
+    dir,
+    v: dir.clone().multiplyScalar(spec.speed),
+    age: 0,
+    live: false,
+    team: f.team,
+  };
 }
 
 const gap = ({ flight: { now } }: Round, e: SimEvent): number =>

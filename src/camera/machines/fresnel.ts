@@ -1,4 +1,5 @@
-import { beam, finish, reveal, snipe, stream, wide, worm } from "#/camera/cue-kit.ts";
+import { finale, stance, under } from "#/camera/board-kit.ts";
+import { beam, finish, snipe, stream, wide, worm } from "#/camera/cue-kit.ts";
 import type { MachineCues } from "#/camera/machine-cues.ts";
 
 export const fresnel: MachineCues = {
@@ -12,7 +13,29 @@ export const fresnel: MachineCues = {
     "spmelee.side": wide({ dolly: 1.1 }),
     cs: snipe(),
     cm: wide({ dolly: 1.1 }),
-    super: reveal({ orbit: 26, focus: 0.4 }),
+  },
+  boards: {
+    super: ({ start }) => ({
+      cuts: [
+        stance({ far: [29, 24], high: [5, 3] }),
+        under(start - 4, {
+          turn: [116, 146],
+          far: [62, 56],
+          high: [3, 5],
+          look: [11, 13.5],
+          fov: [34, 38],
+          aside: [-10, -13],
+        }),
+        finale({
+          turn: [128, 140],
+          far: [46, 42],
+          high: 3,
+          look: [11, 14],
+          fov: [52, 55],
+          aside: 8,
+        }),
+      ],
+    }),
   },
   bouts: {
     f: { last: finish({ orbit: 50, dolly: 0.94 }) },

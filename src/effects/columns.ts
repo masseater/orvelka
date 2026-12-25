@@ -61,6 +61,7 @@ const LAY = 2.4;
 const REEL = 6;
 const STEP = 1.7;
 const PULSE = 8;
+const FULL = 9;
 const WHITE = vec3(5, 4.7, 4.2);
 
 interface Skin {
@@ -205,9 +206,8 @@ export class Columns {
     const lobe = (wideness: number | F1): F1 => {
       const s = f1(r.mul(flare).mul(wideness as F1));
       const k = f1(slope.mul(1.2).div(s));
-      const share = f1(
-        max(tanh(stop.sub(middle).mul(k)).sub(tanh(start.sub(middle).mul(k))), 0).mul(0.5),
-      );
+      const upTo = (t: F1): F1 => f1(tanh(clamp(t.sub(middle).mul(k), -FULL, FULL)));
+      const share = f1(max(upTo(stop).sub(upTo(start)), 0).mul(0.5));
       return f1(exp(near2.div(s.mul(s)).negate()).mul(share));
     };
     const throb = either(
