@@ -2,7 +2,8 @@ import { createRequire } from "node:module";
 import type { Browser, BrowserType, LaunchOptions } from "playwright-core";
 
 const { BROWSER = "chromium", CHANNEL } = process.env;
-const engines = createRequire("/")("playwright") as Record<string, BrowserType>;
+const engineOf = (name: string): BrowserType =>
+  (createRequire("/")("playwright") as Record<string, BrowserType>)[name]!;
 export const GPU = [
   "--enable-unsafe-webgpu",
   "--use-webgpu-adapter=swiftshader",
@@ -22,4 +23,4 @@ const madeFor = (name: string, extra: readonly string[]): LaunchOptions =>
 export const launch = (
   extra: readonly string[] = [],
   { name = BROWSER, ...more }: LaunchOptions & { name?: string } = {},
-): Promise<Browser> => engines[name]!.launch({ ...madeFor(name, extra), ...more });
+): Promise<Browser> => engineOf(name).launch({ ...madeFor(name, extra), ...more });
