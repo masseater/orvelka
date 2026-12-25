@@ -34,10 +34,16 @@ const until = (r: Rig, done: () => boolean): void => {
   expect(done()).toBe(true);
 };
 
+const SAIL = 1;
+
 describe("技の途中のボタンで出る派生", () => {
   const H = id("halyard");
+  test("形態を決めた派生は、その形態のあいだだけ出る。ほかの形態では、次の段へ進む", () => {
+    expect(swing(H, "5B 5*2 8B 5*30 5B 5*60").keys).toEqual(["melee.n"]);
+    expect(swing(H, "5B 5*2 8B 5*30 5B 5*60", NEAR, SAIL).keys).toEqual(["melee.n", "melee.rush"]);
+  });
   test("当たる前に押しても取っておき、当たってから出る", () => {
-    const early = swing(H, "5B 5*2 8B 5*90");
+    const early = swing(H, "5B 5*2 8B 5*90", NEAR, SAIL);
     expect(early.keys).toEqual(["melee.n", "melee.rush"]);
     expect(early.hits.slice(0, 2)).toEqual(["halyard.n", "halyard.rush"]);
   });
@@ -57,6 +63,7 @@ describe("技の途中のボタンで出る派生", () => {
     const from = (stage: number): string => {
       const r = rig([H, null, id("fid"), null], { dist: NEAR });
       const f = at(r, 0);
+      f.mode = SAIL;
       r.play(["5B"]);
       while (f.mStage < stage) r.play([f.mHits ? "5B 5" : "5"]);
       until(r, () => f.mHits > 0);
@@ -69,7 +76,7 @@ describe("技の途中のボタンで出る派生", () => {
   test("自動でつながる派生は、押し足さなくても最後の段まで出る", () => {
     for (const [i, m] of MACHINES.entries()) {
       for (const c of [...CARDS.values()].filter((q) => q.machine === i && derived(q) && (q.def as MeleeDef).auto)) {
-        const { r, hits } = swing(i, `${ready(at(rig([i, null, id("fid"), null]), 0), c)} 5*200`);
+        const { r, hits } = swing(i, `${ready(at(rig([i, null, id("fid"), null]), 0), c)} 5*200`, NEAR, Math.max(0, c.mode));
         const swings = (c.def as MeleeDef).stages.reduce((n, s) => n + (s.hits ?? 1), 0);
         const landed = hits.filter((s) => s === c.id).length;
         expect([m.id, c.key, landed === swings || at(r, 2).st === ST.down || r.log.some((e) => e.t === "forced")]).toEqual([m.id, c.key, true]);
@@ -285,6 +292,6 @@ describe("格闘から武装へのつなぎ", () => {
     expect(hits.slice(0, 3)).toEqual(["halyard.n", "halyard.n", "halyard.sub"]);
   });
   test("自動で続く派生の途中に押した武装は、締めまで待たずに捨てる", () => {
-    expect(swing(H, "5B 5*2 8B 5*30 S 5*150").keys).toEqual(["melee.n", "melee.rush"]);
+    expect(swing(H, "5B 5*2 8B 5*30 S 5*150", NEAR, SAIL).keys).toEqual(["melee.n", "melee.rush"]);
   });
 });

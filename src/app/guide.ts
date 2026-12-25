@@ -20,7 +20,7 @@ const fact = (text: string): string => `<p class="fact">${icon("warn")}${text}</
 const LEAN: Record<Lever, string> = { fore: "前＋", side: "横＋", back: "後ろ＋" };
 const PUSH: Record<Button, Action> = { main: "shot", melee: "melee", sub: "sub", spShot: "spShot", spMelee: "spMelee" };
 const FORKS: readonly [name: string, press: Button, lever: Lever | undefined, what: string][] = [
-  ["乱舞", "melee", "fore", "威力が高い。終わるまで動けない"], ["打ち上げ", "melee", "back", "すぐ終わり、続けて当てられる"], ["斬り抜け", "melee", "side", "敵の後ろへ抜ける"],
+  ["乱舞", "melee", "fore", "格闘が得意な機体の大技。終わるまで動けない"], ["打ち上げ", "melee", "back", "すぐ終わり、続けて当てられる"], ["斬り抜け", "melee", "side", "敵の後ろへ抜ける"],
   ["接射", "main", undefined, "すぐ終わる強制ダウン"], ["大技", "spMelee", undefined, "いちばん重い。終わるまで動けない"],
 ];
 const common = FORKS.filter(([, press, lever]) => MACHINES.some((m, i) => !m.draft && forksOf(i, "melee.n").some((b) => b.press === press && b.lever === lever)));

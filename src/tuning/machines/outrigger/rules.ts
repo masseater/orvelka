@@ -32,6 +32,7 @@ export default rules({
     spShot: mine({ start: 8, total: 34, dmg: 58, n: 3, gap: 9, ammo: { max: 2, reload: 480 }, speed: 1.4, life: 360, down: 1.8, from: [0, 3, -4], look: "mine", pitch: -70, crawl: 1.1, use: { for: "setup", at: [0, 90], weight: 3.3 } }),
   },
   routes: [
+    ["melee", "hit", ["morph"]],
     ["sub", "fire", ["morph"]],
     ["spShot", "fire", ["main"]],
     ["spMelee", "fire", ["morph"]],

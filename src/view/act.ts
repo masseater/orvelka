@@ -11,7 +11,6 @@ export type Aim = "R" | "L" | "both" | "body";
 export interface Act {
   ready: Part;
   fire?: Part;
-  settle?: number;
   aim?: Aim;
   lead?: number;
   two?: boolean;

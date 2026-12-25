@@ -149,12 +149,15 @@ export interface Kin {
 
 export function kinsOf(machine: number): { kins: Kin[]; shared: Link[] } {
   const all = pick(machine, (c) => c.weapon === "melee");
-  const mark = (l: Link): string => `${sign(l)}@${l.modes}`;
-  const loose = all.map((a) => ({ def: a.cards[0]!.def, links: a.links })).filter((a) => !a.def.noDash);
-  const known = (s: Link): boolean => loose.every(({ def, links }) => (isMelee(def) && def.auto && trunk(s.to) === "melee") || links.some((l) => !l.fork && l.to === s.to && `${l.modes}` === `${s.modes}` && covers(def, l, s)));
-  const shared = [...new Map(all.flatMap((a) => a.links).filter((l) => !l.fork && known(l)).map((l) => [mark(l), l])).values()];
-  const common = new Set(shared.map(mark));
-  const own = (a: Arm): Link[] => a.links.filter((l) => !common.has(mark(l)));
-  const kins = [...Map.groupBy(all, (a) => own(a).map(mark).join()).values()].map((strings) => ({ strings, links: own(strings[0]!) }));
+  const mark = (l: Link, a?: Arm): string => `${sign(l)}@${a ? l.modes.filter((m) => a.modes.includes(m)) : l.modes}`;
+  const loose = all.filter((a) => !a.cards[0]!.def.noDash);
+  const knows = ({ cards: [c], modes, links }: Arm, s: Link): boolean => {
+    const { def } = c!;
+    const shape = s.modes.filter((m) => modes.includes(m));
+    return !shape.length || (isMelee(def) && def.auto && trunk(s.to) === "melee") || links.some((l) => !l.fork && l.to === s.to && `${l.modes}` === `${shape}` && covers(def, l, s));
+  };
+  const shared = [...new Map(all.flatMap((a) => a.links).filter((l) => !l.fork && loose.every((a) => knows(a, l))).map((l) => [mark(l), l])).values()];
+  const own = (a: Arm): Link[] => a.links.filter((l) => !shared.some((s) => mark(s, a) === mark(l)));
+  const kins = [...Map.groupBy(all, (a) => own(a).map((l) => mark(l)).join()).values()].map((strings) => ({ strings, links: own(strings[0]!) }));
   return { shared, kins: kins.map((k) => (k.links.length ? k : { ...k, strings: k.strings.filter((a) => !a.fork) })).filter((k) => k.strings.length) };
 }

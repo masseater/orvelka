@@ -1,4 +1,4 @@
-import { chain, circle, dive, flurry, launch, smash, strings, through, thrust } from "../vocabulary.ts";
+import { chain, circle, dive, launch, smash, strings, through, thrust } from "../vocabulary.ts";
 
 export default strings({
   n: chain({
@@ -37,18 +37,6 @@ export default strings({
     ],
   }),
   branches: {
-    rush: { press: "melee", lever: "fore", to: flurry({
-      stages: [
-        { way: "back", start: 12, spot: [24, 14, 1], leave: 7, exit: [40, 25, 4], far: true, reach: 15, arc: 180, dmg: 28, launch: [0, 1.1], stop: 4 },
-        { way: "back", start: 11, spot: [-12, 16, 2], leave: 7, exit: [-40, 28, 6], far: true, reach: 15, arc: 180, dmg: 28, launch: [0, 1.1], stop: 4 },
-        { way: "back", start: 11, spot: [12, 18, 3], leave: 7, exit: [42, 31, 8], far: true, reach: 15, arc: 180, dmg: 28, launch: [0, 1.2], stop: 4 },
-        { way: "back", start: 11, spot: [-12, 20, 4], leave: 9, exit: [-30, 40, 13], far: true, reach: 15, arc: 180, dmg: 30, launch: [0, 1.5], stop: 6 },
-        { way: "back", start: 27, spot: [0, 52, 6], exit: [0, 68, 2], by: 14, total: 60, reach: 0, dmg: 0, stop: 12, fire: [
-          { shot: "bolt", at: -14, n: 3, gap: 3, dmg: 14, speed: 6.4, home: 0.4, corr: 0.02, down: 0.05, hit: "stun", twin: true, from: [9, 11, 8] },
-          { shot: "bolt", at: -7, dmg: 84, speed: 7, home: 0.4, radius: 2.2, corr: 0.1, down: 5, hit: "hard", from: [0, 12, 8] },
-        ] },
-      ],
-    }) },
     lift: { press: "melee", lever: "back", to: launch({
       stages: [
         { way: "back", start: 12, via: [[-5, 0, 20, 0]], spot: [0, 14, 0], exit: [0, 24, 20], by: 13, far: true, reach: 15, arc: 180, dmg: 62 },

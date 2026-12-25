@@ -51,13 +51,14 @@ describe.each(MACHINES.map((m, i) => [m.id, i] as const))("%s の連続技", (_,
 
 describe("乱舞の動き", () => {
   const flurries = MACHINES.flatMap((_, i) => plansOf(i)).filter((p) => p.name.endsWith(".super") || p.name.endsWith(".n1>rush"));
-  it("どの機体にも乱舞がある", () => {
-    expect(new Set(flurries.map((p) => p.machine)).size).toBe(MACHINES.length);
+  it("乱舞を持つのは、格闘と格闘寄りの機体と、帆を張った HALYARD だけ", () => {
+    const close = MACHINES.filter((m) => ["melee", "duelist"].includes(m.kind)).map((m) => `${m.id}.rush -1`);
+    expect([...CARDS.values()].filter((c) => c.key === "melee.rush").map((c) => `${c.id} ${c.mode}`).toSorted()).toEqual([...close, "halyard.rush 1"].toSorted());
   });
   it.each(flurries.map((p) => [p.name, p] as const))("%s は、その場に立ったまま斬り続けず、敵のまわりを動く", (_, plan) => {
     expect(perform(plan, SCENES[0]!, false).walked).toBeGreaterThan(80);
   });
-  it.each(MACHINES.map((m, i) => [m.id, i] as const))("%s の乱舞は、N格のどの段から出しても、同じ段から続く技の中で威力がいちばん高い", (_, machine) => {
+  it.each(MACHINES.flatMap((m, i) => (flurries.some((p) => p.machine === i && p.root === "n") ? [[m.id, i] as const] : [])))("%s の乱舞は、N格のどの段から出しても、同じ段から続く技の中で威力がいちばん高い", (_, machine) => {
     const strings = plansOf(machine).filter((p) => p.root === "n" && p.legs.length <= 1).map((p) => ({ name: p.name, leave: p.legs[0]?.leave, dmg: perform(p, SCENES[0]!, false).dmg }));
     const flurry = strings.filter((s) => s.name.endsWith(">rush"));
     expect(flurry.length).toBeGreaterThan(0);

@@ -1,4 +1,4 @@
-import { chain, circle, dive, flurry, launch, pass, ram, strings, through, thrust } from "../vocabulary.ts";
+import { chain, circle, dive, launch, pass, ram, strings, through, thrust } from "../vocabulary.ts";
 
 export default strings({
   n: chain({
@@ -37,15 +37,6 @@ export default strings({
     ],
   }),
   branches: {
-    rush: { press: "melee", lever: "fore", to: flurry({
-      stages: [
-        { way: "over", start: 11, via: [[-4, 0, 20, 14], [5, 0, -7, 27]], spot: [0, 8, 10], leave: 11, exit: [0, -40, 0], dmg: 28 },
-        { way: "over", start: 13, via: [[-5, 12, -24, 16], [4, 20, 5, 26]], spot: [16, -8, 9], leave: 10, exit: [24, 34, 0], dmg: 28 },
-        { way: "over", start: 10, via: [[-4, 28, 16, 16], [4, 34, -5, 23]], spot: [30, 8, 9], leave: 9, exit: [38, -28, 0], dmg: 28 },
-        { way: "over", start: 8, via: [[-3, 42, -14, 14], [3, 48, 3, 21]], spot: [44, -8, 9], leave: 8, exit: [52, 24, 0], dmg: 30 },
-        { way: "through", start: 20, via: [[-9, 56, 46, 1]], spot: [56, 8, 0], exit: [56, -54, 2], by: 14, total: 54, dmg: 134, reach: 16.5, hit: "hard", launch: [2.8, 0.9], stop: 12 },
-      ],
-    }) },
     lift: { press: "melee", lever: "back", to: launch({
       stages: [
         { way: "rise", start: 10, via: [[-4, 0, 14, 0]], spot: [0, 8, 3], exit: [0, 10, 38], by: 11, dmg: 66, reach: 15.5 },

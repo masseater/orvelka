@@ -434,10 +434,7 @@ const approach = (s: Style, S: Strike, k: number, pace: number): Part => {
 const THROUGH = 7;
 const SPUN = 0.88;
 
-type Shooting = Pick<ActionDef, "start" | "total" | "move" | "spawns" | "glide" | "barrier" | "blow"> & { drawn?: boolean };
-
-const muzzleTime = (a: Shooting): number => (a.spawns ?? []).reduce((m, s) => Math.max(m, s.at), a.start);
-
+const muzzleTime = (a: ActionDef): number => (a.spawns ?? []).reduce((m, s) => Math.max(m, s.at), a.start);
 
 const DRAWN = 1.7;
 const SPENT = 1.05;
@@ -456,18 +453,18 @@ function travel(p: Pose, A: Act, t: number, { from, to }: NonNullable<ActionDef[
 
 const paced = (every: number): number => clamp((every - 3) / 9, 0.12, 1);
 
-function arm(p: Pose, hands: Hands, A: Act, t: number, a: Shooting, o: Setting, out: Deed): void {
+function arm(p: Pose, hands: Hands, A: Act, t: number, a: ActionDef, o: Setting, out: Deed): void {
   const { f, s } = o;
   const g = f.grounded === 1;
   const start = Math.max(3, a.start);
   const shots = a.spawns ?? [];
   const last = Math.max(muzzleTime(a), a.glide ? a.glide.to : 0, a.barrier ? a.barrier.to : 0);
   const long = shots.find((x) => x.shot.kind === "laser");
-  const tail = long ? last + Math.min(40, a.total - last - 14) : last + (A.settle ?? 8);
+  const tail = long ? last + Math.min(40, a.total - last - 14) : last + 8;
   const end = Math.max(start + 4, a.total - 1);
   const release = clamp(tail, start + 5, Math.max(start + 5.5, end - 9));
   const free = a.move === "free" && !f.actTurned;
-  const on = (a.drawn ? 1 : ease(t / (start * 0.75))) * (1 - ease((t - release) / (end - release)));
+  const on = ease(t / (start * 0.75)) * (1 - ease((t - release) / (end - release)));
   const brace = BRACES[free ? "none" : A.legs === "none" ? "stand" : A.legs];
   const load = A.jab ? 1 - ease((t - start * 0.42) / (start * 0.44)) : 0;
   const spent = A.jab ? ease((t - last - 1.5) / 5) : 0;
@@ -549,16 +546,6 @@ function arm(p: Pose, hands: Hands, A: Act, t: number, a: Shooting, o: Setting, 
   if (A.trail && blow && t >= blow.start - 3 && t < blow.start + blow.active + 3) [out.trail, out.pair] = A.trail;
 }
 
-const ADRIFT = 0.6;
-
-function enact(p: Pose, hands: Hands, S: Strike, A: Act, t: number, T: MeleeStage, o: Setting, out: Deed, before: Strike | null): void {
-  const spawns = (T.spawns ?? []).map((q) => ({ ...q, at: T.start + q.at }));
-  const [first, last] = [spawns[0]?.at ?? T.start, spawns.at(-1)?.at ?? T.start];
-  if (before) put(p, short(before.hit, o.scale, o.sole), 1 - ease(t / 6));
-  arm(p, hands, { ...A, settle: A.settle ?? T.start + leaveOf(T) - last }, t, { start: first, total: T.total, move: "stop", spawns, drawn: !!before?.act }, o, out);
-  if (o.flow) fly(p, o, Math.max(ADRIFT, T.path ? KEEP[T.path.way] : 0) * (S.poise ? POISED : 1), 0);
-}
-
 function strikesOf(id: string, key: string, stages: number): readonly Strike[] {
   const own = STRIKES[`${id}.${key}`];
   if (own) return own;
@@ -607,12 +594,9 @@ export function perform(p: Pose, hands: Hands, o: Setting): Deed | null {
     }
     const before = f.mStage > 0 ? strokeOf(f.mStage - 1) : null;
     const t = o.t / (f.burstLeft > 0 ? SYSTEM.melee.burstTempo : 1);
-    if (S.act) enact(p, hands, S, S.act, t, T, o, out, before);
-    else {
-      const b = bout(S, T, t, before);
-      if (b.S !== S) out.key += "+";
-      strike(p, hands, b.S, b.t, b.T, o, out, b.before ? short(b.before.hit, o.scale, o.sole) : entry(linked ? f.sf - f.af : 8), b.before ? !!b.before.two : !!S.two, !!b.before && !b.before.leap && !b.before.flip);
-    }
+    const b = bout(S, T, t, before);
+    if (b.S !== S) out.key += "+";
+    strike(p, hands, b.S, b.t, b.T, o, out, b.before ? short(b.before.hit, o.scale, o.sole) : entry(linked ? f.sf - f.af : 8), b.before ? !!b.before.two : !!S.two, !!b.before && !b.before.leap && !b.before.flip);
     if (S.moor && (before?.moor || t > T.start)) out.moor = { sides: S.moor, k: 1 - ease((t - T.start - parted(T)) / 7) };
     if (t > T.start - 1) out.swung = S;
     if (o.flow) {

@@ -1,5 +1,5 @@
 import { type Bone, Matrix4, Quaternion, Vector3 } from "three/webgpu";
-import { type Fighter, stageOf } from "../sim/state.ts";
+import type { Fighter } from "../sim/state.ts";
 import type { Base, Body } from "./body.ts";
 import { clamp, ease, mix, settle } from "./keys.ts";
 import { type Side, chain } from "./limb.ts";
@@ -196,8 +196,6 @@ export class Lead implements Reacher {
   private plan(f: Fighter): Spot[] {
     const a = f.act;
     const home: Spot = f.mode === 2 ? "gone" : "belt";
-    const T = f.mPhase === 1 ? stageOf(f) : undefined;
-    if (T?.spawns) return NAMES.map(() => (f.af >= T.start + T.spawns![0]!.at && f.af < T.start + 9 ? "gone" : home));
     if (a?.id === "ballast.spshot.back") return NAMES.map((_, i) => (f.af >= a.start + ((3 - i) % 2) * 3 ? "gone" : "belt"));
     if (a?.dive) return NAMES.map(() => (f.af >= 2 && f.af < a.total - 14 ? "sole" : home));
     if (a?.id === "ballast.super") return NAMES.map((_, i) => (f.af < a.start - 7 + i * 1.6 ? "belt" : f.af < a.total - 18 ? "sky" : home));

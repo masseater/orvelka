@@ -2,7 +2,7 @@ import { Cpu } from "../ai/cpu.ts";
 import { BTN, NEUTRAL, packPad } from "../sim/input.ts";
 import { groundAt } from "../sim/stage.ts";
 import { ST, UKEMI, type Fighter, type World, bySlot, createFighter, isReacting, spec as machineOf } from "../sim/state.ts";
-import { CARDS, MACHINES, SYSTEM, actionsOf, meleeBy } from "../tuning.ts";
+import { CARDS, MACHINES, SYSTEM, actionsOf, machineIndex, meleeBy } from "../tuning.ts";
 import { lane } from "../ui/forces.ts";
 import { BODY, GOLD, INK, ROSE, SALT, SEA, alpha } from "../ui/palette.ts";
 import type { Action } from "./devices.ts";
@@ -30,11 +30,11 @@ const good = (note = ""): Verdict => ({ ok: true, note });
 const bad = (note: string): Verdict => ({ ok: false, note });
 const mine = (w: World, t: string, slot = 0) => w.events.find((e) => e.t === t && e.a === slot);
 const landed = (w: World, by = 0) => w.events.find((e) => e.t === "hit" && e.b === by);
-const blade = (w: World): string => /^halyard\.([a-z]+)$/.exec(landed(w)?.s.split("|")[0] ?? "")?.[1] ?? "";
+const blade = (w: World): string => /^[a-z]+\.([a-z]+)$/.exec(landed(w)?.s.split("|")[0] ?? "")?.[1] ?? "";
 const stray = (w: World, me: Fighter): Verdict => {
   const by = blade(w);
   if (by === "f" || by === "b" || by === "d") return bad("最初はレバーを入れずに押す");
-  return (by === "n" || by === "s") && me.mStage === meleeBy(0, by).stages.length - 1 ? bad("最後の段より前に押す") : null;
+  return (by === "n" || by === "s") && me.mStage === meleeBy(me.machine, by).stages.length - 1 ? bad("最後の段より前に押す") : null;
 };
 
 const idle: Hand = () => NEUTRAL;
@@ -53,6 +53,7 @@ export function folded(text: string, wide: (t: string) => number, room: number):
   return ways.length ? ways.reduce((a, b) => (long(b) <= long(a) ? b : a)) : [text];
 }
 
+const FLURRIED = machineIndex("fid");
 const F = 60;
 const QUICK = 45;
 const LYING = 20;
@@ -196,7 +197,7 @@ export const DRILLS: readonly DrillSpec[] = [
     judge: (_d, w, me) => (blade(w) === "shot" ? good("強制ダウン") : stray(w, me)),
   },
   {
-    id: "rush", reseat: true, name: "乱舞へつなぐ", why: "威力は高いが、終わるまで動けない", need: 3, slots: [0, null, 1, null], at: [HERE, null, ahead(34), null], hands: [null, null, idle, null],
+    id: "rush", reseat: true, name: "乱舞へつなぐ", why: "格闘が得意な機体の大技。終わるまで動けない", need: 3, slots: [FLURRIED, null, 0, null], at: [HERE, null, ahead(34), null], hands: [null, null, idle, null],
     goal: (k) => `${k("melee")} が当たったら、レバーを前に入れて ${k("melee")}`,
     judge: (_d, w, me) => (blade(w) === "rush" ? (bySlot(w, 2)!.yellow ? good(`${bySlot(w, 2)!.taken} ダメージ`) : null) : stray(w, me)),
   },

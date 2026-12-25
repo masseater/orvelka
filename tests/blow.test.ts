@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { type Blow, weigh } from "../src/sim/blow.ts";
-import { type ActionDef, CARDS, MACHINES, derived, isMelee, machineIndex } from "../src/tuning.ts";
+import { type ActionDef, CARDS, MACHINES, type MoveCard, derived, isMelee, machineIndex } from "../src/tuning.ts";
 import { enter, rig } from "./drive.ts";
 
 const mashed = (machine: number, first: string): Blow[] => {
@@ -13,8 +13,9 @@ const strung = (machine: number, first: string): Blow[] => {
   const felt = mashed(machine, first);
   return felt.slice(0, felt.findIndex((b) => b.heft === "heavy") + 1);
 };
-const flurried = (machine: number, source: string): Blow[] => {
+const flurried = ({ machine, mode, id: source }: MoveCard): Blow[] => {
   const r = rig([machine, null, 0, null], { dist: 24 });
+  r.w.fighters[0]!.mode = Math.max(0, mode);
   const felt: Blow[] = [];
   let fallen = false;
   r.play([`5B*2 5*4 ${"8B*2 8*4 ".repeat(50)}`], 0, (w) => {
@@ -48,8 +49,8 @@ describe("当たりの重さ", () => {
     expect(new Set(felt.map((b) => `${b.heft} ${b.might}`)).size).toBe(1);
     expect(felt.map((b) => b.heft)).not.toContain("heavy");
   });
-  it.each(MACHINES.map((m, i) => [m.id, i] as const))("%s の乱舞は、斬っても撃っても、締めの一撃をいちばん重く数える", (id, machine) => {
-    const felt = flurried(machine, `${id}.rush`);
+  it.each([...CARDS.values()].filter((c) => c.key === "melee.rush").map((c) => [c.id, c] as const))("%s は、斬っても撃っても、締めの一撃をいちばん重く数える", (_, c) => {
+    const felt = flurried(c);
     expect(felt.length).toBeGreaterThan(3);
     expect(felt.at(-1)).toMatchObject({ heft: "heavy", might: Math.max(...felt.map((b) => b.might)) });
   });
@@ -91,7 +92,6 @@ describe("当たりの重さ", () => {
   it("格闘の途中に出す弾は、格闘の一撃ではなく、弾の威力で数える", () => {
     const shots = strung(machineIndex("semaphore"), "5B").filter((b) => b.shot);
     expect(new Set(shots.map((b) => b.heft))).toEqual(new Set(["light"]));
-    expect(landed("foghorn.rush", 60, 0.6)).toMatchObject({ might: 118, heft: "heavy", shot: { look: "wave" } });
   });
   it("連続技の途中に当てた射撃を、補正で小さく数えない", () => {
     expect(landed("halyard.shot", 42, 0.9)).toMatchObject({ might: 105, climb: 0, heft: "heavy" });

@@ -31,7 +31,7 @@ export default strings({
     ],
   }),
   branches: {
-    rush: { press: "melee", lever: "fore", to: flurry({
+    rush: { mode: "sail", press: "melee", lever: "fore", to: flurry({
       stages: [
         { way: "around", start: 9, via: [[-4, 40, 24, 2]], spot: [56, 8, 1], leave: 6, exit: [36, 26, 8], dmg: 26, launch: [0, 1.5], stop: 3 },
         { way: "around", start: 9, via: [[-4, -24, 23, 6.5]], spot: [-56, 8, 2], leave: 6, exit: [-36, 26, 9.5], dmg: 26, launch: [0, 1.5], stop: 3 },

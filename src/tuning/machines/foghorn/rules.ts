@@ -26,6 +26,7 @@ export default rules({
   chargeShot: wave({ start: 15, total: 62, dmg: 40, n: 3, gap: 11, speed: 6.6, home: 0.34, radius: 1.8, life: 42, corr: 0.18, down: 1.7, rehome: true, use: { for: "punish", at: [40, 200], weight: 8 }, without: ["pierce"] }),
   super: wave({ start: 34, total: 124, dmg: 52, n: 10, gap: 7, speed: 6, home: 0.4, radius: 3.4, life: 46, corr: 0.07, grow: 0.12, armor: { from: 1, to: 60 }, noDash: true }),
   routes: [
+    ["melee", "hit", ["spShot"]],
     ["spShot.side", "fire", ["main"]],
     ["chargeShot", "last", ["sub", "spMelee"]],
     ["spMelee", "never", ["main"]],
