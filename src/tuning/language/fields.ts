@@ -236,7 +236,7 @@ const more = {
   fire: list(Round, "撃つ弾"),
   blow: opt(Blow, "斬り"),
   assist: opt(Assist),
-  join: flag("いる支援機を帰さずに、もう1機呼ぶ"),
+  join: opt(Key, "いる支援機を帰さずに、この技の支援機をもう1機、反対の側へ呼ぶ"),
   cuts: opt(Schema.Record(Schema.String, When), "このチャージで消せる動作と、消せるようになる時機"),
   noDash: flag("終わるまで、ほかの動作で消せない"),
   use: opt(Use),

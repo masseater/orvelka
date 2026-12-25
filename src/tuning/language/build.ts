@@ -2,6 +2,7 @@ import { DEG } from "../../sim/math.ts";
 import { type ActionDef, type AssistSpec, type Branch, type Fells, LEVERS, type MachineSpec, type MeleeDef, type MeleeStage, type MoveKey, type Path, type Phase, type Route, SHAPED, type ShotSpec, type Spawn, shapesOf, trunk } from "../moves.ts";
 import { type HitKind, REACTIONS } from "../reactions.ts";
 import { SYSTEM } from "../rules.ts";
+import { movesOf } from "./check.ts";
 import { BLOW, BULLET, EXTRA_BULLET, FORK_BULLET, LEAP_BLOW, RAM_BLOW, MOVING_STAGE, ROUTES_BY_KIND, ROUTES_FOR_ALL, ROUTE_AFTER_ONE_HIT, RUN_IN, SLOT, STAGES_OF, STAGE_SPEED, STANDING_STAGE, STRING_TOTAL, SUPER_HIT, WORD } from "./defaults.ts";
 import { KIND, type Kind } from "./kinds.ts";
 import type { Rules, Strings, Words } from "./schema.ts";
@@ -17,6 +18,7 @@ interface Told {
   kind: Record<"speed" | "stretch" | "track", Readonly<Record<string, number>>>;
   dash: (name: string) => number;
   keyOf: (name: string) => MoveKey;
+  callOf: (name: string) => Bag;
 }
 
 const IDS: Readonly<Record<string, string>> = { spShot: "spshot", spMelee: "spmelee", chargeShot: "cs", chargeMelee: "cm", counterBack: "back", counterShot: "bound" };
@@ -127,7 +129,7 @@ const leapOf = ({ rise, up, hold = 0, fall, gather = fall, along: [off, top, dow
 export function actionOf(m: Told, { _tag, ...written }: Bag, name: string, slot: string, feed?: string): ActionDef {
   const own = _tag === "pounce" ? leapOf(written) : written, group = slot.split(".")[0]!, fires = _tag in BULLET;
   const [shot, { start, total, ...deed }] = pick(own, fires ? FIRED : new Set());
-  const { ammo, glide, dive, arc, blow, assist, fire = [], fore, side, back, barrier, mode, feed: from, ...rest } = over((SLOT as Bag)[group], (WORD as Bag)[_tag], { ...deed, without: own["without"] });
+  const { ammo, glide, dive, arc, blow, join, assist = join && m.callOf(join), fire = [], fore, side, back, barrier, mode, feed: from, ...rest } = over((SLOT as Bag)[group], (WORD as Bag)[_tag], { ...deed, without: own["without"] });
   const spawns = [...(fires ? volleyOf(m, _tag, { ...(group === "fork" ? FORK_BULLET : {}), ...shot, without: own["without"] }, start, false) : []), ...roundsOf(m, fire, start)];
   const lever = Object.fromEntries(Object.entries({ fore, side, back }).filter(([, v]) => v).map(([k, v]) => [k, actionOf(m, v, `${name}.${k}`, `${slot}.${k}`)]));
   const [label, help = ""] = m.said[name]!, crown = slot === "super", struck = _tag === "ram" ? RAM_BLOW : BLOW, charging = dive || glide?.toward === "enemy";
@@ -137,7 +139,7 @@ export function actionOf(m: Told, { _tag, ...written }: Bag, name: string, slot:
     ...(glide ? { glide: turned(glide) } : {}), ...(dive ? { dive: { over: dive.speed, gather: 1, ...dive } } : {}), ...(arc === undefined ? {} : { arc: arc * DEG }),
     ...(mode ? { mode: swapped(mode, ["set", "wind", "release"], (v) => formOf(m, v)) } : {}),
     ...(barrier ? { barrier: { ...barrier, ...(barrier.split ? { split: roundOf(m, barrier.split) } : {}) } } : {}),
-    ...(blow ? { blow: crown ? blowOf({ ...blow, ...SUPER_HIT }, { ...struck, start }, "must") : blowOf(blow, { ...struck, start }) } : {}), ...(assist ? { assist: assistOf(m, assist, start) } : {}),
+    ...(blow ? { blow: crown ? blowOf({ ...blow, ...SUPER_HIT }, { ...struck, start }, "must") : blowOf(blow, { ...struck, start }) } : {}), ...(join ? { join: true } : {}), ...(assist ? { assist: assistOf(m, assist, start) } : {}),
     ...(spawns.length ? { spawns: crown ? closed(spawns) : spawns } : {}), ...(Object.keys(lever).length ? { lever } : {}),
   } as ActionDef;
 }
@@ -199,7 +201,11 @@ export function machine(id: string, rules: Rules, s: Strings, { _tag: _w, moves:
     if (b) return `${b["to"].stages ? "melee" : keyOf(b["from"]?.[0] ?? FROM[0]).split(".")[0]}.${name}` as MoveKey;
     return (STRINGS.has(name) ? `melee.${name}` : name) as MoveKey;
   };
-  const m: Told = { id, gun: [...gun], said, forms: Object.keys(modes), kind: KIND[kind], keyOf, dash: (name) => (name === "fly" ? morph!.burst : legs.dash) }, made = (o: Bag, name: string, slot = name): ActionDef => actionOf(m, o, name, slot);
+  const callOf = (name: string): Bag => {
+    const { from: [right, up, ahead], ...call } = movesOf({ rules, strings: s }).find((k) => k.name === name)!.word["assist"];
+    return { ...call, from: [-right, up, ahead] };
+  };
+  const m: Told = { id, gun: [...gun], said, forms: Object.keys(modes), kind: KIND[kind], keyOf, callOf, dash: (name) => (name === "fly" ? morph!.burst : legs.dash) }, made = (o: Bag, name: string, slot = name): ActionDef => actionOf(m, o, name, slot);
   const branch = ([name, { to, also = [], ...row }]: [string, Bag]): Branch[] => {
     const move = moveOf(m, to, name, "fork");
     return [row, ...also.map((q: Bag) => ({ ...row, ...q }))].map(({ from = FROM, ...q }) => ({ from: from.map(keyOf), ...swapped(q, ["mode"], (v) => formOf(m, v)), to: move }) as unknown as Branch);

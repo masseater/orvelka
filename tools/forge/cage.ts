@@ -1,5 +1,6 @@
 import { ShapeUtils, Vector2 } from "three";
-import { cross, dot, mixv, sub, unit } from "../../src/mech/vec.ts";
+import { cross, dot, sub, unit } from "../../src/mech/vec.ts";
+import { mixv } from "../../src/sim/math.ts";
 import { type Detail, type Mesh, Pen, type Plane } from "./mesh.ts";
 import type { Gen, Solid, V2, V3 } from "./sdf.ts";
 

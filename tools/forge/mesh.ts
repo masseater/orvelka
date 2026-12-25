@@ -1,5 +1,6 @@
 import { ShapeUtils, Vector2 } from "three";
-import { cross, dot, mixv, sub } from "../../src/mech/vec.ts";
+import { cross, dot, sub } from "../../src/mech/vec.ts";
+import { mixv } from "../../src/sim/math.ts";
 import type { Axis, V2, V3 } from "./sdf.ts";
 
 export interface Mesh {

@@ -1,6 +1,7 @@
+import type { V3 } from "../mech/poly.ts";
 import { type Cling, type Fells, type Phase, REACTIONS, SYSTEM, type ShotSpec, type Spawn, launches, swarms } from "../tuning.ts";
 import { steadied } from "./cancel.ts";
-import { atan2, clamp, cos, len2, len3, sin, turnTo, wrap } from "./math.ts";
+import { atan2, clamp, cos, len2, len3, mixv, sin, turnTo, wrap } from "./math.ts";
 import { hurtAssist, hurtShot, type Hit, type Pose } from "./hit.ts";
 import { flung, limp, limpOrLying } from "./rouse.ts";
 import { groundAt, segmentHit, surfaceAt } from "./stage.ts";
@@ -76,34 +77,30 @@ export function goalOf(w: World, f: Fighter, still = steadied(f)): Goal {
 
 export const bearing = (a: { x: number; z: number }, b: { x: number; z: number }): number => atan2(b.x - a.x, b.z - a.z);
 
-type Point = [number, number, number];
-
-export function muzzle(o: Pose, from: Readonly<Point>): Point {
+export function muzzle(o: Pose, from: Readonly<V3>): V3 {
   const s = sin(o.yaw);
   const c = cos(o.yaw);
   return [o.x - c * from[0] + s * from[2], o.y + from[1], o.z + s * from[0] + c * from[2]];
 }
 
 const parted = (f: Fighter, sp: Spawn): boolean => sp.away !== undefined && f.mode === 1;
-const mouth = (f: Fighter, sp: Spawn): Readonly<Point> => (parted(f, sp) ? sp.away! : sp.from);
+const mouth = (f: Fighter, sp: Spawn): Readonly<V3> => (parted(f, sp) ? sp.away! : sp.from);
 
-const along = (a: Point, b: Point, t: number): Point => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-
-export function floatAt(w: World, f: Fighter, away: Readonly<Point>, g: { live: boolean; x: number; z: number }): Point {
-  const core: Point = [f.x, f.y + away[1], f.z];
+export function floatAt(w: World, f: Fighter, away: Readonly<V3>, g: { live: boolean; x: number; z: number }): V3 {
+  const core: V3 = [f.x, f.y + away[1], f.z];
   const at = muzzle({ x: f.x, y: f.y, z: f.z, yaw: g.live ? bearing(f, g) : f.yaw }, away);
   const t = segmentHit(w.stage, ...core, ...at);
-  return t < 0 ? at : along(core, at, Math.max(0, t - 1 / len2(away[0], away[2])));
+  return t < 0 ? at : mixv(core, at, Math.max(0, t - 1 / len2(away[0], away[2])));
 }
 
-function barrel(w: World, f: Fighter, o: Pose, from: Point): Point {
+function barrel(w: World, f: Fighter, o: Pose, from: V3): V3 {
   const up = from[1] < SYSTEM.body.stepUp ? SYSTEM.body.center : from[1];
-  const core: Point = [o.x, o.y + up, o.z];
+  const core: V3 = [o.x, o.y + up, o.z];
   const root = muzzle(o, [from[0], up, 0]);
   const tip = muzzle(o, [from[0], up, from[2]]);
   const wide = Math.abs(from[0]);
   const clear = wide + SYSTEM.shot.wingGap;
-  const wing = clear > SYSTEM.body.radius ? segmentHit(w.stage, ...core, ...along(core, root, clear / wide)) : -1;
+  const wing = clear > SYSTEM.body.radius ? segmentHit(w.stage, ...core, ...mixv(core, root, clear / wide)) : -1;
   let t = segmentHit(w.stage, ...root, ...tip);
   for (const v of w.fighters) {
     if (v.team === f.team || !alive(v)) continue;
@@ -111,13 +108,13 @@ function barrel(w: World, f: Fighter, o: Pose, from: Point): Point {
     const touch = Math.max(0, near.t - BODY / Math.max(0.001, Math.abs(from[2])));
     if (near.d <= BODY + wide && (t < 0 || touch < t)) t = touch;
   }
-  const at = wing >= 0 ? along(core, root, Math.max(0, wing * clear - SYSTEM.shot.wingGap) / wide) : t < 0 ? tip : along(root, tip, t);
+  const at = wing >= 0 ? mixv(core, root, Math.max(0, wing * clear - SYSTEM.shot.wingGap) / wide) : t < 0 ? tip : mixv(root, tip, t);
   return [at[0], o.y + from[1], at[2]];
 }
 
-function seat(w: World, f: Fighter, sp: Spawn, o: Pose, side: number, g: Goal): { at: Point; yaw: number } {
+function seat(w: World, f: Fighter, sp: Spawn, o: Pose, side: number, g: Goal): { at: V3; yaw: number } {
   const [right, up, front] = mouth(f, sp);
-  const from: Point = [right * side, up, front];
+  const from: V3 = [right * side, up, front];
   if (sp.place === "ally") {
     const m = allyOf(w, f);
     const c = m && alive(m) ? m : f;
@@ -140,7 +137,7 @@ function sight(o: Pose, right: number, g: Goal): number {
   return bearing(o, g) + atan2(q, Math.sqrt(1 - q * q));
 }
 
-function ahead(g: Goal, at: Readonly<Point>, yaw: number, nose: number): Goal {
+function ahead(g: Goal, at: Readonly<V3>, yaw: number, nose: number): Goal {
   const off = wrap(atan2(g.x - at[0], g.z - at[2]) - yaw);
   if (Math.abs(off) <= nose) return g;
   const far = len2(g.x - at[0], g.z - at[2]);
@@ -303,7 +300,7 @@ function leapOf(w: World, s: Shot, to?: Mark): number {
   return hop;
 }
 
-export function launch(w: World, f: Fighter, s: ShotSpec, at: Readonly<Point>, yaw: number, yawOff: number, pitchOff: number, source: string, rate: number, g: Goal): Shot {
+export function launch(w: World, f: Fighter, s: ShotSpec, at: Readonly<V3>, yaw: number, yawOff: number, pitchOff: number, source: string, rate: number, g: Goal): Shot {
   let dx = sin(yaw);
   let dy = 0;
   let dz = cos(yaw);
@@ -475,6 +472,8 @@ function sealed(w: World, s: Shot, v: Fighter): Fells | undefined {
   return queued || ticks(s) || inbound(w, s.owner, s.source, v, s) ? "never" : "must";
 }
 
+const spared = (s: Shot, v: Fighter): boolean => v.slot === s.owner || !!(s.hitMask & (1 << v.slot)) || !alive(v) || v.inv > 0 || !!v.yellow;
+
 function hitOf(w: World, s: Shot, v: Fighter, x: number, y: number, z: number, scale = 1): Hit {
   const a = bySlot(w, s.owner)!;
   const plumb = len2(s.vx, s.vz) < 0.05;
@@ -604,7 +603,7 @@ function stepLaser(w: World, s: Shot, hits: Hit[], lures: readonly Shot[]): void
   }
   const sp = o.act.spawns![s.spot]!;
   const [right, up, front] = mouth(o, sp);
-  const from: Point = [right * o.side, up, front];
+  const from: V3 = [right * o.side, up, front];
   [s.x, s.y, s.z] = parted(o, sp) ? floatAt(w, o, from, goalOf(w, o)) : barrel(w, o, o, from);
   const t = bySlot(w, s.target);
   if (t && s.track) {
@@ -768,7 +767,7 @@ function roll(w: World, s: Shot, hits: Hit[]): void {
   s.y = Math.max(groundAt(w.stage, x, z, s.y + 4), s.y - WALL.fall);
   const [sn, cs] = [sin(s.length), cos(s.length)];
   for (const v of w.fighters) {
-    if (v.slot === s.owner || s.hitMask & (1 << v.slot) || !alive(v) || v.inv > 0 || v.yellow) continue;
+    if (spared(s, v)) continue;
     const [dx, dz] = [v.x - x, v.z - z];
     if (Math.abs(dx * sn + dz * cs) > BODY + run || Math.abs(dx * cs - dz * sn) > radius + BODY || v.y - s.y > tallOf(s.spec) || v.y + SYSTEM.body.height < s.y) continue;
     s.hitMask |= 1 << v.slot;
@@ -925,7 +924,7 @@ export function stepShots(w: World): Hit[] {
     else stop = null;
     let best: { v: Fighter; t: number } | null = null;
     for (const v of w.fighters) {
-      if (v.slot === s.owner || s.hitMask & (1 << v.slot) || !alive(v) || v.inv > 0 || v.yellow) continue;
+      if (spared(s, v)) continue;
       const r = segToBody(s.px, s.py, s.pz, s.x, s.y, s.z, v);
       if (r.d > reachOf(s) + BODY || (stopAt >= 0 && r.t > stopAt)) continue;
       if (d.pierce) {

@@ -1,4 +1,5 @@
-import { cross, dot, mixv, sub, unit } from "../../../src/mech/vec.ts";
+import { cross, dot, sub, unit } from "../../../src/mech/vec.ts";
+import { mixv } from "../../../src/sim/math.ts";
 import { all, along, burner, core, facing, flat, rod, steps, tower, twin, vent } from "../armour.ts";
 import { Blueprint } from "../blueprint.ts";
 import { type Cage, carve, chamfered, cleave, dent, dye, plated, ribbed3, shave, swollen, tag, through } from "../cage.ts";

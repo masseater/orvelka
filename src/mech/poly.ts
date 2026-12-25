@@ -1,5 +1,6 @@
 import { Matrix4, Vector3 } from "three/webgpu";
-import { cross, dot, mixv, sub } from "./vec.ts";
+import { cross, dot, sub } from "./vec.ts";
+import { mixv } from "../sim/math.ts";
 
 export type V2 = readonly [number, number];
 export type V3 = readonly [number, number, number];

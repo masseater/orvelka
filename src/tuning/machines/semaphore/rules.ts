@@ -35,6 +35,6 @@ export default rules({
   ],
   branches: {
     shot: { press: "main", to: bolt({ start: 9, total: 46, dmg: 38, n: 3, gap: 4, speed: 4.4, radius: 2.4, life: 24, corr: 0.1, down: 0.5, hit: "stagger", over: 58, from: [0, 0, 0], blast: 7, last: { down: 5, hit: "slam" } }) },
-    again: { from: ["sub.side"], press: "sub", when: "fire", to: call({ start: 7, total: 32, join: true, use: { for: "poke", at: [30, 130], weight: 2.9 }, slip: "flow", feed: "sub", assist: { unit: "fid", style: "rush", draw: "fid.main", act: "fid.f", from: [-9, 1, 4], hp: 50, stay: 100, fire: [{ shot: "needle", dmg: 18, n: 3, gap: 5, at: 10, corr: 0.07, down: 0.5, from: [-3, 13, 6] }], speed: 4.6, approach: 16, bend: 2.8, blow: { start: 8, active: 5, reach: 18, down: 1.8, hit: "float", dmg: 56, arc: 40 } } }) },
+    again: { from: ["sub.side"], press: "sub", when: "fire", to: call({ start: 7, total: 32, join: "sub.side", use: { for: "poke", at: [30, 130], weight: 2.9 }, slip: "flow", feed: "sub" }) },
   },
 });
