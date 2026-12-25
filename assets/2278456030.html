@@ -33,6 +33,7 @@
         const stuck = () => {
           const at = document.querySelector("#boot");
           if (!at) return;
+          frameElement?.dispatchEvent(new Event("error"));
           at.textContent = "読み込めなかった";
           const again = document.createElement("button");
           again.textContent = "読み込み直す";
@@ -43,9 +44,9 @@
         addEventListener("unhandledrejection", stuck);
       }
     </script>
-    <script type="module" crossorigin src="./index-DLfyD7Wl.js"></script>
-    <link rel="modulepreload" crossorigin href="./plan-Ct5N3w-t.js">
-    <link rel="stylesheet" crossorigin href="./index-DrJLM777.css">
+    <script type="module" crossorigin src="./index-BUlBCRxe.js"></script>
+    <link rel="modulepreload" crossorigin href="./replays-BypGYga4.js">
+    <link rel="stylesheet" crossorigin href="./index-CzrE52jz.css">
   </head>
   <body>
     <div id="stage"></div>
