@@ -416,8 +416,9 @@ export class Volleys {
       up: 0.12,
       ring: 1,
     });
-    kit.debris(at, 5, 0.42, at[1], { paint: kit.dust, size: 0.34 });
-    kit.marks.scar({ at, size: 3, color: [0.05, 0.04, 0.035], alpha: 0.55, life: 420 });
+    kit.debris(at, 5, 0.42, at[1], { clod: 1, size: 0.34 });
+    if (!kit.wet(at))
+      kit.marks.scar({ at, size: 3, color: [0.05, 0.04, 0.035], alpha: 0.55, life: 420 });
     kit.quake(...at, 0.5);
   }
 
@@ -793,9 +794,19 @@ export class Volleys {
         way: back,
       });
     const g = groundAt(w.stage, e[0], e[2], e[1] + 3);
-    if (s.age % 5 === 0 && e[1] - g < 4)
+    if (s.age % 5 || e[1] - g >= 4) return;
+    const sod: V = [e[0], g, e[2]];
+    if (kit.wet(sod))
+      kit.spume(sod, 4, {
+        stage: w.stage,
+        way: [back[0] * 0.3, 1, back[2] * 0.3],
+        speed: 1.1,
+        size: 1.6 + r * 0.6,
+        life: 36,
+      });
+    else
       kit.marks.scar({
-        at: [e[0], g, e[2]],
+        at: sod,
         size: 2.4 + r * 1.3,
         color: [0.03, 0.024, 0.022],
         alpha: 0.7,

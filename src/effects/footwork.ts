@@ -52,7 +52,7 @@ export class Footwork {
           size: kit.r(3.2, 2.1) * k,
           grow: 0.07,
           life: 40,
-          tint: kit.dust,
+          tint: kit.soil([f.x, g, f.z]),
           alpha: 0.65,
           drag: 0.89,
           lit,
@@ -187,7 +187,7 @@ export class Footwork {
       hold: 0.85,
     });
     kit.skirt([f.x, g, f.z], 21 * near, { stage, from: 3, tall: 4.4 * near, alpha: 0.8, life: 48 });
-    kit.debris([f.x, g + 0.4, f.z], 9, 0.85, g, { paint: gain(kit.dust, 0.72), size: 0.42 });
+    kit.debris([f.x, g + 0.4, f.z], 9, 0.85, g, { clod: 0.72, size: 0.42 });
   }
 
   recover(w: World, f: Fighter): void {
@@ -237,7 +237,7 @@ export class Footwork {
       life: 38,
     });
     kit.debris([f.x, floor + 0.4, f.z], 6, 0.6, floor, {
-      paint: gain(kit.dust, 0.75),
+      clod: 0.75,
       size: 0.34,
       way: [f.dirX, 0.3, f.dirZ],
     });
@@ -286,7 +286,7 @@ export class Footwork {
       up: 0.16,
     });
     kit.debris([x, y + 0.5, z], Math.round(13 * k), 0.95 * k ** 0.5, y, {
-      paint: gain(kit.dust, 0.7),
+      clod: 0.7,
       size: 0.5,
     });
     kit.sparks([x, y + 0.6, z], Math.round(12 * k), 2, { life: 20, size: 0.13, floor: y });
@@ -299,13 +299,14 @@ export class Footwork {
       life: 14,
       hold: 0.5,
     });
-    kit.marks.scar({
-      at: [x, y, z],
-      size: 5.4 * k,
-      color: [0.06, 0.05, 0.045],
-      alpha: 0.6,
-      life: 300,
-    });
+    if (!kit.wet([x, y, z]))
+      kit.marks.scar({
+        at: [x, y, z],
+        size: 5.4 * k,
+        color: [0.06, 0.05, 0.045],
+        alpha: 0.6,
+        life: 300,
+      });
     kit.lamps.flash([x, y + 3, z], [1, 0.8, 0.55], 420 * k, 8);
     kit.quake(x, y, z, 1.5 * k, slot);
   }
@@ -390,7 +391,7 @@ export class Footwork {
       life: 40 * hard,
     });
     kit.debris([f.x, f.y + 0.4, f.z], Math.round(5 * hard), 0.55, f.y, {
-      paint: gain(kit.dust, 0.75),
+      clod: 0.75,
       size: 0.34,
     });
     kit.marks.ring({
@@ -412,11 +413,11 @@ export class Footwork {
     if (k) this.crash(w, f, k);
     else {
       kit.skirt(at, 16, { stage, from: 4.5, tall: 4, alpha: 0.75, life: 54 });
-      kit.debris([f.x, f.y + 1, f.z], 7, 0.6, f.y, { paint: gain(kit.dust, 0.75), size: 0.4 });
+      kit.debris([f.x, f.y + 1, f.z], 7, 0.6, f.y, { clod: 0.75, size: 0.4 });
       kit.quake(f.x, f.y, f.z, 0.9, f.slot);
     }
     if (kind === "slam" || kind === "bounce") {
-      kit.debris([f.x, f.y + 1, f.z], 16, 1.25, f.y, { paint: gain(kit.dust, 0.62), size: 0.95 });
+      kit.debris([f.x, f.y + 1, f.z], 16, 1.25, f.y, { clod: 0.62, size: 0.95 });
       kit.skirt(at, 34, { stage, from: 9, tall: 2.4, alpha: 0.5, life: 34, drag: 0.92 });
     }
     if (kind === "dust")

@@ -26,7 +26,7 @@ import { Gunfire } from "./gunfire.ts";
 import { clash, fizzle, hurt, parry, strikeWall } from "./hits.ts";
 import { recall, seek } from "./homing.ts";
 import { jets } from "./jets.ts";
-import { Kit, type Shake } from "./kit.ts";
+import { Kit, type Ground, type Shake } from "./kit.ts";
 import { Mantle } from "./mirage.ts";
 import { glint, shift, tow } from "./modes.ts";
 import { part } from "./parting.ts";
@@ -59,11 +59,12 @@ export class Effects {
   private readonly field: Arena["field"];
 
   constructor(
-    { scene, lamps, field }: Pick<Arena, "scene" | "lamps" | "field">,
+    { scene, ...ground }: Ground & Pick<Arena, "scene">,
     look: StageLook,
     actors: readonly Actor[] = [],
   ) {
-    const kit = new Kit(this.group, look, lamps, field);
+    const { field } = ground;
+    const kit = new Kit(this.group, look, ground);
     this.kit = kit;
     this.field = field;
     this.sand = new Sand(kit);

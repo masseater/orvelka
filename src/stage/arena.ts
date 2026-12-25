@@ -24,6 +24,7 @@ import { Quilt, patchOf } from "./quilt.ts";
 import { release } from "./release.ts";
 import { Ruins } from "./ruins.ts";
 import { buildDecks } from "./scenery.ts";
+import { wetness, type Wet } from "./shore.ts";
 import { raze } from "./site.ts";
 import { environment, fill, skyDome } from "./sky.ts";
 import { Chart, soilMaterial } from "./soil.ts";
@@ -67,6 +68,7 @@ export interface Arena {
   field: Stage;
   scene: Scene;
   lamps: Lamps;
+  wet: Wet;
   stand(shape: BufferGeometry): Mesh;
   glass: Glass;
   ruins: Ruins;
@@ -158,6 +160,7 @@ export function createArena(renderer: WebGPURenderer, stage: Stage, shadow = 409
     field: stage,
     scene,
     lamps,
+    wet: wetness(rock.site, soil.kind),
     stand(shape) {
       const m = new Mesh(lean(shape), fixed.solid);
       m.castShadow = m.receiveShadow = true;

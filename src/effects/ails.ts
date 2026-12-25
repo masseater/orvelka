@@ -47,7 +47,7 @@ export function afflict(kit: Kit, w: World, f: Fighter, a: Actor, floor: number)
   if (!volt && !fire) return;
   a.place(w, f, 1);
   const heart = xyz(a.point("@chest"));
-  if (fire) singe(kit, w.stage, heart, floor, f.stateFrame, fire);
+  if (fire) singe(kit, heart, floor, f.stateFrame, fire);
   else if (volt && throb(f) > 0)
     crackle(
       kit,

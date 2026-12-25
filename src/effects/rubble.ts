@@ -292,7 +292,7 @@ export function thud(kit: Kit, w: World, { x, y, z }: { x: number; y: number; z:
       alpha: 0.85,
       life: 66,
     });
-  kit.debris([x, y + 0.6, z], 16, 0.8, y, { paint: kit.dust, size: 0.45 });
+  kit.debris([x, y + 0.6, z], 16, 0.8, y, { clod: 1, size: 0.45 });
   kit.marks.ring({
     at: [x, y, z],
     size: 8,
