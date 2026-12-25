@@ -1,9 +1,11 @@
 import {
   Fn,
   If,
+  abs,
   bool,
   clamp,
   float,
+  fract,
   int,
   ivec2,
   mix,
@@ -28,10 +30,11 @@ import {
   Vector3,
   Vector4,
   type Node,
+  type NodeMaterial,
   type PerspectiveCamera,
   type TextureNode,
 } from "three/webgpu";
-import { f3, type F1, type F3, type F4 } from "./node.ts";
+import { f3, f4, type F1, type F3, type F4 } from "./node.ts";
 
 type I1 = Node<"int">;
 
@@ -72,6 +75,9 @@ const SCOUT = [
   [0, -1],
 ] as const;
 const OFF = 9e5;
+const VEILED = 0.3;
+const SHEER = 0.25;
+const CELL = [-1, 0, 1, 2] as const;
 
 const list = (n = CODES): Vector4[] => Array.from({ length: n }, () => new Vector4());
 
@@ -80,6 +86,7 @@ export class Marks {
   private readonly ink = list();
   private readonly pen = list();
   private readonly own = uniform(0, "int");
+  private readonly thinned = uniform(0);
   private readonly boxes = uniformArray(this.box, "vec4");
   private readonly inks = uniformArray(this.ink, "vec4");
   private readonly pens = uniformArray(this.pen, "vec4");
@@ -92,20 +99,23 @@ export class Marks {
 
   begin(slot: number): void {
     this.own.value = slot + 1;
+    this.thinned.value = 0;
     for (const v of this.box) v.set(2, 2, 2, 2);
   }
 
-  put(code: number, pen: Pen, at: Vector3, r: number, camera: PerspectiveCamera): void {
+  put(code: number, pen: Pen, at: Vector3, r: number, camera: PerspectiveCamera, veil = 0): void {
+    if (veil) this.thinned.value = 1;
     this.c.set(pen.color).convertLinearToSRGB();
     this.p.copy(at).applyMatrix4(camera.matrixWorldInverse);
     const far = -this.p.z;
     if (far < -r) return;
     const box = this.box[code]!;
     const fresh = box.x > box.z || box.x === 2;
-    this.ink[code]!.set(this.c.r, this.c.g, this.c.b, pen.alpha);
+    const firm = Math.max(0, 1 - veil / VEILED);
+    this.ink[code]!.set(this.c.r, this.c.g, this.c.b, pen.alpha * firm);
     this.pen[code]!.set(
       pen.width,
-      pen.dark,
+      pen.dark * firm,
       code === HIDDEN ? -OFF : fresh ? far : Math.min(far, this.pen[code]!.z),
       0,
     );
@@ -125,6 +135,28 @@ export class Marks {
         Math.max(box.z, x + s * w),
         Math.max(box.w, y + s * h),
       );
+  }
+
+  blend(seen: TextureNode, ids: TextureNode): F4 {
+    const near = CELL.flatMap((y) => CELL.map((x) => ivec2(screenCoordinate.xy.add(vec2(x, y)))));
+    return f4(
+      Fn(() => {
+        const out = vec4((seen as unknown as F4).rgb, 0).toVar();
+        If(this.thinned.greaterThan(0), () => {
+          const some = bool(false).toVar();
+          for (const at of near) {
+            const mark = fract((ids.load(at) as unknown as F4).w.mul(CODES));
+            some.assign(some.or(abs(mark.sub(SHEER)).lessThan(SHEER / 2)));
+          }
+          If(some, () => {
+            const sum = vec3(0).toVar();
+            for (const at of near) sum.addAssign((seen.load(at) as unknown as F4).rgb);
+            out.assign(vec4(sum.div(near.length), 1));
+          });
+        });
+        return out;
+      })(),
+    );
   }
 
   draw(base: F3, ids: TextureNode, away: F1): F3 {
@@ -193,6 +225,23 @@ export class Marks {
       })(),
     );
   }
+}
+
+export function sift(m: NodeMaterial, code: F1): { value: number } {
+  const veil = uniform(0);
+  const spot = ivec2(screenCoordinate.xy);
+  const order = (bit: number): I1 => {
+    const [x, y] = [spot.x, spot.y].map((v) => v.shiftRight(bit).bitAnd(1)) as [I1, I1];
+    return x.bitXor(y).mul(2).add(y) as unknown as I1;
+  };
+  const rank = float(order(0).mul(4).add(order(1)))
+    .add(0.5)
+    .div(16);
+  m.maskNode = rank.greaterThan(veil) as unknown as Node<"bool">;
+  m.mrtNode = stamped(
+    code.mul(step(veil, VEILED)).add(step(1e-3, veil).mul(share(SHEER))) as unknown as F1,
+  );
+  return veil as unknown as { value: number };
 }
 
 export function ghostMaterial(): MeshBasicNodeMaterial {
