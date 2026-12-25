@@ -8,6 +8,14 @@ import { GLOW } from "./glows.ts";
 import type { Kit } from "./kit.ts";
 
 const COIL = { from: 2.9, gap: 1.9, wide: 1 } as const;
+const DRUM = {
+  at: [0, 0.56, -0.8],
+  out: [0, -0.1, -0.995],
+  r: 1.86,
+  wider: 0.66,
+  from: 2,
+  gap: 0.6,
+};
 
 export function wound(kit: Kit, w: World, f: Fighter, a: Actor, mode: number): void {
   if (!mode) return;
@@ -70,9 +78,23 @@ export function coil(kit: Kit, w: World, f: Fighter, a: Actor, load: number): vo
       ]),
     );
   const tone = kit.sides.tone(f.team, 1.5, 0.35);
+  const house = a.rig.bones["house"]!.matrixWorld;
+  const [east, north] = [new Vector3(1, 0, 0), new Vector3(0, 0.995, -0.1)].map((v) =>
+    xyz(v.transformDirection(house)),
+  );
   for (let n = 0; n < 3; n++) {
     const k = clamp(load - n, 0, 1);
     if (k < 0.05) continue;
+    const out = DRUM.from - n * DRUM.gap;
+    kit.loop(
+      xyz(a.point("@house", [0, 1, 2].map((i) => DRUM.at[i]! + DRUM.out[i]! * out) as V)),
+      east!,
+      north!,
+      DRUM.r + n * DRUM.wider,
+      0.17 * k,
+      tone,
+      0.95,
+    );
     const from = w.frame * 0.09 + n * 2.1;
     const pts = Array.from({ length: 25 }, (_, i) => {
       const [x, y, z] = turn(

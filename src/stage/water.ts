@@ -98,8 +98,8 @@ export class Water {
       const there = f2(at.add(way.mul(gone)));
       const s = charted(chart, there, PLANE.heights).level(0).toVar();
       If(s.x.mul(SITE.tall).greaterThan(climb.mul(gone).add(0.4)), () => {
-        const hue = charted(chart, there, PLANE.hues).level(0).rgb;
-        seen.assign(vec4(hue.mul(hue).mul(MIRRORED), 0.86));
+        const hue = f4(charted(chart, there, PLANE.hues).level(0));
+        seen.assign(vec4(hue.rgb.mul(hue.rgb).mul(MIRRORED), hue.a.mul(0.86)));
         Break();
       });
       gone.addAssign(max(s.y.mul(SITE.gap), 2));

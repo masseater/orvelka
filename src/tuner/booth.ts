@@ -1,22 +1,28 @@
+import type { Sound } from "#/audio/index.ts";
 import { BattleView } from "#/battle/index.ts";
+import { beside } from "#/camera/index.ts";
 import { Devices, defaultBindings } from "#/controls/index.ts";
 import { Foundry, crew } from "#/mech/index.ts";
-import { bySlot, type World } from "#/sim/index.ts";
+import { bySlot, packPad, unpackPad, type Pad } from "#/sim/index.ts";
 import { createRenderer, quarry } from "#/stage/index.ts";
+import { parse } from "#/trials/index.ts";
 import { STAGES } from "#/tuning/index.ts";
 import { unpack } from "./host.ts";
+import type { Player } from "./player.ts";
 import { Theatre } from "./theatre.ts";
 
-interface Bill {
-  world: () => World;
-  dress?: (view: BattleView) => void;
-  place: () => void;
-}
+const DASH = ["8C", "8"] as const;
+const way = (v: number): Pad["x"] => Math.sign(v) as Pad["x"];
+const LEVEL = 7;
+const WIDE = 58;
 
 export class Booth {
   readonly theatre: Theatre;
-  held: { go: string; age: number }[] = [];
+  beside = false;
+  player: Player | null = null;
   private view: BattleView | null = null;
+  private swing: (() => void) | null = null;
+  private held: { go: string; age: number }[] = [];
   private turn = 0;
   private readonly devices = new Devices(defaultBindings());
   private readonly foundry = new Foundry();
@@ -45,17 +51,27 @@ export class Booth {
     b.onpointerup = b.onpointercancel = b.onlostpointercapture = drop;
   }
 
-  read(): number {
-    return this.devices.read(["keysA", "pad0"]);
+  private read(): number {
+    if (!this.held.length) return this.devices.read(["keysA", "pad0"]);
+    const pads = this.held.map((q) =>
+      unpackPad(parse(q.go === "dash" ? DASH[q.age++ === 1 ? 1 : 0]! : q.go)[0]!),
+    );
+    const led = pads.filter((_, i) => this.held[i]!.go !== "dash");
+    const lever = led.some((p) => p.x || p.y) ? led : pads;
+    return packPad({
+      x: way(lever.reduce((n, p) => n + p.x, 0)),
+      y: way(lever.reduce((n, p) => n + p.y, 0)),
+      btn: pads.reduce((n, p) => n | p.btn, 0),
+    });
   }
 
-  async enter(machines: readonly number[], { world, dress, place }: Bill): Promise<void> {
+  async show(player: Player, begin: () => void): Promise<void> {
     const mine = ++this.turn;
     const load = this.boot.querySelector("#load")!;
     this.boot.hidden = false;
     const parts = [
       () => quarry(STAGES[0]!),
-      ...crew(machines).map((i) => () => this.foundry.make(i)),
+      ...crew(player.world.fighters.map((f) => f.machine)).map((i) => () => this.foundry.make(i)),
     ];
     for (const [k, fetched] of parts.entries()) {
       load.textContent = `${Math.round((k / (parts.length + 1)) * 100)}%`;
@@ -64,31 +80,33 @@ export class Booth {
     if (mine !== this.turn) return;
     this.view?.dispose();
     this.view = null;
+    this.player = player;
     this.theatre.fit();
     const { renderer } = this.theatre;
     const next = new BattleView(
       renderer,
-      world(),
+      player.world,
       [{ slot: 0, target: renderer.getCanvasTarget() }],
       matchMedia("(max-width: 820px)").matches ? "low" : "mid",
     );
-    dress?.(next);
-    place();
+    player.dress(next);
+    begin();
     next.tick();
     await next.rehearse();
     if (mine !== this.turn) return next.dispose();
     this.view = next;
-    place();
+    this.look(this.beside);
+    begin();
     this.boot.hidden = true;
   }
 
-  start(opened: Promise<void>, tick: () => void): void {
+  start(opened: Promise<void>, tick: (player: Player, own: number) => void): void {
     opened.then(
       () =>
         this.theatre.run({
           poll: (now) => this.devices.poll(now),
           tick: () => {
-            if (this.view) tick();
+            if (this.view && this.player) tick(this.player, this.read());
           },
           show: (alpha) => {
             this.devices.settle();
@@ -100,14 +118,31 @@ export class Booth {
     );
   }
 
-  snap(w: World): void {
-    if (!this.view) return;
-    this.view.effects.clear();
-    for (const a of this.view.actors) a.snap(bySlot(w, a.slot)!);
+  look(aside: boolean): void {
+    this.beside = aside;
+    const follow = this.view?.viewers[0]?.follow;
+    if (!follow || !this.player) return;
+    Reflect.deleteProperty(follow, "frame");
+    const { me, foe } = this.player;
+    this.swing = aside ? beside(follow, [me, foe], LEVEL, WIDE) : null;
   }
 
-  watch(w: World): void {
-    this.view?.staging.watch(w);
-    this.view?.tick();
+  snap(): void {
+    if (!this.view || !this.player) return;
+    this.view.effects.clear();
+    for (const a of this.view.actors) a.snap(bySlot(this.player.world, a.slot)!);
+  }
+
+  watch(): void {
+    if (!this.view || !this.player) return;
+    this.swing?.();
+    this.view.staging.watch(this.player.world);
+    this.view.tick();
+  }
+
+  sing(sound: Sound): void {
+    if (!this.view || !this.player) return;
+    const { heading } = this.view.viewers[0]!.follow;
+    sound.battle(this.player.world, [{ slot: 0, heading, bias: 0 }], [[]], this.view.bodies());
   }
 }

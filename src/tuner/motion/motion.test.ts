@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "vite-plus/test";
 import { GROUPS, LIVE, SHEET, write } from "./knobs.ts";
 import { studyOf } from "./plots.ts";
 import { RIDERS } from "./riders.ts";
-import { unmoved } from "./unmoved.testing.ts";
+import { unmoved } from "../unmoved.testing.ts";
 
 describe("調整画面", () => {
   afterEach(() => write(LIVE));

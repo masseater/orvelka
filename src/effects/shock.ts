@@ -33,7 +33,7 @@ export function shock(
   { tone, hard, k, t }: Charge,
 ): void {
   const roll = noise(Math.floor(t / LIVES) + seed * 0.29);
-  const fade = 1 - 0.28 * (t % LIVES);
+  const fade = (hard ? 1 : 0.6 + 0.4 * k) * (1 - 0.28 * (t % LIVES));
   const arc = (p: Vector3, q: Vector3, swell: number, n: number, wide: number): void => {
     const out = p.clone().add(q).multiplyScalar(0.5).sub(heart);
     out.y *= 0.5;
@@ -69,7 +69,7 @@ export function shock(
       () => fade,
     );
   };
-  const n = Math.round((hard ? 5 : 4) + 4 * k);
+  const n = Math.round(hard ? 5 + 4 * k : 3 + 5 * k);
   for (let i = 0; i < n; i++) {
     const [p, q] = [
       limbs[Math.floor(roll(i) * limbs.length)]!,

@@ -75,18 +75,19 @@ function gather(kit: Kit, stage: Stage, f: Fighter, { k, left }: Omen): void {
   }
   kit.glows.add(GLOW.orb, {
     at: heart,
-    size: 4 + 9 * k,
-    color: kit.sides.tone(f.team, 1.5 + k, 0.35),
+    size: 2 + 2.6 * k,
+    color: kit.sides.tone(f.team, 1.8 + k, 0.35),
     life: 2,
-    alpha: 0.35 + 0.45 * k,
+    alpha: 0.5 + 0.4 * k,
     hold: 0.55,
     spin: 0,
+    front: 5,
   });
   if (left === LAST)
     kit.glows.add(GLOW.star, {
       at: heart,
-      size: 11,
-      grow: -1.2,
+      size: 7,
+      grow: -0.8,
       color: kit.sides.tone(f.team, 5, 0.55),
       life: 7,
       hold: 0.6,

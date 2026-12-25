@@ -40,7 +40,7 @@ export const bollard: MachineCues = {
   },
   bouts: {
     n: { each: cut({ rise: -5 }) },
-    f: { last: finish({ orbit: 44, dolly: 0.8, rise: -9 }) },
+    f: { last: finish({ orbit: 58, dolly: 0.8, rise: -9 }) },
     s: { each: cut({ rise: -6 }) },
     b: HEAVY,
     d: RAM,

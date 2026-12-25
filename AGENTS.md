@@ -10,5 +10,6 @@
 - 戦闘の計算は `src/sim`。
 - 調整値と機体の特性は `src/tuning/` だけに置く。規則は `rules.ts`、ゲームが読む技の形は `moves.ts`、ステージは `stages.ts`。
 - 機体は `src/tuning/machines/` に1機1フォルダー。`src/tuning/language/` で決めた語と値だけで書き、足りない語はそこに足す。
+- 値を触って決める画面は、`src/tuner/screens/` に1ファイル足して作る。動かす値（`dial`）と繰り返す場面（`scenes`）を並べるだけで、つまみ、時間軸、見比べ、保存が付く。手本は `camera.ts`。開発サーバーの `/tuner.html` で開き、`bin/tuner.ts` で Artifact へ書き出す。
 - 検査は `vp run verify`、試験は `vp test run`。両方が通れば変更を入れてよい。検査は push の前に自動でも走り、書式はコミットのときに自動でそろう。
 - 機体、技の名前、つなぎの規則を変えたら、開発サーバーを立てて `URL=http://127.0.0.1:5173/ node bin/menus.ts layout1280x595` も流す。紹介ページの字があふれると、公開前の確認が落ちる。

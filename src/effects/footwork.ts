@@ -1,15 +1,18 @@
-import type { Vector3 } from "three/webgpu";
+import type { Group, Vector3 } from "three/webgpu";
 import { clamp } from "#/math.ts";
 import type { Actor } from "#/motion/index.ts";
 import { lin, type V } from "#/render/index.ts";
 import { ST, UKEMI, meleeOf, spec, type Fighter, type World } from "#/sim/index.ts";
+import type { Foot } from "#/tuning/index.ts";
 import { gain, xyz } from "#/vec.ts";
 import { wash } from "./boat.ts";
 import type { Echoes } from "./echoes.ts";
 import { aft, charging, lunging, pace, plunging, soaring, under } from "./fighters.ts";
 import { GLOW } from "./glows.ts";
 import type { ImprintOptions } from "./imprints.ts";
+import { heated, tintOf } from "./jets.ts";
 import { ASH, SEA, type Kit } from "./kit.ts";
+import { Prints } from "./prints.ts";
 import { skim } from "./skim.ts";
 
 const MIRE: V = lin(0xf2a900);
@@ -25,15 +28,35 @@ const IMPACT: Partial<Record<Fighter["reaction"], number>> = {
   forced: 1,
 };
 
+interface Scuff {
+  n: number;
+  ring: number;
+  size: number;
+  speed: number;
+  up: number;
+  alpha: number;
+  life: number;
+  chips: number;
+}
+const SCUFF: Record<Foot, Scuff> = {
+  sole: { n: 2, ring: 1, size: 1, speed: 1, up: 0.03, alpha: 1, life: 1, chips: 0 },
+  claw: { n: 3, ring: 1.7, size: 0.5, speed: 1.5, up: 0.1, alpha: 1, life: 0.7, chips: 2 },
+  pillar: { n: 7, ring: 2, size: 1.05, speed: 2.4, up: 0.02, alpha: 1.15, life: 1.15, chips: 1 },
+  hem: { n: 5, ring: 2.8, size: 1.3, speed: 0.7, up: 0.01, alpha: 0.75, life: 1.6, chips: 0 },
+};
+
 export class Footwork {
   private readonly kit: Kit;
   private readonly echoes: Echoes;
+  readonly prints: Prints;
   private readonly dodges = new Set<number>();
   private readonly lunges = new Set<number>();
 
-  constructor(kit: Kit, echoes: Echoes) {
+  constructor(group: Group, kit: Kit, echoes: Echoes) {
     this.kit = kit;
     this.echoes = echoes;
+    this.prints = new Prints(kit.air);
+    group.add(this.prints.mesh);
   }
 
   kickoff(w: World, f: Fighter, force: number): void {
@@ -41,6 +64,7 @@ export class Footwork {
     const { stage } = w;
     const g = under(w, f);
     const k = clamp(force, 0.6, 1.3);
+    const tint = tintOf(f);
     const back: V = [f.x - f.dirX * 3.4, f.y + 9.5, f.z - f.dirZ * 3.4];
     if (f.y - g < 9) {
       kit.skirt([f.x, g, f.z], 11.5 * k, { stage, tall: 2.5 * k, alpha: 0.6, life: 34 });
@@ -63,7 +87,7 @@ export class Footwork {
       at: back,
       size: 2.6 * k,
       grow: 1.15 * k,
-      color: [2.6, 1.6, 0.8],
+      color: heated(tint, 2.6, 0.4),
       life: 9,
       alpha: 0.45,
       normal: [f.dirX, 0.05, f.dirZ],
@@ -73,12 +97,13 @@ export class Footwork {
     kit.glows.add(GLOW.orb, {
       at: back,
       size: 6 * k,
-      color: [3.4, 1.4, 0.35],
+      color: heated(tint, 3.4, 0.2),
       life: 6,
       alpha: 0.6,
       hold: 0.1,
     });
     kit.sparks(back, Math.round(9 * k), 1.7 * k, {
+      color: heated(tint, 7, 0.15),
       way: [-f.dirX, 0.05, -f.dirZ],
       spread: 0.4,
       life: 13,
@@ -115,11 +140,12 @@ export class Footwork {
     const { kit } = this;
     const from: V = [f.x + way[0] * 3.6, f.y + 9 + way[1] * 3, f.z + way[2] * 3.6];
     const jet = gain(way, 1.5 * k);
+    const tint = tintOf(f);
     kit.glows.add(GLOW.disc, {
       at: from,
       size: 3.4 * k,
       grow: 1.7 * k,
-      color: [3, 2, 1.1],
+      color: heated(tint, 3, 0.4),
       life: 10,
       alpha: 0.6,
       normal: gain(way, -1),
@@ -131,7 +157,7 @@ export class Footwork {
       vel: gain(way, 0.5),
       size: 2,
       grow: 1.1 * k,
-      color: [2.2, 1.5, 0.9],
+      color: heated(tint, 2.2, 0.45),
       life: 12,
       alpha: 0.4,
       normal: gain(way, -1),
@@ -141,12 +167,18 @@ export class Footwork {
     kit.glows.add(GLOW.orb, {
       at: from,
       size: 7.5 * k,
-      color: [3.6, 1.7, 0.5],
+      color: heated(tint, 3.6, 0.2),
       life: 7,
       alpha: 0.7,
       hold: 0.1,
     });
-    kit.sparks(from, Math.round(16 * k), 2.4, { way, spread: 0.3, life: 16, size: 0.13 });
+    kit.sparks(from, Math.round(16 * k), 2.4, {
+      color: heated(tint, 7, 0.15),
+      way,
+      spread: 0.3,
+      life: 16,
+      size: 0.13,
+    });
     for (let i = 0; i < 6; i++)
       kit.clouds.add({
         at: [from[0] + kit.r(1.6), from[1] + kit.r(1.6), from[2] + kit.r(1.6)],
@@ -159,7 +191,7 @@ export class Footwork {
         drag: 0.86,
         from: 2,
       });
-    kit.lamps.flash(from, [1, 0.72, 0.4], 620 * k, 9);
+    kit.lamps.flash(from, heated(tint, 1, 0.5), 620 * k, 9);
     const g = under(w, f);
     if (f.y - g < 14)
       kit.skirt([f.x + way[0] * 4, g, f.z + way[2] * 4], 12, {
@@ -193,6 +225,7 @@ export class Footwork {
   recover(w: World, f: Fighter): void {
     const { kit } = this;
     const heart: V = [f.x, f.y + 8, f.z];
+    const tint = tintOf(f);
     this.echoes.cast(w, f, SLIP);
     if (f.ukemi === UKEMI.leap) return this.spring(w, f, 0.9);
     if (f.ukemi >= UKEMI.slide) {
@@ -203,7 +236,7 @@ export class Footwork {
       at: heart,
       size: 3,
       grow: 1.5,
-      color: [3, 2, 1.1],
+      color: heated(tint, 3, 0.4),
       life: 11,
       alpha: 0.6,
       normal: [0, 1, 0],
@@ -217,13 +250,13 @@ export class Footwork {
         at: [heart[0] + dx * 4, heart[1] - 1, heart[2] + dz * 4],
         vel: [dx * 1.5, -0.35, dz * 1.5],
         size: 0.2,
-        color: [4, 2.4, 1],
+        color: heated(tint, 4, 0.35),
         life: 10,
         drag: 0.86,
         stretch: 5,
       });
     }
-    kit.lamps.flash([f.x, f.y - 3, f.z], [1, 0.72, 0.4], 240, 8);
+    kit.lamps.flash([f.x, f.y - 3, f.z], heated(tint, 1, 0.5), 240, 8);
   }
 
   private scuff(w: World, f: Fighter): void {
@@ -463,24 +496,43 @@ export class Footwork {
     }
   }
 
+  fade(): void {
+    this.prints.tick();
+  }
+
+  draw(alpha: number): void {
+    this.prints.draw(alpha);
+  }
+
   clear(): void {
     this.dodges.clear();
     this.lunges.clear();
+    this.prints.clear();
   }
 
   private steps(w: World, f: Fighter, a: Actor): void {
     const { kit } = this;
     const { stage } = w;
     const busy = f.meleeKey ? 0.55 : 1;
-    for (const m of a.motion.marks)
-      kit.puffs([m.x, f.y, m.z], m.hard > 0.5 && !f.meleeKey ? 5 : 2, {
+    const { foot } = spec(f);
+    const { n, ring, size, speed, up, alpha, life, chips } = SCUFF[foot];
+    for (const m of a.motion.marks) {
+      kit.puffs([m.x, f.y, m.z], m.hard > 0.5 && !f.meleeKey ? Math.max(5, n) : n, {
         stage,
-        size: (1.2 + m.hard * 1.5) * busy,
-        speed: 0.12 + m.hard * 0.5,
-        alpha: (0.34 + m.hard * 0.4) * busy,
-        life: (26 + m.hard * 16) * busy,
-        up: 0.03,
-        ring: 1,
+        size: (1.2 + m.hard * 1.5) * busy * size,
+        speed: (0.12 + m.hard * 0.5) * speed,
+        alpha: (0.34 + m.hard * 0.4) * busy * alpha,
+        life: (26 + m.hard * 16) * busy * life,
+        up,
+        ring,
       });
+      if (chips)
+        kit.debris([m.x, m.y + 0.3, m.z], chips, 0.3 + m.hard * 0.3, m.y, {
+          clod: 0.75,
+          size: 0.2,
+          way: [-Math.sin(f.yaw), 0.6, -Math.cos(f.yaw)],
+        });
+      if (!kit.wet([m.x, m.y, m.z])) this.prints.press(stage, foot, m, f.yaw, m.hard);
+    }
   }
 }

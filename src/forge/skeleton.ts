@@ -1,5 +1,5 @@
-import type { V3 } from "#/vec.ts";
-import { core, inset, tower, twin, vent } from "./armour.ts";
+import { sub, unit, type V3 } from "#/vec.ts";
+import { along, core, inset, tower, twin, vent } from "./armour.ts";
 import type { Blueprint } from "./blueprint.ts";
 import { carve, chamfered, dent, dye, plated, shave, type Cage } from "./cage.ts";
 import { M, hub, piston } from "./kit.ts";
@@ -104,7 +104,18 @@ const thighFrame = (k: number, [x, y]: V3): Solid =>
   );
 const shinFrame = (k: number, [x, y]: V3): Solid =>
   add(hub(0.48 * k, 1.06 * k, { mat: frame, cap: trim, n: 8 }), shaft(k, y + 0.08, 0.1, 0.3, x));
-const footFrame = (k: number): Solid =>
+const strut = (k: number, from: V3, to: V3, r: number): Solid => {
+  const reach = sub(from, to);
+  return along(shaft(k, -Math.hypot(...reach), 0, r), unit(reach), [0, 0, 1], from);
+};
+const hockFrame = (k: number, ankle: V3, hock: V3): Solid =>
+  add(
+    hub(0.48 * k, 1.06 * k, { mat: frame, cap: trim, n: 8 }),
+    strut(k, [0, 0, 0], hock, 0.3),
+    move(hub(0.4 * k, 0.8 * k, { mat: frame, cap: trim, n: 6 }), ...hock),
+    strut(k, hock, ankle, 0.26),
+  );
+const footFrame = (k: number, heel: number): Solid =>
   add(
     hub(0.36 * k, 0.96 * k, { mat: frame, cap: trim, n: 6 }),
     shaft(k, -0.6 * k, 0.24 * k, 0.32),
@@ -118,10 +129,10 @@ const footFrame = (k: number): Solid =>
                 [0.44, -0.86],
               ]),
               side: [
-                [-0.7, -0.4],
+                [-0.7 * heel, -0.4],
                 [0.9, -0.3],
                 [1.1, -0.86],
-                [-0.9, -0.86],
+                [-0.9 * heel, -0.86],
               ],
             },
             gun,
@@ -134,7 +145,7 @@ const footFrame = (k: number): Solid =>
     ),
   );
 
-export function skeleton(b: Blueprint, k: number, top = 2.5): void {
+export function skeleton(b: Blueprint, k: number, top = 2.5, hock?: V3): void {
   const to = (bone: string): V3 => b.bones.find((q) => q.name === bone)!.at;
   const list: readonly (readonly [string, Solid])[] = [
     ["pelvis", pelvisFrame(k, to("hipL"))],
@@ -144,8 +155,8 @@ export function skeleton(b: Blueprint, k: number, top = 2.5): void {
     ["shoulder", upperArmFrame(k, to("elbowL"))],
     ["elbow", foreArmFrame(k, to("wristL"))],
     ["hip", thighFrame(k, to("kneeL"))],
-    ["knee", shinFrame(k, to("ankleL"))],
-    ["ankle", footFrame(k)],
+    ["knee", hock ? hockFrame(k, to("ankleL"), hock) : shinFrame(k, to("ankleL"))],
+    ["ankle", footFrame(k, hock ? -0.2 : 1)],
   ];
   for (const [bone, s] of list) b.frame(bone, s, { name: "bone" });
 }
