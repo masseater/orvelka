@@ -201,6 +201,10 @@ const bullet = {
   unblockable: flag("盾と、正面だけのバリアを抜く"),
   grow: opt(num, "半径の広がる速さ(m/コマ)"),
   slow: opt(num, "触れた敵が遅くなるコマ数"),
+  freeze: opt(
+    Frame,
+    "当てた相手だけが止まるコマ数。覚醒技では、あとから届く弾があるうちは止めず、最後に当たった1発で止める",
+  ),
   every: opt(Frame, "laser が当たる間隔、drone が子の弾を撃つ間隔(コマ)"),
   bend: opt(num, "撃つ間に、レバーで光線を曲げられる角度(度/コマ)"),
   tilt: opt(num, "光線が敵の高さへ、上下にだけ曲がる角度(度/コマ)。左右は home"),

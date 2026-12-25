@@ -34,12 +34,12 @@ export const semaphore: MachineCues = {
           aside: [-6, -9],
         }),
         under(48, {
-          turn: [34, 22],
+          turn: [52, 42],
           far: [35, 41],
           high: [2, 2.6],
           look: [20, 18],
           fov: [60, 57],
-          aside: [-9, -8],
+          aside: -12,
         }),
         beyond(82, {
           turn: [148, 158],

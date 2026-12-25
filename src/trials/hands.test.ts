@@ -3,11 +3,14 @@ import {
   BTN,
   NEUTRAL,
   ST,
+  cloneWorld,
+  hashWorld,
   isReacting,
   lockOn,
   meleeOf,
   packPad,
   setState,
+  stepWorld,
   type Fighter,
   type World,
 } from "#/sim/index.ts";
@@ -509,6 +512,37 @@ describe("覚醒技の決まり方", () => {
     });
     expect(most).toEqual([0, 1.7, 3.4].map((prior) => [prior, prior, 1]));
   });
+  const closing = (i: number) => {
+    const d = MACHINES[i]!.actions.super;
+    return isMelee(d) ? d.stages.at(-1)! : d.blow;
+  };
+  it.each(CREW.filter(([, i]) => !closing(i)))(
+    "%s: 最後に当たった1発で、相手だけが止まる。巻き戻しても、同じコマ数だけ止まる",
+    (_, i) => {
+      const { r, me, foe } = opened(i, null, 0);
+      const stops = parse("5E*4 5*400").flatMap((key) => {
+        const [again, was] = [cloneWorld(r.w), foe.hitstop];
+        const pads = [key, NEUTRAL, NEUTRAL, NEUTRAL];
+        r.step(pads);
+        if (foe.hitstop <= was) return [];
+        stepWorld(again, pads);
+        const same = hashWorld(again) === hashWorld(r.w);
+        return [{ long: foe.hitstop >= 12, mine: me.hitstop, falls: foe.yellowLock, same }];
+      });
+      expect(stops).toEqual([{ long: true, mine: 0, falls: 1, same: true }]);
+    },
+  );
+  it.each(CREW.filter(([, i]) => closing(i)))(
+    "%s: 最後の一撃は、ふだんの格闘のどの締めより長く止まる",
+    (_, i) => {
+      const usual = (["n", "f", "s", "b", "d"] as const).flatMap((key) => {
+        const d = MACHINES[i]!.melee[key];
+        const s = isMelee(d) ? d.stages.at(-1) : d.blow;
+        return s ? [s.end?.stop ?? s.stop] : [];
+      });
+      expect(closing(i)!.stop).toBeGreaterThan(Math.max(...usual));
+    },
+  );
   const flurries = CREW.filter(([, i]) => {
     const d = MACHINES[i]!.actions.super;
     return isMelee(d) || !d.blow || d.blow.hits;

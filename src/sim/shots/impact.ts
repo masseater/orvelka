@@ -71,6 +71,7 @@ export function hitBy(
   const dz = plumb ? v.z - from.z : s.vz;
   const l = Math.max(0.001, len2(dx, dz));
   const [push, lift] = REACTIONS[s.spec.hit].launch;
+  const fells = fellsNow(w, s, v);
   return {
     victim: v,
     attacker: a,
@@ -78,7 +79,8 @@ export function hitBy(
     corr: s.spec.corr,
     down: s.spec.down,
     hit: s.spec.hit,
-    fells: fellsNow(w, s, v),
+    freeze: fells === "never" ? 0 : s.spec.freeze,
+    fells,
     flinch: s.spec.flinch ?? 1,
     slow: s.spec.slow ?? 0,
     unblockable: s.spec.unblockable,

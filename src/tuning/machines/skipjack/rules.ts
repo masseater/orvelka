@@ -135,6 +135,7 @@ export default rules({
       {
         shot: "skim",
         dmg: 128,
+        freeze: 12,
         at: 72,
         speed: 5.6,
         soar: 3,

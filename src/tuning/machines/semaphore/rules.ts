@@ -224,7 +224,7 @@ export default rules({
         [-8, 0, -13],
       ],
     },
-    last: { from: [0, 0, 0], at: 38, dmg: 120 },
+    last: { from: [0, 0, 0], at: 38, dmg: 120, freeze: 12 },
     armor: { from: 1, to: 40 },
     noDash: true,
   }),
