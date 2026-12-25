@@ -725,7 +725,7 @@ export function machine(
     return to.length ? [[key, ROUTE_AFTER_ONE_HIT[0], to]] : [];
   });
   const { range, ...style } = cpu,
-    { crawler = false, ...feet } = legs;
+    { crawler = false, treads = false, ...feet } = legs;
   const shapes = Object.entries(modes).map(([k, { legs: own, ...q }]) => ({
     name: called[k]!,
     ...q,
@@ -742,6 +742,7 @@ export function machine(
     modes: shapes,
     legs: paced(feet),
     crawler,
+    treads,
     routes: [...table, ...lone],
     branches: Object.entries(forks).flatMap(branch),
     actions: {

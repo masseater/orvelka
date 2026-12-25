@@ -249,9 +249,9 @@ export const bollard: MachineMotion = {
     ],
   },
   strikes: {
-    n: [GUNSTOCK],
+    n: [on(FIST.hook, { swing: 4, both: wide }), GUNSTOCK],
     f: [on(FIST.tackle, { both: wide })],
-    s: [TURNTABLE],
+    s: [on(FIST.swat, { both: wide }), TURNTABLE],
     b: [on(FIST.stomp, {})],
     d: [
       on(FIST.butt, {

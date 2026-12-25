@@ -1,6 +1,6 @@
 import { arms, lean } from "#/motion/action-kit.ts";
 import type { MachineMotion } from "#/motion/machine-motion.ts";
-import { BASE, cut, flash, linger, lunge, on, twist, type Strike } from "#/motion/melee-kit.ts";
+import { BASE, flash, linger, lunge, on, twist, type Strike } from "#/motion/melee-kit.ts";
 import { armL, armR, feet, legs, type Hold, type Part } from "#/motion/pose.ts";
 import { SAIL, scenes } from "#/motion/scenes.ts";
 import { at, hold } from "#/motion/show-kit.ts";
@@ -271,12 +271,6 @@ export const semaphore: MachineMotion = {
       on(BASE.kesa, { both: FLAGS_WIND, arc: { tilt: 0.55 } }),
       on(BASE.gyaku, { ...FLAGS.whirl, swing: 4, hit: { roll: 0.2 } }),
       on(BASE.kesa, { ...FLAGS.shear, swing: 4, hit: { ...twist(0.2, 0.95), pitch: 0.4 } }),
-      on(BASE.kaeshi, {
-        ...FLAGS.spread,
-        swing: 4,
-        wind: { ...twist(0, 0.8), pitch: 0.2 },
-        hit: { ...twist(0, -0.5), pitch: -0.1, headX: 0 },
-      }),
       SIGNAL,
     ],
     f: [
@@ -309,12 +303,6 @@ export const semaphore: MachineMotion = {
         wind: { ...twist(0, 0.95), pitch: 0.24 },
         hit: { ...twist(0, -0.6), pitch: -0.1 },
       }),
-      on(cut({ tilt: 0.05, from: 2.05, to: -2.1, lead: "L", lean: 0.2 }), {
-        swing: 4,
-        trick: "spin",
-        arcL: { tilt: 0.05, hand: [-0.6, -1.2], edge: [-0.8, -1.5] },
-        hit: { roll: 0.3 },
-      }),
       on(BASE.kabuto, {
         ...FLAGS.drop,
         flip: 1,
@@ -339,7 +327,12 @@ export const semaphore: MachineMotion = {
     ],
     d: [
       on(flash(1), { arcL: { tilt: 0.1, hand: [-1.1, -1.6], edge: [-1.4, -2.0] } }),
-      on(BASE.dou, { ...FLAGS.shear, swing: 4.5, turns: 1, ...linger(1) }),
+      on(flash(-1, 0.2), {
+        swing: 4.5,
+        arcL: { tilt: 0.2, hand: [-0.4, -1.8], edge: [-0.7, -2.4] },
+        wind: { ...twist(1.3, 0.2), py: -2.6 },
+        ...linger(-1),
+      }),
     ],
     rush: [
       on(BASE.gyaku, { ...FLAGS.whirl, swing: 4, trick: "none", hit: { roll: 0.2 } }),
@@ -356,7 +349,6 @@ export const semaphore: MachineMotion = {
         wind: { ...twist(0, 0.8), pitch: 0.2 },
         hit: { ...twist(0, -0.5), pitch: -0.1, headX: 0 },
       }),
-      on(BASE.gyaku, { ...FLAGS.whirl, swing: 4, trick: "spin" }),
       on(BASE.age, {
         ...FLAGS.raise,
         swing: 4,

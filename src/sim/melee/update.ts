@@ -99,12 +99,13 @@ export function updateMelee(w: World, f: Fighter, hits: Hit[]): void {
     if (f.moveFrame === at || s.hits) cleave(w, from, s, { by: f.slot, source: d.id }, scale);
     if (swingHit(w, from, f, finalHitOf(f, s, at), hits, d.id, scale, s.far)) f.hitsLanded++;
   }
+  f.foeFell = f.hitsLanded > 0 && targetIsFloored(w, f) ? 1 : 0;
   if (
     f.moveFrame >= past &&
     (d.auto || f.plannedPress === CHAIN) &&
     f.hitsLanded > 0 &&
     f.meleeStage + 1 < d.stages.length &&
-    !targetIsFloored(w, f)
+    !f.foeFell
   ) {
     f.tracking = 1;
     f.plannedPress = 0;

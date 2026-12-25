@@ -1,4 +1,4 @@
-import { HEAVY, RAM, beam, burst, cut, finish, reveal, wide } from "#/camera/cue-kit.ts";
+import { beam, burst, crush, cut, finish, HEAVY, RAM, reveal, wide } from "#/camera/cue-kit.ts";
 import type { MachineCues } from "#/camera/machine-cues.ts";
 
 export const foghorn: MachineCues = {
@@ -13,9 +13,9 @@ export const foghorn: MachineCues = {
     super: reveal({ dolly: 1.18 }),
   },
   bouts: {
-    n: { each: cut({ rise: -5 }), last: finish({ rise: -9 }) },
+    n: { each: cut({ rise: -5 }), last: crush({ dolly: 0.72, rise: -17 }) },
     f: { last: finish({ orbit: 46, dolly: 0.74, rise: -8 }) },
-    s: { each: cut({ rise: -6 }), last: finish({ orbit: 52, rise: -8 }) },
+    s: { each: cut({ rise: -6 }) },
     b: HEAVY,
     d: RAM,
   },

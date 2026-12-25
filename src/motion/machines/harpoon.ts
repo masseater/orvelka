@@ -243,7 +243,7 @@ export const harpoon: MachineMotion = {
     n: [
       on(spear("L", 0.2, [0.02, 0, 1]), { swing: 6 }),
       on(BASE.gyaku, { ...HEFTY, arc: { ...COUNTER, tilt: 0.24 }, hit: { roll: 0.2, py: -3.4 } }),
-      on(PIERCE, linger(-1)),
+      on(PIERCE, { swing: 5, wind: { ...twist(-1.2, 0.1), pz: -2.0 }, ...linger(-1) }),
     ],
     f: [
       on(BASE.tsuki, {
@@ -272,7 +272,16 @@ export const harpoon: MachineMotion = {
         arc: { ...COUNTER, tilt: 0.14 },
         hit: { roll: 0.2, py: -3.6 },
       }),
-      on(BASE.gyaku, { ...HEFTY, turns: -1, arc: { ...COUNTER, tilt: -0.24 }, ...linger(-1) }),
+      on(BASE.gyaku, {
+        ...HEFTY,
+        turns: -1,
+        swing: 4.5,
+        reap: true,
+        wake: 14,
+        arc: { ...COUNTER, tilt: -0.24 },
+        wind: { ...twist(1.35, 0.1, -0.2), py: -2.8 },
+        ...linger(-1),
+      }),
     ],
     lift: [
       on(BASE.age, {
@@ -325,7 +334,7 @@ export const harpoon: MachineMotion = {
         arc: { ...CHOP, edge: [-1.5, 0.12] },
       }),
     ],
-    d: [on(PIERCE, { swing: 6, ...linger(-1) })],
+    d: [on(PIERCE, { swing: 5.5, wind: { ...twist(-1.1, 0.1), pz: -1.8 }, ...linger(-1) })],
   },
   might: {
     b: {

@@ -1,4 +1,4 @@
-import { HEAVY, RAM, beam, burst, cut, finish, reveal, snipe, wide } from "#/camera/cue-kit.ts";
+import { beam, burst, cut, finish, HEAVY, RAM, reveal, snipe, wide } from "#/camera/cue-kit.ts";
 import type { MachineCues } from "#/camera/machine-cues.ts";
 
 export const bollard: MachineCues = {
@@ -14,9 +14,9 @@ export const bollard: MachineCues = {
     super: reveal({ dolly: 1.2, fov: 9 }),
   },
   bouts: {
-    n: { each: cut({ rise: -5 }), last: finish({ rise: -9 }) },
+    n: { each: cut({ rise: -5 }) },
     f: { last: finish({ orbit: 44, dolly: 0.8, rise: -9 }) },
-    s: { each: cut({ rise: -6 }), last: finish({ orbit: 52, rise: -8 }) },
+    s: { each: cut({ rise: -6 }) },
     b: HEAVY,
     d: RAM,
   },

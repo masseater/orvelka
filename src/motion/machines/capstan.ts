@@ -285,6 +285,11 @@ export const capstan: MachineMotion = {
   },
   strikes: {
     n: [
+      on(BASE.kesa, {
+        ...HEFTY,
+        swing: 4.5,
+        arc: { tilt: 0.62, reach: 5.6 },
+      }),
       on(BASE.tsuki, {
         ...HEFTY,
         swing: 5,
@@ -318,6 +323,7 @@ export const capstan: MachineMotion = {
       }),
     ],
     s: [
+      on(BASE.dou, { ...HEFTY, swing: 4.5, arc: { tilt: 0.16, reach: 5.7 }, hit: { py: -3.0 } }),
       on(BASE.gyaku, {
         ...HEFTY,
         turns: -1,

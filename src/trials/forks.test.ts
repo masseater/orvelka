@@ -210,7 +210,24 @@ describe("格闘から別の格闘へのつなぎ", () => {
     for (const again of ["5B", "8B"]) {
       const { keys, hits } = swing(F, `8B 5*2 ${again} 5*24 ${again} 5*60`);
       expect(keys).toEqual(["melee.f"]);
-      expect(hits.length).toBe(3);
+      expect(hits.length).toBe(
+        (card("fid.f").def as MeleeDef).stages.reduce((n, s) => n + (s.hits ?? 1), 0),
+      );
+    }
+  });
+  test("横へ入れたまま連打しても横格闘が続く。レバーを戻して入れ直すと、抜ける派生が出る", () => {
+    const passes = MACHINES.flatMap((m, i) =>
+      m.branches.some(
+        (b) => b.press === "melee" && b.lever === "side" && b.from.includes("melee.s"),
+      )
+        ? [i]
+        : [],
+    );
+    expect(passes.length).toBeGreaterThan(3);
+    for (const m of passes) {
+      expect(swing(m, `6B*2 ${"6*10 6B*2 ".repeat(6)}`).keys[0]).toBe("melee.s");
+      expect(swing(m, `6B*2 ${"6*10 6B*2 ".repeat(6)}`).keys).not.toContain("melee.pass");
+      expect(swing(m, "6B 5*15 6 6B 6*60").keys).toHaveLength(2);
     }
   });
   test("1段の格闘をもう一度押すと、斬り終えてから出る。跳んで斬る格闘は、当たったらすぐに跳び直す。空振りなら、どちらも出ない", () => {
@@ -279,11 +296,13 @@ describe("格闘から別の格闘へのつなぎ", () => {
   );
   test("狙いを替えてから押した武装と格闘は、斬った相手が落ちていれば替えた相手へ、落ちていなければ斬った相手へ続けて出る", () => {
     const S = id("sextant");
-    const marked = (press: string, down: number): number => {
+    const { length } = (card("sextant.n").def as MeleeDef).stages;
+    const marked = (press: string, down: number, stage: number): number => {
       const r = rig([S, null, F, F], { dist: NEAR });
       const f = at(r, 0);
-      at(r, 2).downValue = down;
       r.play(["5B"]);
+      while (f.meleeStage < stage) r.play([f.hitsLanded ? "5B 5" : "5"]);
+      at(r, 2).downValue = down;
       until(r, () => f.hitsLanded > 0);
       const was = moveKey(f);
       r.play([`5D 5 ${press}`]);
@@ -292,8 +311,11 @@ describe("格闘から別の格闘へのつなぎ", () => {
       return f.moveTarget;
     };
     const presses = ["5A", "6B", "5S"];
-    expect(presses.map((q) => marked(q, SYSTEM.damage.downLimit - 1))).toEqual([3, 3, 3]);
-    expect(presses.map((q) => marked(q, 0))).toEqual([2, 2, 2]);
+    const nearlyDown = SYSTEM.damage.downLimit - 0.1;
+    expect(length).toBeGreaterThan(1);
+    expect(presses.map((q) => marked(q, nearlyDown, length - 1))).toEqual([3, 3, 3]);
+    expect(presses.map((q) => marked(q, nearlyDown, 0))).toEqual([3, 3, 3]);
+    expect(presses.map((q) => marked(q, 0, length - 1))).toEqual([2, 2, 2]);
   });
   test("派生と同じ入力なら、派生が出る", () => {
     expect(swing(F, "5B 5*2 6B 5*60").keys).toEqual(["melee.n", "melee.pass"]);

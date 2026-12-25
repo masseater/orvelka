@@ -291,6 +291,7 @@ export const ballast: MachineMotion = {
       }),
     ],
     f: [
+      on(mirrored(FIST.straight), { heft: FISTS, both: wide, swing: 4 }),
       on(FIST.straight, {
         heft: FISTS,
         both: wide,

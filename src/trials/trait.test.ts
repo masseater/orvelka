@@ -1,6 +1,14 @@
 import { describe, expect, test } from "vite-plus/test";
 import { ST, bySlot, lockState, spec, type Fighter, type Shot } from "#/sim/index.ts";
-import { CARDS, MACHINES, SYSTEM, isMelee, machineIndex, type ActionDef } from "#/tuning/index.ts";
+import {
+  CARDS,
+  MACHINES,
+  SYSTEM,
+  derived,
+  isMelee,
+  machineIndex,
+  type ActionDef,
+} from "#/tuning/index.ts";
 import { press, ready, rig, type Rig } from "./drive.ts";
 
 const at = (r: Rig, slot = 0): Fighter => bySlot(r.w, slot)!;
@@ -38,12 +46,37 @@ describe("狙いを外す技", () => {
   });
 });
 
+describe("形態を変える技", () => {
+  test("移った先の形態だけの武装も、弾が戻って使える", () => {
+    const shifts = [...CARDS.values()].filter(
+      (c) => !isMelee(c.def) && !derived(c) && c.def.mode?.frames,
+    );
+    expect(shifts.length).toBeGreaterThan(0);
+    for (const c of shifts) {
+      const r = solo(MACHINES[c.machine]!.id, 300);
+      r.play([`${ready(at(r), c)} 5*40`]);
+      put(r, 0, { ammo: at(r).ammo.map((n, k) => (k === c.slot ? 0 : n)) });
+      const { mode } = at(r);
+      r.play([`5*${(c.def as ActionDef).mode!.frames! / 2}`]);
+      expect([c.id, at(r).mode]).toEqual([c.id, mode]);
+      for (const q of CARDS.values())
+        if (q.machine === c.machine && q.mode === mode && q.slot >= 0)
+          expect([q.id, at(r).ammo[q.slot]! > 0]).toEqual([q.id, true]);
+    }
+  });
+});
+
 describe("帆を張っているあいだ", () => {
   const sail = (): Rig => {
     const r = solo("halyard", 110);
     r.play([`${start(r, "halyard.spmelee")} 5*30`]);
     return r;
   };
+  test("帆を張っているあいだに、間切りで何度も滑れる", () => {
+    const r = solo("halyard", 110);
+    r.play(["5*1140 Z 5*30 Z 5*40 Z 5*40 Z 5*40"]);
+    expect(r.log.filter((e) => e.t === "charge" && e.s === "halyard.spmelee.sail").length).toBe(3);
+  });
   test("主射とサブが変わり、畳むと元へ戻る。弾倉は主射だけ共通", () => {
     const r = sail();
     const [before] = at(r).ammo;
@@ -85,6 +118,27 @@ describe("弾を割る舳先", () => {
     expect(hurt(r, 0)).toEqual([]);
     expect(hurt(r, 3, "cutwater.spmelee")).toEqual([act("cutwater.spmelee").barrier!.split!.dmg]);
   });
+  test("波の片方は、狙っていない敵のほうへ曲がる", () => {
+    const near = (bends: boolean): number => {
+      const r = rig(
+        [machineIndex("cutwater"), null, machineIndex("halyard"), machineIndex("limpet")],
+        {
+          dist: 90,
+        },
+      );
+      const other = at(r, 3);
+      Object.assign(other, { x: at(r).x + 60, z: at(r).z - 40 });
+      let closest = Infinity;
+      r.play([`5*12 ${press("spMelee")} 5*80`, undefined, "5*4 A 5*80"], 0, (w) => {
+        for (const s of w.shots.filter((q) => q.source === "cutwater.spmelee")) {
+          if (!bends) s.tracking = 0;
+          closest = Math.min(closest, Math.hypot(s.x - other.x, s.z - other.z));
+        }
+      });
+      return closest;
+    };
+    expect(near(true)).toBeLessThan(near(false));
+  });
   test("撃たれなければ波は出ない。連射を割っても、1回の波切りで出る波は3組まで", () => {
     expect(cut("5").log.some((e) => e.t === "shoot")).toBe(false);
     const r = cut("5*8 A 5*20 A", "kedge");
@@ -116,6 +170,14 @@ describe("受けた力で弾む構え", () => {
     const r = stand("5", 55);
     expect(hurt(r, 2, "fender.bound")).toEqual([act("fender.bound").blow!.dmg]);
   });
+  test("構えは、終わるまでステップでもダッシュでも消せない", () => {
+    const held = (escape: string): boolean => {
+      const r = solo("fender");
+      r.play([`${press("spMelee")} 5*8 ${escape} 5*10`]);
+      return at(r).action?.id === "fender.spmelee";
+    };
+    expect(["5", "6 5 6", "6C 6 6C"].map(held)).toEqual([true, true, true]);
+  });
   test("続けて別の敵から届いた弾も、跳び始めに弾く", () => {
     const r = rig([machineIndex("fender"), null, 0, 0], { dist: 120 });
     r.play([`5*8 ${press("spMelee")} 6*60`, undefined, "5A", "5A"]);
@@ -146,7 +208,7 @@ describe("号令を待つ信号弾", () => {
       expect(flares(r), id).toBe(n);
       expect(hurt(r), id).toEqual([]);
       const fell: number[] = [];
-      r.play([`${start(r, id)} 5*60`], 0, (w) =>
+      r.play([`${start(r, id)} 5*90`], 0, (w) =>
         fell.push(
           ...w.events
             .filter((e) => e.t === "shoot" && e.s === "semaphore.spshot|flare")
@@ -209,6 +271,37 @@ describe("守りながら撃つ", () => {
   });
 });
 
+describe("盾", () => {
+  test.each([
+    ["照射", "halyard.spshot"],
+    ["続けて撃つ弾", "foghorn.cs"],
+  ])("%sを1発目で受ければ、受けているあいだ続きも通さない", (_, id) => {
+    const r = solo(id.split(".")[0]!, 80);
+    const c = CARDS.get(id)!;
+    const first = act(id).spawns![0]!.at;
+    r.play([`${ready(at(r), c)} 5*90`, undefined, `5*${first - 4} 2 8*90`]);
+    expect(count(r, "guard", 2)).toBeGreaterThan(2);
+    expect(hurt(r)).toEqual([]);
+  });
+});
+
+describe("地面を走る機体", () => {
+  const stops = (id: string): string[] => {
+    const r = solo(id, 200);
+    const seen: string[] = [];
+    r.play(["6C 6 6C 6*30 5*50"], 0, () => {
+      const [name] = Object.entries(ST).find(([, v]) => v === at(r).state)!;
+      if (seen.at(-1) !== name) seen.push(name);
+    });
+    return seen.slice(seen.indexOf("slide"));
+  };
+  test("走り終えて滑ったあと、着地と同じだけ固まる。履帯の機体は固まらない", () => {
+    expect(stops("cutwater")).toEqual(["slide", "land", "ground"]);
+    expect(stops("bollard")).toEqual(["slide", "land", "ground"]);
+    expect(stops("limpet")).toEqual(["slide", "ground"]);
+  });
+});
+
 describe("置いたあと、どこに居ても働く武装", () => {
   const cards = (kinds: readonly string[]) =>
     [...CARDS.values()].filter(
@@ -228,6 +321,19 @@ describe("置いたあと、どこに居ても働く武装", () => {
         bearer.slot,
         true,
       ]);
+    }
+  });
+  test("身にまとった物の弾は、消えてから溜まり始める", () => {
+    for (const c of cards(["wall", "fog", "pool"])) {
+      const r = rig([c.machine, 0, 0, 0], { dist: 340 });
+      r.play([`${ready(at(r), c)} 5*30`]);
+      put(r, 0, { ammo: at(r).ammo.map(() => 0), reload: at(r).reload.map(() => 0) });
+      const slot = CARDS.get(c.id)!.slot;
+      r.play(["5*60"]);
+      expect([c.id, at(r).reload[slot]]).toEqual([c.id, 0]);
+      for (const s of r.w.shots) s.dead = 1;
+      r.play(["5*60"]);
+      expect([c.id, at(r).reload[slot]! > 50]).toEqual([c.id, true]);
     }
   });
   test("防材は、どの向きから撃たれても、受けきる量まで射撃を止める。格闘は止めない", () => {
@@ -633,29 +739,35 @@ describe("跳び上がって斬り下ろす格闘を持つ機体", () => {
   );
 });
 
-describe("一度だけ持ち直す機体", () => {
+describe("最後の1機で持ち直す機体", () => {
   const LASTS = MACHINES.filter((m) => m.rally);
   const fell = (r: Rig, slot = 0): void => {
     put(r, slot, { hp: 0, lastHitBy: slot ? 0 : 2 });
     r.play(["5"]);
   };
-  test("持ち直す機体は3機。落ちるだけの傷を受けても、倒れて踏みとどまり、コストは減らない", () => {
+  const last = (id: string, dist?: number): Rig => {
+    const r = solo(id, dist);
+    r.w.gauge[0] = spec(at(r)).cost;
+    return r;
+  };
+  test("持ち直す機体は3機。落ちるだけの傷を受けても、倒れて踏みとどまり、試合は続く", () => {
     expect(LASTS.map((m) => m.id).sort()).toEqual(["fender", "fid", "skipjack"]);
     for (const m of LASTS) {
-      const r = solo(m.id);
+      const r = last(m.id);
       const [before] = r.w.gauge;
       fell(r);
-      expect([m.id, at(r).hp, at(r).state, r.w.gauge[0]]).toEqual([
+      expect([m.id, at(r).hp, at(r).state, r.w.gauge[0], r.w.over]).toEqual([
         m.id,
         m.rally!.hp,
         ST.knock,
         before,
+        0,
       ]);
       expect([count(r, "rally"), count(r, "kill")]).toEqual([1, 0]);
     }
   });
   test("倒れてから起きるまで追い打ちは当たらず、起きれば戦える", () => {
-    const r = solo("fid", 60);
+    const r = last("fid", 60);
     fell(r);
     r.play(["5*20", undefined, "A 5*20"]);
     expect(at(r).hp).toBe(100);
@@ -664,18 +776,18 @@ describe("一度だけ持ち直す機体", () => {
     r.play(["A 5*30"]);
     expect(r.w.shots.some((q) => q.owner === 0) || hurt(r).length > 0).toBe(true);
   });
-  test("試合を通して一度きり。2度目は落ち、出直したあとも持ち直さない", () => {
+  test("戦力に余りがあるうちは、そのまま落ちる。最後の1機になってから一度だけ持ち直す", () => {
     const r = solo("skipjack");
     fell(r);
-    fell(r);
-    expect([count(r, "rally"), count(r, "kill")]).toEqual([1, 1]);
+    expect([count(r, "rally"), count(r, "kill")]).toEqual([0, 1]);
     r.play([`5*${SYSTEM.react.respawnFrames + 120}`]);
-    expect(at(r).hp).toBeGreaterThan(0);
+    r.w.gauge[0] = spec(at(r)).cost;
     fell(r);
-    expect([count(r, "rally"), count(r, "kill")]).toEqual([1, 2]);
+    fell(r);
+    expect([count(r, "rally"), count(r, "kill"), r.w.over > 0]).toEqual([1, 2, true]);
   });
-  test("持たない機体は、そのまま落ちる", () => {
-    const r = solo("halyard");
+  test("持たない機体は、最後の1機でもそのまま落ちる", () => {
+    const r = last("halyard");
     fell(r);
     expect([count(r, "rally"), count(r, "kill")]).toEqual([0, 1]);
   });
@@ -688,16 +800,26 @@ describe("追い込まれた機体の背水", () => {
     r.w.gauge[team] = spec(at(r)).cost;
     return r;
   };
-  test("落ちると負ける機体は、当てられた瞬間に始まり、膜がダメージを肩代わりする", () => {
+  test("落ちると負ける機体は、当てられた瞬間に始まる。膜が受けた攻撃では、傷もよろけもダウンも補正も付かない", () => {
     const r = cornered(0);
     const { hp } = at(r);
     r.play(["5*40", undefined, "A"]);
-    const [struck] = hurt(r, 0);
-    expect(struck).toBeDefined();
-    expect(count(r, "stand")).toBe(1);
-    expect(at(r).standLeft).toBeGreaterThan(0);
-    expect(at(r).hp).toBe(hp);
-    expect(at(r).shell).toBe(shell - at(r).comboDamage);
+    expect([count(r, "stand"), count(r, "soak"), hurt(r, 0).length]).toEqual([1, 1, 0]);
+    const { standLeft, state, correction, downValue } = at(r);
+    expect(standLeft).toBeGreaterThan(0);
+    expect([at(r).hp, state, correction, downValue]).toEqual([hp, ST.ground, 0, 0]);
+    expect(at(r).shell).toBeLessThan(shell);
+  });
+  test("膜は、残りより重い一撃も1度は受け切って割れる。割れたあとは、いつもどおりに当たる", () => {
+    const r = cornered(0);
+    const { hp } = at(r);
+    r.play(["5*40", undefined, "A"]);
+    put(r, 0, { shell: 1 });
+    r.play(["5*50", undefined, "A"]);
+    expect([at(r).hp, at(r).shell]).toEqual([hp, 0]);
+    r.play(["5*50", undefined, "A"]);
+    expect(at(r).hp).toBeLessThan(hp);
+    expect(hurt(r, 0).length).toBe(1);
   });
   test("当てた瞬間にも始まり、当てたダメージの半分だけ耐久が戻る", () => {
     const r = cornered(0);

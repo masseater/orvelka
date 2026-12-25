@@ -13,10 +13,12 @@ export function facingError(f: Fighter, x: number, z: number): number {
 
 const during = (f: Fighter, span: { from: number; to: number } | undefined): boolean =>
   span !== undefined && f.moveFrame >= span.from && f.moveFrame <= span.to;
+const raised = (f: Fighter): boolean =>
+  f.state === ST.guard
+    ? f.stateFrame < f.stateLength - SYSTEM.react.guardEnd
+    : f.state === ST.guardHit && f.stateLength <= SYSTEM.react.guardLock;
 export const shielded = (f: Fighter, angle: number): boolean =>
-  f.state === ST.guard &&
-  f.stateFrame < f.stateLength - SYSTEM.react.guardEnd &&
-  angle <= SYSTEM.react.guardArc;
+  raised(f) && angle <= SYSTEM.react.guardArc;
 const opens = (f: Fighter, { stages: [first] }: MeleeDef): boolean =>
   f.meleeStage === 0 && (f.meleePhase === 0 || f.moveFrame < first!.start + first!.active);
 

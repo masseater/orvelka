@@ -3,7 +3,7 @@ import { boomerang, buoy, drone, fin, guard, pounce, ram, rules } from "#/tuning
 export default rules({
   cost: 2000,
   kind: "duelist",
-  hp: 580,
+  hp: 610,
   rally: 100,
   gun: [-4, 11, 4],
   charge: { shot: 90, melee: 100 },
@@ -80,6 +80,7 @@ export default rules({
     use: { for: "ward", at: [0, 166], weight: 1.4 },
     slip: "skid",
     face: "snap",
+    noDash: true,
     counter: { from: 3, to: 34 },
     barrier: { from: 3, to: 34 },
     fore: ram({
@@ -99,8 +100,8 @@ export default rules({
       cost: 700,
       use: { for: "ward", at: [20, 120], weight: 3 },
       face: "follow",
-      barrier: { from: 3, to: 22 },
-      glide: { from: 2, to: 22, speed: 3.4, toward: "lever", lift: 0.35 },
+      barrier: { from: 3, to: 12 },
+      glide: { from: 2, to: 15, speed: 3.3, toward: "lever", lift: 1.7 },
     }),
     back: guard({
       start: 6,
@@ -165,8 +166,9 @@ export default rules({
   routes: [
     ["sub", "fire", ["melee", "spShot", "spMelee"]],
     ["spShot", "fire", ["main", "sub", "spMelee"]],
-    ["spMelee", "start", ["step"]],
-    ["spMelee.side", "start", ["melee"]],
+    ["spMelee.fore", "start", ["step"]],
+    ["spMelee.side", "start", ["melee", "step"]],
+    ["spMelee.back", "start", ["step"]],
     ["spMelee.side", "fire", ["main", "sub"]],
     ["spMelee.back", "fire", ["sub", "melee"]],
     ["chargeShot", "fire", ["sub", "spMelee"]],
