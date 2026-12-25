@@ -65,11 +65,11 @@ const felled = HURT.flatMap((r) => (r.state === "knock" && !r.ukemi ? [r.name] :
 export function guidePages(label: (a: Action) => string, kind: "keys" | "pad"): Page[] {
   const k = (a: Action): string => `<kbd>${esc(label(a))}</kbd>`;
   const { landing, damage, stand } = SYSTEM;
-  const warning = (
-    m: Mark | "lock",
-    name: string,
-    when: string,
-  ): readonly [string, string, string] => [markSvg(m), name, when];
+  const warning = (m: Mark, name: string, when: string): readonly [string, string, string] => [
+    markSvg(m),
+    name,
+    when,
+  ];
   return [
     {
       name: "操作",

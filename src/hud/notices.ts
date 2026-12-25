@@ -1,3 +1,4 @@
+import type { Box } from "./slate.ts";
 import { INK, LEAN, SALT, SPACE, alpha, entered, type Brush } from "#/lettering/index.ts";
 
 export interface Notice {
@@ -23,6 +24,8 @@ const GRAND = { tall: 80, size: 48, sub: 28, foot: 58 } as const;
 export class Notices {
   private readonly b: Brush;
   private list: Shown[] = [];
+  private far = 0;
+  private down = 0;
 
   constructor(b: Brush) {
     this.b = b;
@@ -47,10 +50,16 @@ export class Notices {
     this.list = this.list.filter((n) => n.age < n.life);
   }
 
+  box(vh: number): Box[] {
+    const top = vh * BAND.top;
+    return this.list.length ? [[0, top, this.far, top + this.down]] : [];
+  }
+
   draw(vh: number): void {
     const { b } = this;
     const { left, top, gap, least } = BAND;
     let down = 0;
+    let far = 0;
     for (const n of this.list) {
       const { tall, size, sub: small, foot } = n.grand ? GRAND : PLAIN;
       const come = entered(n.age);
@@ -69,6 +78,8 @@ export class Notices {
       if (n.sum) b.figure(n.sum, x + wide - 8, y + foot + 3, 52, n.color, { align: "right" });
       b.g.globalAlpha = 1;
       down += tall + gap;
+      far = Math.max(far, x + wide);
     }
+    [this.far, this.down] = [far, down];
   }
 }

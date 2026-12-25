@@ -4,17 +4,16 @@ import {
   RELOAD,
   SALT,
   SIDE,
-  SIGNS,
   SPACE,
   alpha,
-  signOf,
+  strokesFor,
   trace,
   type Brush,
 } from "#/lettering/index.ts";
-import type { Fighter, World } from "#/sim/index.ts";
+import { alive, isReacting, type Fighter, type World } from "#/sim/index.ts";
 import type { ActionDef } from "#/tuning/index.ts";
 import { FOOT } from "./hull.ts";
-import { arcade, cap, holdCap, pointer, pressed, type Caps } from "./keys.ts";
+import { arcade, cap, charged, holdCap, pointer, pressed, type Caps } from "./keys.ts";
 import type { Box } from "./slate.ts";
 import { formsOf, stockOf, type Form, type Item, type Key, type Load } from "./stock.ts";
 
@@ -30,7 +29,6 @@ const ROW = [FOOT + MAIN.tall, FOOT + MAIN.tall + GAP + TILE.tall] as const;
 const KEYS = ["sub", "spShot", "spMelee"] as const;
 const ROUNDS = 12;
 const TENTHS = 10;
-const FULL = 0.999;
 
 export const RACK = EDGE + BLOCK + 40;
 
@@ -53,6 +51,8 @@ export class Rack {
   private left = 0;
   private total = 1;
   private readonly beats = new Map<string, Beat>();
+  private readonly brim = new Map<Key, number>();
+  private still = false;
   private frames = 0;
   private veil = 0;
   private turned = 0;
@@ -63,14 +63,10 @@ export class Rack {
     this.b = b;
   }
 
-  private get minis(): boolean {
-    return KEYS.some((key) => this.of(key)?.tabs.length);
-  }
-
   get height(): number {
-    return (
-      ROW[1] - FOOT + (this.minis ? MINI.tall + GAP : 0) + (this.forms.length ? FORM.tall + GAP : 0)
-    );
+    const minis = Math.max(...KEYS.map((key) => this.of(key)?.tabs.length ?? 0));
+    const forms = this.forms.length ? FORM.tall + GAP : 0;
+    return ROW[1] - FOOT + minis * (MINI.tall + GAP) + forms;
   }
 
   boxes(vw: number, vh: number): Box[] {
@@ -94,14 +90,16 @@ export class Rack {
   tick(w: World, me: Fighter): void {
     this.frames++;
     this.veil += ((this.covered ? 1 : 0) - this.veil) * 0.2;
-    this.items = stockOf(w, me);
+    this.still = !alive(me) || isReacting(me);
+    this.items = stockOf(w, me).map((q) => ({ ...q, ready: q.ready && !this.still }));
     const forms = formsOf(me);
     if (forms.some((f, i) => f.on !== (this.forms[i] ?? f).on)) this.turned = 1;
     this.forms = forms;
     this.turned *= 0.84;
     if (me.modeLeft > this.left) this.total = me.modeLeft;
     this.left = me.modeLeft;
-    for (const { line, load, tabs } of this.items) {
+    for (const { line, load, tabs, hold } of this.items) {
+      this.brim.set(line.key, hold >= 1 ? (this.brim.get(line.key) ?? 0) + 1 : 0);
       if (load) this.beat(line.act.id, load);
       for (const t of tabs) this.beat(t.tab.act.id, t.load);
     }
@@ -118,10 +116,11 @@ export class Rack {
     had.count = load.count;
   }
 
-  private look(id: string, on: boolean, full = false): Look {
+  private look(id: string, on: boolean, full = 0): Look {
+    if (this.still) return { lit: false, on: false, ink: alpha(SALT, 0.42) };
     const back = this.beats.get(id)?.back ?? 0;
-    const lit = (back > 0 && Math.floor(back * 6) % 2 === 1) || (full && this.frames % 12 < 6);
-    return { lit, on, ink: lit ? INK : on ? SALT : alpha(SALT, 0.68) };
+    const lit = (back > 0 && Math.floor(back * 6) % 2 === 1) || (on && charged(full));
+    return { lit, on, ink: lit ? INK : on ? SALT : alpha(SALT, 0.72) };
   }
 
   private plate(
@@ -133,16 +132,16 @@ export class Rack {
     part: number,
   ): void {
     const { b } = this;
-    const { g } = b;
     const dark = (on ? 0.86 : 0.74) * (1 - this.veil * 0.62);
     b.slab(x, y, wide, tall, lit ? SALT : alpha(INK, dark));
-    if (lit || part <= 0) return;
-    b.within(x, y, wide, tall, () => {
-      const top = y + tall * (1 - part);
-      g.fillStyle = alpha(SALT, 0.26);
-      g.fillRect(x, top, wide + tall * LEAN, y + tall - top);
-      g.fillStyle = SALT;
-      g.fillRect(x, top - 1.5, wide + tall * LEAN, 3);
+    if (!lit) b.pour(x, y, wide, tall, part, alpha(SALT, this.still ? 0.16 : 0.38));
+  }
+
+  private remains(out: readonly number[], x: number, foot: number, wide: number): void {
+    const each = (wide + 4) / Math.max(1, out.length);
+    out.forEach((k, i) => {
+      this.b.slab(x + i * each, foot - 7, each - 4, 7, alpha(SIDE[0], 0.34));
+      this.b.slab(x + i * each, foot - 7, (each - 4) * k, 7, SIDE[0]);
     });
   }
 
@@ -162,10 +161,9 @@ export class Rack {
       if (!item) return;
       const x = i * (wide + GAP);
       this.tile(item, at(x, under), top, wide);
-      const each = (wide + 4) / Math.max(1, item.tabs.length);
       item.tabs.forEach(({ tab, load }, n) => {
-        const y = top - GAP - MINI.tall;
-        this.mini(tab.act, load, at(x + n * each, top - GAP), y, each - 4, tab.lever);
+        const y = top - (n + 1) * (MINI.tall + GAP);
+        this.mini(tab.act, load, at(x, y + MINI.tall), y, wide, tab.lever);
       });
     });
     if (this.forms.length) {
@@ -200,7 +198,7 @@ export class Rack {
     const { wide, tall } = MAIN;
     const foot = y + tall;
     const inset = (yb: number): number => x + (foot - yb) * LEAN;
-    const asks = load?.hand === "asks";
+    const asks = load?.hand === "asks" && !this.still;
     const look = this.look(line.act.id, ready);
     const { ink, lit } = look;
     this.plate(x, y, wide, tall, look, 0);
@@ -214,13 +212,13 @@ export class Rack {
       ready || calls,
       lit,
     );
-    const sign = load?.hand ? RELOAD : SIGNS[signOf(line.act)];
+    const sign = load?.hand ? RELOAD : strokesFor(line.act);
     const turn = load?.hand === "fills" ? load.part * Math.PI * 4 : 0;
     trace(b.g, sign, inset(foot - 34) + 38, foot - 34, 1.42, asks && calls ? SALT : ink, turn);
     this.of("main")!.tabs.forEach(({ tab, load: q }, i) => {
       const from = inset(y + 34) + long + 14 + i * 74;
-      const shade = lit ? INK : q.count > 0 ? SALT : alpha(SALT, 0.45);
-      trace(b.g, SIGNS[signOf(tab.act)], from + 14, y + 19, 0.58, shade);
+      const shade = lit ? INK : q.count > 0 && !this.still ? SALT : alpha(SALT, 0.45);
+      trace(b.g, strokesFor(tab.act), from + 14, y + 19, 0.58, shade);
       b.figure(String(q.count), from + 32, y + 30, 34, shade);
     });
     const kick = this.beats.get(line.act.id)?.shot ?? 0;
@@ -244,7 +242,9 @@ export class Rack {
     const { b } = this;
     const tall = 40;
     const y = foot - tall;
-    const [on, off] = lit ? [INK, alpha(INK, 0.2)] : [SALT, alpha(SALT, 0.2)];
+    const [on, off] = lit
+      ? [INK, alpha(INK, 0.2)]
+      : [alpha(SALT, this.still ? 0.42 : 1), alpha(SALT, this.still ? 0.14 : 0.2)];
     if (!load) return b.slab(x, y + tall - 12, wide, 12, on);
     const n = load.max > ROUNDS ? TENTHS : load.max;
     const each = (wide + 5) / n;
@@ -256,10 +256,22 @@ export class Rack {
       const next = Math.min(1, Math.max(0, filling - i));
       b.slab(from, y, each - 5, tall, off);
       if (part < 1 && next > 0 && (load.each || load.count < 1))
-        b.slab(from, foot - tall * next, each - 5, tall * next, alpha(on, 0.45));
+        b.slab(
+          from,
+          foot - tall * next,
+          each - 5,
+          tall * next,
+          alpha(lit ? INK : SALT, this.still ? 0.2 : 0.45),
+        );
       if (part > 0) b.slab(from, y, (each - 5) * part, tall, on);
       if (kick > 0.05 && i === Math.floor(full) && load.max <= ROUNDS)
-        b.slab(from + (1 - kick) * 8, y - (1 - kick) * 34, each - 5, tall, alpha(on, kick));
+        b.slab(
+          from + (1 - kick) * 8,
+          y - (1 - kick) * 34,
+          each - 5,
+          tall,
+          alpha(lit ? INK : SALT, kick),
+        );
     }
   }
 
@@ -271,7 +283,7 @@ export class Rack {
     const inset = (yb: number): number => x + (foot - yb) * LEAN;
     const look = this.look(line.act.id, ready);
     const { ink, lit } = look;
-    this.plate(x, y, wide, tall, look, !ready && load ? load.part : 0);
+    this.plate(x, y, wide, tall, look, load && !load.count ? load.part : 0);
     const long = cap(b, pressed(this.caps, line.key), inset(y + TILE.cap), y, TILE.cap, ready, lit);
     line.levers.forEach((lever, i) =>
       pointer(b, lever, inset(y + 14) + long + 14 + i * 18, y + 15, 7, ink),
@@ -280,7 +292,7 @@ export class Rack {
     const counted = load && load.count > 0;
     trace(
       b.g,
-      SIGNS[signOf(line.act)],
+      strokesFor(line.act),
       inset(foot - 31) + (counted ? 38 : wide / 2),
       foot - 32,
       1.28,
@@ -294,13 +306,7 @@ export class Rack {
       if (load.count < load.max && load.part > 0)
         b.slab(x, foot - 5, wide * load.part, 5, alpha(lit ? INK : SALT, 0.75));
     }
-    if (out) {
-      b.slab(x, foot - 7, wide * Math.min(1, out.left / out.total), 7, SIDE[0]);
-      if (out.n > 1) {
-        b.slab(inset(y + 24) + wide - 40, y, 40, 24, SIDE[0]);
-        b.figure(`×${out.n}`, inset(y + 12) + wide - 20, y + 21, 26, INK, { align: "center" });
-      }
-    }
+    this.remains(out, x, foot, wide);
   }
 
   private held(item: Item, x: number, y: number, tall: number): void {
@@ -309,14 +315,13 @@ export class Rack {
     const { wide } = HOLD;
     const foot = y + tall;
     const inset = (yb: number): number => x + (foot - yb) * LEAN;
-    const full = hold >= FULL && ready;
-    const look = this.look(line.act.id, ready, full);
+    const look = this.look(line.act.id, ready, this.brim.get(line.key));
     const { ink, lit } = look;
-    this.plate(x, y, wide, tall, look, hold > 0.02 ? hold : !ready && load ? load.part : 0);
+    this.plate(x, y, wide, tall, look, hold > 0.02 ? hold : load && !load.count ? load.part : 0);
     const name = pressed(this.caps, line.key);
     holdCap(b, name, inset(y + HOLD.cap), y, HOLD.cap, wide, hold, ready, lit);
-    trace(b.g, SIGNS[signOf(line.act)], inset(foot - 32) + wide / 2, foot - 32, 1.12, ink);
-    if (out) b.slab(x, foot - 7, wide * Math.min(1, out.left / out.total), 7, SIDE[0]);
+    trace(b.g, strokesFor(line.act), inset(foot - 32) + wide / 2, foot - 32, 1.12, ink);
+    this.remains(out, x, foot, wide);
   }
 
   private mini(
@@ -329,16 +334,16 @@ export class Rack {
   ): void {
     const { b } = this;
     const { tall } = MINI;
-    const ready = load.count > 0;
+    const ready = load.count > 0 && !this.still;
     const look = this.look(act.id, ready);
-    this.plate(x, y, wide, tall, look, ready ? 0 : load.part);
+    this.plate(x, y, wide, tall, look, load.count ? 0 : load.part);
     const mid = y + tall / 2;
     const side = lever === "side" ? 12 : 8;
     if (lever) pointer(b, lever, x + 12 + side, mid + 1, 7, look.ink);
     const room = lever ? 12 + side * 2 : 0;
-    const told = ready && (load.max > 1 || wide > 90);
+    const told = load.count > 0;
     const from = x + room + (wide - room - (told ? 28 : 0)) / 2 + 4;
-    trace(b.g, SIGNS[signOf(act)], from, mid, 0.72, look.ink);
+    trace(b.g, strokesFor(act), from, mid, 0.72, look.ink);
     if (told) b.figure(String(load.count), x + wide, y + 32, 34, look.ink, { align: "right" });
   }
 }

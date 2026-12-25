@@ -1,14 +1,15 @@
-import { ALERT, BURST, GOLD, INK, JET, SALT, alpha, trace, type Brush } from "#/lettering/index.ts";
+import { BURST, GOLD, INK, JET, SALT, alpha, trace, type Brush } from "#/lettering/index.ts";
 import { dashCost, spec, type Fighter } from "#/sim/index.ts";
 import { SYSTEM } from "#/tuning/index.ts";
 import { FOOT, HULL } from "./hull.ts";
-import { arcade, cap, pressed, type Caps } from "./keys.ts";
+import { arcade, cap, charged, pressed, type Caps } from "./keys.ts";
 import { RACK } from "./rack.ts";
 import { TOLD } from "./told.ts";
 
 const TALL = 26;
 const MOST = 560;
-const COUNT = 84;
+const COUNT = 126;
+const LOW = 0.42;
 const CHARGE = { tall: 12, gap: 14, cap: 28 } as const;
 const HOLDS = ["chargeShot", "chargeMelee"] as const;
 
@@ -48,8 +49,7 @@ export class Boost {
     const y = vh - FOOT - TALL;
     const k = me.boost / SYSTEM.boostMax;
     const cost = dashCost(me) / SYSTEM.boostMax;
-    const color =
-      me.burstLeft > 0 ? BURST[me.burstType]! : k < 0.16 ? ALERT : k < 0.42 ? GOLD : SALT;
+    const color = k < LOW ? GOLD : me.burstLeft > 0 ? BURST[me.burstType]! : SALT;
     const count = (n: number, tint: string): void => {
       const long = b.figure(String(n), x - 16, y + 36, 74, tint, { align: "right", bare: true });
       trace(b.g, JET, x - 40 - long, y + 11, 1.12, tint, 0, true);
@@ -66,7 +66,7 @@ export class Boost {
           TALL,
           i * cost <= k ? alpha(INK, 0.6) : alpha(SALT, 0.35),
         );
-      count(Math.floor(k / cost + 0.02), color);
+      count(Math.max(1, Math.ceil(k / cost - 0.02)), color);
     }
     const half = (wide - CHARGE.gap) / 2;
     HOLDS.forEach((key, i) => {
@@ -93,12 +93,11 @@ export class Boost {
   private charge(i: number, key: (typeof HOLDS)[number], x: number, y: number, wide: number): void {
     const { b } = this;
     const ready = this.loaded[i]!;
-    const hot = this.full[i]! > 0 && ready;
-    const lit = hot && this.full[i]! % 10 < 5;
-    const color = ready ? SALT : alpha(SALT, 0.4);
+    const lit = ready && charged(this.full[i]!);
+    const color = alpha(SALT, !ready ? 0.4 : this.full[i] ? 1 : 0.72);
     const { tall } = CHARGE;
     const long = cap(b, pressed(this.caps, key), x, y - 14, CHARGE.cap, ready, lit);
     b.slab(x + long, y - 3, wide - long, tall + 6, alpha(INK, 0.78));
-    b.slab(x + long + 3, y, (wide - long - 6) * this.held[i]!, tall, lit ? GOLD : color);
+    b.slab(x + long + 3, y, (wide - long - 6) * this.held[i]!, tall, color);
   }
 }

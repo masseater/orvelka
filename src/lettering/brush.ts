@@ -123,6 +123,27 @@ export class Brush {
     g.restore();
   }
 
+  pour(
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    part: number,
+    color: string,
+    over?: () => void,
+  ): void {
+    const { g } = this;
+    const cut = y + h * (1 - part);
+    this.within(x, y, w, h, () => {
+      g.beginPath();
+      g.rect(x, cut, w + h * LEAN, y + h - cut);
+      g.clip();
+      g.fillStyle = color;
+      g.fill();
+      over?.();
+    });
+  }
+
   shape(points: readonly (readonly [number, number])[]): void {
     const { g } = this;
     g.beginPath();

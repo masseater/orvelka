@@ -1,7 +1,8 @@
 import type { BattleView } from "#/battle/index.ts";
 import { CAMERA } from "#/camera/index.ts";
 import { Brush, INK, SALT, SEA, SIDE, alpha } from "#/lettering/index.ts";
-import { ST, alive, bySlot, spec, type Fighter, type World } from "#/sim/index.ts";
+import { nameOf } from "#/names.ts";
+import { ST, alive, bySlot, type Fighter, type World } from "#/sim/index.ts";
 import { Lookout, type Threat } from "#/threats/index.ts";
 import { Boost } from "./boost.ts";
 import { Chart } from "./chart.ts";
@@ -116,7 +117,7 @@ export class Hud implements Billing {
         if (v !== me)
           this.notice({
             text: v.team === me.team ? TOLD.lost : TOLD.killed,
-            sub: spec(v).kana,
+            sub: nameOf(v.machine),
             grand: true,
             color: this.paint(v.team === me.team ? 1 - me.team : me.team),
             life: 110,
@@ -127,7 +128,7 @@ export class Hud implements Billing {
         if (e.t === "rally" || f.team !== me.team)
           this.notice({
             text: TOLD[e.t],
-            ...(f === me ? {} : { sub: spec(f).kana }),
+            ...(f === me ? {} : { sub: nameOf(f.machine) }),
             ...(e.t === "rally" ? { sum: `+${e.v}` } : {}),
             color: f === me ? SEA : this.paint(f.team),
             life: 110,
@@ -161,6 +162,7 @@ export class Hud implements Billing {
     const moved = this.beats !== this.drawn;
     this.drawn = this.beats;
     if (moved) this.turn = 1 - this.turn;
+    sights.told = this.notices.box(vh);
     if (show >= 1)
       sights.draw(
         w,
@@ -217,6 +219,7 @@ export class Hud implements Billing {
         hud,
       );
     if (show > 0) {
+      this.ensign.hushed = sights.crossed;
       panel(port, 0, [[0, vh - MATE.foot - MATE.tall - 8, REACH, vh]], -620, 0, () => {
         hull.draw(w, me, this.paint(me.team), vh);
         if (alive(me)) this.ensign.draw(me, vh);
@@ -228,7 +231,7 @@ export class Hud implements Billing {
     }
     if (show >= 1) {
       sights.chain(vw, vh);
-      if (alive(me) && !sights.crossed) this.ensign.call(me, vw, vh);
+      if (alive(me)) this.ensign.call(me, vw, vh);
       this.notices.draw(vh);
       if (this.hints.length) this.whisper(vw, vh);
       if (me.state === ST.dead && !w.over) this.redeploy(me, vw, vh);
