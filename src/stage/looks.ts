@@ -3,7 +3,7 @@ import { COATS, MAT, coatsOf, type Palette } from "#/mech/index.ts";
 import type { SkyLook } from "#/render/index.ts";
 import type { Stage } from "#/tuning/index.ts";
 import { accent, brass, deep, frame, main, mark, rubber, second, steel, trim } from "./props.ts";
-import type { SoilLook } from "./soil.ts";
+import type { SoilLook } from "./lay.ts";
 
 export interface StageLook {
   sky: SkyLook;
@@ -86,12 +86,18 @@ export const LOOKS: Record<string, StageLook> = {
     },
     soil: {
       kind: "slab",
-      low: 0xa3a5a4,
-      high: 0xc3c4c0,
-      patch: 0xa99e90,
-      pool: 0x68777a,
+      low: 0x878d94,
+      high: 0xb4b9be,
+      patch: 0x978d84,
+      hull: 0x9a4a34,
+      older: 0x3f7273,
+      sand: 0xcfbfa4,
+      algae: 0x8b9378,
+      water: 0x7d9498,
+      line: 0xe0b045,
+      walk: 0x5f8f88,
+      rust: 0xb0664a,
       relief: 0.6,
-      plots: 0.06,
     },
     shade: [0.36, 0.4, 0.5],
     dust: 0xc9bfb0,

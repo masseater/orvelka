@@ -29,7 +29,6 @@ import {
   gantry,
   main,
   mark,
-  quay,
   reseed,
   rnd,
   second,
@@ -37,8 +36,8 @@ import {
   span,
   steel,
   trim,
-  wedge,
 } from "./props.ts";
+import { quay, wedge } from "./quay.ts";
 import type { Span } from "./quilt.ts";
 import { roomAt } from "./site.ts";
 import { StageBuilder } from "./stage-builder.ts";
@@ -360,7 +359,7 @@ export function buildStage(stage: Stage): {
       }
     }),
   );
-  for (const s of stage.solids)
+  for (const s of stage.id === "drydock" ? [] : stage.solids)
     if (s.tag !== "beam" && s.tag !== "ship.house")
       drift(
         b,
@@ -379,6 +378,39 @@ export function buildStage(stage: Stage): {
   const distant = new StageBuilder(`${stage.id}-far`, look.palette, 6);
   horizon(distant, stage);
   return { near: b.geometry(), far: distant.geometry(), hosts: b.spans };
+}
+
+export const COPING = 2;
+const KERB = 0.9;
+const LAID = 0.05;
+
+export function buildDecks(stage: Stage): BufferGeometry | null {
+  const [pos, host, idx]: [number[], number[], number[]] = [[], [], []];
+  stage.solids.forEach((s, i) => {
+    if (s.tag !== "quay" && s.t !== "ramp") return;
+    if (s.t === "hill" || s.t === "cyl") return;
+    const [low, high] = s.t === "ramp" ? [s.h0, s.h1] : [s.y1, s.y1];
+    const [hx, hz] = s.t === "ramp" ? [s.hx - KERB, s.hz] : [s.hx - COPING, s.hz - COPING];
+    const [c, n] = [Math.cos(s.yaw), Math.sin(s.yaw)];
+    const from = pos.length / 3;
+    for (const [x, z] of [
+      [-hx, -hz],
+      [-hx, hz],
+      [hx, hz],
+      [hx, -hz],
+    ] as V2[]) {
+      pos.push(s.x + x * c + z * n, (z < 0 ? low : high) + LAID, s.z - x * n + z * c);
+      host.push(i + 1);
+    }
+    idx.push(from, from + 1, from + 2, from, from + 2, from + 3);
+  });
+  if (!idx.length) return null;
+  const g = new BufferGeometry();
+  g.setAttribute("position", new BufferAttribute(new Float32Array(pos), 3));
+  g.setAttribute("aHost", new BufferAttribute(new Float32Array(host), 1));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
 }
 
 export function buildGround(stage: Stage): BufferGeometry {

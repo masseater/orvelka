@@ -1,4 +1,4 @@
-import { MAT, hull, loft, merge, rod, slab, tube, type Poly } from "#/mech/index.ts";
+import { DOCK, MAT, hull, loft, merge, rod, slab, tube, type Poly } from "#/mech/index.ts";
 import type { Solid } from "#/tuning/index.ts";
 import type { V2, V3 } from "#/vec.ts";
 import { dice } from "./dice.ts";
@@ -7,49 +7,6 @@ import type { StageBuilder } from "./stage-builder.ts";
 export const { main, second, accent, frame, steel, rubber, trim, brass, mark, deep } = MAT;
 
 export const { rnd, span, reseed } = dice(1);
-
-function rail(b: StageBuilder, a: V3, c: V3, at: V3, yaw: number): void {
-  const n = Math.max(1, Math.round(Math.hypot(c[0] - a[0], c[2] - a[2]) / 2.4));
-  const parts: Poly[] = [];
-  for (let i = 0; i <= n; i++) {
-    const t = i / n;
-    if (rnd() < 0.14) continue;
-    const x = a[0] + (c[0] - a[0]) * t;
-    const z = a[2] + (c[2] - a[2]) * t;
-    parts.push(
-      tube(
-        [
-          [x, a[1], z],
-          [x, a[1] + 1.15, z],
-        ],
-        0.05,
-        steel,
-        5,
-      ),
-    );
-  }
-  parts.push(
-    tube(
-      [
-        [a[0], a[1] + 1.15, a[2]],
-        [c[0], c[1] + 1.15, c[2]],
-      ],
-      0.05,
-      steel,
-      5,
-    ),
-    tube(
-      [
-        [a[0], a[1] + 0.6, a[2]],
-        [c[0], c[1] + 0.6, c[2]],
-      ],
-      0.035,
-      steel,
-      5,
-    ),
-  );
-  b.place(merge(...parts), at, yaw, { bevel: 0.005 });
-}
 
 export function crib(b: StageBuilder, s: Extract<Solid, { t: "box" }>): void {
   const cap = 1.5;
@@ -73,7 +30,9 @@ export function crib(b: StageBuilder, s: Extract<Solid, { t: "box" }>): void {
         z: along ? 0 : o,
         c: 0.16,
       });
-      logs.push(hull([ring(i * h + 0.02), ring((i + 1) * h - 0.04)], rnd() < 0.22 ? second : main));
+      logs.push(
+        hull([ring(i * h + 0.02), ring((i + 1) * h - 0.04)], rnd() < 0.22 ? second : DOCK.plinth),
+      );
     }
   }
   b.place(merge(...logs), [s.x, 0, s.z], s.yaw, { bevel: 0.06 });
@@ -121,67 +80,6 @@ export function crib(b: StageBuilder, s: Extract<Solid, { t: "box" }>): void {
   b.place(merge(...ties), [s.x, 0, s.z], s.yaw, { bevel: 0.01 });
 }
 
-export function quay(b: StageBuilder, s: Extract<Solid, { t: "box" }>): void {
-  const at: V3 = [s.x, 0, s.z];
-  const p = hull(
-    [
-      { y: 0, w: s.hx * 2, d: s.hz * 2, c: 1.2 },
-      { y: s.y1 * 0.33, w: s.hx * 2, d: s.hz * 2, c: 1.2 },
-      { y: s.y1 * 0.66, w: s.hx * 2, d: s.hz * 2, c: 1.2 },
-      { y: s.y1, w: s.hx * 2, d: s.hz * 2, c: 1.2 },
-    ],
-    main,
-  );
-  p.sides = 8;
-  for (let k = 0; k < 3; k++)
-    for (const i of [0, 2, 4, 6]) {
-      const f = p.cell(k, i);
-      const wide = i === 0 || i === 4;
-      p.strips(f, wide ? [1, 0, 0] : [0, 0, 1], wide ? 9 : 11).forEach((q, j) =>
-        k === 1 && j % 4 === 2 ? p.recess(q, 0.9, 1.1, deep) : p.panel(q, 0.12, 0.12, 0.03),
-      );
-    }
-  const top = p.pick([0, 1, 0]);
-  p.inset(top, 2.2);
-  top.mat = second;
-  p.inset(top, 0.5);
-  top.mat = main;
-  for (const q of p.strips(top, [0, 0, 1], 7))
-    for (const r of p.strips(q, [1, 0, 0], 6)) p.panel(r, 0.1, 0.1, 0.03);
-  p.seam([0, s.y1 - 1.2, 0], [0, 1, 0], 0.7, trim, (n) => Math.abs(n[1]) < 0.3);
-  b.place(p, at, s.yaw, { bevel: 0.1 });
-  const inner = s.x < 0 ? 1 : -1;
-  rail(b, [-inner * (s.hx - 1), s.y1, -s.hz + 2], [-inner * (s.hx - 1), s.y1, s.hz - 2], at, s.yaw);
-  const lad: Poly[] = [];
-  for (const z of [-s.hz * 0.5, s.hz * 0.35]) {
-    for (const o of [-0.5, 0.5])
-      lad.push(
-        tube(
-          [
-            [inner * (s.hx + 0.35), 0, z + o],
-            [inner * (s.hx + 0.35), s.y1 + 1, z + o],
-          ],
-          0.07,
-          steel,
-          5,
-        ),
-      );
-    for (let y = 0.5; y < s.y1; y += 0.7)
-      lad.push(
-        tube(
-          [
-            [inner * (s.hx + 0.35), y, z - 0.5],
-            [inner * (s.hx + 0.35), y, z + 0.5],
-          ],
-          0.045,
-          steel,
-          5,
-        ),
-      );
-  }
-  b.place(merge(...lad), at, s.yaw, { bevel: 0.005 });
-}
-
 export function gantry(
   b: StageBuilder,
   s: Extract<Solid, { t: "box" }>,
@@ -218,7 +116,7 @@ export function gantry(
       { y: 2.4, w: 9, d: 9, c: 1 },
       { y: 3.2, w: 7.6, d: 7.6, c: 1 },
     ],
-    main,
+    DOCK.plinth,
   );
   foot.panel(foot.pick([0, 0, 1]), 0.4);
   b.place(merge(...list), [s.x, 0, s.z], s.yaw, { bevel: 0.06 });
@@ -280,32 +178,6 @@ export function gantry(
     ),
   );
   b.place(hook, [at[0] - Math.sin(yaw) * 8, h, at[2] - Math.cos(yaw) * 8], yaw, { bevel: 0.03 });
-}
-
-export function wedge(b: StageBuilder, s: Extract<Solid, { t: "ramp" }>): void {
-  const hi = Math.max(s.h0, s.h1);
-  const p = loft(
-    [
-      [
-        [-s.hx, 0, -s.hz],
-        [s.hx, 0, -s.hz],
-        [s.hx, 0, s.hz],
-        [-s.hx, 0, s.hz],
-      ],
-      [
-        [-s.hx, s.h0 + 0.04, -s.hz],
-        [s.hx, s.h0 + 0.04, -s.hz],
-        [s.hx, s.h1 + 0.04, s.hz],
-        [-s.hx, s.h1 + 0.04, s.hz],
-      ],
-    ],
-    main,
-  );
-  const top = p.pick([0, 1, 0]);
-  p.inset(top, 0.8);
-  for (const q of p.strips(top, [0, 0, 1], 9)) p.panel(q, 0.1, 0.08);
-  for (const d of [1, -1]) p.panel(p.pick([d, 0, 0]), hi * 0.06, 0.12);
-  b.place(p, [s.x, 0, s.z], s.yaw, { bevel: 0.08 });
 }
 
 export function skull(b: StageBuilder, s: Extract<Solid, { t: "box" }>): void {
