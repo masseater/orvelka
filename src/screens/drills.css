@@ -129,3 +129,39 @@
   margin-left: -0.12rem;
   background: var(--salt);
 }
+
+.drilled .wall {
+  display: none;
+}
+.drilled .sum {
+  height: calc(100vh - 0.9rem);
+}
+.drilled .learnt {
+  position: absolute;
+  left: -5rem;
+  top: 2.58rem;
+  height: 0.94rem;
+  display: flex;
+  align-items: center;
+  gap: 0.36rem;
+  padding: 0 0.44rem 0 5.1rem;
+  background: var(--ink);
+  font-size: 0.38rem;
+  white-space: nowrap;
+  animation: from-left var(--enter) var(--glide) 48ms backwards;
+}
+.drilled .learnt ol {
+  display: flex;
+  gap: 0.05rem;
+}
+.drilled .learnt li {
+  width: 0.16rem;
+  height: 0.34rem;
+  background: color-mix(in srgb, var(--salt) 22%, var(--ink));
+}
+.drilled .learnt .on {
+  background: var(--volley);
+}
+.drilled .learnt .fig {
+  font-size: 0.52rem;
+}
