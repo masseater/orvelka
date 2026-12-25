@@ -299,7 +299,7 @@ export class Forces {
     }
     b.text(String(m.cost), cx, y + 29, 26, flash ? color : INK, "center");
     b.text(
-      last ? "ラスト" : name ? "" : kind.name,
+      last ? "ラスト" : kind.name,
       cx,
       y + 50,
       last ? 17 : 18,
@@ -314,8 +314,8 @@ export class Forces {
     const write = (ink: string, soft: string, hot: string): void => {
       const room = right - left - 84;
       if (name) {
-        b.fit(name, left, y + 21, 16, room, ink);
-        b.fit(m.kana, left, y + 40, 15, room, soft);
+        b.fit(m.kana, left, y + 21, 16, room, ink);
+        b.fit(name, left, y + 40, 15, room, soft);
       } else b.fit(m.kana, left, y + 30, 19, room, ink);
       if (live) b.text(String(f.hp), right + shake, y + 37, 40, hot, "right");
       else
