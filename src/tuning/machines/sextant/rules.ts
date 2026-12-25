@@ -163,7 +163,12 @@ export default rules({
     armor: { from: 1, to: 23 },
     noDash: true,
   }),
-  routes: [["spShot", "fire", ["main"]]],
+  routes: [
+    ["sub", "fire", ["main", "spShot", "spMelee"]],
+    ["spShot", "fire", ["main", "sub", "spMelee"]],
+    ["spMelee", "fire", ["main", "sub", "spShot"]],
+    ["chargeShot", "fire", ["sub", "spMelee"]],
+  ],
   branches: {
     shot: {
       press: "main",

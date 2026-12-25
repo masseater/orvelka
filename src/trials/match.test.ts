@@ -160,7 +160,7 @@ describe("CPU", () => {
         }
       });
       expect(changed.press).toBeGreaterThan(100);
-      expect(changed.release).toBeGreaterThan(100);
+      expect(changed.release).toBeGreaterThan(60);
       expect(changed.lever).toBeGreaterThan(40);
       expect(changed.escape).toBeGreaterThan(20);
       expect(changed.pile).toBeGreaterThan(20);

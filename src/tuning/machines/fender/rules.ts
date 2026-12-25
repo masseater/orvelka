@@ -152,10 +152,11 @@ export default rules({
     without: ["cost", "use"],
   }),
   routes: [
-    ["spShot", "fire", ["main"]],
+    ["sub", "fire", ["melee", "spShot", "spMelee"]],
+    ["spShot", "fire", ["main", "sub", "spMelee"]],
     ["spMelee", "start", ["step"]],
     ["spMelee.back", "fire", ["sub", "melee"]],
-    ["spMelee", "never", ["main", "sub", "spShot"]],
+    ["chargeShot", "fire", ["sub", "spMelee"]],
     ["n", "hit", ["main"]],
     ["s", "hit", ["main"]],
   ],

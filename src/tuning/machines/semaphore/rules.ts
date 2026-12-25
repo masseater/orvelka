@@ -212,9 +212,13 @@ export default rules({
     noDash: true,
   }),
   routes: [
-    ["spShot", "fire", ["main"]],
+    ["sub", "fire", ["melee", "spShot", "spMelee"]],
+    ["sub.side", "fire", ["main"]],
+    ["sub.back", "fire", ["main"]],
+    ["spShot", "fire", ["sub", "spMelee"]],
     ["spMelee", "start", ["step"]],
-    ["chargeShot", "fire", ["main"]],
+    ["spMelee", "fire", ["main", "sub", "spShot"]],
+    ["chargeShot", "fire", ["sub", "spMelee"]],
   ],
   branches: {
     shot: {

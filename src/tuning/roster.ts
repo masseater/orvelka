@@ -331,19 +331,21 @@ export function fallsOf(machine: number, mode = 0): [MoveCard, MoveCard][] {
     );
   return list("stop", mode).flatMap((from) => {
     const next = formAfter(from.def as ActionDef, mode);
+    const rows = MACHINES[machine]!.routes.filter(
+      ([key, , , only]) =>
+        (key === from.key || key === trunk(from.key)) && (only === undefined || only === next),
+    );
     return list("free", next)
-      .filter(
-        (to) =>
+      .filter((to) => {
+        const whens = rows
+          .filter(([, , keys]) => keys.includes(to.key as MoveKey))
+          .map(([, when]) => when);
+        return (
           to.weapon !== "branch" &&
-          MACHINES[machine]!.routes.some(
-            ([k, when, keys, only]) =>
-              when !== "never" &&
-              when !== "hit" &&
-              (k === from.key || k === trunk(from.key)) &&
-              keys.includes(to.key as MoveKey) &&
-              (only === undefined || only === next),
-          ),
-      )
+          whens.some((when) => when !== "never" && when !== "hit") &&
+          !whens.includes("never")
+        );
+      })
       .map((to): [MoveCard, MoveCard] => [from, to]);
   });
 }
