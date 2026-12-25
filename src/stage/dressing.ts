@@ -1,7 +1,20 @@
-import { MAT, grille, hull, lathe, loft, merge, rod, slab, tube, type Poly } from "#/mech/index.ts";
+import {
+  DOCK,
+  MAT,
+  grille,
+  hull,
+  lathe,
+  loft,
+  merge,
+  rod,
+  slab,
+  tube,
+  type Poly,
+} from "#/mech/index.ts";
 import { surfaceAt } from "#/sim/index.ts";
 import type { Stage } from "#/tuning/index.ts";
 import type { V2, V3 } from "#/vec.ts";
+import { BERTH, hulled } from "./berth.ts";
 import { dice } from "./dice.ts";
 import { HAUL, PANS, rakedBeds, roomAt } from "./site.ts";
 import type { StageBuilder } from "./stage-builder.ts";
@@ -416,6 +429,31 @@ function track(b: StageBuilder, x: number, z0: number, z1: number): void {
   b.place(merge(...list), [0, 0, 0], 0, { bevel: 0.02 });
 }
 
+function keel(b: StageBuilder, stage: Stage): void {
+  const { side, pitch, wide, long } = BERTH.keel;
+  const list: Poly[] = [];
+  for (const x of [-side, 0, side])
+    for (let i = -28; i < 30; i++) {
+      const z = (i + 0.5) * pitch;
+      const gone = rnd() < (x ? 0.72 : 0.42);
+      if (gone || hulled(x, z) < 3 || !roomAt(stage, x, z, 2.4, 0.8)) continue;
+      if (stage.spawns.some((q) => Math.hypot(x - q[0], z - q[1]) < 12)) continue;
+      const turn = rnd() < 0.12 ? span(-0.7, 0.7) : span(-0.03, 0.03);
+      const stack = [
+        block(0, 0, 0, wide * 2, 0.62, long * 2, DOCK.plinth, 0.12),
+        block(0, 0.62, 0, wide * 1.7, 0.42, long * 1.6, DOCK.timber, 0.08),
+      ];
+      if (rnd() < 0.6)
+        stack.push(block(0, 1.04, 0, wide * 1.7, 0.3, long * 1.5, DOCK.timber, 0.08));
+      list.push(
+        merge(...stack)
+          .turn(0, turn, 0)
+          .move(x, 0, z),
+      );
+    }
+  b.place(merge(...list), [0, 0, 0], 0, { bevel: 0.05 });
+}
+
 function screw(r: number): Poly[] {
   const list: Poly[] = [
     lathe(
@@ -690,8 +728,7 @@ export function dress(b: StageBuilder, stage: Stage): void {
       [-14, 236, 3.3],
     ] as V3[])
       put(screw(x === -14 ? 11 : 17), x * k, z * k, yaw, 0.08);
-    track(b, 0, -400, -20);
-    track(b, 0, 20, 360);
+    keel(b, stage);
     bounds(24, (i) =>
       i % 4 === 1 ? lamp(11) : [block(0, 0, 0, 14, 1.3, 1.4, i % 2 ? main : trim, 0.2)],
     );

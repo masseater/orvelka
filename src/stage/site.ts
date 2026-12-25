@@ -1,27 +1,10 @@
 import type { Solid, Stage } from "#/tuning/index.ts";
 import type { V2 } from "#/vec.ts";
+import { berth } from "./berth.ts";
+import { chance, ease, roll, type Plan } from "./plan.ts";
 
 export const SITE = { cells: 512, side: 1024, reach: 16, layers: 4, tall: 90, gap: 32 };
 export const KIND = { fresh: 0, briny: 0.7, crust: 0.85, raked: 1 };
-
-export interface Spot {
-  shore: number;
-  kind: number;
-  way: number;
-  stain: number;
-  strew: number;
-}
-
-interface Around {
-  way: number;
-  iron: number;
-  hill: number;
-}
-
-interface Plan {
-  ways: readonly (readonly V2[])[];
-  spot(x: number, z: number, o: Around): Spot;
-}
 
 const FAR = 1e3;
 const SPREAD = 34;
@@ -32,25 +15,6 @@ const pitch = side / cells;
 const centre = (i: number): number => ((i + 0.5) / cells - 0.5) * side;
 const cellOf = (x: number): number =>
   Math.min(cells, Math.max(0, Math.round((x / side + 0.5) * cells)));
-
-const chance = (i: number, k: number, salt: number): number => {
-  let h = Math.imul(i, 374761393) ^ Math.imul(k, 668265263) ^ Math.imul(salt, 2147483629);
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-};
-
-const smooth = (t: number): number => t * t * (3 - 2 * t);
-const ease = (a: number, b: number, x: number): number =>
-  smooth(Math.min(1, Math.max(0, (x - a) / (b - a))));
-
-const roll = (x: number, z: number, size: number, salt: number): number => {
-  const [u, v] = [x / size, z / size];
-  const [i, k] = [Math.floor(u), Math.floor(v)];
-  const [a, b] = [smooth(u - i), smooth(v - k)];
-  const top = chance(i, k, salt) * (1 - a) + chance(i + 1, k, salt) * a;
-  const foot = chance(i, k + 1, salt) * (1 - a) + chance(i + 1, k + 1, salt) * a;
-  return (top * (1 - b) + foot * b) * 2 - 1;
-};
 
 const curved = (path: readonly V2[]): V2[] =>
   path.flatMap((p, i) => {
@@ -117,7 +81,7 @@ function pressPath(out: Float32Array, path: readonly V2[]): void {
 type Standing = Exclude<Solid, { t: "hill" }>;
 const topOf = (s: Standing): number => (s.t === "ramp" ? Math.max(s.h0, s.h1) : s.y1);
 const grounded = (s: Standing): boolean => s.t === "ramp" || s.y0 < 1 || s.tag === "ship.house";
-const RUSTED = /^(hull|deck|ship\.(stern|bow))$/;
+const RUSTED = /^(hull|deck|container|gantry|ship\.(stern|bow))$/;
 
 function pressSolid(s: Standing, mark: (i: number, d: number) => void): void {
   const wide = s.t === "cyl" ? s.r : Math.sqrt(s.hx * s.hx + s.hz * s.hz);
@@ -250,17 +214,41 @@ const saltworks = (): Plan => {
         kind: use === "wet" ? KIND.fresh + (KIND.briny - KIND.fresh) * salted : KIND[use],
         way: o.way + roll(x, z, 23, 5) * 1.2,
         stain: Math.exp(-Math.max(0, o.iron + roll(x, z, 9, 6) * 3) / 7),
-        strew: 0,
       };
     },
   };
 };
 
-const PLANS: Record<string, () => Plan> = { saltpan: saltworks };
+const PLANS: Record<string, () => Plan> = { saltpan: saltworks, drydock: berth };
+
+const TAIL = { step: 3, paces: 13, tallest: 16, run: 2.4 };
+
+function tails(tops: Float32Array, stood: Float32Array, [wx, wz]: V2): Float32Array {
+  const out = new Float32Array(cells * cells);
+  const [dx, dz] = [(wx * TAIL.step) / pitch, (wz * TAIL.step) / pitch];
+  for (let k = 0, i = 0; k < cells; k++)
+    for (let j = 0; j < cells; j++, i++) {
+      const from = tops[i]! > 0 ? stood : tops;
+      for (let n = 1; n <= TAIL.paces; n++) {
+        const [u, v] = [Math.round(j - dx * n), Math.round(k - dz * n)];
+        if (u < 0 || v < 0 || u >= cells || v >= cells) break;
+        const tall = Math.min(TAIL.tallest, from[v * cells + u]!);
+        out[i] = Math.max(out[i]!, 1 - (n * TAIL.step) / (tall * TAIL.run + 1e-6));
+      }
+    }
+  return out;
+}
+
+const DECKED = /^(quay|ramp)$/;
+const HUNG = /^(beam|ship)/;
+const OVERRUN = 6;
+const decked = (s: Standing): Standing => (s.t === "ramp" ? { ...s, hz: s.hz + OVERRUN } : s);
 
 export function survey(stage: Stage, hues: readonly number[]): Uint8Array {
   const plan = PLANS[stage.id]?.();
   const [ways, hills, solids, irons, shores] = [field(), field(), field(), field(), field()];
+  const [decks, perches] = [field(), field()];
+  const stood = new Float32Array(cells * cells);
   for (const path of plan?.ways ?? []) pressPath(ways, path);
   const [tops, hue] = [new Float32Array(cells * cells), new Uint32Array(cells * cells)];
   stage.solids.forEach((s, own) => {
@@ -273,8 +261,17 @@ export function survey(stage: Stage, hues: readonly number[]): Uint8Array {
         (x, z) => Math.sqrt((x - s.x) ** 2 + (z - s.z) ** 2) - s.r * FOOT,
         lower(hills),
       );
-    if (s.t === "hill" || !grounded(s)) return;
+    if (s.t === "hill") return;
+    if (!grounded(s)) {
+      if (s.t !== "ramp" && !HUNG.test(s.tag))
+        pressSolid(s, (i, d) => {
+          perches[i] = Math.min(perches[i]!, d);
+          if (d <= 0) stood[i] = Math.max(stood[i]!, s.y1 - s.y0);
+        });
+      return;
+    }
     const [top, rusty] = [topOf(s), RUSTED.test(s.tag)];
+    if (DECKED.test(s.tag)) pressSolid(decked(s), lower(decks));
     pressSolid(s, (i, d) => {
       if (rusty && d < irons[i]!) irons[i] = d;
       const covers = d <= 0 && top >= tops[i]!;
@@ -283,19 +280,19 @@ export function survey(stage: Stage, hues: readonly number[]): Uint8Array {
       if (covers) tops[i] = top;
     });
   });
+  const lee = plan?.wind && tails(tops, stood, plan.wind);
   const layer = cells * cells * 4;
   const out = new Uint8Array(layer * SITE.layers);
   const byte = (v: number): number => Math.round(Math.min(1, Math.max(0, v)) * 255);
   for (let k = 0, i = 0; k < cells; k++)
     for (let j = 0; j < cells; j++, i++) {
       const [x, z] = [centre(j), centre(k)];
-      const s = plan?.spot(x, z, { way: ways[i]!, iron: irons[i]!, hill: hills[i]! }) ?? {
-        shore: -reach,
-        kind: 0,
-        way: FAR,
-        stain: 0,
-        strew: 0,
-      };
+      const s = plan?.spot(x, z, {
+        way: ways[i]!,
+        iron: irons[i]!,
+        hill: hills[i]!,
+        gap: solids[i]!,
+      }) ?? { shore: -reach, kind: 0, way: FAR, stain: 0 };
       const shore = Math.min(
         reach,
         Math.max(-reach, Math.min(s.shore, EDGE - Math.max(Math.abs(x), Math.abs(z)))),
@@ -305,8 +302,16 @@ export function survey(stage: Stage, hues: readonly number[]): Uint8Array {
         [byte(0.5 + shore / (2 * reach)), byte(s.kind), byte(s.way / reach), byte(s.stain)],
         i * 4,
       );
-      out.set([0, 0, byte(ease(9, 0, solids[i]!)), byte(s.strew)], layer + i * 4);
-      out.set([byte(tops[i]! / SITE.tall), byte(solids[i]! / SITE.gap), 0, 0], layer * 2 + i * 4);
+      out.set([0, 0, byte(ease(9, 0, solids[i]!)), byte(lee?.[i] ?? 0)], layer + i * 4);
+      out.set(
+        [
+          byte(tops[i]! / SITE.tall),
+          byte(solids[i]! / SITE.gap),
+          byte(0.5 - decks[i]! / (2 * reach)),
+          byte(ease(9, 0, perches[i]!)),
+        ],
+        layer * 2 + i * 4,
+      );
       out.set([hue[i]! >> 16, (hue[i]! >> 8) & 255, hue[i]! & 255, 255], layer * 3 + i * 4);
     }
   for (let k = 0; k < cells; k++)
