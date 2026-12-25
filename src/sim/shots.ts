@@ -1,7 +1,7 @@
-import { type Cling, type Fells, type Phase, SYSTEM, type ShotSpec, type Spawn, swarms } from "../tuning.ts";
+import { type Cling, type Fells, type Phase, REACTIONS, SYSTEM, type ShotSpec, type Spawn, launches, swarms } from "../tuning.ts";
 import { steadied } from "./cancel.ts";
 import { atan2, clamp, cos, len2, len3, sin, turnTo, wrap } from "./math.ts";
-import { hurtAssist, hurtShot, launches, type Hit, type Pose } from "./hit.ts";
+import { hurtAssist, hurtShot, type Hit, type Pose } from "./hit.ts";
 import { flung, limp, limpOrLying } from "./rouse.ts";
 import { groundAt, segmentHit, surfaceAt } from "./stage.ts";
 import { ST, type Assist, type Fighter, type Shot, type World, alive, allyOf, burstOf, bySlot, emit, heartOf, nextId, serial, spec } from "./state.ts";
@@ -483,9 +483,10 @@ function hitOf(w: World, s: Shot, v: Fighter, x: number, y: number, z: number, s
   const dx = plumb ? v.x - from.x : s.vx;
   const dz = plumb ? v.z - from.z : s.vz;
   const l = Math.max(0.001, len2(dx, dz));
+  const [push, lift] = REACTIONS[s.spec.hit].launch;
   return {
-    victim: v, attacker: a, dmg: s.spec.dmg * scale * (v.team === s.team ? SYSTEM.damage.onAlly : 1), corr: s.spec.corr, down: s.spec.down, hit: s.spec.hit, pin: s.spec.pin, fells: sealed(w, s, v), flinch: s.spec.flinch ?? 1, slow: s.spec.slow ?? 0, unblockable: s.spec.unblockable,
-    fromX: v.x - (dx / l) * 20, fromZ: v.z - (dz / l) * 20, above, dirX: dx / l, dirZ: dz / l, push: 0, lift: 0, held: s.spec.kind === "laser", melee: false, rate: s.rate, heavy: false, remote: false, source: s.source, shot: serial(s.id), x, y, z,
+    victim: v, attacker: a, dmg: s.spec.dmg * scale * (v.team === s.team ? SYSTEM.damage.onAlly : 1), corr: s.spec.corr, down: s.spec.down, hit: s.spec.hit, fells: sealed(w, s, v), flinch: s.spec.flinch ?? 1, slow: s.spec.slow ?? 0, unblockable: s.spec.unblockable,
+    fromX: v.x - (dx / l) * 20, fromZ: v.z - (dz / l) * 20, above, dirX: dx / l, dirZ: dz / l, push, lift, held: s.spec.kind === "laser", melee: false, rate: s.rate, heavy: false, remote: false, source: s.source, shot: serial(s.id), x, y, z,
   };
 }
 

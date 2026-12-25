@@ -2,13 +2,18 @@ import { describe, expect, test } from "vite-plus/test";
 import { applyHit, type Hit } from "../src/sim/hit.ts";
 import { rouseIn } from "../src/sim/rouse.ts";
 import { ST, UKEMI, type Fighter } from "../src/sim/state.ts";
-import { MACHINES, SYSTEM } from "../src/tuning.ts";
+import { type HitKind, HIT_KINDS, MACHINES, REACTIONS, SYSTEM, untechable } from "../src/tuning.ts";
 import { type Rig, rig } from "./drive.ts";
 
 const R = SYSTEM.react;
 const AROUND: [string, number, number][] = [["8", 0, 1], ["9", 1, 1], ["6", 1, 0], ["3", 1, -1], ["2", 0, -1], ["1", -1, -1], ["4", -1, 0], ["7", -1, 1]];
 const HIGH = 20;
 const LOW = { lift: 0.8 };
+const FELLED: readonly Partial<Hit>[] = [...HIT_KINDS.filter(untechable).map((hit) => ({ hit })), { down: 9 }];
+const TECHED = HIT_KINDS.flatMap((hit) => {
+  const r = REACTIONS[hit];
+  return r.state === "knock" && r.ukemi ? [[hit, r.ukemi] as const] : [];
+});
 
 function thrown(o: Partial<Hit> = {}, y = 0, st: Fighter["st"] = ST.fall): { r: Rig; me: Fighter; foe: Fighter } {
   const r = rig([0, null, 0, null], { dist: 90 });
@@ -34,13 +39,13 @@ const upTo = (r: Rig, me: Fighter, script: string, done: () => boolean): void =>
 
 describe("受け身", () => {
   test("ジャンプで、立て直せる最初の瞬間に出る。早めの一押しでも、押し続けてもよい", () => {
-    for (const script of ["C", "C*90", "5*8 C", "5*39 C"]) {
-      const { r, me } = thrown();
-      expect([script, until(r, me, script, ST.ukemi)]).toEqual([script, R.knockLock]);
+    for (const [hit, ukemi] of TECHED) for (const script of ["C*90", "5*12 C", `5*${ukemi - 1} C`]) {
+      const { r, me } = thrown({ hit });
+      expect([hit, script, until(r, me, script, ST.ukemi)]).toEqual([hit, script, ukemi]);
     }
   });
   test("高く打ち上げられたら、昇っているあいだは出ない。落ち始めた瞬間に出る", () => {
-    for (const lift of [2.2, 3.4]) {
+    for (const lift of [2.7, 3.4]) {
       const { r, me } = thrown({ lift });
       let top = 0;
       r.play(["C*160"], 0, () => { if (me.st === ST.knock) top = me.y; });
@@ -49,7 +54,7 @@ describe("受け身", () => {
       expect(top).toBeGreaterThan((lift * lift) / (2 * R.knockGravity) - lift - 1);
     }
   });
-  test("あと何コマで出せるかを返す。0 になった瞬間に出る。叩きつけと強制ダウンは、ずっと出せない", () => {
+  test("あと何コマで出せるかを返す。0 になった瞬間に出る。受け身の取れないダウンは、ずっと出せない", () => {
     for (const lift of [0, 3.4]) {
       const { r, me } = thrown({ lift });
       const left: number[] = [];
@@ -57,25 +62,33 @@ describe("受け身", () => {
       expect(left.at(-1)).toBe(1);
       expect(left.every((n, i) => !i || n === left[i - 1]! - 1)).toBe(true);
     }
-    for (const o of [{ hit: "hard" }, { hit: "bounce" }, { down: 9 }] as Partial<Hit>[]) {
+    for (const o of FELLED) {
       const { me } = thrown(o);
       expect([o, rouseIn(me)]).toEqual([o, Infinity]);
     }
   });
-  test("当たった瞬間に止まっているあいだに押しても出る", () => {
-    const { r, me } = thrown({ stop: R.hitstop });
-    expect(me.stop).toBeGreaterThan(0);
-    expect(until(r, me, "C", ST.ukemi)).toBe(R.knockLock + R.hitstop);
+  test("当たる直前に避けようとした入力で出ないよう、当たってすぐの一押しは数えない。当たって止まっているあいだからでも、押し続ければ出る", () => {
+    for (const [hit, ukemi] of TECHED) {
+      for (const script of ["C", `5*${SYSTEM.input.ukemiAfter - 3} C`]) {
+        const { r, me } = thrown({ hit });
+        expect([hit, script, until(r, me, script, ST.ukemi)]).toEqual([hit, script, -1]);
+      }
+      const { r, me } = thrown({ hit, stop: R.hitstop });
+      expect(me.stop).toBeGreaterThan(0);
+      expect([hit, until(r, me, "C*90", ST.ukemi)]).toEqual([hit, ukemi + R.hitstop]);
+    }
   });
-  test("撃たれて浮いたら1秒は出ない。浮いているところをどの高さで撃たれても同じ。そのあいだはゆっくり落ちて、地面に着かない", () => {
-    for (const [y, hit] of [[0, "knock"], [5, "stagger"], [5, "knock"], [12, "stagger"], [25, "knock"], [50, "stagger"]] as const) {
-      const { r, me } = thrown({ melee: false, hit, lift: 0.4 }, y, ST.knock);
+  test("受け身を取れるようになる前には、どの高さで、どれだけ弱く飛ばされても、地面に着かない。浮いているところを撃たれても同じ", () => {
+    const shots: [HitKind, HitKind, number][] = [["stagger", "float", 60], ["stun", "float", 60]];
+    for (const [hit, kind, ukemi] of [...TECHED.map(([k, n]) => [k, k, n] as const), ...shots]) for (const y of [0, 5, 25]) {
+      if (hit !== kind && !y) continue;
+      const { r, me } = thrown({ melee: hit === kind, hit, lift: 0.4 }, y, ST.knock);
       let [low, fast] = [Infinity, 0];
-      r.play([`C*${R.launched.pin - 1}`], 0, () => {
+      r.play([`C*${ukemi - 1}`], 0, () => {
         low = Math.min(low, me.y);
         fast = Math.max(fast, -me.vy);
       });
-      expect([y, hit, me.st, low > 0, fast <= R.launched.sink]).toEqual([y, hit, ST.knock, true, true]);
+      expect([y, hit, me.hurt, low > 0, fast <= R.launched.sink]).toEqual([y, hit, kind, true, true]);
       r.play(["C"]);
       expect([y, hit, me.st]).toEqual([y, hit, ST.ukemi]);
     }
@@ -111,8 +124,8 @@ describe("受け身", () => {
       expect(Math.hypot(me.x - from[0], me.z - from[1])).toBeLessThan(1);
     }
   });
-  test("叩きつけ、跳ね返り、強制ダウンからは出ない", () => {
-    for (const o of [{ hit: "hard" }, { hit: "bounce" }, { down: 9 }] as Partial<Hit>[]) {
+  test("受け身の取れないダウンと、強制ダウンからは出ない", () => {
+    for (const o of FELLED) {
       const { r, me } = thrown(o);
       expect([o, until(r, me, "6C*120", ST.ukemi)]).toEqual([o, -1]);
     }
@@ -126,7 +139,7 @@ describe("受け身", () => {
       expect(me.boost).toBe(then);
     }
     const { r, me } = thrown({}, HIGH);
-    r.play(["5*34 C", undefined, "5*16 A"]);
+    r.play(["5*34 C 5*11", undefined, "5*28 A"]);
     const shot = r.w.shots.find((s) => s.target === me.slot)!;
     expect(shot.track).toBe(1);
     upTo(r, me, "5", () => me.st === ST.ukemi);
@@ -137,7 +150,7 @@ describe("受け身", () => {
       const { r, me } = thrown(LOW, y);
       let safe = 0;
       let idle = 0;
-      r.play(["6C 6*30"], 120, () => {
+      r.play(["6C*90"], 120, () => {
         if (me.st === ST.ukemi && me.inv > 0) safe++;
         if (me.st === ST.land) idle++;
       });
@@ -148,7 +161,7 @@ describe("受け身", () => {
 
 describe("起き上がり", () => {
   const lying = (): { r: Rig; me: Fighter } => {
-    const { r, me } = thrown({ hit: "hard" });
+    const { r, me } = thrown({ hit: "dust" });
     upTo(r, me, "5", () => me.st === ST.down);
     return { r, me };
   };

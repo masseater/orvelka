@@ -23,7 +23,7 @@ export default rules({
     start: 12, total: 32, ammo: { max: 1, reload: 1200 }, hp: 200, life: 420, cling: "owner", use: { for: "ward", at: [50, 212], weight: 0.8 },
     back: wall({ start: 12, total: 32, hp: 200, life: 420, cling: "ally", use: { for: "cover", at: [0, 400], weight: 2 }, face: "keep" }),
   }),
-  chargeShot: lance({ start: 18, total: 50, dmg: 60, speed: 11.5, home: 0, radius: 1, life: 50, corr: 0.2, down: 2.5, hit: "knock", twin: true, from: [5, 15, 6], use: { for: "punish", at: [80, 286], weight: 3 } }),
+  chargeShot: lance({ start: 18, total: 50, dmg: 60, speed: 11.5, home: 0, radius: 1, life: 50, corr: 0.2, down: 2.5, hit: "float", twin: true, from: [5, 15, 6], use: { for: "punish", at: [80, 286], weight: 3 } }),
   super: bolt({ start: 34, total: 130, dmg: 54, n: 10, gap: 4, speed: 6.6, radius: 1.8, life: 110, corr: 0.08, each: { from: [[-5, 15, 5], [5, 16, 5], [-5, 17, 5], [5, 15, 5], [-5, 16, 5], [5, 17, 5]], yaw: [-6, -3, 0, 3, 6] }, armor: { from: 1, to: 34 }, noDash: true, fire: [{ shot: "missile", dmg: 37, n: 8, gap: 3, at: 40, swap: true, yaw: -14, from: [5, 17, -1], pitch: 34, step: { yaw: -6 } }] }),
   routes: [
     ["sub", "never", ["main"]],
@@ -32,6 +32,6 @@ export default rules({
   ],
   branches: {
     brace: { from: ["spMelee"], press: "main", when: "fire", to: bolt({ start: 13, total: 46, dmg: 70, n: 2, gap: 6, speed: 7.4, home: 0.3, radius: 1.5, life: 110, corr: 0.2, down: 1.9, hit: "stagger", swap: true, from: [5, 15, 6], use: { for: "poke", at: [40, 255], weight: 3 } }) },
-    shot: { press: "main", to: bolt({ start: 12, total: 45, dmg: 58, n: 2, gap: 3, speed: 5.5, corr: 0.1, down: 1, hit: "stagger", swap: true, from: [5, 15, 6], last: { down: 5, hit: "hard" } }) },
+    shot: { press: "main", to: bolt({ start: 12, total: 45, dmg: 58, n: 2, gap: 3, speed: 5.5, corr: 0.1, down: 1, hit: "stagger", swap: true, from: [5, 15, 6], last: { down: 5, hit: "spin" } }) },
   },
 });

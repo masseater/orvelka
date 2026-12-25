@@ -24,13 +24,13 @@ export default rules({
   },
   spShot: laser({
     start: 26, total: 84, dmg: 24, ammo: { max: 1, reload: 960 }, home: 0.06, radius: 1.7, from: [2.6, 13, 9], slip: "drift", use: { for: "punish", at: [60, 220], weight: 2.2 },
-    side: call({ start: 8, total: 32, ammo: { max: 2, reload: 520 }, use: { for: "poke", at: [30, 150], weight: 3.4 }, assist: { unit: "kedge", style: "rush", draw: "kedge.main.a", act: "kedge.f", from: [10, 0, 4], hp: 60, stay: 110, speed: 4, approach: 15, bend: 2.4, fire: [{ shot: "tracer", dmg: 14, n: 5, gap: 4, at: 10, from: [2.4, 11, 6] }], blow: { start: 9, active: 5, total: 40, reach: 18, down: 2, hit: "knock", launch: [1.4, 1], dmg: 62, arc: 40 } } }),
+    side: call({ start: 8, total: 32, ammo: { max: 2, reload: 520 }, use: { for: "poke", at: [30, 150], weight: 3.4 }, assist: { unit: "kedge", style: "rush", draw: "kedge.main.a", act: "kedge.f", from: [10, 0, 4], hp: 60, stay: 110, speed: 4, approach: 15, bend: 2.4, fire: [{ shot: "tracer", dmg: 14, n: 5, gap: 4, at: 10, from: [2.4, 11, 6] }], blow: { start: 9, active: 5, total: 40, reach: 18, down: 2, hit: "float", dmg: 62, arc: 40 } } }),
   }),
   spMelee: {
     base: boat({ start: 22, total: 50, dmg: 84, ammo: { max: 1, reload: 660 }, from: [0, 4, 9], leave: { shot: "blaze", dmg: 22 }, weapon: "shot", use: { for: "poke", at: [40, 170], weight: 2.6 }, slip: "skid" }),
     sail: slide({ start: 4, total: 27, cost: 900, use: { for: "enter", at: [20, 200], weight: 2.4 }, evade: { from: 1, to: 9 }, glide: { from: 2, to: 18, speed: 4.2, toward: "lever", lift: 0.15 } }),
   },
-  chargeShot: lance({ start: 14, total: 52, dmg: 95, speed: 8.6, home: 0.2, radius: 1.5, corr: 0.4, down: 5, hit: "hard", from: [2.6, 13, 10], use: { for: "punish", at: [70, 200], weight: 1.2 } }),
+  chargeShot: lance({ start: 14, total: 52, dmg: 95, speed: 8.6, home: 0.2, radius: 1.5, corr: 0.4, down: 5, hit: "spin", from: [2.6, 13, 10], use: { for: "punish", at: [70, 200], weight: 1.2 } }),
   chargeMelee: shift({ start: 14, total: 26, ammo: { max: 1, reload: 1140, start: 0 }, use: { for: "power", at: [60, 400], weight: 1.6 }, mode: { set: "sail", frames: 600 } }),
   super: laser({ start: 38, total: 120, dmg: 29, speed: 20, radius: 8, life: 58, corr: 0.04, from: [0, 14, 9], armor: { from: 1, to: 38 }, noDash: true }),
   routes: [

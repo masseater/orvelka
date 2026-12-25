@@ -328,7 +328,7 @@ describe("動けない敵への狙い", () => {
     };
     expect(chase(60, 0, (foe, me, w) => struck(w, foe, me, "knock", 0.6, -0.8, false, 20))).toBe(true);
     const flown = [30, 45].flatMap((dist) => [15, 30].map((y) => [dist, y] as const));
-    expect(flown.filter(([dist, y]) => !chase(dist, 10, (foe, me, w) => struck(w, foe, me, "knock", 0, -1, true, y, { push: 1.6, lift: 0.9, pin: 48 })))).toEqual([]);
+    expect(flown.filter(([dist, y]) => !chase(dist, 10, (foe, me, w) => struck(w, foe, me, "knock", 0, -1, true, y, { push: 1.6, lift: 0.9 })))).toEqual([]);
   });
   it.each(CREW)("%s: 地面に倒れている敵にも、届く前に落ちて倒れる敵にも、主射が当たる", (_, i) => {
     const falls = [0, 5, 14].flatMap((y) => [40, 110].map((dist) => [y, dist] as const));
@@ -341,15 +341,15 @@ describe("動けない敵への狙い", () => {
       return !r.log.some((e) => e.t === "hit" && e.a === foe.slot);
     })).toEqual([]);
   });
-  const SLASHES = [["斬り飛ばされた", "knock", { push: 2, lift: 1.4, pin: 52 }], ["叩きつけられて跳ね返る", "bounce", { push: 0.9, lift: -1.2 }]] as const;
-  it.each(CREW.flatMap(([name, i]) => SLASHES.map(([how, hit, blow]) => [name, how, i, hit, blow] as const)))("%s: 主射が出る直前に、相方の格闘で%s敵にも、主射が当たる", (_, __, i, hit, blow) => {
+  const SLASHES = [["斬り飛ばされた", "knock"], ["叩きつけられて跳ね返る", "bounce"]] as const;
+  it.each(CREW.flatMap(([name, i]) => SLASHES.map(([how, hit]) => [name, how, i, hit] as const)))("%s: 主射が出る直前に、相方の格闘で%s敵にも、主射が当たる", (_, __, i, hit) => {
     const keys = parse("5*10 5A*4");
     const shoot = (dist: number, slashedAt = -1, side = 0) => {
       const r = rig([i, 0, 0, null], { dist });
       const [me, mate, foe] = r.w.fighters as [Fighter, Fighter, Fighter];
       me.target = foe.slot;
       for (let t = 0; t < 100; t++) {
-        if (t === slashedAt) struck(r.w, foe, mate, hit, side, 0, true, 6, { ...blow, heavy: true });
+        if (t === slashedAt) struck(r.w, foe, mate, hit, side, 0, true, 6, { heavy: true });
         r.step([keys[t] ?? NEUTRAL, NEUTRAL, NEUTRAL, NEUTRAL]);
       }
       return { fired: r.log.find((e) => e.t === "shoot")!.f, hits: r.log.some((e) => e.t === "hit" && e.b === me.slot) };

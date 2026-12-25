@@ -14,9 +14,10 @@ import type { Arena } from "./arena.ts";
 import { SHAFT } from "./beams.ts";
 import { bite } from "./bite.ts";
 import { chain, slack, whip } from "./chains.ts";
+import { scorched } from "./fire.ts";
 import type { Floats } from "./floats.ts";
 import { GLOW } from "./glows.ts";
-import { clamp, mix } from "./keys.ts";
+import { clamp, ease, mix } from "./keys.ts";
 import { ASH, BEHIND, Kit, SOOT, SPARK, type Shake } from "./kit.ts";
 import { Afterimage, Mantle } from "./mirage.ts";
 import { fired } from "./motion.ts";
@@ -1169,7 +1170,8 @@ export class Effects {
     const guard = f.act?.barrier;
     if (guard && f.af >= guard.from && f.af <= guard.to) this.ward(w, f, a, !!guard.around);
     if (f.st === ST.guard || f.st === ST.guardHit) this.shield(a, f.st === ST.guardHit ? 2.4 : 1);
-    if (f.st === ST.stun) this.zap(w, a);
+    if (f.st === ST.stun && f.hurt === "burn") scorched(this.kit, LIMBS.map((name) => a.point(name)), w.frame, a.slot * 3, ease(f.sf / 5) * (1 - 0.7 * (f.sf / f.sd)));
+    else if (f.st === ST.stun && f.hurt !== "kneel" && f.hurt !== "hold") this.zap(w, a);
     if (a.motion.winch && !boat) this.coil(w, f, a, a.motion.winch.load);
   }
 

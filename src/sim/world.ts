@@ -2,7 +2,7 @@ import { MACHINES, SYSTEM, type PathKind } from "../tuning.ts";
 import { clearAssists, dismissAll, stepAssists } from "./assist.ts";
 import { PI, TAU, clamp, cos, len2, len3, sin, wrap } from "./math.ts";
 import { spinOf } from "./course.ts";
-import { endAction, gainEx, setState, type Hit } from "./hit.ts";
+import { endAction, gainEx, setState, toss, type Hit } from "./hit.ts";
 import { NEUTRAL, readInput } from "./input.ts";
 import { heed, settle, stepFighter, travel } from "./fighter.ts";
 import { resolveHits } from "./resolve.ts";
@@ -65,7 +65,7 @@ function respawn(w: World, slot: number): void {
   f.vx = 0; f.vz = 0; f.vy = -SYSTEM.respawn.fall;
   f.hp = Math.ceil(m.hp * Math.min(1, left / m.cost) - 1e-9);
   f.boost = SYSTEM.boostMax;
-  f.corr = 0; f.taken = 0; f.downValue = 0; f.yellow = 0; f.hard = 0; f.flinch = 0; f.grounded = 0; f.mode = 0; f.modeLeft = 0;
+  f.corr = 0; f.taken = 0; f.downValue = 0; f.yellow = 0; f.hurt = ""; f.flinch = 0; f.grounded = 0; f.mode = 0; f.modeLeft = 0;
   f.fold = 0; f.skips = m.skip?.times ?? 0; f.slow = 0;
   loadAmmo(f, true);
   setState(f, ST.enter);
@@ -109,9 +109,7 @@ function haul(w: World, v: Fighter): void {
   const by = bySlot(w, v.gripBy)!;
   if (by.st !== ST.act) {
     endAction(v);
-    setState(v, ST.knock);
-    v.vy = SYSTEM.react.push.softLift;
-    v.grounded = 0;
+    toss(w, v, "knock", v.vx, SYSTEM.react.push.softLift, v.vz);
     return;
   }
   const [x, y, z] = muzzle(by, v.grip!.at);

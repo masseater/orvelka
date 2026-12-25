@@ -23,7 +23,7 @@ export default rules({
     start: 4, total: 22, ammo: { max: 2, reload: 330, mode: "each" }, cost: 760, use: { for: "enter", at: [26, 110], weight: 1.6 }, slip: "brake", glide: { from: 2, to: 15, speed: 4.1, toward: "lever", lift: 0 },
     back: slide({ start: 5, total: 30, use: { for: "flee", at: [0, 34], weight: 2 }, glide: { from: 2, to: 21, speed: 2.8, toward: "lever", lift: 1.5 } }),
   }),
-  chargeShot: spear({ start: 13, total: 46, dmg: 72, home: 0.2, radius: 1.3, corr: 0.25, down: 1.6, hit: "stun", from: [2.6, 13, 9], pierce: true, use: { for: "punish", at: [40, 125], weight: 3.8 } }),
+  chargeShot: spear({ start: 13, total: 46, dmg: 72, home: 0.2, radius: 1.3, corr: 0.25, down: 1.6, hit: "hardStun", from: [2.6, 13, 9], pierce: true, use: { for: "punish", at: [40, 125], weight: 3.8 } }),
   super: flurry({
     brace: 12, stretch: 200, track: 180, early: 3, ramp: 8, speed: 5.4, bend: 4.4, armor: true, noDash: true,
     stages: [
@@ -32,7 +32,7 @@ export default rules({
       { way: "through", start: 9, via: [[-4, 84, 32, -7]], spot: [96, 8, 0], leave: 8, exit: [96, -32, 17], dmg: 34, reach: 16.5, stop: 3, launch: [0.1, 1.3] },
       { way: "through", start: 9, via: [[-4, 132, -32, 19]], spot: [144, -8, 3], leave: 8, exit: [144, 32, -9], dmg: 34, reach: 16.5, stop: 3, launch: [0.1, 1.3] },
       { way: "through", start: 9, via: [[-4, 180, 32, -7]], spot: [192, 8, 0], leave: 9, exit: [192, -26, 26], dmg: 36, reach: 16.5, stop: 4, launch: [0.1, 1.5] },
-      { way: "drop", start: 20, via: [[-10, 192, -14, 42]], spot: [192, -8, 5], exit: [192, -7.5, -40], by: 14, total: 60, dmg: 128, reach: 17.5, launch: [0.5, -1.7], stop: 14 },
+      { way: "drop", start: 20, via: [[-10, 192, -14, 42]], spot: [192, -8, 5], exit: [192, -7.5, -40], by: 14, total: 60, dmg: 128, reach: 17.5, hit: "slam", stop: 14 },
     ],
   }),
   routes: [
@@ -43,7 +43,7 @@ export default rules({
     ["chargeShot", "never", ["sub"]],
   ],
   branches: {
-    shot: { press: "main", to: needle({ start: 8, total: 41, dmg: 34, n: 3, gap: 3, speed: 7, corr: 0.08, down: 0.5, hit: "stagger", last: { down: 5, hit: "hard" } }) },
-    drop: { from: ["spMelee.back"], press: "melee", when: "start", to: ram({ start: 18, total: 48, use: { for: "enter", at: [14, 60], weight: 1.6 }, slip: "flow", ground: true, glide: { from: 2, to: 21, speed: 3.6, toward: "enemy", lift: 0.5, bend: 3 }, blow: { active: 7, reach: 16.5, down: 1.8, hit: "knock", launch: [0.8, 1], dmg: 82, arc: 85 } }) },
+    shot: { press: "main", to: needle({ start: 8, total: 41, dmg: 34, n: 3, gap: 3, speed: 7, corr: 0.08, down: 0.5, hit: "stagger", last: { down: 5, hit: "spin" } }) },
+    drop: { from: ["spMelee.back"], press: "melee", when: "start", to: ram({ start: 18, total: 48, use: { for: "enter", at: [14, 60], weight: 1.6 }, slip: "flow", ground: true, glide: { from: 2, to: 21, speed: 3.6, toward: "enemy", lift: 0.5, bend: 3 }, blow: { active: 7, reach: 16.5, down: 1.8, hit: "knock", dmg: 82, arc: 85 } }) },
   },
 });

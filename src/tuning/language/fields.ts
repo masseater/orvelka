@@ -1,4 +1,5 @@
 import { Schema } from "effect";
+import { HIT_KINDS, REACTIONS } from "../reactions.ts";
 import { SLIDES } from "../slides.ts";
 import type { AimKey, BulletKey, VolleyKey } from "./build.ts";
 
@@ -17,7 +18,7 @@ export const V3 = Schema.Tuple([num, num, num]).annotate({ identifier: "V3", des
 const Spot = Schema.Tuple([num, num, num]).annotate({ identifier: "Spot", description: "角度(度)、敵からの距離(m)、敵の足元からの高さ(m)。角度は、格闘を出したときに自分がいた側が0で、増えると右へ回る。距離の負は、敵の向こう側" });
 const Span = Schema.Struct({ from: Frame, to: Frame }).annotate({ identifier: "Span", description: "始まりと終わりのコマ" });
 const Launch = Schema.Tuple([num, num]).annotate({ identifier: "Launch", description: "当てた相手を押す速さ(m/コマ)。前、上" });
-const Hit = oneOf("stagger", "knock", "hard", "bounce", "stun", "pull").annotate({ identifier: "Hit", description: "当てた相手の状態。stagger はよろけ、knock は吹き飛び、hard は受け身のとれない吹き飛び、bounce は地面で弾む、stun は痺れ、pull は引き寄せ" });
+const Hit = oneOf(...HIT_KINDS).annotate({ identifier: "Hit", description: `当てた相手の状態。${HIT_KINDS.map((k) => `${k} は${REACTIONS[k].name}`).join("、")}。つかむ技は、grip を書けば掴みになる` });
 const Look = oneOf("beam", "bolt", "lance", "shell", "tracer", "missile", "lob", "mine", "hook", "blade", "fin", "wall", "drone", "laser", "lens", "dart", "needle", "spear", "buoy", "wave", "fog", "barnacle", "stone", "flare", "torpedo", "pool", "surf", "lamp", "pulse", "blaze", "boat", "star", "net", "claw", "ray").annotate({ identifier: "Look", description: "見た目と音" });
 const Grip = Schema.Struct({ how: oneOf("lift", "skewer", "drag", "grab", "swing"), at: V3 }).annotate({ identifier: "Grip", description: "つかんで、次の段まで運ぶ。lift は持ち上げる、skewer は突き刺す、drag は引きずる、grab は手でつかむ、swing は足をつかんで振り回す。at は自分から見た相手の位置" });
 export const Button = oneOf("main", "sub", "spShot", "spMelee", "melee");
@@ -34,7 +35,6 @@ const wound = {
   corr: opt(Rate, "当てた相手が、次から受ける威力がこの割合だけ減る"),
   down: opt(num, "ダウン値。5たまると強制ダウン"),
   hit: opt(Hit),
-  pin: opt(Frame, "当てた状態が続き、受け身をとれないコマ数"),
 };
 
 export const BULLETS = ["beam", "bolt", "lance", "ray", "shell", "tracer", "needle", "spear", "missile", "torpedo", "flare", "lob", "mine", "hook", "boomerang", "fin", "wall", "laser", "wave", "pulse", "surf", "buoy", "lamp", "skim", "pool", "fog", "drone", "barnacle", "blaze", "boat", "star", "net"] as const;
@@ -124,12 +124,12 @@ const blow = {
   arc: opt(num, "正面から左右へ、何度まで当たるか"),
   lunge: opt(num, "斬りながら踏み込む速さ(m/コマ)"),
   ...wound,
-  launch: opt(Launch),
+  launch: opt(Launch, "hit の種類が持つ値と変えるときだけ書く"),
   stop: opt(Frame, "当たった瞬間に、両者が止まるコマ数"),
   grip: opt(Grip),
   hits: opt(int, "当たる回数"),
   every: opt(Frame, "2回目からの当たりの間隔(コマ)"),
-  end: opt(Schema.Struct({ dmg: opt(num), down: opt(num), hit: opt(Hit), launch: opt(Launch), pin: opt(Frame), stop: opt(Frame), grip: opt(Grip) }).annotate({ identifier: "End", description: "最後の1回だけ違う値" })),
+  end: opt(Schema.Struct({ dmg: opt(num), down: opt(num), hit: opt(Hit), launch: opt(Launch), stop: opt(Frame), grip: opt(Grip) }).annotate({ identifier: "End", description: "最後の1回だけ違う値" })),
   without,
 };
 const Blow = Schema.Struct(blow).annotate({ identifier: "Blow" });

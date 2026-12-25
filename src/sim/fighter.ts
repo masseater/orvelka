@@ -1,11 +1,11 @@
-import { BURSTS, CARDS, CMD, SLIDES, SYSTEM, arrival, charges, formAfter, gainOf, isMelee, leapFrames, leapShare, leapStep, leaveOf, stays, swerve, windup, type ActionDef, type Button, type Cmd, type Fork, type Green, type Leaping, type Legs, type MeleeDef, type MeleeKey, type MeleeStage, type MoveKey, type PathKind, type Weapon } from "../tuning.ts";
+import { BURSTS, CARDS, CMD, SLIDES, SYSTEM, arrival, charges, collapses, formAfter, gainOf, isMelee, leapFrames, leapShare, leapStep, leaveOf, rebounds, stays, swerve, windup, type ActionDef, type Button, type Cmd, type Fork, type Green, type Leaping, type Legs, type MeleeDef, type MeleeKey, type MeleeStage, type MoveKey, type PathKind, type Weapon } from "../tuning.ts";
 import { DEG, atan2, clamp, cos, len2, len3, sin, turnTo, wrap } from "./math.ts";
 import { armOf } from "./arms.ts";
 import { callAssists, echo } from "./assist.ts";
 import { beat, burstOpen, cutOpen, emptied, firesAt, forkFor, forkLive, forkOpen, hefty, leanOf, missed, poised, routeLive, routeOpen, steadiesAt, strikesIn, striking } from "./cancel.ts";
 import { BTN, gripped, joined, pass } from "./input.ts";
 import { holds, legOf, openSide, roomAhead, spilled, spinOf, spotAt, steer, strideOf, type Leg, type Spot } from "./course.ts";
-import { endAction, hoist, setState, swingHit, type Hit } from "./hit.ts";
+import { endAction, hoist, setState, swingHit, toss, type Hit } from "./hit.ts";
 import { climbOf, dashSpeed, glideSpeed, halting, legsOf, stepSpeed } from "./legs.ts";
 import { load, regain, reloadAll, unloaded } from "./magazine.ts";
 import { flail, floored, helpless, limp, limpOrLying, rouseIn } from "./rouse.ts";
@@ -90,7 +90,7 @@ function touchDown(w: World, f: Fighter): void {
 }
 
 function stand(w: World, f: Fighter): void {
-  f.hard = 0;
+  f.hurt = "";
   f.corr = 0;
   f.taken = 0;
   f.downValue = 0;
@@ -98,7 +98,13 @@ function stand(w: World, f: Fighter): void {
   emit(w, "wake", f, 1);
 }
 
+function lie(w: World, f: Fighter): void {
+  emit(w, "down", f, len3(f.vx, 0, f.vz));
+  setState(f, ST.down);
+}
+
 function toFree(f: Fighter): void {
+  f.hurt = "";
   if (f.grounded) {
     f.boost = SYSTEM.boostMax;
     setState(f, ST.ground);
@@ -144,6 +150,7 @@ function recover(w: World, f: Fighter): void {
   noCmd(f);
   cutHoming(w, f);
   f.rouse = 0;
+  f.hurt = "";
   f.boost = Math.max(f.boost, SYSTEM.boostMax * q.refill);
   setState(f, ST.ukemi, q.frames);
   f.ukemi = low ? (still ? UKEMI.kneel : UKEMI.slide) : still ? UKEMI.spot : UKEMI.leap;
@@ -453,7 +460,7 @@ export function tryBurst(w: World, f: Fighter): boolean {
   if (escaping) {
     f.inv = b.escapeInvincible;
     f.yellow = 0;
-    f.hard = 0;
+    f.hurt = "";
     f.corr = 0;
     f.taken = 0;
     f.downValue = 0;
@@ -1280,20 +1287,17 @@ function updateBody(w: World, f: Fighter): void {
       if (f.sf >= f.sd) toFree(f);
       break;
     }
-    case ST.stagger: {
-      flail(f);
-      if (f.sf >= f.sd) {
-        f.boost = Math.max(f.boost, B.staggerFloor);
-        toFree(f);
-      }
-      break;
-    }
+    case ST.stagger:
     case ST.stun: {
       flail(f);
-      if (f.sf >= f.sd) {
-        f.boost = Math.max(f.boost, B.staggerFloor);
-        toFree(f);
+      if (f.sf < f.sd) break;
+      if (collapses(f.hurt)) {
+        if (f.grounded) lie(w, f);
+        else toss(w, f, "dust", 0, 0, 0);
+        break;
       }
+      f.boost = Math.max(f.boost, B.staggerFloor);
+      toFree(f);
       break;
     }
     case ST.knock: {
@@ -1367,7 +1371,7 @@ export function heed(w: World, f: Fighter): void {
     f.order = i.y > 0 ? ORDER.forward : i.y < 0 ? ORDER.back : i.x !== 0 ? ORDER.free : ORDER.focus;
     emit(w, "order", f, f.order);
   }
-  if (i.jumpEdge && isReacting(f)) f.rouse = SYSTEM.input.ukemiBuffer;
+  if (i.jumpEdge && isReacting(f)) f.rouse = SYSTEM.input.ukemiBuffer - (w.halt > 0 ? 1 : 0);
   if (mashesBurst(w, f)) noCmd(f);
 }
 
@@ -1413,7 +1417,7 @@ export function stepFighter(w: World, f: Fighter, hits: Hit[]): boolean {
     if (f.comboAge > R.flinchFrames) f.flinch = 0;
   }
   if (!isReacting(f)) f.rouse = 0;
-  else if (f.rouse > 0 && !(i.btn & BTN.jump)) f.rouse--;
+  else if (f.rouse > 0 && !(i.btn & BTN.jump)) f.rouse = f.rouse === SYSTEM.input.ukemiBuffer && f.st === ST.knock && f.sf < SYSTEM.input.ukemiAfter ? 0 : f.rouse - 1;
   if (f.stop > 0) {
     f.stop--;
     if (i.cmd === CMD.burst) command(w, f);
@@ -1523,8 +1527,8 @@ export function settle(w: World, f: Fighter): void {
       f.vy = 0;
       break;
     case ST.knock:
-      if (f.hard === 2 && !f.yellow) {
-        f.hard = 1;
+      if (rebounds(f.hurt) && !f.yellow) {
+        f.hurt = "dust";
         f.vy = R.bounce;
         emit(w, "down", f, 0);
         return;
@@ -1536,8 +1540,7 @@ export function settle(w: World, f: Fighter): void {
         emit(w, "land", f, 0);
         return;
       }
-      emit(w, "down", f, len3(f.vx, 0, f.vz));
-      setState(f, ST.down);
+      lie(w, f);
       break;
     case ST.enter:
       f.grounded = 1;

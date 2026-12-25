@@ -2,7 +2,7 @@ import { type Hit, applyHit, setState } from "../src/sim/hit.ts";
 import { BTN, packPad } from "../src/sim/input.ts";
 import { ST, type Fighter, type MatchSetup, type SimEvent, type World, createWorld } from "../src/sim/state.ts";
 import { stepWorld } from "../src/sim/world.ts";
-import { CARDS, MACHINES, type ActionDef, type BurstId, type HitKind, type MoveCard, type When, derived, isMelee, trunk } from "../src/tuning.ts";
+import { CARDS, MACHINES, type ActionDef, type BurstId, type HitKind, type MoveCard, REACTIONS, type When, derived, isMelee, trunk } from "../src/tuning.ts";
 
 const DIRS: Record<string, [-1 | 0 | 1, -1 | 0 | 1]> = {
   "1": [-1, -1], "2": [0, -1], "3": [1, -1], "4": [-1, 0], "5": [0, 0], "6": [1, 0], "7": [-1, 1], "8": [0, 1], "9": [1, 1],
@@ -80,12 +80,13 @@ export const setupOf = (seed: number): MatchSetup => ({
 });
 
 export function struck(w: World, me: Fighter, foe: Fighter, hit: HitKind, dx: number, dz: number, melee: boolean, y = 0, more: Partial<Hit> = {}): void {
+  const [push, lift] = REACTIONS[hit].launch;
   if (y) {
     Object.assign(me, { y, grounded: 0 });
     setState(me, ST.fall);
   }
   applyHit(w, {
-    victim: me, attacker: foe, dmg: 1, corr: 0, down: 0, hit, flinch: 1, slow: 0, fromX: me.x - dx * 20, fromZ: me.z - dz * 20, above: false, dirX: dx, dirZ: dz, push: 1.2, lift: hit === "hard" ? -0.6 : 0.8,
+    victim: me, attacker: foe, dmg: 1, corr: 0, down: 0, hit, flinch: 1, slow: 0, fromX: me.x - dx * 20, fromZ: me.z - dz * 20, above: false, dirX: dx, dirZ: dz, push, lift,
     melee, rate: 1, heavy: false, remote: false, source: "", shot: 0, x: me.x, y: 9, z: me.z, ...more,
   });
 }

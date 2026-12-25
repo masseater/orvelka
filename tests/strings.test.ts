@@ -34,8 +34,8 @@ describe("格闘の段の定義", () => {
     expect(STRINGS.flatMap((d) => d.stages.map((_, i) => [`${d.id}#${i + 1}`, top(d, i), d.pace] as const)).filter(([, v, pace]) => v > pace)).toEqual([]);
   });
 
-  it("つかむ段は、相手をスタンさせる", () => {
-    expect(STRINGS.flatMap((d) => d.stages.filter((s) => (s.grip && s.hit !== "stun") || (s.end?.grip && s.end.hit !== "stun")).map((s) => `${d.id}#${d.stages.indexOf(s) + 1}`))).toEqual([]);
+  it("つかむ段と、つかんだまま斬る段だけが、掴みになる", () => {
+    expect(STRINGS.flatMap((d) => d.stages.filter((s) => (s.grip !== undefined) !== (s.hit === "hold") || (s.end?.grip !== undefined) !== (s.end?.hit === "hold")).map((s) => `${d.id}#${d.stages.indexOf(s) + 1}`))).toEqual([]);
   });
 
   it("強制ダウンの値を持つのは、最後の段だけ", () => {

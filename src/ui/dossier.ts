@@ -1,5 +1,6 @@
 import type { Panel } from "../app/menu.ts";
-import { type ActionDef, MACHINES, machineIndex, trunk } from "../tuning.ts";
+import { shotsOf } from "../sim/blow.ts";
+import { type ActionDef, MACHINES, REACTIONS, SYSTEM, type ShotSpec, machineIndex, trunk } from "../tuning.ts";
 import { KIND } from "../tuning/language/kinds.ts";
 import { type Arm, armsOf, kinsOf, opensAt } from "./links.ts";
 import { chainPart, chainsFigure, startsOf } from "./chains.ts";
@@ -21,6 +22,13 @@ function rivals(head: string, ids: readonly string[]): string {
   return known.length ? `<h3>${head}</h3><p>${known.map((m) => m.kana).join("、")}</p>` : "";
 }
 
+const fateOf = ({ down, hit }: Pick<ShotSpec, "down" | "hit">, times = 1): string => REACTIONS[down * times < SYSTEM.damage.downLimit ? hit : "forced"].name;
+const hitOf = (d: ActionDef): string => {
+  const blow = d.blow ?? d.assist?.find((a) => a.blow)?.blow;
+  const fates = blow ? [fateOf({ ...blow, ...blow.end })] : shotsOf(d).flatMap((s) => (s.dmg > 0 ? [fateOf(s, s.kind === "laser" ? s.life / s.every! : 1)] : []));
+  return fates.length ? `<dt>当たると</dt><dd class="word">${[...new Set(fates)].join("、")}</dd>` : "";
+};
+
 function movePart(machine: number, arm: Arm, tap?: KeyOf): string {
   const { cards, key, fork } = arm;
   const { modes } = MACHINES[machine]!;
@@ -30,7 +38,7 @@ function movePart(machine: number, arm: Arm, tap?: KeyOf): string {
     return (mode > 0 || (mode === 0 && cards.length === 1)) && !label.startsWith(name) ? `${name} ` : "";
   };
   const helps = cards.map((c) => say(`${form(c.mode, c.def.label)}${c.def.label}`, brief(c.def.help)));
-  return `${section(`${callOf(arm)}${tap ? `<kbd>${esc(tap(KEYS[fork?.press ?? trunk(key)]!))}</kbd>` : ""}`, helps)}<dl class="pace"><dt>発生</dt><dd>${opensAt(def, "fire")}F</dd><dt>全体</dt><dd>${def.total}F</dd></dl>`;
+  return `${section(`${callOf(arm)}${tap ? `<kbd>${esc(tap(KEYS[fork?.press ?? trunk(key)]!))}</kbd>` : ""}`, helps)}<dl class="pace"><dt>発生</dt><dd>${opensAt(def, "fire")}F</dd><dt>全体</dt><dd>${def.total}F</dd>${hitOf(def)}</dl>`;
 }
 
 function forksPart(machine: number, arms: readonly Arm[]): string {

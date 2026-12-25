@@ -5,7 +5,7 @@ import { wrap } from "../sim/math.ts";
 import { rouseIn } from "../sim/rouse.ts";
 import { groundAt, surfaceAt } from "../sim/stage.ts";
 import { ST, bySlot, type Fighter, type SimEvent, type World, aimedAt, alive, heartOf, meleeOf, spec, stageOf } from "../sim/state.ts";
-import { type ActionDef, SYSTEM, leapStep } from "../tuning.ts";
+import { type ActionDef, SYSTEM, leapStep, rebounds } from "../tuning.ts";
 import { actOf } from "./act.ts";
 import { type Base, Body, type Kick } from "./body.ts";
 import { Clearance } from "./clearance.ts";
@@ -239,7 +239,7 @@ export class Motion {
   private ground = 0;
   private hitNow = false;
   private entry: Entry = { st: 0, fall: 0, speed: 0, tumble: 0, spin: 0, screw: 0, grounded: true, at: 0, air: 0, fate: "blown", sunk: false };
-  private hard = 0;
+  private hurt: Fighter["hurt"] = "";
   awake = 0;
   blow: Blow = { ahead: -1, across: 0, up: 0, k: 1 };
   private level = 0;
@@ -376,12 +376,12 @@ export class Motion {
     if (still) this.caught = { af: f.af, key: `${f.st}${f.mk}${f.mStage}${f.act?.id ?? ""}`, by: Math.min(0.55, this.halted * 0.09) };
     const creep = this.caught.af === f.af && this.caught.key === `${f.st}${f.mk}${f.mStage}${f.act?.id ?? ""}` ? this.caught.by : 0;
     this.feel(w, f);
-    const bounced = f.st === ST.knock && this.st === ST.knock && f.hard < this.hard && f.sf > 1;
+    const bounced = f.st === ST.knock && this.st === ST.knock && rebounds(this.hurt) && !rebounds(f.hurt) && f.sf > 1;
     const enters = bounced || f.st !== this.st || (f.sf < this.sf && (f.sf <= 1 || this.sf - f.sf > ROLLBACK));
     const air = f.st === ST.knock ? airtime(f, Math.max(0, -floor)) : 0;
     if (enters) this.enter(f, still, air, bounced);
     else if (this.hitNow) this.entry.fate = fateOf(f, this.blow);
-    this.hard = f.hard;
+    this.hurt = f.hurt;
     this.awake = rouseIn(f) > 0 ? 0 : this.awake + (still ? 0 : 1);
     const target = w.fighters.find((o) => o.slot === aimedAt(f));
     const ctx: Ctx = {

@@ -4,7 +4,7 @@ export default strings({
   n: chain({
     hold: 11.5,
     stages: [
-      { way: "cling", start: 14, spot: [0, 7, 3], active: 12, leave: 12, via: [[10, 0, 7, 3]], exit: [0, 36, 16], by: 27, total: 50, dmg: 26, hit: "stun", launch: [0, 0], reach: 15.5, hits: 2, every: 10, end: { dmg: 54, hit: "knock", launch: [0.5, 1.6], pin: 78 }, without: ["pin"] },
+      { way: "cling", start: 14, spot: [0, 7, 3], active: 12, leave: 12, via: [[10, 0, 7, 3]], exit: [0, 36, 16], by: 27, total: 50, dmg: 26, hit: "stun", reach: 15.5, hits: 2, every: 10, end: { dmg: 54, hit: "flip" } },
     ],
   }),
   f: thrust({
@@ -26,7 +26,7 @@ export default strings({
   d: through({
     hold: 11.5,
     stages: [
-      { way: "carry", start: 14, spot: [0, 7, 0], exit: [0, -18, 0], by: 15, total: 42, dmg: 68, reach: 15.5, launch: [1.1, 1.8] },
+      { way: "carry", start: 14, spot: [0, 7, 0], exit: [0, -18, 0], by: 15, total: 42, dmg: 68, reach: 15.5 },
     ],
   }),
 });

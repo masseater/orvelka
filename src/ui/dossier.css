@@ -38,6 +38,7 @@
 .panel .pace { display: flex; align-items: baseline; gap: calc(var(--u) * 0.8); margin: 0; }
 .panel .pace dt { color: var(--dim); }
 .panel .pace dd { margin-right: calc(var(--u) * 1.2); font: 700 calc(var(--u) * 2.6) / 1 "Orvelka", var(--body); }
+.panel .pace .word { font: 700 1em / 1 var(--body); white-space: nowrap; }
 
 .routes { display: block; width: calc(var(--u) * 127); margin: calc(var(--u) * 0.4) 0 0 calc(var(--u) * -1); }
 .routes text { font: 600 16px var(--body); fill: var(--salt); }

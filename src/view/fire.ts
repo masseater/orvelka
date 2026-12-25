@@ -50,6 +50,14 @@ export function ablaze(kit: Kit, p: Vector3, dir: Vector3, size: number, t: numb
   });
 }
 
+export function scorched(kit: Kit, points: readonly Vector3[], t: number, seed: number, k: number): void {
+  points.forEach((p, i) => {
+    const h = 4.2 * flicker(t, i + seed) * k;
+    const sway = 0.24 * h * Math.sin(t * 0.13 + i * 1.9);
+    kit.beams.put([p.x, p.y - 0.8, p.z], [p.x + sway, p.y + h, p.z - sway], (0.62 + 0.12 * h) * k, FLAME, SHAFT.fire, 1, (seed + i) * 0.173);
+  });
+}
+
 export function smoke(kit: Kit, s: Shot, dir: Vector3, size: number): void {
   const [bx, bz] = [s.x - dir.x * 5 * size, s.z - dir.z * 5 * size];
   const rise = kit.r(5.4, 2.6) * size;

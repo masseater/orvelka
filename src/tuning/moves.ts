@@ -1,4 +1,5 @@
 import type { Kind } from "./language/kinds.ts";
+import type { HitKind } from "./reactions.ts";
 import type { SlideKind } from "./slides.ts";
 
 export const CMD = {
@@ -24,7 +25,6 @@ export type Facing = "snap" | "follow" | "keep" | "lever" | "arc";
 export type Green = "turn" | "keep";
 
 export type Fells = "always" | "late" | "never" | "must";
-export type HitKind = "stagger" | "knock" | "hard" | "bounce" | "stun" | "pull";
 export type PathKind = "stay" | "through" | "around" | "over" | "rise" | "drop" | "carry" | "back" | "cling";
 export type Key = readonly [at: number, turn: number, out: number, up: number];
 export interface Path {
@@ -55,7 +55,6 @@ export interface ShotSpec {
   corr: number;
   down: number;
   hit: HitKind;
-  pin?: number;
   fells?: Fells;
   speed: number;
   home: number;
@@ -133,14 +132,13 @@ export interface MeleeStage {
   corr: number;
   down: number;
   hit: HitKind;
-  launch: [number, number];
-  pin?: number;
+  launch: readonly [forward: number, up: number];
   stop?: number;
   grip?: Grip;
   hits?: number;
   every?: number;
   fells?: Fells;
-  end?: Partial<Pick<MeleeStage, "dmg" | "down" | "hit" | "launch" | "pin" | "stop" | "grip" | "fells">>;
+  end?: Partial<Pick<MeleeStage, "dmg" | "down" | "hit" | "launch" | "stop" | "grip" | "fells">>;
   leave?: number;
   path?: Path;
   far?: true;

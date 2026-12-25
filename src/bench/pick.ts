@@ -2,7 +2,7 @@ import { enter, parse, rig, struck } from "../../tests/drive.ts";
 import { NEUTRAL } from "../sim/input.ts";
 import { type Fighter, type World, actionsOf, spec, stageOf } from "../sim/state.ts";
 import { stepWorld } from "../sim/world.ts";
-import { CARDS, type HitKind, type MoveCard, derived, isMelee } from "../tuning.ts";
+import { CARDS, type HitKind, type MoveCard, REACTIONS, derived, isMelee } from "../tuning.ts";
 
 export const MASH = Array.from({ length: 9 }, () => "5B 5*9").join(" ");
 
@@ -63,6 +63,6 @@ export const drain = (f: Fighter): void => actionsOf(spec(f)).forEach((a, i) => 
 
 export function strike(w: World, me: Fighter, how: string | null, by = 2): void {
   if (!how) return;
-  const [hit, y = 0, dx = 0, dz = 1, push = 1.2, lift = hit === "hard" ? -0.6 : 0.8, down = 0] = how.split(",").map((v, i) => (i ? Number(v) : v)) as [HitKind, ...number[]];
+  const [hit, y = 0, dx = 0, dz = 1, push = REACTIONS[hit].launch[0], lift = REACTIONS[hit].launch[1], down = 0] = how.split(",").map((v, i) => (i ? Number(v) : v)) as [HitKind, ...number[]];
   struck(w, me, w.fighters.find((o) => o.slot === by)!, hit, dx, dz, false, y, { push, lift, down });
 }

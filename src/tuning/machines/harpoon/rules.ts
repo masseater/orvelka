@@ -16,11 +16,11 @@ export default rules({
     b: spear({ start: 13, total: 34, dmg: 52, n: 2, gap: 6, ammo: { max: 4, reload: 190 }, speed: 6.4, home: 0.5, life: 80, corr: 0.18, down: 1.1, swap: true, from: [-2.6, 14, 6], use: { for: "poke", at: [20, 186], weight: 4.4 } }),
   },
   sub: {
-    a: wave({ start: 14, total: 42, dmg: 67, ammo: { max: 1, reload: 330 }, speed: 5, home: 0.5, radius: 2.2, life: 38, corr: 0.25, down: 2, hit: "knock", from: [0, 12, 6], grow: 0.12, use: { for: "poke", at: [14, 180], weight: 1.8 }, face: "snap" }),
+    a: wave({ start: 14, total: 42, dmg: 67, ammo: { max: 1, reload: 330 }, speed: 5, home: 0.5, radius: 2.2, life: 38, corr: 0.25, down: 2, hit: "float", from: [0, 12, 6], grow: 0.12, use: { for: "poke", at: [14, 180], weight: 1.8 }, face: "snap" }),
     b: slide({ start: 6, total: 34, ammo: { max: 1, reload: 300 }, weapon: "special", cost: 700, use: { for: "enter", at: [24, 154], weight: 3.4 }, face: "snap", green: "turn", glide: { from: 3, to: 27, speed: 4.2, toward: "enemy", lift: 0, bend: 3 }, without: ["slip"] }),
   },
   spShot: spear({
-    start: 18, total: 46, dmg: 126, ammo: { max: 1, reload: 480 }, speed: 7.4, home: 0.4, radius: 2, down: 2.5, hit: "stun", from: [3, 14, 6], pierce: true, leave: { shot: "drone", look: "spear", radius: 2.4, hp: 70, life: 540, speed: 0, home: 0, relay: ["spMelee.b"], child: { shot: "spear", dmg: 64, home: 0.6, down: 1.4, corr: 0.2 } }, use: { for: "punish", at: [40, 158], weight: 2.6 }, mode: { set: "b", frames: 540 },
+    start: 18, total: 46, dmg: 126, ammo: { max: 1, reload: 480 }, speed: 7.4, home: 0.4, radius: 2, down: 2.5, hit: "hardStun", from: [3, 14, 6], pierce: true, leave: { shot: "drone", look: "spear", radius: 2.4, hp: 70, life: 540, speed: 0, home: 0, relay: ["spMelee.b"], child: { shot: "spear", dmg: 64, home: 0.6, down: 1.4, corr: 0.2 } }, use: { for: "punish", at: [40, 158], weight: 2.6 }, mode: { set: "b", frames: 540 },
     back: lob({ start: 18, total: 46, dmg: 92, radius: 2, corr: 0.3, down: 2.5, from: [3, 15, 4], look: "spear", blast: 11, leave: { shot: "drone", look: "spear", radius: 2.4, hp: 70, life: 540, speed: 0, home: 0, relay: ["spMelee.b"], child: { shot: "spear", dmg: 64, home: 0.6, down: 1.4, corr: 0.2 } }, use: { for: "poke", at: [70, 200], weight: 1.4 }, mode: { set: "b", frames: 540 } }),
   }),
   spMelee: {
@@ -28,7 +28,7 @@ export default rules({
     b: shift({ start: 9, total: 26, ammo: { max: 1, reload: 180 }, use: { for: "setup", at: [0, 186], weight: 2.4 }, mode: { set: "a" } }),
   },
   chargeShot: missile({ start: 14, total: 52, dmg: 37, n: 5, gap: 4, speed: 3.7, home: 1.8, life: 190, phases: [{ for: 36 }, { for: 20, home: 20, speed: 0.6, seek: true }, { home: 1.4, speed: 5.8 }], pitch: 62, from: [0.6, 14.4, -1], step: { pitch: -4, from: [0, -0.2, -0.85] }, each: { yaw: [10, -18, 26, -34, 42] }, use: { for: "poke", at: [44, 200], weight: 8.8 } }),
-  super: ram({ start: 44, total: 92, slip: "flow", armor: { from: 1, to: 50 }, noDash: true, ground: true, mode: { set: "a" }, glide: { from: 4, to: 46, speed: 3.4, toward: "enemy", lift: 1.5, bend: 4 }, blow: { active: 8, reach: 20, corr: 0.5, hit: "hard", launch: [1.4, -1], dmg: 235 } }),
+  super: ram({ start: 44, total: 92, slip: "flow", armor: { from: 1, to: 50 }, noDash: true, ground: true, mode: { set: "a" }, glide: { from: 4, to: 46, speed: 3.4, toward: "enemy", lift: 1.5, bend: 4 }, blow: { active: 8, reach: 20, corr: 0.5, hit: "slam", dmg: 235 } }),
   routes: [
     ["main", "fire", ["melee"]],
     ["sub", "fire", ["spMelee", "melee"], "a"],

@@ -1,4 +1,4 @@
-import { SYSTEM, type Fells, type Grip, type HitKind, type MeleeStage } from "../tuning.ts";
+import { REACTIONS, SYSTEM, launches, type Fells, type Grip, type HitKind, type MeleeStage, type ReactionKind } from "../tuning.ts";
 import { atan2, clamp, cos, len2, sin, wrap } from "./math.ts";
 import { spinOf } from "./course.ts";
 import { groundAt } from "./stage.ts";
@@ -22,7 +22,6 @@ export interface Hit {
   corr: number;
   down: number;
   hit: HitKind;
-  pin?: number | undefined;
   stop?: number | undefined;
   grip?: Grip | undefined;
   fells?: Fells | undefined;
@@ -109,19 +108,32 @@ export function pile(down: number, add: number, fells: Fells = "always"): number
 const loft = (w: World, v: Fighter, frames: number): number =>
   Math.sqrt(2 * R.knockGravity * Math.max(0, R.launched.sink * frames - v.y + groundAt(w.stage, v.x, v.z, v.y))) - R.launched.sink;
 
+export function suffer(f: Fighter, kind: ReactionKind): void {
+  const r = REACTIONS[kind];
+  setState(f, ST[r.state], r.state === "knock" ? (r.ukemi ?? 0) : r.frames);
+  f.hurt = kind;
+}
+
+export function toss(w: World, v: Fighter, kind: ReactionKind, vx: number, lift: number, vz: number, aloft = true): void {
+  suffer(v, kind);
+  if (!aloft) v.sd = 0;
+  v.grounded = 0;
+  [v.vx, v.vy, v.vz] = [vx, v.sd ? Math.max(lift, loft(w, v, v.sd + R.launched.spare)) : lift, vz];
+}
+
 export function hoist(w: World, by: Fighter, v: Fighter, frames: number): void {
   if (!limp(v) || v.yellow || v.hp <= 0) return;
   if (v.gripBy === by.slot) {
     endAction(v);
-    setState(v, ST.knock);
+    suffer(v, "float");
     v.grounded = 0;
   }
-  v.hard = 0;
   v.sd = Math.max(v.sd, v.sf + frames);
-  if (v.st === ST.knock) v.vy = Math.max(v.vy, loft(w, v, frames));
+  if (v.st !== ST.knock) return;
+  v.hurt = "float";
+  v.vy = Math.max(v.vy, loft(w, v, frames));
 }
 
-export const launches = (hit: HitKind): boolean => hit === "knock" || hit === "hard" || hit === "bounce";
 export const stopOf = (h: Hit): number => h.stop ?? (h.heavy ? R.heavyHitstop : R.hitstop);
 
 export function downRate(by: Fighter, melee: boolean): number {
@@ -214,30 +226,25 @@ export function applyHit(w: World, h: Hit): "miss" | "hit" | "guard" | "deflect"
   }
 
   endAction(v);
+  const own = launches(h.hit);
   const falling = v.st === ST.knock && (!h.melee || h.remote);
-  const knock = forced || launches(h.hit) || falling;
-  if (knock) {
-    const light = h.hit === "stagger" || h.hit === "stun";
-    const soft = light && !forced;
-    const far = !forced && !h.held && (!h.melee || h.remote);
-    const push = soft ? (h.held ? R.push.beam : R.push.soft) : (!light && h.push) || R.push.knock;
-    const lift = soft ? (h.held ? R.push.hover : R.push.softLift) : (!light && h.lift) || R.push.lift;
-    const pin = far ? h.pin ?? R.launched.pin : 0;
-    setState(v, ST.knock, light ? Math.min(pin, R.launched.pin) : h.pin ?? pin);
-    v.hard = h.hit === "bounce" ? 2 : h.hit === "hard" || forced ? 1 : 0;
+  if (forced || own || falling) {
+    const [push, lift] = own ? [h.push, h.lift] : forced ? REACTIONS.forced.launch : h.held ? [R.push.beam, R.push.hover] : [R.push.soft, R.push.softLift];
+    toss(w, v, forced ? "forced" : own ? h.hit : "float", h.dirX * push, lift, h.dirZ * push, own || !h.held);
+    return "hit";
+  }
+  suffer(v, h.hit);
+  if (v.st === ST.stagger) {
+    const push = h.held ? R.push.beam : h.push;
     v.vx = h.dirX * push;
     v.vz = h.dirZ * push;
-    v.vy = far ? Math.max(lift, loft(w, v, v.sd + R.launched.spare)) : lift;
-    v.grounded = 0;
-  } else if (h.hit === "stun") {
-    setState(v, ST.stun, h.pin ?? R.stun);
-    v.vx = 0; v.vy = 0; v.vz = 0;
-    if (h.grip) {
-      v.grip = h.grip;
-      v.gripBy = h.attacker.slot;
-    }
-  } else if (h.hit === "pull") {
-    setState(v, ST.stun, h.pin ?? R.pull.frames);
+    if (h.melee && h.lift >= SYSTEM.melee.liftsFrom) v.grounded = 0;
+    v.vy = h.melee && !v.grounded ? h.lift : 0;
+    return "hit";
+  }
+  [v.vx, v.vy, v.vz] = [0, 0, 0];
+  if (h.hit === "hold") [v.grip, v.gripBy] = [h.grip!, h.attacker.slot];
+  else if (h.hit === "kneel") {
     const dx = h.attacker.x - v.x;
     const dz = h.attacker.z - v.z;
     const d = Math.max(1, len2(dx, dz));
@@ -246,13 +253,6 @@ export function applyHit(w: World, h: Hit): "miss" | "hit" | "guard" | "deflect"
     v.vz = (dz / d) * reach * R.pull.speed;
     v.vy = clamp((h.attacker.y - v.y) * R.pull.lift, -R.pull.liftMax, R.pull.liftMax);
     if (v.vy > 0) v.grounded = 0;
-  } else {
-    setState(v, ST.stagger, h.pin ?? (h.melee ? R.hardStagger : R.stagger));
-    const push = h.melee ? h.push : h.held ? R.push.beam : R.push.stagger;
-    v.vx = h.dirX * push;
-    v.vz = h.dirZ * push;
-    if (h.melee && h.lift >= SYSTEM.melee.liftsFrom) v.grounded = 0;
-    v.vy = h.melee && !v.grounded ? h.lift : 0;
   }
   return "hit";
 }
@@ -299,7 +299,7 @@ export function swingHit(w: World, o: Pose, by: Fighter, s: MeleeStage, hits: Hi
     const [ax, az] = whirl && v.gripBy === by.slot ? [sin(o.yaw), cos(o.yaw)] : [nx, nz];
     const [dirX, dirZ] = whirl > 0 ? [az, -ax] : whirl < 0 ? [-az, ax] : [nx, nz];
     hits.push({
-      victim: v, attacker: by, dmg: s.dmg, corr: s.corr, down: s.down, hit: swept ? "knock" : s.hit, pin: s.pin, stop: s.stop, grip: swept ? undefined : s.grip, fells: s.fells, flinch: 1, slow: 0, fromX: o.x, fromZ: o.z, above: false, dirX, dirZ,
+      victim: v, attacker: by, dmg: s.dmg, corr: s.corr, down: s.down, hit: swept ? "knock" : s.hit, stop: s.stop, grip: s.grip, fells: s.fells, flinch: 1, slow: 0, fromX: o.x, fromZ: o.z, above: false, dirX, dirZ,
       push: swept ? SWEPT.push : s.launch[0], lift: swept ? SWEPT.lift : s.launch[1], melee: true, rate: 1, heavy, remote, source, shot: 0, x: o.x + ax * Math.max(3, d - 2), y: o.y + 11, z: o.z + az * Math.max(3, d - 2),
     });
   }

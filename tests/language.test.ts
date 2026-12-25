@@ -67,6 +67,7 @@ describe("機体の定義の書き方", () => {
     ["使いどころのない技", (s) => delete s.rules.spMelee.sail.use, "rules spMelee.sail"],
     ["効かない弾に書いた項目", (s) => (s.rules.main.base.hops = 3), "rules main.base.hops"],
     ["覚醒技に書いたダウン値", (s) => (s.rules.super.down = 5), "rules super.down"],
+    ["つかむ段に書いた、当たったときの種類", (s) => Object.assign(s.strings.n.stages[0], { grip: { how: "grab", at: [0, 1, 7] }, hit: "stun" }), "strings n.stages.0.hit"],
     ["長さを書いていない飛び方の段", (s) => (s.rules.main.base.phases = [{ home: 0 }, { home: 2 }]), "rules main.base.phases.0.for"],
   ])("%sは、場所と一緒に見つかる", (_, edit, at) => {
     expect(problemsOf(broken(edit)).map((p) => `${p.file} ${p.path.join(".")}`)).toContain(at);

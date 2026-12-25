@@ -1,7 +1,8 @@
 import { DEG } from "../../sim/math.ts";
 import { type ActionDef, type AssistSpec, type Branch, type Fells, LEVERS, type MachineSpec, type MeleeDef, type MeleeStage, type MoveKey, type Path, type Phase, type Route, SHAPED, type ShotSpec, type Spawn, shapesOf, trunk } from "../moves.ts";
+import { type HitKind, REACTIONS } from "../reactions.ts";
 import { SYSTEM } from "../rules.ts";
-import { BLOW, BULLET, EXTRA_BULLET, FORK_BULLET, LEAP_BLOW, MOVING_STAGE, ROUTES_BY_KIND, ROUTES_FOR_ALL, ROUTE_AFTER_ONE_HIT, RUN_IN, SLOT, STAGES_OF, STAGE_SPEED, STANDING_STAGE, STRING_TOTAL, SUPER_HIT, WORD } from "./defaults.ts";
+import { BLOW, BULLET, EXTRA_BULLET, FORK_BULLET, LEAP_BLOW, RAM_BLOW, MOVING_STAGE, ROUTES_BY_KIND, ROUTES_FOR_ALL, ROUTE_AFTER_ONE_HIT, RUN_IN, SLOT, STAGES_OF, STAGE_SPEED, STANDING_STAGE, STRING_TOTAL, SUPER_HIT, WORD } from "./defaults.ts";
 import { KIND, type Kind } from "./kinds.ts";
 import type { Rules, Strings, Words } from "./schema.ts";
 
@@ -41,7 +42,7 @@ const paced = (legs: Bag): Bag => swapped(legs, ["veer", "turn"], (v: number) =>
 
 const AIM = ["at", "from", "away", "yaw", "pitch", "nose", "over", "place"] as const;
 const VOLLEY = ["n", "gap", "ways", "fan", "row", "twin", "swap", "step", "each", "last"] as const;
-const BULLETS = ["look", "kind", "dmg", "corr", "down", "hit", "pin", "speed", "home", "radius", "life", "blast", "flinch", "every", "pierce", "delay", "shots", "hp", "relay", "seek", "around", "park", "crawl", "grow", "bend", "mirror", "hops", "hop", "soar", "renew", "slow", "lure", "unblockable", "run", "tall", "cling", "until", "rope", "wary", "phases"] as const;
+const BULLETS = ["look", "kind", "dmg", "corr", "down", "hit", "speed", "home", "radius", "life", "blast", "flinch", "every", "pierce", "delay", "shots", "hp", "relay", "seek", "around", "park", "crawl", "grow", "bend", "mirror", "hops", "hop", "soar", "renew", "slow", "lure", "unblockable", "run", "tall", "cling", "until", "rope", "wary", "phases"] as const;
 export type AimKey = (typeof AIM)[number];
 export type VolleyKey = (typeof VOLLEY)[number];
 export type BulletKey = (typeof BULLETS)[number];
@@ -94,9 +95,13 @@ function volleyOf(m: Told, word: string, o: Bag, start: number, minor = true): S
 }
 const roundsOf = (m: Told, list: readonly Bag[], start: number): Spawn[] => list.flatMap(({ shot, ...o }) => volleyOf(m, shot, o, start));
 
+const dealt = (b: Bag | undefined): Bag | undefined => {
+  const hit: HitKind | undefined = b?.["grip"] ? "hold" : b?.["hit"];
+  return hit ? { launch: REACTIONS[hit].launch, ...b, hit } : b;
+};
 const blowOf = (b: Bag, base: Bag, fells: Fells = "always"): MeleeStage => {
-  const { arc, ...rest } = over(base, b), many = rest["hits"] > 1 && fells !== "never" && fells !== "late";
-  return { ...rest, arc: arc * DEG, ...(many ? { fells: "never", end: { ...rest["end"], fells } } : fells === "always" ? {} : { fells }) } as MeleeStage;
+  const { arc, end, ...rest } = over(dealt(base), dealt(b)), many = rest["hits"] > 1 && fells !== "never" && fells !== "late";
+  return { ...rest, arc: arc * DEG, ...(many ? { fells: "never", end: { ...dealt(end), fells } } : { ...(end ? { end: dealt(end) } : {}), ...(fells === "always" ? {} : { fells }) }) } as MeleeStage;
 };
 const FIELD: readonly string[] = ["mine", "fog", "pool"];
 const closed = (list: readonly Spawn[]): Spawn[] => list.map(({ shot, ...q }) => {
@@ -125,14 +130,14 @@ export function actionOf(m: Told, { _tag, ...written }: Bag, name: string, slot:
   const { ammo, glide, dive, arc, blow, assist, fire = [], fore, side, back, barrier, mode, feed: from, ...rest } = over((SLOT as Bag)[group], (WORD as Bag)[_tag], { ...deed, without: own["without"] });
   const spawns = [...(fires ? volleyOf(m, _tag, { ...(group === "fork" ? FORK_BULLET : {}), ...shot, without: own["without"] }, start, false) : []), ...roundsOf(m, fire, start)];
   const lever = Object.fromEntries(Object.entries({ fore, side, back }).filter(([, v]) => v).map(([k, v]) => [k, actionOf(m, v, `${name}.${k}`, `${slot}.${k}`)]));
-  const [label, help = ""] = m.said[name]!, crown = slot === "super", charging = dive || glide?.toward === "enemy";
+  const [label, help = ""] = m.said[name]!, crown = slot === "super", struck = _tag === "ram" ? RAM_BLOW : BLOW, charging = dive || glide?.toward === "enemy";
   return {
     id: idOf(m.id, name), label, help, green: charging ? "keep" : "turn", ...rest, start, total,
     ...(ammo ? { ammo: { mode: slot === "main" ? "each" : "all", ...ammo, ...(ammo.regain ? { regain: Object.fromEntries(Object.entries(ammo.regain).map(([k, n]) => [m.keyOf(k), n])) } : {}) } } : {}), ...(from ? { feed: idOf(m.id, from) } : !ammo && feed ? { feed } : {}),
     ...(glide ? { glide: turned(glide) } : {}), ...(dive ? { dive: { over: dive.speed, gather: 1, ...dive } } : {}), ...(arc === undefined ? {} : { arc: arc * DEG }),
     ...(mode ? { mode: swapped(mode, ["set", "wind", "release"], (v) => formOf(m, v)) } : {}),
     ...(barrier ? { barrier: { ...barrier, ...(barrier.split ? { split: roundOf(m, barrier.split) } : {}) } } : {}),
-    ...(blow ? { blow: crown ? blowOf({ ...blow, ...SUPER_HIT }, { ...BLOW, start }, "must") : blowOf(blow, { ...BLOW, start }) } : {}), ...(assist ? { assist: assistOf(m, assist, start) } : {}),
+    ...(blow ? { blow: crown ? blowOf({ ...blow, ...SUPER_HIT }, { ...struck, start }, "must") : blowOf(blow, { ...struck, start }) } : {}), ...(assist ? { assist: assistOf(m, assist, start) } : {}),
     ...(spawns.length ? { spawns: crown ? closed(spawns) : spawns } : {}), ...(Object.keys(lever).length ? { lever } : {}),
   } as ActionDef;
 }
@@ -151,7 +156,7 @@ function stagesOf(m: Told, type: Bag, rows: readonly Bag[], auto: boolean, name:
   const end = rows.length - 1, mids = Math.max(1, end - 1), close = end ? type["last"] : over(type["last"], type["only"]);
   let left: number = STRING_TOTAL.down;
   return rows.map((s, i) => {
-    const last = i === end, mid = i > 0 && !last, part = (last ? undefined : mid ? type["mid"] : type["first"]) ?? close, base = over(STANDING_STAGE, s["way"] && !last ? MOVING_STAGE : part);
+    const last = i === end, mid = i > 0 && !last, part = (last ? undefined : mid ? type["mid"] : type["first"]) ?? close, base = over(dealt(STANDING_STAGE), s["way"] && !last ? MOVING_STAGE : dealt(part));
     if (name === "super") return stageOf(m, s, { ...base, ...SUPER_HIT }, last ? "must" : "never");
     const down = mid ? Math.min(part.down, STRING_TOTAL.middle.down / mids) : last && i ? Math.max(STRING_TOTAL.lastDownAtLeast, left) : part.down, corr = mid ? Math.min(part.corr, STRING_TOTAL.middle.corr / mids) : part.corr;
     const hits = s["hits"] ?? base["hits"], made = stageOf(m, s, auto ? base : { ...base, down: per(down, hits), corr: per(corr, hits) }, last ? undefined : STRINGS.has(name) && !i ? "late" : "never");

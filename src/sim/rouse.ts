@@ -1,11 +1,11 @@
-import { SYSTEM } from "../tuning.ts";
+import { SYSTEM, rebounds, untechable } from "../tuning.ts";
 import { type Stage, groundAt } from "./stage.ts";
 import { ST, type Fighter, alive } from "./state.ts";
 
 const { react: R, sink: S, drag: D } = SYSTEM;
 
 export const floored = (f: Fighter): boolean => f.yellow > 0 || f.hp <= 0 || !alive(f);
-export const helpless = (f: Fighter): boolean => f.hard > 0 || floored(f);
+export const helpless = (f: Fighter): boolean => untechable(f.hurt) || floored(f);
 
 export const rouseIn = (f: Fighter): number =>
   f.st !== ST.knock || helpless(f) ? Infinity : Math.max(0, R.knockLock - f.sf, f.sd - f.sf, Math.ceil(f.vy / R.knockGravity));
@@ -31,7 +31,7 @@ export function flung(stage: Stage, f: Fighter, frames: number): { x: number; y:
   const v = { vx: f.vx, vy: f.vy, vz: f.vz };
   let { x, y, z } = f;
   let floor = groundAt(stage, x, z, y);
-  let bounces = f.hard === 2 && !f.yellow;
+  let bounces = rebounds(f.hurt) && !f.yellow;
   let aloft = !f.grounded;
   let lying = f.st === ST.down;
   for (let n = 1; n <= frames - f.stop; n++) {

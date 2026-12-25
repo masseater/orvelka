@@ -9,7 +9,7 @@ export default strings({
   }),
   f: thrust({
     stages: [
-      { way: "carry", start: 13, spot: [0, 7, 0], exit: [0, -19, 0], by: 16, total: 48, dmg: 92, reach: 15.5, launch: [1.1, 1.8] },
+      { way: "carry", start: 13, spot: [0, 7, 0], exit: [0, -19, 0], by: 16, total: 48, dmg: 92, reach: 15.5 },
     ],
   }),
   s: circle({

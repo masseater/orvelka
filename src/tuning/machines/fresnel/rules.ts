@@ -19,10 +19,10 @@ export default rules({
   },
   spShot: laser({ start: 38, total: 112, dmg: 22, ammo: { max: 1, reload: 960 }, radius: 8, life: 60, down: 0.36, from: [2.6, 13, 12], bend: 0.5, use: { for: "punish", at: [60, 260], weight: 2.6 } }),
   spMelee: pulse({
-    start: 20, total: 52, dmg: 66, ammo: { max: 1, reload: 720 }, hit: "knock", grow: 2.1, life: 12, from: [0, 9.5, 0], use: { for: "ward", at: [0, 26], weight: 3 }, face: "keep",
+    start: 20, total: 52, dmg: 66, ammo: { max: 1, reload: 720 }, hit: "float", grow: 2.1, life: 12, from: [0, 9.5, 0], use: { for: "ward", at: [0, 26], weight: 3 }, face: "keep",
     side: drone({ start: 6, total: 28, ammo: { max: 1, reload: 900 }, home: 0, radius: 3.4, life: 210, from: [0, 9.5, 0], yaw: 90, look: "lens", hp: 90, lure: true, run: 2.2, use: { for: "ward", at: [50, 300], weight: 1.4 }, without: ["every"] }),
   }),
-  chargeShot: lance({ start: 15, total: 52, dmg: 114, home: 0.18, radius: 1.4, corr: 0.4, down: 4, hit: "knock", from: [2.6, 13, 10], use: { for: "punish", at: [70, 225], weight: 2 } }),
+  chargeShot: lance({ start: 15, total: 52, dmg: 114, home: 0.18, radius: 1.4, corr: 0.4, down: 4, hit: "float", from: [2.6, 13, 10], use: { for: "punish", at: [70, 225], weight: 2 } }),
   super: laser({ start: 40, total: 126, dmg: 27, speed: 20, home: 0.16, radius: 12, life: 60, corr: 0.04, from: [0, 15, 9], bend: 0.3, armor: { from: 1, to: 40 }, noDash: true }),
   routes: [
     ["spShot", "never", ["sub", "spMelee"]],

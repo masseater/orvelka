@@ -147,6 +147,11 @@ const cruiseOf = (f: Fighter): number => {
   const m: Pick<MachineSpec, "modes"> & { legs?: { cruise: number }; cruise?: number } = spec(f);
   return m.modes[f.mode]!.legs?.cruise ?? m.legs?.cruise ?? m.cruise!;
 };
+const untechable = (f: Fighter & { hard?: number }): boolean => {
+  if (f.hard !== undefined) return f.hard > 0;
+  const kind = f.hurt && SYSTEM.react.kinds[f.hurt];
+  return kind !== "" && kind.state === "knock" && kind.ukemi === undefined;
+};
 const sourceOf = (e: SimEvent): string => e.s.split("|")[0]!;
 const doing = (f: Fighter): string => meleeOf(f)?.id ?? f.act?.id ?? "";
 const apart = (a: Fighter, b: Fighter | undefined): number => (b ? Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) : Number.NaN);
@@ -391,7 +396,7 @@ class Eye {
     }
     if (f.st !== ST.knock) return;
     if (!this.fell) this.seat.fells.push((this.fell = { at: t, n: 0, hard: false, to: "" }));
-    this.fell.hard ||= f.hard > 0 || f.yellow > 0;
+    this.fell.hard ||= untechable(f) || f.yellow > 0;
   }
 
   private gaze(w: World, f: Fighter): void {

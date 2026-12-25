@@ -112,6 +112,7 @@ const ONLY: Readonly<Record<string, readonly string[]>> = {
 };
 const fits = (s: Sheet): Problem[] => everywhere(s).flatMap(([file, k, v, path]) => {
   if (k === "down" && path[0] === "super") return [bad(file, path, "覚醒技に down は書かない。途中の当たりは増やさず、最後の一撃で必ず落ちる")];
+  if (v?.grip && v.hit) return [bad(file, [...path, "hit"], "つかむ段は、当てると掴みになる。hit は書かない")];
   const word: unknown = v?._tag ?? v?.shot;
   return typeof word === "string" && !v.stages ? Object.keys(ONLY).filter((q) => v[q] !== undefined && !ONLY[q]!.includes(word)).map((q) => bad(file, [...path, q], `${q} が効くのは ${ONLY[q]!.join("、")} だけ`)) : [];
 });

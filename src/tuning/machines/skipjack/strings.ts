@@ -6,7 +6,7 @@ export default strings({
     stages: [
       { start: 11, dmg: 66 },
       { way: "over", start: 12, via: [[-5, 0, 22, 16], [4, 0, -4, 24]], spot: [0, 8, 9], leave: 9, exit: [0, -29, 6.5], dmg: 54, reach: 15.5, launch: [0.1, 0.4], stop: 4 },
-      { way: "over", start: 14, via: [[-6, 6, -26, 14], [5, 12, 4, 24]], spot: [10, -8, 8], exit: [14, 26, 5], by: 14, total: 46, dmg: 82, reach: 15.5, launch: [0.7, 1.4], stop: 9 },
+      { way: "over", start: 14, via: [[-6, 6, -26, 14], [5, 12, 4, 24]], spot: [10, -8, 8], exit: [14, 26, 5], by: 14, total: 46, dmg: 82, reach: 15.5, stop: 9 },
     ],
   }),
   f: thrust({
@@ -20,10 +20,10 @@ export default strings({
     stages: [
       { start: 11, dmg: 62, arc: 100 },
       { way: "around", start: 11, via: [[-5, 48, 26, 0]], spot: [86, 8, 0], leave: 7, exit: [128, 28, 0], dmg: 48, reach: 15.5, arc: 110, stop: 4 },
-      { way: "through", start: 12, via: [[-5, 158, 30, 0]], spot: [172, 8, 0], exit: [172, -43, 1], by: 14, total: 44, dmg: 78, reach: 15.5, launch: [0.8, 1.4], stop: 9 },
+      { way: "through", start: 12, via: [[-5, 158, 30, 0]], spot: [172, 8, 0], exit: [172, -43, 1], by: 14, total: 44, dmg: 78, reach: 15.5, stop: 9 },
     ],
   }),
-  b: ram({ start: 10, total: 38, cost: 400, use: { for: "ward", at: [0, 17], weight: 1.8 }, slip: "flow", face: "follow", glide: { from: 14, to: 32, speed: 2.8, toward: "lever", lift: 0.6 }, blow: { total: 38, reach: 16.5, hit: "knock", launch: [1.6, 0.9], dmg: 74, arc: 110 } }),
+  b: ram({ start: 10, total: 38, cost: 400, use: { for: "ward", at: [0, 17], weight: 1.8 }, slip: "flow", face: "follow", glide: { from: 14, to: 32, speed: 2.8, toward: "lever", lift: 0.6 }, blow: { total: 38, reach: 16.5, dmg: 74, arc: 110 } }),
   d: through({
     stretch: 148, early: 1.7, ramp: 8, speed: 3.4,
     stages: [

@@ -19,7 +19,8 @@ export const fateOf = (f: Fighter, blow: Blow): Fate => {
   if (!helpless(f)) return "blown";
   if (f.vy < -1.5 && f.vy < -1.2 * Math.hypot(f.vx, f.vz)) return "spike";
   if (f.yellow > 0) return "drill";
-  return Math.abs(blow.across) > 0.75 || f.vy > 2.4 * Math.hypot(f.vx, f.vz) ? "disc" : "wheel";
+  if (f.hurt === "slam" || f.hurt === "bounce") return "spike";
+  return f.hurt === "dust" || Math.abs(blow.across) > 0.75 ? "disc" : "wheel";
 };
 
 export function airtime(f: Fighter, drop: number): number {
@@ -95,7 +96,7 @@ function blown(p: Pose, c: Ctx, n: number, near: number): void {
   const open = blend(dir > 0 ? OPEN : BRACED, dir > 0 ? BOWED : FOLDED, 0.16 * Math.sin(Math.min(1, awake / 10) * Math.PI));
   put(p, blend(blend(loose, TUCK, gather), open, wake));
   const swept = 0.55 * Math.sin(Math.min(1, n / 16) * Math.PI);
-  add(p, { chestZ: -0.3 * blow.across, waistZ: -0.2 * blow.across, chestY: -0.3 * blow.across, rz: swept, lz: swept }, 1 - wake);
+  add(p, { chestZ: -0.3 * blow.across, waistZ: -0.2 * blow.across, chestY: -0.3 * blow.across, rz: swept, lz: swept }, (1 - wake) * (1 - 0.7 * gather));
   flail(p, n, 0.4 * (1 - wake) * (1 - gather));
   add(p, { roll: 0.07 * Math.sin(awake * 0.21), chestX: 0.04 * Math.sin(awake * 0.33), Lh: 0.08 * Math.sin(awake * 0.25), Rh: 0.08 * Math.sin(awake * 0.25 + 2) }, wake);
   p.heat = awake ? Math.max(0.42 + 0.16 * Math.sin(awake * 0.9), 1.1 - awake / 16) : 0;

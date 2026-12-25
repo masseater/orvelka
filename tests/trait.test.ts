@@ -294,7 +294,7 @@ describe("足を鈍らせる音", () => {
     const r = solo("foghorn", 60);
     r.play([`${start(r, "foghorn.spshot")} 5*40`]);
     expect(at(r, 2).st).toBe(ST.stun);
-    r.play([`5*${SYSTEM.react.stun}`]);
+    r.play([`5*${at(r, 2).sd}`]);
     expect(at(r, 2).st).toBe(ST.ground);
     expect(at(r, 2).slow).toBeGreaterThan(200);
   });
@@ -453,7 +453,7 @@ describe("広がって足を絡める網", () => {
     const r = solo("harpoon", 60);
     r.play([`${start(r, NET)} 5*30`]);
     expect(at(r, 2).st).toBe(ST.stun);
-    r.play([`5*${SYSTEM.react.stun + 10}`]);
+    r.play([`5*${at(r, 2).sd + 10}`]);
     expect(at(r, 2).st).toBe(ST.ground);
     expect(at(r, 2).slow).toBeGreaterThan(shot.slow! / 4);
   });

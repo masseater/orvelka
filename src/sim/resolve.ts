@@ -1,6 +1,6 @@
 import { SYSTEM, type ActionDef, type MoveKey } from "../tuning.ts";
 import { rebound } from "./fighter.ts";
-import { applyHit, braced, endAction, setState, stopOf, type Hit } from "./hit.ts";
+import { applyHit, braced, endAction, setState, stopOf, suffer, type Hit } from "./hit.ts";
 import { moveKey } from "./cancel.ts";
 import { regain } from "./magazine.ts";
 import { bearing, goalAt, inbound, launch } from "./shots.ts";
@@ -19,7 +19,7 @@ function rebuff(h: Hit): void {
 
 function strikeBack(v: Fighter, foe: Fighter, a: ActionDef): void {
   endAction(foe);
-  setState(foe, ST.stagger, R.counter);
+  suffer(foe, "hardStagger");
   foe.vx = 0;
   foe.vy = 0;
   foe.vz = 0;

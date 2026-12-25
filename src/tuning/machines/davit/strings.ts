@@ -8,14 +8,14 @@ export default strings({
       { way: "around", start: 12, via: [[-6, 52, 26, 3]], spot: [70, 9, 0], leave: 8, exit: [110, 27, 4], dmg: 46 },
       { way: "through", start: 12, spot: [110, 9, 2], leave: 9, exit: [110, -28, 5], dmg: 46 },
       { way: "rise", start: 13, spot: [110, -8, 0], leave: 8, exit: [110, -11, 21], dmg: 48, launch: [0, 1.6] },
-      { way: "drop", start: 14, spot: [110, -8, 8], leave: 12, exit: [110, -13, -5], dmg: 80, hit: "bounce", launch: [1.2, -1.6], stop: 9 },
+      { way: "drop", start: 14, spot: [110, -8, 8], leave: 12, exit: [110, -13, -5], dmg: 80, hit: "bounce", stop: 9 },
     ],
   }),
   f: thrust({
     stages: [
       { start: 10, dmg: 56, lunge: 2.4 },
-      { way: "carry", start: 9, spot: [0, 9, 0], leave: 13, exit: [0, -34, 0], dmg: 44, hit: "stun", launch: [0, 0], grip: { how: "drag", at: [0, 1, 7] } },
-      { way: "carry", start: 8, spot: [0, -48, 0], exit: [0, -3, 0], by: 10, dmg: 74, launch: [3, 1], stop: 10 },
+      { way: "carry", start: 9, spot: [0, 9, 0], leave: 13, exit: [0, -34, 0], dmg: 44, grip: { how: "drag", at: [0, 1, 7] } },
+      { way: "carry", start: 8, spot: [0, -48, 0], exit: [0, -3, 0], by: 10, dmg: 74, stop: 10 },
     ],
   }),
   s: circle({
@@ -43,7 +43,7 @@ export default strings({
         { way: "over", start: 8, spot: [-120, -8, 7], via: [[4, -120, 4, 24]], leave: 9, exit: [-120, 28, 22], dmg: 33, launch: [0, 0.6] },
         { way: "around", start: 9, spot: [-130, 8, 4], leave: 8, exit: [-200, 28, 22], dmg: 33, launch: [0, 0.4] },
         { way: "drop", start: 10, spot: [-210, 7, 8], leave: 12, exit: [-210, 13, -21], dmg: 48, corr: 0.06, down: 0.2, hit: "bounce", launch: [0.1, -3.6], stop: 8 },
-        { way: "carry", start: 14, spot: [-210, 9, 0], dmg: 82, launch: [3.2, 1], stop: 12 },
+        { way: "carry", start: 14, spot: [-210, 9, 0], dmg: 82, stop: 12 },
       ],
     }) },
     lift: { press: "melee", lever: "back", to: launch({
@@ -60,9 +60,9 @@ export default strings({
     slam: { press: "spMelee", to: combo({
       hold: 10,
       stages: [
-        { way: "stay", start: 10, spot: [0, 9, 0], leave: 6, exit: [0, 9, 1], dmg: 24, hit: "stun", launch: [0, 0], stop: 5, grip: { how: "grab", at: [0, 1, 10] } },
-        { way: "stay", spin: 2, start: 8, spot: [0, 9, 2], active: 36, leave: 36, exit: [0, 9, 7], total: 46, hits: 6, every: 6, dmg: 14, corr: 0.02, down: 0.02, reach: 18, arc: 180, hit: "stun", launch: [0, 0], stop: 0, grip: { how: "swing", at: [0, 2, 15] } },
-        { way: "stay", spin: 0.75, start: 8, spot: [0, 9, 7], exit: [0, 18, -9], by: 22, total: 58, dmg: 115, reach: 19, hit: "hard", launch: [4, 1.3], stop: 12 },
+        { way: "stay", start: 10, spot: [0, 9, 0], leave: 6, exit: [0, 9, 1], dmg: 24, stop: 5, grip: { how: "grab", at: [0, 1, 10] } },
+        { way: "stay", spin: 2, start: 8, spot: [0, 9, 2], active: 36, leave: 36, exit: [0, 9, 7], total: 46, hits: 6, every: 6, dmg: 14, corr: 0.02, down: 0.02, reach: 18, arc: 180, stop: 0, grip: { how: "swing", at: [0, 2, 15] } },
+        { way: "stay", spin: 0.75, start: 8, spot: [0, 9, 7], exit: [0, 18, -9], by: 22, total: 58, dmg: 115, reach: 19, hit: "spin", launch: [4, 1.3], stop: 12 },
       ],
     }) },
   },

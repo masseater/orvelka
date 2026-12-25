@@ -1,4 +1,4 @@
-import { type Button, type Lever, MACHINES, SYSTEM, forksOf } from "../tuning.ts";
+import { type Button, type Lever, MACHINES, REACTIONS, SYSTEM, forksOf } from "../tuning.ts";
 import { icon } from "../ui/icons.ts";
 import { type Mark, markSvg } from "../ui/marks.ts";
 import { ALERT, GOLD, NEAR, SALT } from "../ui/palette.ts";
@@ -25,6 +25,11 @@ const FORKS: readonly [name: string, press: Button, lever: Lever | undefined, wh
 ];
 const common = FORKS.filter(([, press, lever]) => MACHINES.some((m, i) => !m.draft && forksOf(i, "melee.n").some((b) => b.press === press && b.lever === lever)));
 
+const HURT = Object.values(REACTIONS);
+const held = HURT.flatMap((r) => (r.state === "knock" ? [] : [[r.name, `${r.frames}F`, r.draws ? "撃った敵の方へ引かれる" : r.collapses ? "そのあと倒れる" : r === REACTIONS.hold ? "つかんだ敵に運ばれる" : ""]]));
+const thrown = HURT.flatMap((r) => (r.state === "knock" && r.ukemi ? [[r.name, `${r.ukemi}F`, "そのあと受け身を取れる"]] : []));
+const felled = HURT.flatMap((r) => (r.state === "knock" && !r.ukemi ? [r.name] : []));
+
 export function guidePages(label: (a: Action) => string, kind: "keys" | "pad"): Page[] {
   const k = (a: Action): string => `<kbd>${esc(label(a))}</kbd>`;
   const { landing, damage } = SYSTEM;
@@ -42,7 +47,8 @@ export function guidePages(label: (a: Action) => string, kind: "keys" | "pad"): 
       ["盾", "下、上", "正面を守り、ブーストが戻る"],
       ["受け身", `吹き飛び、落ち始めたら ${k("jump")}`, "レバーの方向へ跳ぶか滑る"],
       ["起き上がり", `倒れて ${k("jump")}`, "攻撃するまで無敵"],
-      ["着地の硬直", `${landing.base}F 〜 ${landing.overheat}F`, "ブーストを使うほど長い"]) + fact("強制ダウンでは、受け身を取れない") + fact("ブーストが切れると、射撃と格闘と盾しか出ない") },
+      ["着地の硬直", `${landing.base}F 〜 ${landing.overheat}F`, "ブーストを使うほど長い"]) + fact("ブーストが切れると、射撃と格闘と盾しか出ない") },
+    { name: "当たったとき", html: `<h3>その場で動けない</h3>${table(...held)}<h3>飛ばされる</h3>${table(...thrown)}${fact(`${felled.join("、")}では、受け身を取れない`)}` },
     { name: "技", html: `<h3>つなぎ</h3>${table(
       ["落ちながら撃つ", "足の止まる技から、止まらない技へ", "着地をずらす"],
       ["隙を消す", `${k("shot")} を溜めておき、技の途中で離す`, "戻りを打ち切る"],

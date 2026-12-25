@@ -1,5 +1,6 @@
 import { DEG } from "../sim/math.ts";
 import type { Cuts } from "./moves.ts";
+import { REACTIONS } from "./reactions.ts";
 import type { SlideKind } from "./slides.ts";
 
 type Ends = readonly [heavy: number, light: number];
@@ -30,7 +31,8 @@ export const SYSTEM = {
     burst: 6,
     buffer: 10,
     leanBuffer: 24,
-    ukemiBuffer: 45,
+    ukemiAfter: 12,
+    ukemiBuffer: 66,
     hopSettled: 8,
     stepHold: 2,
     dashHold: 6,
@@ -113,19 +115,16 @@ export const SYSTEM = {
     ally: { stop: 16 },
   },
   react: {
-    stagger: 46,
-    stun: 90,
-    hardStagger: 60,
+    kinds: REACTIONS,
     knockLock: 40,
     knockGravity: 0.048,
     knockSink: 1.72,
-    push: { stagger: 0.55, knock: 1.1, lift: 1.3, soft: 0.35, softLift: 0.72, beam: 0.12, hover: 0.07 },
-    launched: { pin: 60, spare: 6, sink: 0.5 },
+    push: { soft: 0.35, softLift: 0.72, beam: 0.12, hover: 0.07 },
+    launched: { spare: 6, sink: 0.5 },
     superHold: 30,
-    pull: { frames: 54, stop: 13, speed: 0.061, lift: 0.05, liftMax: 1 },
+    pull: { stop: 13, speed: 0.061, lift: 0.05, liftMax: 1 },
     slow: 0.68,
     flinchFrames: 60,
-    counter: 52,
     counterInvincible: 10,
     counterStop: 8,
     bounce: 1.25,

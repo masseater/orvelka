@@ -1,5 +1,5 @@
 import { shotsOf } from "../sim/blow.ts";
-import { CARDS, type Look, type ShotSpec, isMelee } from "../tuning.ts";
+import { CARDS, type Look, REACTIONS, type ShotSpec, isMelee } from "../tuning.ts";
 import { MIGHT, STRIKES, type Strike } from "../view/strike.ts";
 
 export type Impact = "cut" | "bash" | "scorch" | "chip" | "hit" | "snare";
@@ -31,7 +31,7 @@ const RAMMED: ReadonlyMap<string, string> = new Map([...CARDS.values()].flatMap(
   return striker ? [[id, striker.act]] : [];
 }));
 
-const CLUTCH: ReadonlySet<string> = new Set([...CARDS.values()].filter(({ def }) => shotsOf(def).some((s) => s.look === "claw" && (s.hit === "stun" || s.hit === "pull"))).map((c) => c.id));
+const CLUTCH: ReadonlySet<string> = new Set([...CARDS.values()].filter(({ def }) => shotsOf(def).some((s) => s.look === "claw" && REACTIONS[s.hit].state === "stun")).map((c) => c.id));
 export const clutches = (source: string): boolean => CLUTCH.has(source);
 
 export const impactOf = (source: string, stage: number, shot?: ShotSpec): Impact => (shot ? landed(source, shot) : swung(RAMMED.get(source) ?? source, stage));

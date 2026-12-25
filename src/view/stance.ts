@@ -246,8 +246,8 @@ const hurt = (p: Pose, c: Ctx): Plan => {
   if (!g) put(p, float, 0.8);
   put(p, { yaw: 0, waistY: 0, chestY: 0 }, back);
   add(p, {
-    pitch: 0.34 * q * z.ahead, pz: 1.2 * q * z.ahead, px: 1.0 * q * z.across, roll: -0.3 * q * z.across, yaw: -0.24 * q * z.across, py: -1.5 * q,
-    waistX: 0.34 * q * z.ahead + 0.12 * late, chestX: 0.62 * q * z.ahead + 0.16 * late, waistY: -0.42 * q * z.across, chestY: -0.8 * q * z.across + 0.12 * reel, chestZ: -0.4 * q * z.across + 0.08 * reel,
+    pitch: 0.4 * q * z.ahead, pz: 1.2 * q * z.ahead, px: 1.0 * q * z.across, roll: -0.3 * q * z.across, yaw: -0.24 * q * z.across, py: -1.5 * q,
+    waistX: 0.38 * q * z.ahead + 0.12 * late, chestX: 0.5 * q * z.ahead + 0.1 * late, waistY: -0.52 * q * z.across, chestY: -0.7 * q * z.across + 0.12 * reel, chestZ: -0.34 * q * z.across + 0.08 * reel,
     headX: -0.75 * (q - late * 0.8) * z.ahead + 0.2 * late, headY: 0.7 * (q - late * 0.6) * z.across, headZ: 0.3 * q * z.across,
     rx: (1.0 * late - 0.4 * q) * z.ahead, rz: 0.75 * late + 0.1, ry: -0.3 * late * z.across, re: -0.25 * late,
     lx: (1.15 * late - 0.4 * q) * z.ahead, lz: 0.85 * late + 0.1, ly: -0.3 * late * z.across, le: -0.2 * late,
@@ -275,6 +275,7 @@ const numb = (p: Pose, c: Ctx): Plan => {
   add(p, { waistX: -0.16, chestX: -0.4, headX: -0.55, rz: 0.7, lz: 0.75, rx: 0.3, lx: 0.3, re: -0.5, le: -0.5, py: 0.5, sail: 0.5, sailUp: 0.3 }, shock);
   add(p, { chestX: -0.12 * jerk, chestZ: 0.12 * (r - l), chestY: 0.14 * (l - r), headX: -0.2 * jerk, headZ: 0.22 * (r - l), rx: -0.3 * r, rz: 0.28 * r, re: -0.45 * r, lx: -0.3 * l, lz: 0.28 * l, le: -0.45 * l, py: 0.35 * jerk });
   add(p, { chestZ: 0.03 * Math.sin(sf * 0.08), headZ: 0.05 * Math.sin(sf * 0.08 - 0.7) }, droop);
+  if (g && c.f.hurt === "kneel") put(p, { ...c.s.poses.kneel, headX: 0.35 }, ease(sf / 9) * (1 - ease((sf - c.f.sd + 11) / 11)));
   return { foot: g ? (c.speed > 0.34 ? "ride" : "plant") : "free", stiff: 34, arms: 30, pace: 6, slack: 1.6, look: 0, limp: 1 };
 };
 

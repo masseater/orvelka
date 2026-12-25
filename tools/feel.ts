@@ -1,6 +1,6 @@
 import { type Climb, climbOf } from "../src/sim/legs.ts";
 import type { Fighter } from "../src/sim/state.ts";
-import { type BurstId, MACHINES, SYSTEM } from "../src/tuning.ts";
+import { type BurstId, MACHINES, REACTIONS, SYSTEM } from "../src/tuning.ts";
 import { type Rig, ST, rig } from "../tests/drive.ts";
 import { DASH, HIGH, slip } from "./tuner/measure.ts";
 
@@ -173,8 +173,8 @@ const rows: readonly [trait: string, known: string, got: string][] = [
   ["ステップで誘導が切れる", "切れる", cut() ? "切れない" : "切れる"],
   ["歩く相手への命中 赤ロック / 緑ロック", "当たる / 当たらない", [130, 260].map((d) => (lockRange(d) ? "当たる" : "当たらない")).join(" / ")],
   ["横格闘の発生(F) 3000/2500/2000/1500", "11〜21", [0, 1, 2, 3].map(meleeStart).join(" / ")],
-  ["よろけ(F)", "数値の出典なし", String(stagger())],
-  ["吹き飛んでから受け身が出せるまで 斬られて / 撃たれて(F)", "数値の出典なし", `${recovery(ST.knock, "6C", { y: 10 }).at} / ${SYSTEM.react.launched.pin}`],
+  ["主射のよろけ(F)", "数値の出典なし", String(stagger())],
+  ...Object.values(REACTIONS).map((r): [string, string, string] => [`${r.name}から動けるまで(F)`, "数値の出典なし", r.state === "knock" ? (r.ukemi ? `${r.ukemi}（受け身）` : "受け身不可") : String(r.frames)]),
   ["ブーストが空のときの受け身で戻る量", "半分まで", `${recovery(ST.knock, "6C", { y: 10, boost: 0 }).boost * 100}%`],
   ["受け身の移動 跳ぶ / 滑る / レバーなし(m)", "数値の出典なし", ([["6C 6*60", 40], ["6C 6*60", 0], ["C", 40]] as const).map(([s, y]) => recovery(ST.knock, s, { y }).moved).join(" / ")],
   ["起き上がり 放っておく / 跳ね起き(F)", "41 / 31", ["5", "5*50 C"].map((s) => recovery(ST.down, s).frames).join(" / ")],

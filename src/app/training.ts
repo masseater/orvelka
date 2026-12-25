@@ -2,7 +2,7 @@ import { Cpu } from "../ai/cpu.ts";
 import { beat } from "../sim/cancel.ts";
 import { BTN, NEUTRAL, packPad } from "../sim/input.ts";
 import { ST, type Fighter, type World, bySlot, isReacting, stageOf } from "../sim/state.ts";
-import { CARDS, SYSTEM } from "../tuning.ts";
+import { CARDS, REACTIONS, type ReactionKind, SYSTEM } from "../tuning.ts";
 import { type TrainingOptions, defaultTraining } from "./dummy.ts";
 import { Brush } from "../ui/brush.ts";
 import { HULL } from "../ui/hull.ts";
@@ -15,6 +15,10 @@ const pad = (x: -1 | 0 | 1, y: -1 | 0 | 1, btn = 0): number => packPad({ x, y, b
 export type Phase = "free" | "start" | "active" | "end" | "land" | "hurt" | "safe" | "move";
 const PAST = 110;
 const SHOWN = 4;
+const lasting = (kind: ReactionKind): string => {
+  const r = REACTIONS[kind];
+  return `${r.name} ${r.state === "knock" ? (r.ukemi ? `受け身${r.ukemi}F` : "受け身不可") : `${r.frames}F`}`;
+};
 const COLOR: Record<Phase, string> = { free: "#5b4a5e", start: GOLD, active: ROSE, end: "#7e9fd0", land: "#e9e2d2", hurt: "#ff7a45", safe: SEA, move: "#8a6f8d" };
 
 export function phaseOf(f: Fighter): Phase {
@@ -42,6 +46,7 @@ export class Training {
   private quiet = 0;
   private lastStun = 0;
   private stunNow = 0;
+  private hurt: Fighter["hurt"] = "";
 
   constructor(readonly me: number, readonly foe: number) {
     this.cpu = new Cpu(foe, 2, 5);
@@ -108,6 +113,7 @@ export class Training {
     this.log.watch(w, this.recording ? this.foe : this.me);
     if (this.options.heal) for (const f of [me, foe]) if (!isReacting(f) && f.st !== ST.dead) f.hp = f.hpMax;
     if (this.options.ex && me.burstLeft === 0) me.ex = 100;
+    this.hurt = foe.hurt || this.hurt;
     w.gauge[0] = SYSTEM.teamGauge;
     w.gauge[1] = SYSTEM.teamGauge;
     const p = [phaseOf(me), phaseOf(foe)] as const;
@@ -180,6 +186,7 @@ export class Training {
         both("ブースト", (f) => `${Math.round((f.boost / SYSTEM.boostMax) * 100)}%`);
         both("ダウン値", (f) => f.downValue.toFixed(1));
         both("補正", (f) => `${Math.round((1 - f.corr) * 100)}%`);
+        if (this.hurt) line("敵の状態", SALT, [[SIDE[1]!, lasting(this.hurt)]], BODY);
       }
       if (o.homing) for (const q of w.shots.slice(0, 6)) line(q.track ? "誘導中" : "直進", q.track ? GOLD : SALT, [[SIDE[q.team === me.team ? 0 : 1]!, CARDS.get(q.source)?.def.label ?? ""]], BODY);
     }
