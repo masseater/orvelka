@@ -258,6 +258,8 @@ function tails(tops: Float32Array, stood: Float32Array, [wx, wz]: V2): Float32Ar
 
 const DECKED = /^(quay|ramp)$/;
 const HUNG = /^(beam|ship)/;
+const LATTICED = /^(gantry|scaffold)$/;
+const SHEER = 0.42;
 const OVERRUN = 6;
 const decked = (s: Standing): Standing => (s.t === "ramp" ? { ...s, hz: s.hz + OVERRUN } : s);
 
@@ -270,6 +272,7 @@ export function survey(stage: Stage, hues: readonly number[]): Uint8Array {
   for (const path of plan?.ways ?? []) pressPath(ways, path);
   for (const area of plan?.piles ?? []) pressArea(piles, area);
   const [tops, hue] = [new Float32Array(cells * cells), new Uint32Array(cells * cells)];
+  const sheer = new Float32Array(cells * cells).fill(1);
   stage.solids.forEach((s, own) => {
     if (s.t === "hill")
       press(
@@ -294,7 +297,10 @@ export function survey(stage: Stage, hues: readonly number[]): Uint8Array {
     pressSolid(s, (i, d) => {
       if (rusty && d < irons[i]!) irons[i] = d;
       const covers = d <= 0 && top >= tops[i]!;
-      if (covers || (d < solids[i]! && tops[i] === 0)) hue[i] = hues[own]!;
+      if (covers || (d < solids[i]! && tops[i] === 0)) {
+        hue[i] = hues[own]!;
+        sheer[i] = LATTICED.test(s.tag) ? SHEER : 1;
+      }
       if (d < solids[i]!) solids[i] = d;
       if (covers) tops[i] = top;
     });
@@ -332,7 +338,10 @@ export function survey(stage: Stage, hues: readonly number[]): Uint8Array {
         ],
         layer * 2 + i * 4,
       );
-      out.set([hue[i]! >> 16, (hue[i]! >> 8) & 255, hue[i]! & 255, 255], layer * 3 + i * 4);
+      out.set(
+        [hue[i]! >> 16, (hue[i]! >> 8) & 255, hue[i]! & 255, byte(sheer[i]!)],
+        layer * 3 + i * 4,
+      );
     }
   for (let k = 0; k < cells; k++)
     for (let j = 0; j < cells; j++) {
