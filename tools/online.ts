@@ -432,8 +432,8 @@ async function startBout(players: readonly Player[]): Promise<void> {
 
 async function startLongBout(players: readonly [Player, ...Player[]]): Promise<void> {
   await useWeakestCpu(players[0]);
-  await startBout(players);
   for (const t of players) await t.letPilotPlay("moves only");
+  await startBout(players);
   await players[0].untilFrame(300);
 }
 
