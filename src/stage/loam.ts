@@ -1,6 +1,5 @@
 import {
   Fn,
-  abs,
   dot,
   exp,
   float,
@@ -340,10 +339,3 @@ export function loam(renderer: WebGPURenderer, soil: Soil): Texture {
   had.set(soil, map.texture);
   return map.texture;
 }
-
-export const joints = (p: F2, side: number, wide: number, blur: F1): F1 => {
-  const q = abs(p.div(side).fract().sub(0.5)).mul(side);
-  return f1(
-    smoothstep(float(side / 2 - wide).sub(blur), float(side / 2 - wide * 0.4), max(q.x, q.y)),
-  );
-};

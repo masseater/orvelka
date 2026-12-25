@@ -13,7 +13,7 @@ import { Air } from "#/render/index.ts";
 import type { Stage } from "#/tuning/index.ts";
 import { Daylight } from "./daylight.ts";
 import { Glass, HEART, share } from "./glass.ts";
-import { castMaterial, opening, propMaterial, type Prop } from "./ground.ts";
+import { castMaterial, opening, propMaterial, unmelted, type Prop } from "./ground.ts";
 import { Lamps } from "./lamps.ts";
 import { loam } from "./loam.ts";
 import { LOOKS, linear } from "./looks.ts";
@@ -23,6 +23,7 @@ import { rockOf } from "./quarry.ts";
 import { Quilt, patchOf } from "./quilt.ts";
 import { release } from "./release.ts";
 import { Ruins } from "./ruins.ts";
+import { buildDecks } from "./scenery.ts";
 import { raze } from "./site.ts";
 import { environment, fill, skyDome } from "./sky.ts";
 import { Chart, soilMaterial } from "./soil.ts";
@@ -137,10 +138,16 @@ export function createArena(renderer: WebGPURenderer, stage: Stage, shadow = 409
       raze(site, rock.site, stage.solids[host - 1]!, fallen.includes(host));
     maps.chart.resend();
   });
-  const ground = new Mesh(rock.ground, soilMaterial(maps, soil, day));
-  ground.receiveShadow = true;
-  ground.renderOrder = 0.5;
-  scene.add(props, walls, ...casts, ...glass.meshes, ground);
+  const decks = buildDecks(stage);
+  const floors = [
+    new Mesh(rock.ground, soilMaterial(maps, soil, day)),
+    ...(decks ? [new Mesh(decks, soilMaterial(maps, soil, day, unmelted(open)))] : []),
+  ];
+  for (const floor of floors) {
+    floor.receiveShadow = true;
+    floor.renderOrder = 0.5;
+  }
+  scene.add(props, walls, ...casts, ...glass.meshes, ...floors);
   const kept = new Set([rock.shape, rock.near, rock.ground, brittle.shape, falling.geometry]);
   scene.add(...sun.parts, ...lamps.flashes, fill(look.sky));
   return {
