@@ -820,6 +820,12 @@ const scenes: Scenes<Opened> = {
 
     await t.choose("保存する");
     await rolling();
+    await t.setHidden(true);
+    await t.until(() => {
+      const { part } = window.orvelka.shell.studio;
+      return part > 0.02 && document.title === `${Math.floor(part * 100)}% ORVELKA`;
+    });
+    await t.setHidden(false);
     await t.fits("録画中");
     await t.press("Escape");
     await t.expect("ドウガ", "録っている間に戻る");
@@ -1123,11 +1129,8 @@ const scenes: Scenes<Opened> = {
     };
     await page.evaluate(() => dispatchEvent(new Event("blur")));
     await paused("別の窓へ移る");
-    await page.evaluate(() => {
-      Object.defineProperty(document, "hidden", { value: true, configurable: true });
-      document.dispatchEvent(new Event("visibilitychange"));
-      Reflect.deleteProperty(document, "hidden");
-    });
+    await t.setHidden(true);
+    await t.setHidden(false);
     await paused("タブを隠す");
     await page.evaluate(() => document.dispatchEvent(new Event("fullscreenchange")));
     await paused("全画面を抜ける");

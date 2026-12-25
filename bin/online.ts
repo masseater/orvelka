@@ -543,11 +543,6 @@ async function openPage(
     await t.until(() => window.orvelka && !window.driving);
     await t.page.evaluate(KEEP_DRIVING, speed);
   };
-  const setHidden = (hidden: boolean) =>
-    t.page.evaluate((v) => {
-      Object.defineProperty(document, "hidden", { configurable: true, get: () => v });
-      document.dispatchEvent(new Event("visibilitychange"));
-    }, hidden);
   return Object.assign(t, {
     freeze,
     resume,
@@ -557,12 +552,12 @@ async function openPage(
       await untilPageReloaded();
     },
     hide: async () => {
-      await setHidden(true);
+      await t.setHidden(true);
       await freeze();
     },
     show: async () => {
       await resume();
-      await setHidden(false);
+      await t.setHidden(false);
     },
   });
 }

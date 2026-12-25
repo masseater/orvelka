@@ -1,0 +1,55 @@
+name: reel
+
+on:
+  push:
+    branches: [claude/ci-endless]
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    steps:
+      - &fetch
+        run: |
+          git config --global core.autocrlf false
+          git init -q .
+          git fetch -q --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$GITHUB_SHA"
+          git checkout -q FETCH_HEAD
+      - &node
+        run: |
+          for d in "${RUNNER_TOOL_CACHE//\\//}"/node/24.*/*; do for p in "$d" "$d/bin"; do if [ -d "$p" ]; then cygpath -w "$p" 2>/dev/null || echo "$p"; fi; done; done | tee -a "$GITHUB_PATH"
+      - &install
+        run: node --version; npx --yes "$(node -p 'require("./package.json").packageManager')" install --frozen-lockfile
+      - run: npx vp build --outDir site --emptyOutDir
+      - run: node -e 'import("./vite.config.ts").then(({ default:{ define } }) => fs.writeFileSync("site/rev.json", JSON.stringify(define.__REV__)))'
+      - { uses: actions/upload-artifact@v7, with: { name: site, path: site } }
+  shoot:
+    needs: pack
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { on: windows-latest, what: blank }
+    steps:
+      - *fetch
+      - *node
+      - *install
+      - { uses: actions/download-artifact@v8, with: { name: site, path: site } }
+      - run: |
+          npm install --prefix "$RUNNER_TEMP/driver" playwright@1.63.0
+          echo "DRIVER=$RUNNER_TEMP/driver/package.json" >> "$GITHUB_ENV"
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
+      - run: node reel.ts "$WHAT" out
+        env:
+          CHANNEL: chrome
+          CHROME: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+          WHAT: ${{ matrix.what }}
+      - { if: "!cancelled()", uses: actions/upload-artifact@v7, with: { name: "reel-${{ matrix.what }}", path: "out" } }
