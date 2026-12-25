@@ -106,7 +106,7 @@ export class Fender extends Showpiece {
 
   constructor(backstage: Backstage, tag: string) {
     super(backstage, tag);
-    this.props = new Props(backstage.group, shapes());
+    this.props = new Props(backstage, shapes());
   }
 
   override open(): void {

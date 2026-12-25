@@ -414,7 +414,7 @@ export class BattleView {
         if (line.alpha || gilt) v.marks.put(q.slot + 1, line, this.p, BULK, camera, k, gilt);
         if (target) v.marks.put(HIDDEN, { ...VEIL_PEN, color: faint }, this.p, BULK, camera);
       }
-      this.effects.peek(staged ? null : seen);
+      this.effects.peek(staged ? null : seen, staged ? null : a.at);
       const guest = (at: Vector3, r: number, side: number, k = 0): void =>
         v.marks.put(
           GUEST + 1 + (side === own ? 0 : 1),

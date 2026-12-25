@@ -74,7 +74,7 @@ export class Capstan extends Showpiece {
 
   constructor(backstage: Backstage, tag: string) {
     super(backstage, tag);
-    this.props = new Props(backstage.group, { cable: [cable(), LOOPS * 3] });
+    this.props = new Props(backstage, { cable: [cable(), LOOPS * 3] });
   }
 
   override fired(s: Scene, round: Round): void {

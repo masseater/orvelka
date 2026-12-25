@@ -56,6 +56,6 @@ test("どの当たり方でも、敵味方の細い輪は弾が重いほど大�
       (k) => marksOf(look, k).find((m) => m.tool === `glow${GLOW.hoop}`)!.size,
     );
     expect(light).toBeLessThan(plain! * 0.5);
-    expect(heavy).toBeGreaterThan(plain! * 1.5);
+    expect(heavy).toBeGreaterThan(plain! * 1.35);
   }
 });

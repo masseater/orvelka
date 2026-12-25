@@ -148,7 +148,7 @@ export class Columns {
     const skin = (k: number, pace: number, shift: number): Skin => {
       const half = reach(f1(r.mul(k)));
       const [into, out] = [f1(middle.sub(half)), f1(min(middle.add(half), stop))];
-      const t = either(into.lessThan(start), out, into);
+      const t = f1(mix(into, out, smoothstep(r.negate(), r, start.sub(into))));
       const spot = f3(flat.add(ways.mul(t)));
       const round = f1(atan(dot(spot, e2), dot(spot, e1)));
       const x = along(t);

@@ -110,7 +110,7 @@ export class Davit extends Showpiece {
 
   constructor(backstage: Backstage, tag: string) {
     super(backstage, tag);
-    const { kit, group, model } = backstage;
+    const { kit, model } = backstage;
     const curl = (a: number): Quaternion =>
       new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), a);
     const fist = limb(model, "craneL", {
@@ -120,7 +120,7 @@ export class Davit extends Showpiece {
     });
     this.cracks = new Cracks(kit);
     this.dust = new Spouts(kit);
-    this.props = new Props(group, {
+    this.props = new Props(backstage, {
       arm: [fist, ARMS + 2],
       mast: [mast(), (ARMS + 2) * MAST.stages],
       plate: [plate(kit.dust), PLATES],

@@ -266,17 +266,20 @@ const BITES: Partial<Record<Look, Bite>> = {
   spear: pierce,
   hook: pierce,
   blade: pierce,
-  claw: pierce,
   fin: pierce,
   surf: drench,
   stone: batter,
   buoy: batter,
   net: batter,
+  claw: batter,
   barnacle: batter,
 };
 
+const spreadOf = (k: number): number =>
+  k < 1 ? 0.4 + 0.95 * clamp((k - 0.5) / 0.4, 0, 1) ** 1.4 : 1.35 + 1.1 * (k - 1);
+
 export function bite(kit: Kit, look: Look, o: Wound): void {
-  const heft = { ...o, k: o.k ** 1.35 };
+  const heft = { ...o, k: spreadOf(o.k) };
   claim(kit, heft);
   (BITES[look] ?? scorch)(kit, heft);
 }

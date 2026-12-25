@@ -27,6 +27,7 @@ import {
   type Sides,
   type V,
 } from "#/render/index.ts";
+import type { Peek } from "./peek.ts";
 import { Weave, bearing, type Spot } from "./weave.ts";
 
 export interface Edge {
@@ -146,15 +147,28 @@ function eased(rows: readonly Edge[], fine: number): Edge[] {
 
 export const ARC = { slash: 0, wall: 1, surf: 2, sand: 3, foam: 4 } as const;
 
+const PARTED = 0.78;
+const DEEP = vec3(0.02, 0.13, 0.17);
+const SHALLOW = vec3(0.13, 0.46, 0.48);
+const FOAM = vec3(0.92, 0.94, 0.9);
+
 export class Arcs {
   readonly mesh: Mesh;
   readonly weave: Weave<3>;
 
-  constructor(limit: number, air: Air, sides: Sides, order: number, clock: { value: number }) {
+  constructor(
+    limit: number,
+    air: Air,
+    sides: Sides,
+    peek: Peek,
+    order: number,
+    clock: { value: number },
+  ) {
     const w = new Weave(limit, 3, order);
     const [A, B, C] = [w.row(0), w.row(1), w.row(2)];
     const m = w.material;
     m.positionNode = A.xyz as unknown as typeof m.positionNode;
+    const parted = f1(varying(peek.before(f3(A.xyz)), "vArcParted"));
     const tone = f4(varying(vec4(sides.read(f3(C.xyz)), C.w), "vArc"));
     const [u, v, seed, kind] = [B.x, B.y, B.z, B.w];
     const mist = f1(varying(air.fade(f3(A.xyz)), "vArcHaze"));
@@ -223,22 +237,20 @@ export class Arcs {
         vein,
       ),
     );
-    const ends = f1(smoothstep(0, 0.2, u).mul(smoothstep(1, 0.8, u)));
-    const torn = f1(
-      smoothstep(
-        1,
-        0.82,
-        v
-          .add(churn.sub(0.5).mul(0.55))
-          .add(lace.sub(0.5).mul(0.35))
-          .add(float(1).sub(ends).mul(0.3)),
-      )
-        .mul(smoothstep(0, 0.06, v))
-        .mul(smoothstep(0, 0.35, ends.add(lace.mul(0.2)))),
+    const ends = f1(smoothstep(0, 0.26, u).mul(smoothstep(1, 0.74, u)));
+    const reach = f1(
+      v.add(churn.sub(0.5).mul(0.55)).add(lace.sub(0.5).mul(0.35)).add(float(1).sub(ends).mul(0.3)),
     );
-    const deep = f3(tone.xyz.mul(v.mul(0.75).add(0.34)).add(vec3(0.1, 0.13, 0.14).mul(v)));
-    const surfC = f3(mix(deep, vec3(1.5, 1.48, 1.42), froth).mul(torn));
-    const surfA = f1(torn.mul(mix(float(0.88), float(0.96), froth)));
+    const torn = f1(
+      smoothstep(1, 0.82, reach)
+        .mul(smoothstep(0, 0.16, v))
+        .mul(smoothstep(0, 0.6, ends.sub(lace.mul(0.18)))),
+    );
+    const day = f3(air.sky.mul(0.85).add(air.light.mul(v.mul(0.4).add(0.14))));
+    const brink = f1(smoothstep(0.66, 0.8, reach).mul(smoothstep(0, 0.4, ends)));
+    const water = f3(mix(f3(mix(DEEP, SHALLOW, power(v, 0.8))), FOAM, froth).mul(day));
+    const surfC = f3(mix(water, tone.xyz, brink.mul(0.9)).mul(torn));
+    const surfA = f1(torn.mul(mix(float(0.86), float(0.96), froth)));
     const foam = kind.greaterThan(3.5);
     const time = f1(clock as never);
     const bed = f1(
@@ -293,7 +305,8 @@ export class Arcs {
       either(foam, foamA, sandA),
       either(surf, surfA, either(wall, f1(wallK.mul(0.42)), slashA)),
     );
-    const k = f1(tone.w.mul(float(1).sub(mist.mul(0.6))));
+    const clear = either(surf, f1(float(1).sub(parted.mul(PARTED))), 1);
+    const k = f1(tone.w.mul(float(1).sub(mist.mul(0.6))).mul(clear));
     m.outputNode = vec4(colour.mul(k), cover.mul(k)) as unknown as F4;
     this.weave = w;
     this.mesh = w.mesh;

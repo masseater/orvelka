@@ -144,7 +144,7 @@ export class Limpet extends Showpiece {
 
   constructor(backstage: Backstage, tag: string) {
     super(backstage, tag);
-    this.props = new Props(backstage.group, {
+    this.props = new Props(backstage, {
       clam: [shape(KINDS.clam, FEW, RIBS.few), MOST],
       husk: [shape(KINDS.husk, FEW, RIBS.few), MOST],
       mother: [shape(KINDS.clam, PROFILE, RIBS.many), 1],

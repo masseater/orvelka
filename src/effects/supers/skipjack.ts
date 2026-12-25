@@ -57,7 +57,7 @@ export class Skipjack extends Showpiece {
   constructor(backstage: Backstage, tag: string) {
     super(backstage, tag);
     this.spouts = new Spouts(backstage.kit);
-    this.props = new Props(backstage.group, {
+    this.props = new Props(backstage, {
       rock: [rock(BOULDER.flat, crusted), CHUNKS + 1],
     });
   }

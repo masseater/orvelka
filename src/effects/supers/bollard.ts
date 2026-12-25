@@ -159,8 +159,7 @@ export class Bollard extends Showpiece {
 
   constructor(backstage: Backstage, tag: string) {
     super(backstage, tag);
-    const { group } = backstage;
-    this.props = new Props(group, shapes());
+    this.props = new Props(backstage, shapes());
   }
 
   override open(s: Scene): void {
