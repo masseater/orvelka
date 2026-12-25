@@ -28,6 +28,7 @@ export interface Settings {
   music: number;
   tune: Tune | "";
   alerts: boolean;
+  superCam: boolean;
   fps: boolean;
 }
 
@@ -74,6 +75,7 @@ const freshSettings = (): Settings => ({
   music: 0.55,
   tune: "",
   alerts: true,
+  superCam: true,
   fps: false,
 });
 
@@ -93,6 +95,7 @@ function settingsOf(raw: unknown, aged: boolean): Settings {
     music: between(d["music"], 0, 1, base.music),
     tune: Object.keys(TUNES).find((k): k is Tune => k === d["tune"]) ?? base.tune,
     alerts: flag(d["alerts"], base.alerts),
+    superCam: flag(d["superCam"], base.superCam),
     fps: flag(d["fps"], base.fps),
   };
 }

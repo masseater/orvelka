@@ -6,12 +6,14 @@ import type { Stage } from "#/tuning/index.ts";
 import { gain } from "#/vec.ts";
 import { Beams } from "./beams.ts";
 import { Clouds } from "./clouds.ts";
+import { Columns } from "./columns.ts";
 import { GLOW, Glows } from "./glows.ts";
 import { Imprints } from "./imprints.ts";
 import { Peek } from "./peek.ts";
 import { BOOK } from "./plume.ts";
 import { Shards } from "./shards.ts";
 import { SPUME, column, crown, drops, spatter } from "./splash.ts";
+import { Strokes } from "./strokes.ts";
 import { Surge } from "./surge.ts";
 import { Arcs, Trails } from "./trails.ts";
 
@@ -23,6 +25,7 @@ export const STEAM: V = [0.95, 0.92, 0.88];
 export const EMBER: V = [7.5, 2.9, 0.62];
 export const SPARK: V = [8, 5.4, 2.4];
 export const SEA: V = lin(0x63c7a6);
+export const JET: V = [1.0, 0.24, 0.02];
 export const BEHIND = 7;
 const CROWD = 16;
 const SPACED = 12;
@@ -56,8 +59,10 @@ export class Kit {
   readonly glows: Glows;
   readonly marks: Imprints;
   readonly beams: Beams;
+  readonly columns: Columns;
   readonly trails: Trails;
   readonly arcs: Arcs;
+  readonly strokes: Strokes;
   readonly shards = new Shards();
   readonly surge = new Surge();
   readonly dust: V;
@@ -78,14 +83,18 @@ export class Kit {
     this.clouds = new Clouds(760, this.air, this.peek, 5);
     this.glows = new Glows(900, this.air, this.sides, 6);
     this.beams = new Beams(420, this.air, this.sides, this.peek, 7);
+    this.columns = new Columns(16, this.air, this.sides, this.beams.clock, 7);
     this.arcs = new Arcs(9000, this.air, this.sides, 6, this.beams.clock);
+    this.strokes = new Strokes(9000, this.air, this.sides, this.peek, 7);
     group.add(
       this.marks.mesh,
       this.trails.mesh,
       this.clouds.mesh,
       this.glows.mesh,
       this.beams.mesh,
+      this.columns.mesh,
       this.arcs.mesh,
+      this.strokes.mesh,
       ...this.shards.meshes,
     );
   }
@@ -136,15 +145,19 @@ export class Kit {
 
   open(alpha: number): void {
     this.beams.begin((this.beat + alpha) / 60);
+    this.columns.begin();
     this.trails.begin();
     this.arcs.begin();
+    this.strokes.begin();
     this.surge.draw(this.arcs, this.air, alpha);
   }
 
   close(): void {
     this.beams.end();
+    this.columns.end();
     this.trails.end();
     this.arcs.end();
+    this.strokes.end();
   }
 
   eye(alpha: number, eye: Vector3): void {

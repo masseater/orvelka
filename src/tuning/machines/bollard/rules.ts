@@ -158,14 +158,14 @@ export default rules({
   }),
   super: bolt({
     start: 34,
-    total: 130,
-    dmg: 54,
-    n: 10,
-    gap: 4,
+    total: 140,
+    dmg: 34,
+    n: 7,
+    gap: 6,
     speed: 6.6,
     radius: 1.8,
     life: 110,
-    corr: 0.08,
+    corr: 0.04,
     each: {
       from: [
         [-5, 15, 5],
@@ -179,19 +179,22 @@ export default rules({
     },
     armor: { from: 1, to: 34 },
     noDash: true,
+    glide: { from: 98, to: 120, speed: 1.1, toward: "away", lift: 0 },
     fire: [
       {
         shot: "missile",
-        dmg: 37,
+        dmg: 14,
         n: 8,
         gap: 3,
         at: 40,
+        corr: 0.02,
         swap: true,
         yaw: -14,
         from: [5, 17, -1],
         pitch: 34,
         step: { yaw: -6 },
       },
+      { shot: "bolt", dmg: 120, at: 98, twin: true, speed: 6.6, radius: 1.8, from: [5, 16, 5] },
     ],
   }),
   routes: [

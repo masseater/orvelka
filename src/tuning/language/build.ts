@@ -134,11 +134,12 @@ function bulletOf(m: Told, word: string, o: Bag, minor: boolean): ShotSpec {
     ),
     SHOT,
   );
-  const { home, tilt, speed, child, leave, relay, phases } = f;
+  const { home, tilt, dial, speed, child, leave, relay, phases } = f;
   return {
     ...turned(f),
     home: home * DEG,
     ...(tilt === undefined ? {} : { tilt: tilt * DEG }),
+    ...(dial === undefined ? {} : { dial: dial * DEG }),
     ...(relay ? { relay: relay.map((k: string) => idOf(m.id, k)) } : {}),
     ...(child ? { child: roundOf(m, child) } : {}),
     ...(leave ? { leave: roundOf(m, leave) } : {}),

@@ -30,12 +30,13 @@ const COMMON: Rounds = {
   claw: "claw",
 };
 const OWN: Record<string, Rounds> = {
+  bollard: { lance: "bolt" },
   kedge: { shell: "fluke" },
   harpoon: { missile: "rocket" },
   limpet: { shell: "whelk", lob: "urchin" },
   semaphore: { bolt: "salvo" },
   ballast: { lob: "weight" },
-  outrigger: { bolt: "cane", shell: "cane", mine: "trap" },
+  outrigger: { bolt: "cane", shell: "cane", lance: "cane", mine: "trap" },
   capstan: { hook: "grapnel" },
 };
 export const ROUNDS: readonly string[] = [
