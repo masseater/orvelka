@@ -1,7 +1,6 @@
 export { createArena, createRenderer, isEmulated, type Arena } from "./arena.ts";
 export type { Breakable, Upright } from "./brittle.ts";
 export { dice } from "./dice.ts";
-export type { Lamps } from "./lamps.ts";
 export { letters, sign, type Letter, type Mount } from "./letters.ts";
 export { LOOKS, type StageLook } from "./looks.ts";
 export { quarry, rockOf } from "./quarry.ts";

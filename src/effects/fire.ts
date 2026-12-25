@@ -88,9 +88,10 @@ export function smoulder(kit: Kit, stage: Stage, s: Shot, k: number): void {
       color: [7, 3.2, 0.9],
       fall: -0.004,
     });
-  if (s.age === 1)
+  const under: V = [s.x, groundAt(stage, s.x, s.z, s.y + 4), s.z];
+  if (s.age === 1 && !kit.wet(under))
     kit.marks.scar({
-      at: [s.x, groundAt(stage, s.x, s.z, s.y + 4), s.z],
+      at: under,
       size: r * 1.05,
       color: [0.03, 0.024, 0.022],
       alpha: 0.75,
@@ -157,14 +158,7 @@ export function scorched(
   for (let i = 0; i < 5; i++) lick(back, i + limbs.length, 8 - 0.9 * i, 1.1 + 0.4 * i);
 }
 
-export function singe(
-  kit: Kit,
-  stage: Stage,
-  [x, y, z]: V,
-  floor: number,
-  t: number,
-  k: number,
-): void {
+export function singe(kit: Kit, [x, y, z]: V, floor: number, t: number, k: number): void {
   if (t % 3 === 0)
     kit.clouds.add({
       at: [x + kit.r(1.4), y + 7 + kit.r(1.5), z + kit.r(1.4)],
@@ -188,9 +182,9 @@ export function singe(
       color: [7, 3.2, 0.9],
       fall: -0.005,
     });
-  if (t === 6 && y - floor < 14)
+  if (t === 6 && y - floor < 14 && !kit.wet([x, floor, z]))
     kit.marks.scar({
-      at: [x, groundAt(stage, x, z, y), z],
+      at: [x, floor, z],
       size: 6,
       color: [0.03, 0.024, 0.022],
       alpha: 0.6,

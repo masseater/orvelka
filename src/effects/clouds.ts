@@ -1,22 +1,19 @@
 import {
-  cameraFar,
-  cameraNear,
   clamp,
   dot,
   float,
   floor,
   fract,
-  linearDepth,
   max,
   min,
   mix,
+  positionView,
   smoothstep,
   texture,
   varying,
   vec2,
   vec3,
   vec4,
-  viewportLinearDepth,
 } from "three/tsl";
 import type { Mesh, Vector3 } from "three/webgpu";
 import {
@@ -27,6 +24,7 @@ import {
   f3,
   f4,
   flame,
+  stretchToSolid,
   type Air,
   type Batch,
   type F1,
@@ -148,10 +146,7 @@ export class Clouds {
     );
     const heat = f1(t.w.mul(t.w));
     const soft = clamp(
-      f1(viewportLinearDepth)
-        .sub(f1(linearDepth()))
-        .mul(f1(cameraFar).sub(f1(cameraNear)))
-        .div(A.w.mul(0.32).add(0.4)),
+      stretchToSolid().sub(1).mul(positionView.z.negate()).div(A.w.mul(0.32).add(0.4)),
       0,
       1,
     );
@@ -162,7 +157,7 @@ export class Clouds {
         .mul(soft)
         .mul(clear),
     );
-    const body = f3(mix(f3(B.xyz).mul(shade), f3(air.haze), mist.mul(0.8)));
+    const body = f3(mix(f3(B.xyz).mul(shade), f3(varying(air.veil(at), "vVeil")), mist.mul(0.8)));
     const out = f3(body.add(flame(heat).mul(C.z)).mul(cover));
     m.outputNode = vec4(out, cover) as unknown as F4;
     this.batch = b;

@@ -1,8 +1,9 @@
 import type { Group, Vector3 } from "three/webgpu";
 import { Air, Sides, lin, type V } from "#/render/index.ts";
 import { groundAt, segmentHit } from "#/sim/index.ts";
-import type { Lamps, StageLook } from "#/stage/index.ts";
+import type { Arena, StageLook } from "#/stage/index.ts";
 import type { Stage } from "#/tuning/index.ts";
+import { gain } from "#/vec.ts";
 import { Beams } from "./beams.ts";
 import { Clouds } from "./clouds.ts";
 import { GLOW, Glows } from "./glows.ts";
@@ -10,6 +11,7 @@ import { Imprints } from "./imprints.ts";
 import { Peek } from "./peek.ts";
 import { BOOK } from "./plume.ts";
 import { Shards } from "./shards.ts";
+import { SPUME, column, crown, drops, spatter } from "./splash.ts";
 import { Surge } from "./surge.ts";
 import { Arcs, Trails } from "./trails.ts";
 
@@ -19,7 +21,6 @@ export const SOOT: V = [0.075, 0.066, 0.062];
 export const ASH: V = [0.3, 0.27, 0.25];
 export const STEAM: V = [0.95, 0.92, 0.88];
 export const EMBER: V = [7.5, 2.9, 0.62];
-export const SPUME: V = [0.9, 0.93, 0.94];
 export const SPARK: V = [8, 5.4, 2.4];
 export const SEA: V = lin(0x63c7a6);
 export const BEHIND = 7;
@@ -44,8 +45,10 @@ export interface Shake {
   slot: number;
 }
 
+export type Ground = Pick<Arena, "lamps" | "field" | "wet">;
+
 export class Kit {
-  readonly lamps: Lamps;
+  readonly lamps: Arena["lamps"];
   readonly air: Air;
   readonly sides = new Sides();
   readonly peek = new Peek();
@@ -59,13 +62,15 @@ export class Kit {
   readonly surge = new Surge();
   readonly dust: V;
   shakes: Shake[] = [];
+  private readonly wetness: Arena["wet"];
   private queue: { wait: number; run: () => void }[] = [];
   private blasts: { at: V; age: number }[] = [];
   private seed = 7;
   private beat = 0;
 
-  constructor(group: Group, look: StageLook, lamps: Lamps, field: Stage) {
+  constructor(group: Group, look: StageLook, { lamps, field, wet }: Ground) {
     this.lamps = lamps;
+    this.wetness = wet;
     this.air = new Air(look.sky);
     this.dust = lin(look.dust);
     this.marks = new Imprints(90, this.air, this.sides, field, 2);
@@ -168,6 +173,18 @@ export class Kit {
       : 0.14;
   }
 
+  lapped(at: V): number {
+    return this.wetness(...at);
+  }
+
+  wet(at: V): boolean {
+    return this.lapped(at) > 0.5;
+  }
+
+  soil(at: V): V {
+    return this.wet(at) ? SPUME : this.dust;
+  }
+
   quake(x: number, y: number, z: number, power: number, slot = -1): void {
     this.shakes.push({ x, y, z, power, slot });
   }
@@ -218,8 +235,11 @@ export class Kit {
     n: number,
     speed: number,
     floor: number,
-    o: { paint?: V; size?: number; hot?: number; smoky?: number; way?: V } = {},
+    o: { paint?: V; clod?: number; size?: number; hot?: number; smoky?: number; way?: V } = {},
   ): void {
+    const sod: V = [at[0], floor, at[2]];
+    if (o.clod && this.wet(sod)) return drops(this, sod, n * 2, speed, (o.size ?? 0.5) * 3);
+    const paint = o.clod ? gain(this.dust, o.clod) : o.paint;
     for (let i = 0; i < n; i++) {
       const d = this.around(0.7);
       const k = speed * this.r(1, 0.35);
@@ -228,7 +248,7 @@ export class Kit {
         at: [at[0] + d[0], at[1] + d[1], at[2] + d[2]],
         vel: [(d[0] + way[0]) * k, (Math.abs(d[1]) * 0.6 + way[1]) * k, (d[2] + way[2]) * k],
         size: (o.size ?? 0.5) * this.r(1.35, 0.5),
-        color: o.paint && i % 4 ? o.paint : i % 2 ? RUST : IRON,
+        color: paint && i % 4 ? paint : i % 2 ? RUST : IRON,
         life: this.r(150, 80),
         floor,
         hot: (o.hot ?? 0) * this.r(1, 0.4),
@@ -258,6 +278,10 @@ export class Kit {
     const tint = o.tint ?? this.dust;
     const drag = o.drag ?? 0.9;
     const ring = o.ring ?? o.size * 0.4;
+    if (!o.tint && this.wet(at)) {
+      const { size, speed = 0, alpha = 0.6, life = 40, up = 0.04 } = o;
+      return spatter(this, at, n, { size, speed, alpha, life, ring, up, lit });
+    }
     const reach = ring + (o.speed ?? 0) / (1 - drag);
     const full = n > 5 ? Math.max(o.size * 1.5, (reach * Math.PI * 0.92) / n) : o.size * 1.6;
     for (let i = 0; i < n; i++) {
@@ -304,12 +328,10 @@ export class Kit {
       alpha = 0.7,
       tint = this.dust,
     } = o;
-    this.surge.add(
-      [x, y, z],
-      R,
-      { stage: o.stage, from, tall, life, drag, alpha, tint, lit: this.lit(o.stage, x, y, z) },
-      () => this.r(1, 0),
-    );
+    const wave = { stage: o.stage, from, tall, life, drag, alpha, lit: this.lit(o.stage, x, y, z) };
+    if (!o.tint && this.wet([x, y, z])) return crown(this, [x, y, z], R, wave);
+    const wet = tint === SPUME ? 1 : 0;
+    this.surge.add([x, y, z], R, { ...wave, tint, wet }, () => this.r(1, 0));
   }
 
   hoop(stage: Stage, [x, y, z]: V, r: number, wide: number, color: V, alpha: number): void {
@@ -501,6 +523,7 @@ export class Kit {
         drag: 0.96,
       });
     if (!low) return;
+    if (this.wet([x, floor, z])) column(this, [x, floor, z], R, lit);
     this.skirt([x, floor, z], R * 1.65 + 2, {
       stage: o.stage,
       from: R * 0.45,
@@ -517,7 +540,7 @@ export class Kit {
       life: 10,
       hold: 0.2,
     });
-    if (o.scar ?? true)
+    if ((o.scar ?? true) && !this.wet([x, floor, z]))
       this.marks.scar({
         at: [x, floor, z],
         size: R * 1.05,

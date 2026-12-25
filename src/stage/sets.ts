@@ -42,8 +42,8 @@ export const SETS: Record<string, StageSet> = {
     mount: "wall",
     at: [197, 17, -88],
     yaw: -90 * RAD,
-    from: { eye: [128, 4.5, -22], look: [196, 27, -78], fov: 64 },
-    to: { eye: [92, 7, -42], look: [198, 29, -84], fov: 50 },
+    from: { eye: [126, 2.6, -112], look: [196, 22, -70], fov: 66 },
+    to: { eye: [98, 3.4, -94], look: [198, 11.5, -98], fov: 63 },
     camps: [camp(96, 164, -84, 1), camp(88, -172, -76, -1)],
   },
   drydock: {

@@ -5,7 +5,8 @@ import { SYSTEM } from "#/tuning/index.ts";
 import { gain } from "#/vec.ts";
 import { under } from "./fighters.ts";
 import { GLOW } from "./glows.ts";
-import { SEA, SPUME, type Kit } from "./kit.ts";
+import { SEA, type Kit } from "./kit.ts";
+import { SPUME } from "./splash.ts";
 
 const WAIST = 8;
 const FADING = 120;
