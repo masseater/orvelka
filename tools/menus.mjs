@@ -895,11 +895,19 @@ const scenes = {
     await t.press("KeyZ");
     await t.choose("2×2 タッグ");
     const machines = await page.evaluate(() => window.orvelka.sheet.row.table.columns.flat().filter((v) => v >= 0));
-    for (const _ of machines) {
-      await t.press("ArrowRight");
-      await t.shown();
-    }
+    const flip = async (times) => {
+      for (let i = 0; i < times; i++) {
+        await t.press("ArrowRight");
+        await t.shown();
+      }
+    };
+    await flip(machines.length);
     await clean("機体の見比べ");
+    await page.evaluate(() => (window.orvelka.shell.room.frame = () => {}));
+    await flip(3);
+    await page.evaluate(() => delete window.orvelka.shell.room.frame);
+    await flip(1);
+    await clean("描く間もなく送った機体の見比べ");
     const frames = [];
     for (let i = 0; i < machines.length; i += 4) {
       const four = [0, 1, 2, 3].map((k) => machines[(i + k) % machines.length]);

@@ -57,13 +57,14 @@ export interface Vantage {
 
 const FADE = 130;
 const rest = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+const discard = (m: Model | null): void => m ? release(m.actor.rig.mesh, () => true) : undefined;
 
 export class Showroom {
   readonly ready: Promise<void>;
   private camera = new PerspectiveCamera(24, 1, 1, 5000);
   private place: Place | null = null;
   private model: Model | null = null;
-  private spare: Model | null = null;
+  private rehearsed: Model | null = null;
   private want: Want;
   private work: Promise<void> | null = null;
   private lit = false;
@@ -149,6 +150,7 @@ export class Showroom {
       this.put(machine === null ? null : this.pose(machine));
       this.fill(innerWidth, innerHeight);
       await rehearse(this.renderer, place.arena.scene, [{ target: null, pipe: place.pipe }]);
+      this.drop();
     }
     this.light(true);
   }
@@ -165,7 +167,7 @@ export class Showroom {
       await work;
     }
     if (this.want.machine === machine) this.put(next);
-    else if (next) release(next.actor.rig.mesh, () => true);
+    else discard(next);
   }
 
   private async tune(): Promise<void> {
@@ -193,8 +195,8 @@ export class Showroom {
     const { arena: { scene }, effects } = this.place!;
     if (this.model) {
       scene.remove(this.model.actor.rig.mesh);
-      this.drop();
-      this.spare = this.model;
+      if (this.rehearsed) discard(this.model);
+      else this.rehearsed = this.model;
     }
     if (next) scene.add(next.actor.rig.mesh);
     this.model = next;
@@ -203,8 +205,8 @@ export class Showroom {
   }
 
   private drop(): void {
-    if (this.spare) release(this.spare.actor.rig.mesh, () => true);
-    this.spare = null;
+    discard(this.rehearsed);
+    this.rehearsed = null;
   }
 
   private raze(): void {
