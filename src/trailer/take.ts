@@ -12,7 +12,6 @@ export interface Take {
   frames: number;
   seat: number;
   at: number;
-  since?: number;
 }
 
 export const setupOf = ({ slots, stage, seed }: Take): MatchSetup => ({
