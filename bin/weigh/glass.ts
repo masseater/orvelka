@@ -5,6 +5,7 @@ interface Glassy {
   viewers: { pipe: { render(): void } }[];
 }
 interface Gpu {
+  info: { render: { drawCalls: number; triangles: number } };
   domElement: HTMLCanvasElement;
   backend: { device: { queue: { onSubmittedWorkDone(): Promise<void> } } };
 }
@@ -22,7 +23,8 @@ await page.addInitScript(() => {
     JSON.stringify({ settings: { quality: "mid", scale: 1 } }),
   );
 });
-console.log("場面                 映り込みあり  なし   差   | 画素");
+console.log("場面                 全体    CPU側  鏡なし   鏡の分 | 画素 描画回数 三角形");
+const sums = { on: 0, js: 0, n: 0 };
 for (const stage of stages.split(",")) {
   await page.goto(`${home}?manual&auto=tag&seed=11&stage=${stage}&cpu=1`);
   await page.waitForFunction(() => window.orvelka?.shell);
@@ -51,14 +53,15 @@ for (const stage of stages.split(",")) {
       const { pipe } = view.viewers[0]!;
       const { queue } = renderer.backend.device;
       const pools = mirror?.pools ?? [];
+      const tally: { on: number[]; off: number[]; js: number[] } = { on: [], off: [], js: [] };
       const once = async (on: boolean): Promise<number> => {
         if (mirror) mirror.pools = on ? pools : [];
         const from = performance.now();
         pipe.render();
+        tally.js.push(performance.now() - from);
         await queue.onSubmittedWorkDone();
         return performance.now() - from;
       };
-      const tally: { on: number[]; off: number[] } = { on: [], off: [] };
       for (let i = 0; i < 90; i++) {
         const on = i % 2 === 0;
         const ms = await once(on);
@@ -67,14 +70,24 @@ for (const stage of stages.split(",")) {
       if (mirror) mirror.pools = pools;
       const mid = (l: number[]): number => l.toSorted((a, b) => a - b)[l.length >> 1]!;
       const { width, height } = renderer.domElement;
-      return { on: mid(tally.on), off: mid(tally.off), size: `${width}x${height}` };
+      const { drawCalls, triangles } = renderer.info.render;
+      return {
+        on: mid(tally.on),
+        off: mid(tally.off),
+        js: mid(tally.js),
+        size: `${width}x${height} ${drawCalls} ${Math.round(triangles / 1000)}k`,
+      };
     }, beat - was);
     was = beat;
-    const { on, off, size } = told;
+    const { on, off, js, size } = told;
+    sums.on += on;
+    sums.js += js;
+    sums.n++;
     console.log(
-      `${`ステージ${stage} ${beat}コマ`.padEnd(18)} ${on.toFixed(1).padStart(7)}ms ${off.toFixed(1).padStart(6)}ms ${(on - off).toFixed(1).padStart(5)}ms | ${size}`,
+      `${`ステージ${stage} ${beat}コマ`.padEnd(18)} ${on.toFixed(1).padStart(7)}ms ${js.toFixed(1).padStart(6)}ms ${off.toFixed(1).padStart(6)}ms ${(on - off).toFixed(1).padStart(5)}ms | ${size}`,
     );
     await page.screenshot({ path: `${out}/s${stage}-${beat}.png` });
   }
 }
+console.log(`平均 全体${(sums.on / sums.n).toFixed(2)}ms CPU側${(sums.js / sums.n).toFixed(2)}ms`);
 await leave();

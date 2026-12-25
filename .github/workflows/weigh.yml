@@ -20,7 +20,7 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 25
     env:
-      WAS: 885ad6e6a2114ab02395efe7a66f484df52ae28a
+      WAS: 342a470228c94c9a110056eda39063491b84b035
     steps:
       - run: |
           git init -q .
@@ -39,10 +39,9 @@ jobs:
           CHANNEL: chrome
       - run: |
           git fetch -q --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$WAS"
-          git rm -rq --cached src public && rm -rf src public
-          git checkout -q FETCH_HEAD -- src public index.html
-          node_modules/.bin/vp build --minify false
-          perl -e 'alarm shift; exec @ARGV' 420 node bin/weigh/glass.ts dist out
+          mkdir was && git archive FETCH_HEAD | tar -x -C was
+          (cd was && npx --yes "$(node -p 'require("./package.json").packageManager')" install --frozen-lockfile && node_modules/.bin/vp build --minify false)
+          perl -e 'alarm shift; exec @ARGV' 420 node bin/weigh/glass.ts was/dist out
         env:
           CHANNEL: chrome
       - if: github.event_name == 'workflow_dispatch'
