@@ -195,7 +195,7 @@ export default rules({
   }),
   super: lob({
     start: 26,
-    total: 92,
+    total: 101,
     dmg: 78,
     n: 4,
     gap: 9,

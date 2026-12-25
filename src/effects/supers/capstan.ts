@@ -12,7 +12,6 @@ import { xyz } from "#/vec.ts";
 import { Props } from "./props.ts";
 import { POLISHED, solid } from "./shapes.ts";
 import { Showpiece, type Backstage, type Round, type Scene } from "./showpiece.ts";
-import { BRINE } from "./spouts.ts";
 
 const TAU = Math.PI * 2;
 const LOOPS = 8;
@@ -20,6 +19,7 @@ const FADE = 24;
 const PITCH = 17;
 const FINE = 0.9;
 const MOST = 112;
+const MOUTH = 16;
 const SPIN = 0.55;
 const AUGER = {
   plain: { root: 2.1, grow: 0.62, wide: 1.1, shaft: 2, strands: 2 },
@@ -351,18 +351,21 @@ export class Capstan extends Showpiece {
     const rows = Array.from({ length: n }, (_, i) => {
       const { p, at, run } = this.spot(b, "run", mix(tail.run, head.run, i / (n - 1)));
       const age = Math.max(0, now - at);
-      return { p, run, r: root + grow * age ** 0.86, k: 1 - age / FADE };
+      const k = Math.max(0, 1 - age / FADE) * clamp(run / MOUTH, 0, 1);
+      return { p, run, r: root + grow * age ** 0.86, k };
     });
+    const seen = (u: number): number => rows[Math.round(u * (n - 1))]!.k;
     for (let m = 0; m < strands; m++) {
       const turn = (m / strands) * TAU;
       const at = (i: number, out: number): V => {
-        const { p, run, r } = rows[i]!;
-        const a = turn + (run / PITCH) * TAU - now * SPIN;
-        const [c, e] = [Math.cos(a) * r * out, Math.sin(a) * r * out];
+        const [q, next, k] = [rows[Math.floor(i)]!, rows[Math.ceil(i)]!, i % 1];
+        const a = turn + (mix(q.run, next.run, k) / PITCH) * TAU - now * SPIN;
+        const r = mix(q.r, next.r, k) * out;
+        const [c, e] = [Math.cos(a) * r, Math.sin(a) * r];
         return [
-          p.x + side[0] * c + up[0] * e,
-          p.y + side[1] * c + up[1] * e,
-          p.z + side[2] * c + up[2] * e,
+          mix(q.p.x, next.p.x, k) + side[0] * c + up[0] * e,
+          mix(q.p.y, next.p.y, k) + side[1] * c + up[1] * e,
+          mix(q.p.z, next.p.z, k) + side[2] * c + up[2] * e,
         ];
       };
       kit.arcs.sheet(
@@ -372,17 +375,17 @@ export class Capstan extends Showpiece {
         kit.sides.tone(team, 1.25, 0.12),
         ARC.slash,
         m * 0.31 + round.flight.id * 0.07,
-        (u) => 0.85 * Math.max(0, rows[Math.round(u * (n - 1))]!.k),
-        (i) => Math.max(0, rows[i]!.k),
+        (u) => 0.85 * seen(u),
+        (i) => rows[i]!.k,
       );
       kit.trails.add(
-        rows.map((_, i) => {
-          const [x, y, z] = at(i, 1);
+        Array.from({ length: n * 2 - 1 }, (_, i) => {
+          const [x, y, z] = at(i / 2, 1);
           return { x, y, z };
         }),
         () => wide * 0.34,
         kit.sides.tone(team, 2.2, 0.55),
-        (u) => 0.8 * Math.max(0, rows[Math.round(u * (n - 1))]!.k) ** 1.4,
+        (u) => 0.8 * seen(u) ** 1.4,
       );
     }
   }
@@ -395,6 +398,7 @@ export class Capstan extends Showpiece {
     const [x, y, z] = xyz(new Vector3().lerpVectors(was, now, alpha));
     const swell = (u: number): number => Math.sin(u * Math.PI);
     const away = Math.atan2(z - eye.z, x - eye.x);
+    const crest = kit.sides.tone(s.f.team, 1.5, 0.45);
     kit.arcs.sheet(
       40,
       6,
@@ -404,10 +408,10 @@ export class Capstan extends Showpiece {
         const high = STORM.tall * (0.86 + 0.14 * Math.sin(a * 3 + t * STORM.spin));
         return [x + Math.cos(a) * out, y - 3 + high * v, z + Math.sin(a) * out];
       },
-      BRINE,
+      crest,
       ARC.surf,
       at * 0.13 + t * 0.045,
-      (u) => fade * 0.8 * swell(u) ** 1.2,
+      () => fade,
     );
     for (let n = 0; n < STORM.ribbons; n++) {
       const turn = (n / STORM.ribbons) * TAU - t * STORM.spin;
@@ -426,17 +430,17 @@ export class Capstan extends Showpiece {
         46,
         4,
         (i, v) => spot(i / 45, v),
-        BRINE,
+        crest,
         ARC.surf,
         n * 0.37 + t * 0.03,
-        (u) => fade * swell(u) ** 0.8 * (0.1 + 0.9 * Math.abs(Math.cos(round(u) - away)) ** 0.8),
+        (u) => fade * (0.1 + 0.9 * Math.abs(Math.cos(round(u) - away)) ** 0.8),
       );
       kit.trails.add(
         Array.from({ length: 46 }, (_, i) => {
           const [px, py, pz] = spot(i / 45, 0.92);
           return { x: px, y: py, z: pz };
         }),
-        (u) => 0.5 * swell(u) + 0.05,
+        (u) => 0.34 * swell(u) + 0.05,
         kit.sides.tone(s.f.team, 2.2, 0.35),
         (u) => fade * 0.9 * swell(u) ** 0.8,
       );

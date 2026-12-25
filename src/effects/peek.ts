@@ -22,10 +22,12 @@ const spot = () => ({ at: uniform(new Vector3()), open: uniform(0) });
 export class Peek {
   private readonly mark = spot();
   private readonly self = spot();
+  private readonly played = uniform(1);
   private readonly veiled = Array.from({ length: CREW }, () => 0);
   private readonly veils = uniformArray<"float">(this.veiled, "float");
 
-  at(mark: Place, self: Place): void {
+  at(mark: Place, self: Place, staged: boolean): void {
+    this.played.value = staged ? 0 : 1;
     for (const [s, p] of [
       [this.mark, mark],
       [this.self, self],
@@ -61,6 +63,10 @@ export class Peek {
 
   before(world: F3): F1 {
     return f1(max(this.through(world), this.through(world, this.self)));
+  }
+
+  beforeInPlay(world: F3): F1 {
+    return f1(this.before(world).mul(this.played));
   }
 
   through(world: F3, { at, open } = this.mark): F1 {
