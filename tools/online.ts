@@ -516,7 +516,8 @@ const scenes: Scenes<Opened> = {
       must(logs.length === 3 && logs.every((e) => e.mode === "online" && e.own.length === 1 && !JSON.stringify(e).includes("カワセミ")), `対戦ログが足りないか、名前が入っている ${JSON.stringify(logs.map((e) => ({ ...e, words: "" })))}`);
       const names = await t.page.evaluate(() => window.orvelka.save.replays.map((r) => Object.values(r.names ?? {}).sort().join()));
       must(names.length === (t === a ? 2 : 1) && names.every((n) => n === "CPU,CPU,カワセミ,ミナミ"), `リプレイの名前が違う ${names}`);
-      must(!logs.some(differs), `対戦ログを再計算すると違う結果になる ${logs.map(differs)}`);
+      const wrong = await Promise.all(logs.map(differs));
+      must(!wrong.includes(true), `対戦ログを再計算すると違う結果になる ${wrong}`);
     }
     return `${together} / ひとりで ${alone} / 切り上げ、完走、途中退室の対戦ログを再計算して一致`;
   },

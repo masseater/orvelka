@@ -653,7 +653,7 @@ const scenes: Scenes<Opened> = {
     must(given.marks.length === 2 && !given.over && given.own.join() === "0", `途中でやめた試合の記録が違う ${JSON.stringify({ ...given, words: "" })}`);
     must(training.turns.map((n) => Object.keys(n).at(-1)).join() === "options,reset,options", `トレーニングの記録が違う ${JSON.stringify(training.turns)}`);
     must(solo.frames === frame, `タブを閉じた試合が ${frame}コマのうち ${solo.frames}コマしか残っていない`);
-    for (const e of [given, training, solo]) must(!differs(e), `${e.mode} を再計算すると違う結果になる`);
+    for (const e of [given, training, solo]) must(!(await differs(e)), `${e.mode} を再計算すると違う結果になる`);
     const shut = await begin(opened, { init: `IDBFactory.prototype.open = () => { throw new DOMException("no", "InvalidStateError"); }` });
     await shut.press("KeyZ");
     await shut.choose("1×1");
