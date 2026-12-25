@@ -81,7 +81,7 @@ describe("壊れたセーブ", () => {
         alerts: 0,
         fps: null,
       },
-      last: { me: 40, stage: 9, meBurst: 7, level: -4, foeA: 1.5, devA: 2, devB: 2 },
+      last: { me: 40, stage: 9, meBurst: 7, foeALevel: -4, foeA: 1.5, devA: 2, devB: 2 },
       course: { shoal: 99, nowhere: 3 },
       lessons: { dash: 1, land: "x" },
       replays: [null, 3, { name: "x" }, replay()],
@@ -103,7 +103,7 @@ describe("壊れたセーブ", () => {
     expect(d.replays).toHaveLength(1);
     expect(d.training).toMatchObject({ dummy: "stand", stun: true });
     const f = formOf(d.last);
-    expect(f).toMatchObject({ me: 0, stage: 0, meBurst: 0, level: 2, foeA: 1 });
+    expect(f).toMatchObject({ me: 0, stage: 0, meBurst: 0, foeALevel: 2, foeA: 7 });
     expect(f.devA).not.toBe(f.devB);
   });
 
@@ -293,9 +293,11 @@ describe("リプレイのファイル", () => {
 
 describe("編成から試合を作る", () => {
   it("選んだ CPU の強さが、対戦でも使われる", () => {
-    const c = sortie("pair", fixed({ ...formOf({}), two: 1, level: 4 }), { seed: 1 });
+    const c = sortie("pair", fixed({ ...formOf({}), two: 1, foeALevel: 4, foeBLevel: 1 }), {
+      seed: 1,
+    });
     expect(c.levels[1]).toBe(4);
-    expect(c.levels[3]).toBe(4);
+    expect(c.levels[3]).toBe(1);
     expect(c.humans.map((h) => h.slot)).toEqual([0, 2]);
   });
 

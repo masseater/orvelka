@@ -78,7 +78,21 @@ export function machineRow(
       return {
         text: "機体の紹介",
         act: () =>
-          app.menu.open(dossier(app, { list: ROSTER, at, keys, ...(c.off ? {} : { pick }) })),
+          app.menu.open(
+            dossier(app, {
+              list: ROSTER,
+              at,
+              keys,
+              ...(c.off
+                ? {}
+                : {
+                    pick: (v) => {
+                      pick(v);
+                      app.menu.pop(true);
+                    },
+                  }),
+            }),
+          ),
       };
     },
     value: () => {

@@ -1,7 +1,8 @@
 import type { Prompt } from "#/controls/index.ts";
-import { esc } from "#/html.ts";
+import { drawn, esc, patch } from "#/html.ts";
 import { icon } from "#/lettering/index.ts";
-import { turns, type Grid, type Hint, type Menu, type Row } from "./menu.ts";
+import { turns, type Grid, type Hint, type Menu, type Row, type View } from "./menu.ts";
+import "./kit.css";
 
 const written = new WeakMap<Element, string>();
 function put(el: Element, html: string): boolean {
@@ -88,6 +89,7 @@ export class Sheet {
   private body = document.createElement("div");
   private list = document.createElement("ul");
   private help = document.createElement("footer");
+  private board = document.createElement("section");
   private items: HTMLElement[] = [];
   private loaded = -1;
   private drawn = "";
@@ -96,6 +98,7 @@ export class Sheet {
   private mouse = { x: NaN, y: NaN };
   private drag = -1;
   private composing = false;
+  private struck = 0;
   edge = 0;
 
   constructor(root: HTMLElement, menu: Menu, prompt: () => Prompt) {
@@ -112,7 +115,8 @@ export class Sheet {
     this.help.className = "help";
     this.fleet.className = "fleet";
     this.el.append(this.top, this.lead, this.body, this.list, this.help);
-    root.append(this.ink, this.side, this.el, this.panel, this.fleet);
+    this.board.hidden = true;
+    root.append(this.ink, this.side, this.el, this.panel, this.fleet, this.board);
     addEventListener("pointermove", (e) => this.move(e));
     addEventListener("pointerup", () => (this.drag = -1));
     addEventListener("pointercancel", () => (this.drag = -1));
@@ -156,12 +160,15 @@ export class Sheet {
   }
 
   private slide(e: PointerEvent): void {
-    const box = this.items[this.drag]?.querySelector(".gauge")?.getBoundingClientRect();
+    const item = this.items[this.drag];
+    const box = (
+      item?.matches("[data-gauge]") ? item : item?.querySelector(".gauge")
+    )?.getBoundingClientRect();
     if (box) this.menu.slide(this.drag, (e.clientX - box.left) / box.width);
   }
 
   private press(e: PointerEvent): void {
-    if (e.button !== 0 || !(e.target as Element).closest(".gauge")) return;
+    if (e.button !== 0 || !(e.target as Element).closest(".gauge, [data-gauge]")) return;
     this.drag = this.index(e);
     this.slide(e);
   }
@@ -178,7 +185,9 @@ export class Sheet {
     if (on === "ok") return this.menu.ok();
     if (on === "more") return this.menu.peek();
     const i = this.index(e);
-    if (i < 0 || t.closest(".gauge, input")) return;
+    if (i < 0 || t.closest(".gauge, [data-gauge], input")) return;
+    const pick = t.closest<HTMLElement>("[data-pick]");
+    if (pick) return this.menu.pick(i, Number(pick.dataset["pick"]));
     const part = t.closest(".less") ? "less" : t.closest(".more") ? "more" : "row";
     if (part === "row" && this.panel.contains(t)) this.menu.hover(i);
     else this.menu.press(i, part);
@@ -194,6 +203,8 @@ export class Sheet {
     const fresh = menu.loaded !== this.loaded;
     this.loaded = menu.loaded;
     if (fresh) this.shownAt = performance.now();
+    if (s?.view) return this.paint(s.view, fresh, p);
+    this.board.hidden = true;
     const panel = s ? ((menu.row?.panel ?? s.panel)?.() ?? null) : null;
     const beside =
       !!s && s.kind !== "wide" && s.kind !== "title" && !!(s.panel || s.rows.some((r) => r.panel));
@@ -255,6 +266,43 @@ export class Sheet {
     this.reveal();
     if (table && menu.cell)
       this.fleet.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest" });
+  }
+
+  private paint(view: View, fresh: boolean, p: Prompt): void {
+    const { menu } = this;
+    const next = drawn(
+      `<section class="screen ${view.name}">${view.html()}<p class="said" role="status">${this.note()}</p></section>`,
+    );
+    const at = new Map(menu.spec!.rows.map((r, i) => [r.id, i]));
+    for (const el of next.querySelectorAll<HTMLElement>("[data-id]")) {
+      const i = at.get(el.dataset["id"]!);
+      if (i === undefined) continue;
+      el.dataset["i"] = String(i);
+      el.setAttribute("role", "option");
+      el.setAttribute("aria-selected", String(i === menu.at));
+    }
+    for (const el of next.querySelectorAll<HTMLElement>("[data-key]"))
+      el.textContent = p[el.dataset["key"] as keyof Prompt];
+    if (fresh || this.board.hidden) {
+      this.root.className = "drawn";
+      this.clear();
+      this.board.replaceWith(next);
+      this.board = next;
+    } else patch(this.board, next);
+    this.items = [];
+    for (const el of this.board.querySelectorAll<HTMLElement>("[data-i]"))
+      this.items[Number(el.dataset["i"])] ??= el;
+    if (menu.struck.count !== this.struck) {
+      this.struck = menu.struck.count;
+      this.items[menu.struck.at]?.animate(
+        [{ filter: "brightness(2.4)" }, { filter: "brightness(1)" }],
+        { duration: 180, easing: "ease-out" },
+      );
+    }
+    const now = this.items[menu.at];
+    if (now?.closest(".scroll")) now.scrollIntoView({ block: "nearest" });
+    this.pen();
+    this.span();
   }
 
   private note(): string {
@@ -340,6 +388,7 @@ export class Sheet {
 
   private refit(): void {
     if (!this.menu.spec || this.menu.spec.kind === "title") return;
+    if (this.menu.spec.view) return this.span();
     fitPanel(this.panel, this.fleet);
     fit(this.el, this.list, 0.8);
     this.span();
@@ -347,7 +396,12 @@ export class Sheet {
   }
 
   private span(): void {
-    this.edge = this.menu.spec?.kind === "wide" ? this.el.offsetWidth * 0.96 : 0;
+    const wall = this.menu.spec?.view && this.board.querySelector<HTMLElement>("[data-edge]");
+    this.edge = wall
+      ? wall.offsetLeft + wall.offsetWidth
+      : this.menu.spec?.kind === "wide"
+        ? this.el.offsetWidth * 0.96
+        : 0;
   }
 
   private clear(): void {

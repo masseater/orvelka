@@ -1,0 +1,332 @@
+html {
+  font-size: min(100vh / 10.8, 100vw / 13.8);
+}
+.screen {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  pointer-events: auto;
+  color: var(--salt);
+  font: 800 0.24rem/1.2 var(--body);
+  font-feature-settings: "palt";
+}
+.screen[hidden],
+.drawn > :not(.screen) {
+  display: none;
+}
+.screen :is(ul, ol) {
+  list-style: none;
+  padding: 0;
+}
+.screen [data-i],
+.screen [data-on] {
+  cursor: pointer;
+}
+.screen img {
+  display: block;
+  pointer-events: none;
+}
+.screen .lean {
+  transform: skewX(calc(-1 * atan(var(--lean))));
+}
+.screen .flat {
+  transform: skewX(atan(var(--lean)));
+}
+.screen .flip {
+  transform: skewX(atan(var(--lean))) scaleX(-1);
+}
+.screen .tilt {
+  transform: skewX(calc(-1 * atan(var(--tilt))));
+}
+.screen .fig {
+  font-family: var(--figure);
+  font-style: italic;
+  font-weight: 900;
+  line-height: 0.8;
+}
+.screen .big {
+  font-weight: 900;
+  line-height: 1;
+  transform: skewX(calc(-1 * atan(var(--tilt))));
+}
+.screen kbd {
+  display: inline-block;
+  padding: 0.04rem 0.12rem;
+  background: var(--salt);
+  color: var(--ink);
+  font: 800 0.18rem/1.2 var(--body);
+  transform: skewX(calc(-1 * atan(var(--lean))));
+}
+.screen .turn {
+  display: inline-block;
+  width: 0.14rem;
+  height: 0.22rem;
+  background: currentColor;
+  clip-path: polygon(100% 0, 0 50%, 100% 100%);
+}
+.screen .turn.more {
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+.screen .said {
+  position: absolute;
+  left: 0.44rem;
+  bottom: 0.44rem;
+  z-index: 9;
+  display: flex;
+  align-items: center;
+  gap: 0.14rem;
+  padding: 0.14rem 0.28rem;
+  background: var(--ink);
+  font-size: 0.28rem;
+  transform: skewX(calc(-1 * atan(var(--lean))));
+}
+.screen .said:empty {
+  display: none;
+}
+.screen .said > * {
+  transform: skewX(atan(var(--lean)));
+}
+.screen .said .icon {
+  color: var(--gold);
+}
+
+.screen .cut {
+  position: absolute;
+  inset: 0;
+  clip-path: inset(0);
+  background: var(--tint, color-mix(in srgb, var(--salt) 12%, var(--ink)));
+}
+.screen .cut img {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  translate: -50% 0;
+}
+.screen .any {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+.strips {
+  background: var(--ink);
+}
+.strips ol {
+  position: absolute;
+  inset: 0 0 0 calc(-100vh * var(--lean));
+  display: flex;
+  gap: 0.08rem;
+  transform-origin: 0 100%;
+}
+.strips li {
+  animation: from-left var(--enter) var(--glide) backwards;
+  position: relative;
+  flex: 1 1 0;
+  transition: flex-grow var(--enter) var(--glide);
+}
+.strips .any {
+  flex-grow: 0.46;
+  display: grid;
+  place-items: end center;
+  padding-bottom: 0.7rem;
+  background: color-mix(in srgb, var(--salt) 12%, var(--ink));
+}
+.strips .any i {
+  font-size: 1.78rem;
+}
+.strips .cut {
+  overflow: hidden;
+}
+.strips img {
+  filter: brightness(0.6);
+  transition: filter var(--focus) linear;
+}
+.strips .view {
+  height: 116%;
+  max-width: none;
+  bottom: -8%;
+}
+.strips li > b {
+  position: absolute;
+  left: 0.4rem;
+  bottom: 0.7rem;
+  font-size: 0.48rem;
+  white-space: nowrap;
+}
+.strips li:first-child > b {
+  left: calc(100vh * var(--lean) + 0.44rem);
+}
+.strips [aria-selected="true"] {
+  z-index: 1;
+  flex-grow: 1.5;
+  box-shadow: 0 0 0 0.1rem var(--gold);
+}
+.strips .any[aria-selected="true"] {
+  flex-grow: 0.6;
+  color: var(--gold);
+}
+.strips [aria-selected="true"] img {
+  filter: none;
+}
+.strips [aria-selected="true"] > b {
+  left: 0;
+  bottom: 0.56rem;
+  padding: 0.18rem 0.44rem;
+  background: var(--gold);
+  color: var(--ink);
+  font-size: 0.66rem;
+  transform: none;
+}
+.strips > kbd {
+  position: absolute;
+  left: 0.44rem;
+  top: 0.38rem;
+}
+
+.list {
+  display: grid;
+  grid-auto-rows: 0.88rem;
+  gap: 0.14rem;
+  transform-origin: 0 0;
+}
+.list > li {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0 0.3rem 0 0.4rem;
+  background: color-mix(in srgb, var(--ink) 86%, transparent);
+  font-size: max(10px, 0.3rem);
+  white-space: nowrap;
+  animation: from-left var(--enter) var(--glide) backwards;
+}
+.list > li > :first-child {
+  margin-right: auto;
+}
+.list > li > .flat .icon {
+  width: 1em;
+  height: 1em;
+  margin-right: 0.3em;
+  vertical-align: -0.12em;
+}
+.list > [aria-disabled="true"] {
+  color: color-mix(in srgb, var(--salt) 46%, var(--ink));
+}
+.list > [aria-selected="true"] {
+  background: var(--gold);
+  color: var(--ink);
+}
+.list .control {
+  display: flex;
+  align-items: center;
+  justify-content: end;
+  gap: 0.2rem;
+  min-width: 0;
+}
+.list .control > b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.list .control > .fig {
+  width: 0.72rem;
+  overflow: visible;
+  font-size: 0.52rem;
+  text-align: right;
+}
+.seg {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 0.06rem;
+  width: min(4.2rem, var(--n) * 1.4rem);
+}
+.seg > li {
+  display: grid;
+  place-items: center;
+  height: 0.48rem;
+  background: color-mix(in srgb, currentcolor 15%, transparent);
+  font-size: max(9.5px, 0.23rem);
+}
+.seg .fig {
+  font-size: 0.38rem;
+}
+.seg > .on {
+  background: var(--salt);
+  color: var(--ink);
+}
+[aria-selected="true"] .seg > .on {
+  background: var(--ink);
+  color: var(--salt);
+}
+.seg > li:has(.pair) {
+  background: none;
+}
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.03rem;
+  width: 100%;
+  height: 100%;
+}
+.pair > :first-child {
+  background: var(--own);
+}
+.pair > :last-child {
+  background: var(--foe);
+}
+.seg > .on .pair {
+  box-shadow: 0 0 0 0.06rem var(--salt);
+}
+[aria-selected="true"] .seg > .on .pair {
+  box-shadow: 0 0 0 0.06rem var(--ink);
+}
+.bars {
+  display: flex;
+  gap: 0.07rem;
+  padding: 0.22rem 0;
+  touch-action: none;
+}
+.bars > i {
+  width: 0.28rem;
+  height: 0.44rem;
+  background: color-mix(in srgb, currentcolor 20%, transparent);
+}
+.bars > .on {
+  background: currentcolor;
+}
+
+@keyframes from-left {
+  from {
+    opacity: 0;
+    translate: -0.6rem 0;
+  }
+}
+@keyframes from-right {
+  from {
+    opacity: 0;
+    translate: 0.6rem 0;
+  }
+}
+@keyframes from-top {
+  from {
+    translate: 0 -100%;
+  }
+}
+@keyframes from-bottom {
+  from {
+    translate: 0 100%;
+  }
+}
+@keyframes grow {
+  from {
+    opacity: 0;
+    scale: 0.86;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .screen *,
+  .screen *::before,
+  .screen *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

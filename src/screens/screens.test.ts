@@ -3,6 +3,7 @@ import { Cpu } from "#/ai/index.ts";
 import { Devices, type Cue, type Intent, type KeyPress, type PadLike } from "#/controls/index.ts";
 import { Network, Player, connection } from "#/loopback/index.ts";
 import { Endless } from "#/match/index.ts";
+import { ROSTER } from "#/mech/index.ts";
 import { Menu, armsPanel, type Frame, type Row } from "#/menu/index.ts";
 import { ANY } from "#/net/index.ts";
 import { Party } from "#/online/index.ts";
@@ -13,8 +14,6 @@ import { ST, createWorld, hashWorld, stepWorld, type Slot } from "#/sim/index.ts
 import {
   COURSES,
   Lots,
-  PLAYERS,
-  WATCHED,
   formOf,
   type Form,
   type Kind,
@@ -160,6 +159,7 @@ class Stage implements App {
       pickFile: (done) => done(this.picked),
       copy: () => Promise.resolve(true),
       reload: () => undefined,
+      slim: false,
     };
     this.menu.put([title(this)]);
   }
@@ -357,12 +357,22 @@ function sound(s: Stage): void {
   if (new Set(spec.rows.map((r) => r.id)).size !== spec.rows.length) bad("行の id が重なっている");
   if (spec.rows.some((r) => !r.label)) bad("名前の無い行がある");
   if (!menu.hints().some((h) => h.on === "back" || (h.on === "ok" && menu.armed))) bad("戻れない");
-  if (menu.hints().length > 3) bad("操作の案内が4つ以上ある");
+  if (!spec.view && menu.hints().length > 3) bad("操作の案内が4つ以上ある");
+  const html = spec.view?.html() ?? "";
+  const ids = new Set(spec.rows.map((r) => r.id));
+  for (const id of [
+    ...(spec.lines?.().flat() ?? []),
+    ...Object.values(menu.row!.ways ?? {}),
+    ...Array.from(html.matchAll(/data-id="([^"]+)"/g), (m) => m[1]!),
+  ])
+    if (!ids.has(id)) bad(`行に無い ${id} を指している`);
+  if (spec.view && !html.includes(`data-id="${menu.row!.id}"`)) bad("選んでいる行が絵に無い");
   const said = [
     spec.title,
     spec.top,
     spec.body,
     menu.word,
+    html,
     ...spec.rows.flatMap((r) => [r.label, r.sub, r.head, r.off, r.value?.()]),
     (menu.row!.panel ?? spec.panel)?.()?.html,
   ];
@@ -428,6 +438,7 @@ describe("全ての画面", () => {
         const at = Math.floor(random() * spec.rows.length);
         const r = spec.rows[at]!;
         if (dice < 0.84) menu.hover(at);
+        else if (r.pick && dice < 0.9) menu.pick(at, Math.floor(random() * r.pick.of));
         else if (dice < 0.96) menu.press(at, pick(["row", "row", "less", "more"]));
         else if (r.gauge) menu.slide(at, random() * 1.4 - 0.2);
         else if (menu.row?.table) menu.choose(pick(menu.row.table.columns.flat()));
@@ -450,6 +461,7 @@ describe("全ての画面", () => {
       "drilled",
       "drills",
       "film",
+      "grounds",
       "guide",
       "home",
       "online",
@@ -482,19 +494,25 @@ describe("全ての画面", () => {
   }, 60000);
 });
 
+const turnTo = (s: Stage, id: string, n: number): void =>
+  s.menu.pick(
+    s.menu.spec!.rows.findIndex((r) => r.id === id),
+    n,
+  );
+
 describe("背景のステージ", () => {
   it("選んだステージと、コースで選んだ戦いのステージになる", () => {
     const s = new Stage(shows, () => 0.5);
     s.form.stage = 2;
     s.menu.open(setup(s, "tag"));
     expect(s.stood).toBe(2);
-    s.menu.spec!.rows.find((r) => r.id === "stage")!.table!.pick(1);
+    turnTo(s, "stage", 1);
     expect([s.stood, s.form.stage, s.save.last.stage]).toEqual([1, 1, 1]);
     s.menu.open(setup(s, "course"));
     expect(s.stood).toBe(COURSES[0]!.legs[0]!.stage);
     s.save.course[COURSES[0]!.id] = 3;
     s.menu.refresh();
-    s.menu.spec!.rows.find((r) => r.id === "leg")!.table!.pick(2);
+    turnTo(s, "leg", 2);
     expect(s.stood).toBe(COURSES[0]!.legs[2]!.stage);
   });
 });
@@ -621,11 +639,11 @@ describe("機体の紹介", () => {
   const rig = (): Stage => {
     const s = new Stage(shows, () => 0.5);
     s.menu.put([home(s)]);
-    s.menu.open(setup(s, "tag"), "me");
+    s.menu.open(setup(s, "tag"));
     return s;
   };
 
-  it("機体の行から開き、左右で見比べる。決めるとその機体に替わり、戻ると元の機体のまま", () => {
+  it("機体の絵から開き、左右で見比べる。決めるとその機体に替わり、戻ると元の機体のまま", () => {
     const s = rig();
     const was = s.form.me;
     press(s, "more", "right");
@@ -637,22 +655,25 @@ describe("機体の紹介", () => {
     ]);
     expect(next).not.toBe(was);
     press(s, "back");
-    expect([s.menu.page, s.menu.row!.id, s.form.me, s.shown]).toEqual(["setup", "me", was, was]);
+    expect([s.menu.page, s.menu.row!.id, s.form.me, s.shown]).toEqual([
+      "setup",
+      `machine:${was}`,
+      was,
+      was,
+    ]);
     press(s, "more", "right", "ok");
-    expect([s.menu.page, s.form.me, s.shown]).toEqual(["setup", next, next]);
+    expect([s.menu.page, s.menu.row!.id, s.form.me, s.shown]).toEqual([
+      "setup",
+      `machine:${next}`,
+      next,
+      next,
+    ]);
   });
 
-  it("ランダムの枠は、機体が決まってから開ける。出ていない席がランダムでも、画面は開く", () => {
+  it("ランダムからは開かない", () => {
     const s = rig();
-    Object.assign(s.form, { me: ANY, mate: ANY });
-    s.menu.refresh();
-    s.menu.row!.value!();
+    s.menu.refresh(`machine:${ANY}`);
     press(s, "more");
-    expect(s.menu.page).toBe("setup");
-    for (let i = 0; i < 40; i++) s.tick([]);
-    press(s, "more");
-    expect([s.menu.page, s.menu.spec!.title]).toEqual(["dossier", MACHINES[s.shown]!.name]);
-    s.menu.open(setup(s, "solo"));
     expect(s.menu.page).toBe("setup");
   });
 
@@ -685,91 +706,145 @@ describe("機体の紹介", () => {
   });
 });
 
-describe("ランダムの枠のある編成", () => {
-  const SEATS: readonly string[] = [...PLAYERS, ...WATCHED];
-  const rig = (kind: Kind, form: Partial<Form> = {}): Stage => {
-    const s = new Stage(shows, () => 0.5);
-    Object.assign(s.form, { me: ANY, mate: ANY, foeA: ANY, foeB: ANY }, form);
-    s.menu.put([home(s)]);
-    s.menu.open(setup(s, kind));
-    return s;
-  };
-  const values = (s: Stage): string[] =>
-    s.menu.spec!.rows.filter((r) => SEATS.includes(r.id)).map((r) => r.value!());
-  const shown = (s: Stage): string[] =>
-    values(s).map((v) => /^\?\u2009(.+) \d{4}$/.exec(v)?.[1] ?? "");
-  const wait = (s: Stage): void => {
-    for (let i = 0; i < 40; i++) {
-      values(s);
-      s.tick([]);
-    }
-  };
-  const crew = (cfg: MatchConfig): string[] =>
-    cfg.setup.slots.flatMap((x) => (x ? [MACHINES[x.machine]!.kana] : []));
-  const anew = (was: string[], is: string[]): boolean =>
+const opened = (kind: Kind, form: Partial<Form> = {}): Stage => {
+  const s = new Stage(shows, () => 0.5);
+  Object.assign(s.form, form);
+  s.menu.put([home(s)]);
+  s.menu.open(setup(s, kind));
+  return s;
+};
+const crew = (cfg: MatchConfig): number[] => cfg.setup.slots.flatMap((x) => (x ? [x.machine] : []));
+
+describe("編成を選ぶ画面", () => {
+  const four = { me: 0, mate: 1, foeA: 2, foeB: 3 };
+
+  it("機体を決めると覚醒へ、覚醒を決めると出撃へ移る", () => {
+    const s = opened("tag", four);
+    expect(s.menu.row!.id).toBe("machine:0");
+    press(s, "right", "ok");
+    expect([s.form.me, s.menu.row!.id]).toEqual([ROSTER[1], `burst:me:${s.form.meBurst}`]);
+    press(s, "right", "ok");
+    expect([s.form.meBurst, s.menu.row!.id]).toEqual([1, "go"]);
+    press(s, "ok");
+    expect(crew(s.bouts[0]!)).toEqual([ROSTER[1], 1, 2, 3]);
+    expect(s.bouts[0]!.setup.slots[0]!.burst).toBe(1);
+  });
+
+  it("CPUの席を選ぶと、同じ並びからその席の機体、覚醒、強さを決めて、その席へ戻る", () => {
+    const s = opened("tag", { ...four, foeBLevel: 2 });
+    s.menu.refresh("go");
+    press(s, "left");
+    expect(s.menu.row!.id).toBe("slot:foeB");
+    press(s, "ok");
+    expect(s.menu.row!.id).toBe("machine:3");
+    press(s, "left", "ok", "ok");
+    expect(s.menu.row!.id).toBe("level:foeB");
+    press(s, "right", "right", "ok");
+    expect(s.menu.row!.id).toBe("slot:foeB");
+    expect([s.form.foeB, s.form.foeBLevel, s.form.foeALevel]).toEqual([
+      ROSTER[ROSTER.indexOf(3) - 1],
+      4,
+      2,
+    ]);
+    press(s, "start");
+    expect(s.bouts[0]!.levels[3]).toBe(4);
+  });
+
+  it("上下に動いても元の列へ戻り、席から上へ行くと、その席の機体に乗る", () => {
+    const s = opened("tag", four);
+    s.menu.refresh(`machine:${ROSTER[5]}`);
+    press(s, "down");
+    expect(s.menu.row!.id).toBe(`machine:${ROSTER[14]}`);
+    press(s, "up");
+    expect(s.menu.row!.id).toBe(`machine:${ROSTER[5]}`);
+    s.menu.refresh("slot:mate");
+    press(s, "up");
+    expect(s.menu.row!.id).toBe("machine:1");
+  });
+
+  it("戻るは、覚醒なら機体へ、ほかの席の機体ならその席へ、自分の機体なら前の画面へ", () => {
+    const s = opened("tag", four);
+    press(s, "ok", "back");
+    expect(s.menu.row!.id).toBe("machine:0");
+    s.menu.refresh("slot:foeA");
+    press(s, "ok", "back");
+    expect(s.menu.row!.id).toBe("slot:foeA");
+    s.menu.refresh("slot:me");
+    press(s, "ok", "back");
+    expect(s.menu.page).toBe("home");
+  });
+
+  it("二人なら、1Pの機体、覚醒、操作の次に、2Pが同じ順で決める", () => {
+    const s = opened("pair", four);
+    press(s, "ok", "ok");
+    expect(s.menu.row!.id).toBe("hand:me");
+    press(s, "ok");
+    expect(s.menu.row!.id).toBe("machine:1");
+    press(s, "ok", "ok");
+    expect(s.menu.row!.id).toBe("hand:mate");
+    press(s, "ok");
+    expect(s.menu.row!.id).toBe("go");
+  });
+
+  it("対戦では、1Pと2Pが別の組に分かれる", () => {
+    const s = opened("pair", { ...four, devA: 0, devB: 1 });
+    turnTo(s, "two", 1);
+    press(s, "start");
+    expect(crew(s.bouts[0]!)).toEqual([0, 2, 1, 3]);
+    expect(s.bouts[0]!.humans.map((h) => h.slot)).toEqual([0, 2]);
+  });
+
+  it("絵で選んだステージに替わって戻る", () => {
+    const s = opened("tag", { stage: 0 });
+    s.menu.refresh("stage");
+    press(s, "ok", "right", "ok");
+    expect([s.menu.page, s.menu.row!.id, s.form.stage, s.stood]).toEqual(["setup", "stage", 1, 1]);
+  });
+});
+
+describe("ランダムの席", () => {
+  const any = { me: ANY, mate: ANY, foeA: ANY, foeB: ANY };
+  const anew = (was: number[], is: number[]): boolean =>
     is.length > 0 && is.every((m, i) => m !== was[i] && is.indexOf(m) === i);
   const until = (s: Stage, winner: number): void => {
     while (s.seed() % 3 !== (winner + 2) % 3);
   };
 
-  it("回っている間の決定は止めるだけで、見せた4機で始まる。引き直すと4機とも替わる", () => {
-    const s = rig("tag");
-    shown(s);
+  it("? のまま出撃する。引き直すと4機とも替わり、もう一度なら同じ4機で短く始まる", () => {
+    const s = opened("tag", any);
+    expect(s.menu.spec!.view!.html().match(/class="any/g)).toHaveLength(5);
     press(s, "start");
-    expect(s.bouts).toEqual([]);
-    const first = shown(s);
-    press(s, "start");
-    expect(crew(s.bouts[0]!)).toEqual(first);
+    const first = crew(s.bouts[0]!);
+    expect(new Set(first).size).toBe(4);
     expect(s.menu.spec!.rows.slice(0, 2).map((r) => r.id)).toEqual(["anew", "again"]);
     press(s, "ok");
     expect([s.menu.page, s.menu.row!.id]).toEqual(["setup", "go"]);
-    wait(s);
-    const next = shown(s);
-    expect(anew(first, next)).toBe(true);
     press(s, "ok");
-    expect(crew(s.bouts[1]!)).toEqual(next);
+    const next = crew(s.bouts[1]!);
+    expect(anew(first, next)).toBe(true);
     press(s, "down", "ok");
     expect(crew(s.bouts[2]!)).toEqual(next);
     expect([s.bouts[1]!.brief, s.bouts[2]!.brief]).toEqual([undefined, true]);
   });
 
-  it("一覧でランダムに乗せただけでは、出る機体が分からない。別の機体に決めると、その機体になる", () => {
-    const s = rig("tag", { me: 0, mate: 1 });
-    press(s, "ok", "left");
-    expect(s.form.me).toBe(ANY);
-    expect(s.shown).toBe(ANY);
-    const panel = s.menu.row!.panel!()!.html;
-    expect(panel).not.toContain("gone");
-    expect(s.menu.row!.value!()).toBe("ランダム");
-    press(s, "ok");
-    wait(s);
-    expect(MACHINES[s.shown]!.kana).toBe(shown(s)[0]);
-    press(s, "right");
-    wait(s);
-    expect(s.form.me).not.toBe(ANY);
-    expect(s.shown).toBe(s.form.me);
-  });
-
   it("コースで勝つと次の戦いの編成へ進み、負けると引き直すか、同じ機体で挑める", () => {
-    const s = rig("course");
+    const s = opened("course", any);
     until(s, 0);
-    wait(s);
-    const first = shown(s);
     press(s, "start");
-    expect([crew(s.bouts[0]!).slice(0, 2), s.bouts[0]!.course!.leg]).toEqual([first, 0]);
+    const first = crew(s.bouts[0]!).slice(0, 2);
+    expect([new Set(first).size, s.bouts[0]!.course!.leg]).toEqual([2, 0]);
     expect(s.menu.row!.id).toBe("next");
-    until(s, 1);
     press(s, "ok");
-    wait(s);
     expect([s.menu.page, s.menu.row!.id, s.stood]).toEqual([
       "setup",
       "go",
       COURSES[0]!.legs[1]!.stage,
     ]);
-    const second = shown(s);
-    expect(anew(first, second)).toBe(true);
+    until(s, 1);
     press(s, "ok");
-    expect([crew(s.bouts[1]!).slice(0, 2), s.bouts[1]!.course!.leg]).toEqual([second, 1]);
+    const second = crew(s.bouts[1]!).slice(0, 2);
+    expect(anew(first, second)).toBe(true);
+    expect(s.bouts[1]!.course!.leg).toBe(1);
     expect(s.menu.spec!.rows.slice(0, 2).map((r) => r.id)).toEqual(["anew", "retry"]);
     until(s, 1);
     press(s, "down", "ok");
@@ -779,26 +854,15 @@ describe("ランダムの枠のある編成", () => {
       true,
     ]);
     press(s, "ok");
-    wait(s);
     expect([s.menu.page, s.menu.row!.id]).toEqual(["setup", "go"]);
-    const third = shown(s);
-    expect(anew(second, third)).toBe(true);
     press(s, "ok");
-    expect([crew(s.bouts[3]!).slice(0, 2), s.bouts[3]!.course!.leg]).toEqual([third, 1]);
+    const third = crew(s.bouts[3]!).slice(0, 2);
+    expect(anew(second, third)).toBe(true);
+    expect(s.bouts[3]!.course!.leg).toBe(1);
   });
 
-  it("フタリでは1P も2P も選べ、対戦でも見せた席に乗る", () => {
-    const s = rig("pair", { two: 1, devA: 0, devB: 1 });
-    wait(s);
-    const [me, mate, foeA, foeB] = shown(s);
-    press(s, "start");
-    expect(crew(s.bouts[0]!)).toEqual([me, foeA, mate, foeB]);
-  });
-
-  it("カンセンは CPU だけで戦い、次の試合は、ランダムなら4機とも替えて機体の紹介から、決めた機体なら短く始める", () => {
-    const s = rig("watch", { mindA: 5, mindB: 1 });
-    wait(s);
-    const first = shown(s);
+  it("観戦は CPU だけで戦い、次の試合は、ランダムなら4機とも替えて機体の紹介から、決めた機体なら短く始める", () => {
+    const s = opened("watch", { oneALevel: 5, oneBLevel: 5, twoALevel: 1, twoBLevel: 1 });
     press(s, "start");
     expect(s.bouts[0]).toMatchObject({
       kind: "watch",
@@ -806,7 +870,7 @@ describe("ランダムの枠のある編成", () => {
       humans: [],
       levels: [5, 5, 1, 1],
     });
-    expect(crew(s.bouts[0]!)).toEqual(first);
+    const first = crew(s.bouts[0]!);
     expect(s.menu.row!.id).toBe("next");
     press(s, "ok");
     expect(anew(first, crew(s.bouts[1]!))).toBe(true);
@@ -814,15 +878,16 @@ describe("ランダムの枠のある編成", () => {
     s.leave("setup");
     Object.assign(s.form, { oneA: 0, oneB: 1, twoA: 2, twoB: 3 });
     press(s, "start", "ok");
-    expect(s.bouts.slice(2).map((b) => [crew(b).join(), b.brief])).toEqual(
-      [undefined, true].map((b) => [[0, 1, 2, 3].map((m) => MACHINES[m]!.kana).join(), b]),
-    );
+    expect(s.bouts.slice(2).map((b) => [crew(b), b.brief])).toEqual([
+      [[0, 1, 2, 3], undefined],
+      [[0, 1, 2, 3], true],
+    ]);
     expect(s.bouts[3]!.setup.seed).not.toBe(s.bouts[2]!.setup.seed);
   });
 
-  it("カンセンの結果とポーズに、自分や敵が出てこない。やめるときに確かめない", () => {
-    const s = rig("watch");
-    press(s, "start", "start");
+  it("観戦の結果とポーズに、自分や敵が出てこない。やめるときに確かめない", () => {
+    const s = opened("watch");
+    press(s, "start");
     const { spec } = s.menu;
     expect(spec!.top).toMatch(/[12]クミ ノ カチ|ヒキワケ/);
     const said = `${spec!.body}${spec!.panel!()!.html}`;
@@ -846,19 +911,20 @@ describe("ランダムの枠のある編成", () => {
     expect(rows.some((r) => r.sure)).toBe(false);
   });
 
-  it("無限CPU戦は、引いた機体を見せずに始まり、ポーズに試合数と勝率と記録の数を出し、やめると編成へ戻って止まる", () => {
-    const s = rig("endless", { oneB: 3 });
-    const panel = s.menu.spec!.rows.at(-1)!.panel!()!.html;
-    expect([panel.match(/ランダム/g)!.length, panel.includes(MACHINES[3]!.kana)]).toEqual([
-      4,
-      true,
-    ]);
+  it("連戦は、引いた機体を見せずに始まり、ポーズに試合数と勝率と記録の数を出し、やめると編成へ戻って止まる", () => {
+    const s = opened("endless", { oneB: 3 });
+    expect(s.menu.spec!.view!.html().match(/class="any/g)).toHaveLength(4);
     press(s, "start");
-    const { rows, title: name, panel: score } = s.menu.spec!;
+    const { rows, panel: score } = s.menu.spec!;
     expect(s.played).toEqual(["endless"]);
-    expect([name, rows.map((r) => r.id)]).toEqual([
-      "ムゲンCPUセン",
-      ["resume", "speed", "log", "guide", "settings", "setup", "quit"],
+    expect(rows.map((r) => r.id)).toEqual([
+      "resume",
+      "speed",
+      "log",
+      "guide",
+      "settings",
+      "setup",
+      "quit",
     ]);
     expect(rows.some((r) => r.sure)).toBe(false);
     expect(score!()!.html).toContain(`${s.endless!.score.bouts}試合`);

@@ -1,0 +1,52 @@
+.courses .cut > :nth-child(2) {
+  z-index: 1;
+  left: 38%;
+  bottom: -2.7rem;
+  width: 8rem;
+}
+.courses .cut > :nth-child(3) {
+  left: 76%;
+  bottom: -1.2rem;
+  width: 6.6rem;
+}
+.courses footer {
+  position: absolute;
+  inset: auto 0 0;
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.24rem 0.3rem 0.4rem;
+  background: var(--ink);
+  font-size: 0.56rem;
+}
+.courses li:first-child footer {
+  padding-left: calc(100vh * var(--lean) + 0.44rem);
+}
+.courses footer b {
+  justify-self: start;
+}
+.courses .pips {
+  position: static;
+  display: flex;
+  gap: 0.07rem;
+  transform: none;
+}
+.courses .pips li {
+  flex: none;
+  width: 0.22rem;
+  height: 0.3rem;
+  background: color-mix(in srgb, var(--salt) 24%, transparent);
+  animation: none;
+}
+.courses .pips .on {
+  background: var(--salt);
+}
+.courses [aria-selected="true"] footer {
+  background: var(--gold);
+  color: var(--ink);
+}
+.courses [aria-selected="true"] .pips li {
+  background: color-mix(in srgb, var(--ink) 26%, transparent);
+}
+.courses [aria-selected="true"] .pips .on {
+  background: var(--ink);
+}

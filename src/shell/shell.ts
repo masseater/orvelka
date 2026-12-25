@@ -1,6 +1,7 @@
 import type { CanvasTarget, WebGPURenderer } from "three/webgpu";
 import { Sound, type Mood } from "#/audio/index.ts";
 import { DEVICE_NAME, Devices } from "#/controls/index.ts";
+import { PICTURES } from "#/faces/index.ts";
 import { Fit, Stopwatch } from "#/frames/index.ts";
 import { fatal, type Icon } from "#/lettering/index.ts";
 import { Bench, Endless, Match } from "#/match/index.ts";
@@ -194,7 +195,7 @@ export class Shell implements App {
     this.veil.remove();
     this.note.hidden = true;
     this.quick = this.q.has("short");
-    this.volume();
+    this.suit();
     this.listen();
     this.flush();
   }
@@ -265,7 +266,7 @@ export class Shell implements App {
     });
     watch(this.save, () => {
       this.devices.bindings = this.save.bindings;
-      this.volume();
+      this.suit();
       this.menu.refresh();
     });
   }
@@ -286,13 +287,15 @@ export class Shell implements App {
     this.sound.blip(tone);
   }
 
-  volume(): void {
+  suit(): void {
     const s = this.save.settings;
     this.sound.volume = { sfx: s.sfx, music: s.music };
     this.sound.apply();
     this.sound.music.choice = s.tune;
     this.devices.force = s.rumble;
-    for (const v of this.match?.view.viewers ?? []) v.follow.shake = s.shake;
+    dress(s);
+    dye(s.sides);
+    this.match?.suit(s);
   }
 
   sample(): void {
@@ -613,6 +616,7 @@ export class Shell implements App {
   private warm(): void {
     if (this.warming) return;
     this.warming = true;
+    for (const src of PICTURES) new Image().src = src;
     const soon = (): number[] =>
       crew(
         [...this.lots.drawn, this.form.me, this.form.mate, this.form.foeA, this.form.foeB].filter(
@@ -817,7 +821,7 @@ export class Shell implements App {
       mute || this.loading || this.probe || this.studio.busy || this.save.settings.scale
         ? null
         : !match
-          ? room?.stocked
+          ? room?.stocked && !menu.spec?.view?.solid
             ? fits.room
             : null
           : menu.spec
@@ -912,7 +916,7 @@ export class Shell implements App {
       m.frame(now, mute);
       if (m.ended) this.finish(m);
     } else if (m) m.idle(now, mute);
-    else if (this.room && !mute) {
+    else if (this.room && !mute && !menu.spec?.view?.solid) {
       this.room.edge = this.sheet.edge;
       this.room.frame(now);
     }

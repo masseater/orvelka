@@ -40,7 +40,10 @@ describe("無限CPU戦", () => {
       MACHINES.filter((m) => !m.draft).length,
     );
     expect(new Set(crews.map(({ setup }) => setup.stage)).size).toBe(3);
-    const fixed = fixture(formOf({ oneA: 3, twoB: 5, site: 1, mindA: 5, mindB: 0 }), 9);
+    const fixed = fixture(
+      formOf({ oneA: 3, twoB: 5, site: 1, oneALevel: 5, oneBLevel: 5, twoALevel: 0, twoBLevel: 0 }),
+      9,
+    );
     expect([
       fixed.setup.slots[0]!.machine,
       fixed.setup.slots[3]!.machine,

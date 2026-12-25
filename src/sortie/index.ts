@@ -3,6 +3,7 @@ export { COURSES, type Course } from "./course.ts";
 export {
   EVERY,
   PLAYERS,
+  SPREADS,
   SQUADS,
   WATCHED,
   formOf,
@@ -10,6 +11,7 @@ export {
   sortie,
   type Cast,
   type Form,
+  type Player,
   type Order,
   type Seat,
 } from "./form.ts";

@@ -1,0 +1,272 @@
+.settings {
+  --top: 1.7rem;
+}
+.settings .wall {
+  position: absolute;
+  inset: 0 auto 0 -4rem;
+  width: 8rem;
+  background: var(--ink);
+  transform-origin: 0 0;
+}
+.settings h1 {
+  position: absolute;
+  left: 1.5rem;
+  top: 0.6rem;
+  font-size: 0.56rem;
+  animation: from-left var(--enter) var(--glide) backwards;
+}
+.settings > kbd {
+  position: absolute;
+  left: 0.44rem;
+  top: 0.72rem;
+}
+.settings .tabs {
+  position: absolute;
+  left: -2rem;
+  top: var(--top);
+  width: 5.86rem;
+  display: grid;
+  gap: 0.16rem;
+  transform-origin: 0 0;
+}
+.settings .tabs > li {
+  display: grid;
+  align-items: center;
+  height: 0.8rem;
+  padding-left: 3.5rem;
+  background: color-mix(in srgb, var(--salt) 14%, var(--ink));
+  font-size: max(10px, 0.34rem);
+  animation: from-left var(--enter) var(--glide) backwards;
+}
+.settings .tabs > .on {
+  background: var(--salt);
+  color: var(--ink);
+}
+.settings .tabs > [aria-selected="true"] {
+  background: var(--gold);
+  color: var(--ink);
+}
+.settings .list {
+  position: absolute;
+  left: 4.7rem;
+  top: var(--top);
+  width: 7.3rem;
+}
+.settings .reset {
+  --down: calc(var(--n) * 1.02rem + 0.1rem);
+  left: calc(8.7rem - var(--down) * var(--lean));
+  top: calc(var(--top) + var(--down));
+  width: 3.3rem;
+  grid-auto-rows: 0.72rem;
+}
+.settings .reset > li {
+  padding: 0;
+  background: color-mix(in srgb, var(--ink) 62%, transparent);
+  font-size: max(9.5px, 0.26rem);
+}
+.settings .reset > li > :first-child {
+  margin: auto;
+}
+.settings .reset .control {
+  display: none;
+}
+.settings .reset > [aria-selected="true"] {
+  background: var(--gold);
+}
+.sample {
+  position: absolute;
+  left: 12.4rem;
+  top: var(--top);
+  width: 6.4rem;
+  height: 5.9rem;
+  box-shadow: 0 0 0 0.08rem var(--salt);
+  transform-origin: 0 0;
+  animation: from-right var(--enter) var(--glide) backwards;
+}
+.sample .cut {
+  overflow: hidden;
+}
+.sample .view {
+  height: calc(120% / var(--far));
+  max-width: none;
+  bottom: -6%;
+}
+.sample .cut > :nth-child(2) {
+  left: 50%;
+  bottom: 0;
+  height: calc(74% / var(--far));
+}
+.sample .flash {
+  position: absolute;
+  inset: 0;
+  background: var(--salt);
+  opacity: 0;
+  animation: flare 620ms ease-out;
+}
+.sample .cut {
+  animation: quake 420ms linear;
+}
+.sample .lock {
+  position: absolute;
+  left: 50%;
+  top: 40%;
+  display: flex;
+  align-items: center;
+  color: var(--foe);
+}
+.sample .lock svg {
+  width: 2.8rem;
+  margin: 0 0 0 -1.4rem;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 5;
+}
+.sample .lock > span {
+  display: grid;
+  gap: 0.06rem;
+  color: var(--salt);
+  font-size: calc(0.24rem * var(--size));
+  white-space: nowrap;
+}
+.sample .lock .fig {
+  font-size: calc(0.7rem * var(--size));
+}
+.sample .lock s {
+  height: calc(0.1rem * var(--size));
+  background: var(--foe);
+}
+.sample .fps {
+  position: absolute;
+  right: 0.2rem;
+  top: 0.24rem;
+  padding: 0.08rem 0.16rem;
+  background: var(--ink);
+  font-size: calc(0.36rem * var(--size));
+}
+@keyframes flare {
+  8% {
+    opacity: calc(var(--flash) * 0.9);
+  }
+}
+@keyframes quake {
+  10%,
+  50% {
+    translate: calc(var(--shake) * 0.14rem) calc(var(--shake) * -0.08rem);
+  }
+  30%,
+  70% {
+    translate: calc(var(--shake) * -0.12rem) calc(var(--shake) * 0.06rem);
+  }
+}
+@media (max-aspect-ratio: 3 / 2) {
+  .sample {
+    left: 4.4rem;
+    top: 8.2rem;
+    width: 3.7rem;
+    height: 2.3rem;
+  }
+}
+.binds .wall {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--ink) 92%, transparent);
+}
+.binds h1 {
+  position: absolute;
+  left: 1.5rem;
+  top: 0.6rem;
+  font-size: 0.56rem;
+}
+.binds > kbd {
+  position: absolute;
+  left: 0.44rem;
+  top: 0.72rem;
+}
+.diagram {
+  position: absolute;
+  inset: 1.6rem 0.9rem auto;
+  height: 3.9rem;
+}
+.diagram svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.diagram :is(rect, circle, .body) {
+  fill: color-mix(in srgb, var(--salt) 9%, transparent);
+}
+.diagram .other rect {
+  fill: color-mix(in srgb, var(--salt) 20%, transparent);
+}
+.diagram .used rect,
+.diagram :is(rect, circle).used {
+  fill: var(--salt);
+}
+.diagram .on rect,
+.diagram :is(rect, circle).on {
+  fill: var(--gold);
+}
+.diagram text {
+  fill: var(--ink);
+  font: 800 14px var(--body);
+  text-anchor: middle;
+}
+.diagram .cap {
+  font-size: 11px;
+}
+.diagram .away,
+.diagram .pad text {
+  fill: var(--salt);
+}
+.diagram .pad .start {
+  text-anchor: start;
+}
+.diagram .pad .end {
+  text-anchor: end;
+}
+.diagram .pad .on {
+  fill: var(--gold);
+}
+.diagram .pad path:not(.body) {
+  fill: none;
+  stroke: color-mix(in srgb, var(--salt) 40%, transparent);
+}
+.binds .list {
+  position: absolute;
+  left: 2.2rem;
+  right: 0.9rem;
+  top: 6rem;
+  grid-template-rows: repeat(var(--deep), 0.68rem);
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 0.1rem 0.16rem;
+}
+.binds .list > li {
+  padding: 0 0.24rem;
+  background: color-mix(in srgb, var(--salt) 12%, transparent);
+  font-size: max(9.5px, 0.26rem);
+}
+.binds .list > [aria-selected="true"] {
+  background: var(--gold);
+}
+.binds .list kbd {
+  font-size: max(9.5px, 0.24rem);
+  transform: none;
+}
+.binds .list > .ask kbd {
+  background: var(--ink);
+  color: var(--gold);
+}
+.binds .list > .moved {
+  background: var(--salt);
+  color: var(--ink);
+}
+.binds .list > .moved kbd {
+  background: var(--ink);
+  color: var(--salt);
+}
+.binds .list > .none {
+  background: var(--foe);
+  color: var(--ink);
+}
