@@ -262,6 +262,7 @@ export class Forces {
     const body = flip ? x : x + chip;
     const wide = CARD - chip;
     const last = live && w.gauge[f.team as 0 | 1] <= m.cost;
+    const word = !last ? "" : f.standLeft > 0 ? "ハイスイ" : "ラスト";
     const tip = 12;
     b.shape(
       flip
@@ -299,14 +300,14 @@ export class Forces {
     }
     b.text(String(m.cost), cx, y + 29, 26, flash ? color : INK, "center");
     b.text(
-      last ? "ラスト" : name ? "" : kind.name,
+      word || (name ? "" : kind.name),
       cx,
       y + 50,
-      last ? 17 : 18,
+      word ? 17 : 18,
       flash ? color : INK,
       "center",
       800,
-      last ? "Orvelka" : BODY,
+      word ? "Orvelka" : BODY,
     );
     const left = body + (flip ? 24 : 14);
     const right = body + wide - (flip ? 12 : 24);

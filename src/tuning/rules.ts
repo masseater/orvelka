@@ -250,6 +250,7 @@ export const SYSTEM = {
     superMash: 24,
     quickenEvery: 7,
   },
+  stand: { frames: 600, attack: 1.1, speed: 1.06, boostCost: 0.9, mends: 0.5, shell: 100 },
   charge: {
     drain: 3,
     cuts: {

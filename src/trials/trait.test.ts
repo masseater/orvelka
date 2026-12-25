@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vite-plus/test";
-import { ST, bySlot, lockState, type Fighter, type Shot } from "#/sim/index.ts";
+import { ST, bySlot, lockState, spec, type Fighter, type Shot } from "#/sim/index.ts";
 import { CARDS, MACHINES, SYSTEM, isMelee, machineIndex, type ActionDef } from "#/tuning/index.ts";
 import { press, ready, rig, type Rig } from "./drive.ts";
 
@@ -678,5 +678,55 @@ describe("一度だけ持ち直す機体", () => {
     const r = solo("halyard");
     fell(r);
     expect([count(r, "rally"), count(r, "kill")]).toEqual([0, 1]);
+  });
+});
+
+describe("追い込まれた機体の背水", () => {
+  const { frames, shell, mends } = SYSTEM.stand;
+  const cornered = (team: 0 | 1, dist = 60): Rig => {
+    const r = solo("halyard", dist);
+    r.w.gauge[team] = spec(at(r)).cost;
+    return r;
+  };
+  test("落ちると負ける機体は、当てられた瞬間に始まり、膜がダメージを肩代わりする", () => {
+    const r = cornered(0);
+    const { hp } = at(r);
+    r.play(["5*40", undefined, "A"]);
+    const [struck] = hurt(r, 0);
+    expect(struck).toBeDefined();
+    expect(count(r, "stand")).toBe(1);
+    expect(at(r).standLeft).toBeGreaterThan(0);
+    expect(at(r).hp).toBe(hp);
+    expect(at(r).shell).toBe(shell - at(r).comboDamage);
+  });
+  test("当てた瞬間にも始まり、当てたダメージの半分だけ耐久が戻る", () => {
+    const r = cornered(0);
+    put(r, 0, { hp: 300 });
+    r.play(["A 5*40"]);
+    const dealt = hurt(r).reduce((n, v) => n + v, 0);
+    expect(dealt).toBeGreaterThan(0);
+    expect(at(r).hp).toBe(300 + Math.ceil(dealt * mends));
+  });
+  test("時間が来ると膜も消え、同じ試合では二度と始まらない", () => {
+    const r = cornered(0);
+    r.play(["A 5*40"]);
+    r.play([`5*${frames}`]);
+    expect([count(r, "stand"), count(r, "standEnd")]).toEqual([1, 1]);
+    expect([at(r).standLeft, at(r).shell]).toEqual([0, 0]);
+    r.play(["A 5*40"]);
+    expect(count(r, "stand")).toBe(1);
+  });
+  test("戦力に余りがあるうちは始まらない", () => {
+    const r = solo("halyard", 60);
+    r.play(["A 5*40", undefined, "5*50 A 5*40"]);
+    expect(hurt(r).length).toBeGreaterThan(0);
+    expect(count(r, "stand")).toBe(0);
+  });
+  test("膜の分だけ、落ちるはずの一撃に耐える", () => {
+    const r = cornered(0);
+    put(r, 0, { hp: 10 });
+    r.play(["5*40", undefined, "A"]);
+    expect(count(r, "kill")).toBe(0);
+    expect(at(r).hp).toBe(10);
   });
 });

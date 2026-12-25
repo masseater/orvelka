@@ -64,7 +64,7 @@ const felled = HURT.flatMap((r) => (r.state === "knock" && !r.ukemi ? [r.name] :
 
 export function guidePages(label: (a: Action) => string, kind: "keys" | "pad"): Page[] {
   const k = (a: Action): string => `<kbd>${esc(label(a))}</kbd>`;
-  const { landing, damage } = SYSTEM;
+  const { landing, damage, stand } = SYSTEM;
   const warning = (
     m: Mark | "lock",
     name: string,
@@ -164,6 +164,7 @@ export function guidePages(label: (a: Action) => string, kind: "keys" | "pad"): 
         ["シャヘイ", "物に隠れている"],
         ["ドンソク", "足が鈍っている"],
         ["ラスト", "落とすと決着"],
+        ["ハイスイ", "追い込まれて強くなっている"],
         [LEVERS, "その向きへ入れると、別の技"],
       )}<h3>機体選択の図</h3>${table(
         ["点の並び", "0.1秒ごとの位置。間が広いほど速い"],
@@ -181,6 +182,13 @@ export function guidePages(label: (a: Action) => string, kind: "keys" | "pad"): 
         ["残りがコストより少ないとき", "減った耐久で再出撃する"],
         ["0になったとき", "負け"],
         ["時間切れ", "多く残した方の勝ち"],
+      )}<h3>ハイスイ</h3>${table(
+        ["起きるとき", "落ちると負ける機体が、当てるか当てられたとき。1試合に1回"],
+        [
+          `${stand.frames / 60}秒のあいだ`,
+          `攻撃が ${pct(stand.attack - 1)}、足が ${pct(stand.speed - 1)} 上がり、当てたダメージの ${pct(stand.mends)} だけ耐久が戻る`,
+        ],
+        ["波の膜", `受けたダメージを、${stand.shell} まで肩代わりする`],
       )}<h3>相方への指示</h3>${table(
         ["マエへ", `${k("up")}＋${k("order")}`, "近くで戦う"],
         ["サガレ", `${k("down")}＋${k("order")}`, "離れて戦う"],

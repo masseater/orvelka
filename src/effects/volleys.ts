@@ -9,7 +9,7 @@ import { CARDS, isMelee, type Look, type ShotSpec } from "#/tuning/index.ts";
 import { xyz } from "#/vec.ts";
 import { SHAFT } from "./beams.ts";
 import { chain, slack } from "./chains.ts";
-import { eager, guard, loose, plates, shroud, strain } from "./cling.ts";
+import { eager, guard, halo, loose, plates, shroud, strain } from "./cling.ts";
 import { ablaze, bonfire, smoke, smoulder } from "./fire.ts";
 import { GLOW } from "./glows.ts";
 import type { Kit } from "./kit.ts";
@@ -971,6 +971,7 @@ export class Volleys {
     alpha: number,
     counts: Record<string, number>,
   ): void {
+    halo(this.kit, t, alpha, p);
     for (const { at, yaw, lean, size } of plates(t, w.frame, alpha, p)) {
       this.upright(yaw);
       this.q.multiply(this.turn.setFromAxisAngle(this.s.set(1, 0, 0), lean));

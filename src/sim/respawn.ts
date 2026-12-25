@@ -1,5 +1,5 @@
 import { PI, TAU, clamp, cos, len2, sin } from "#/math.ts";
-import { gainEx, toss } from "#/sim/hit/index.ts";
+import { breakStand, gainEx, toss } from "#/sim/hit/index.ts";
 import { REACTIONS, SYSTEM } from "#/tuning/index.ts";
 import { dismissAll } from "./assist.ts";
 import { alive, endAction, setState } from "./condition.ts";
@@ -31,6 +31,7 @@ export function kill(w: World, slot: number): void {
   if (!wasBurst) gainEx(w, f, SYSTEM.ex.ownDeath);
   const mate = allyOf(w, f);
   if (mate) gainEx(w, mate, SYSTEM.ex.allyDeath);
+  breakStand(f);
   endAction(f);
   dismissAll(w, slot, "lost");
   setState(f, ST.dead, SYSTEM.react.respawnFrames);

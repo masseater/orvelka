@@ -19,6 +19,7 @@ import { CARDS, CMD, MACHINES, machineIndex, type Stage } from "#/tuning/index.t
 import { packWords, unpackWords } from "./words.ts";
 
 const SEATS = [0, 1, 2, 3];
+const CORNERED = 1500;
 
 function record(setup: MatchSetup): { tracks: number[][]; hashes: number[]; end: World } {
   const w = createWorld(setup);
@@ -173,7 +174,7 @@ describe("巻き戻し", () => {
             w.fighters[0]!.ammo.fill(1);
           }
         }
-        w.gauge = [6000, 6000];
+        w.gauge = [CORNERED, 6000];
         const words = hands.map((h) => h.next());
         const copy = cloneWorld(w);
         if (i % 20 === 0) {

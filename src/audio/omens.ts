@@ -60,6 +60,23 @@ export function rouse(h: Hearing, { e, own }: Told): void {
   desk.music.dip(0.45, 1.1);
 }
 
+export function holdOut(h: Hearing, { e, own }: Told): void {
+  const { desk } = h;
+  if (own) desk.makeWay(0.4, 0.4);
+  h.say("brace", e, own ? "key" : "near", { gain: 1.3, rate: 0.86 });
+  h.say("kindle", e, own ? "key" : "near", { gain: 1.2, at: 0.1 });
+  h.say("heave", e, own ? "key" : "near", { gain: 0.9, rate: 0.8, at: 0.5 });
+  desk.music.dip(0.5, 0.8);
+}
+
+export function erupt(h: Hearing, { e, own }: Told): void {
+  const { desk } = h;
+  if (own) desk.makeWay(0.4, 0.3);
+  h.say("surge", e, own ? "key" : "near", { gain: 1.4, rate: 0.76 });
+  h.say("erupt", e, own ? "key" : "near", { gain: 0.6 });
+  desk.music.dip(0.6, 0.7);
+}
+
 export function finish(h: Hearing, it: Told): void {
   const { e, own, toMe } = it;
   brew(h, it, toMe);
