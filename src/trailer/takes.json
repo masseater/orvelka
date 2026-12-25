@@ -15,73 +15,73 @@
   },
   "hook": {
     "slots": [
-      ["halyard", 2],
-      ["limpet", 2],
-      ["harpoon", 0],
-      ["bollard", 1]
+      ["halyard", 1],
+      ["sextant", 3],
+      ["fid", 3],
+      ["harpoon", 1]
     ],
     "stage": "saltpan",
-    "seed": 605583,
-    "hash": 2658296051,
-    "frames": 5170,
+    "seed": 94962,
+    "hash": 11424718,
+    "frames": 3403,
     "seat": 0,
-    "at": 1009
+    "at": 3083
   },
   "landing": {
     "slots": [
       ["halyard", 3],
-      ["davit", 1],
-      ["harpoon", 0],
-      ["skipjack", 0]
+      ["cutwater", 1],
+      ["foghorn", 2],
+      ["sextant", 0]
     ],
     "stage": "saltpan",
-    "seed": 728824,
-    "hash": 2097876308,
-    "frames": 3815,
+    "seed": 982280,
+    "hash": 4113818604,
+    "frames": 5457,
     "seat": 0,
-    "at": 2983
+    "at": 2644
   },
   "dodge": {
     "slots": [
-      ["halyard", 3],
-      ["ballast", 2],
-      ["skipjack", 2],
-      ["kedge", 2]
+      ["halyard", 1],
+      ["fid", 3],
+      ["kedge", 2],
+      ["foghorn", 0]
     ],
     "stage": "saltpan",
-    "seed": 173336,
-    "hash": 3889864499,
-    "frames": 6014,
+    "seed": 575075,
+    "hash": 1526957260,
+    "frames": 5410,
     "seat": 0,
-    "at": 453
+    "at": 694
   },
   "chain": {
     "slots": [
-      ["halyard", 0],
-      ["kedge", 3],
-      ["limpet", 0],
-      ["outrigger", 0]
+      ["halyard", 3],
+      ["fender", 0],
+      ["semaphore", 2],
+      ["cutwater", 0]
     ],
     "stage": "saltpan",
-    "seed": 222316,
-    "hash": 2036157164,
-    "frames": 7291,
+    "seed": 532028,
+    "hash": 2009626809,
+    "frames": 5523,
     "seat": 0,
-    "at": 3311
+    "at": 1133
   },
   "comeback": {
     "slots": [
-      ["halyard", 2],
-      ["fender", 3],
-      ["davit", 0],
-      ["bollard", 0]
+      ["halyard", 0],
+      ["skipjack", 2],
+      ["fid", 1],
+      ["capstan", 0]
     ],
     "stage": "saltpan",
-    "seed": 440292,
-    "hash": 3950102845,
-    "frames": 4355,
+    "seed": 605766,
+    "hash": 4140160531,
+    "frames": 4909,
     "seat": 0,
-    "at": 4355
+    "at": 4909
   },
   "fresnel": {
     "slots": [
@@ -279,18 +279,18 @@
   },
   "fid": {
     "slots": [
+      ["fender", 3],
       ["davit", 1],
-      ["skipjack", 2],
-      ["fid", 1],
-      ["semaphore", 3]
+      ["fid", 0],
+      ["skipjack", 2]
     ],
     "stage": "saltpan",
-    "seed": 674402,
-    "hash": 1686200274,
-    "frames": 4005,
+    "seed": 849614,
+    "hash": 2342748396,
+    "frames": 4335,
     "seat": 2,
-    "at": 463,
-    "since": 345
+    "at": 688,
+    "since": 641
   },
   "skipjack": {
     "slots": [
@@ -301,56 +301,56 @@
     ],
     "stage": "saltpan",
     "seed": 679271,
-    "hash": 2653046007,
-    "frames": 3908,
+    "hash": 556314804,
+    "frames": 3980,
     "seat": 3,
     "at": 320,
     "since": 272
   },
   "davit": {
     "slots": [
-      ["fender", 0],
-      ["fid", 2],
       ["davit", 3],
-      ["semaphore", 1]
+      ["semaphore", 2],
+      ["skipjack", 2],
+      ["fender", 1]
     ],
     "stage": "saltpan",
-    "seed": 59019,
-    "hash": 456995263,
-    "frames": 4126,
-    "seat": 2,
-    "at": 1363,
-    "since": 1300
+    "seed": 746878,
+    "hash": 719955583,
+    "frames": 4984,
+    "seat": 0,
+    "at": 4457,
+    "since": 4407
   },
   "fender": {
     "slots": [
-      ["semaphore", 0],
-      ["davit", 3],
-      ["fid", 1],
-      ["fender", 0]
+      ["skipjack", 0],
+      ["fender", 1],
+      ["davit", 0],
+      ["fid", 2]
     ],
     "stage": "saltpan",
-    "seed": 698850,
-    "hash": 452502906,
-    "frames": 4308,
-    "seat": 3,
-    "at": 2107,
-    "since": 2074
+    "seed": 658130,
+    "hash": 518134698,
+    "frames": 5003,
+    "seat": 1,
+    "at": 740,
+    "since": 702
   },
   "semaphore": {
     "slots": [
       ["semaphore", 1],
       ["fid", 0],
-      ["fender", 1],
-      ["skipjack", 1]
+      ["fender", 3],
+      ["skipjack", 2]
     ],
     "stage": "saltpan",
-    "seed": 145686,
-    "hash": 989588342,
-    "frames": 4126,
+    "seed": 281575,
+    "hash": 1802479156,
+    "frames": 4536,
     "seat": 0,
-    "at": 2510,
-    "since": 2457
+    "at": 198,
+    "since": 142
   },
   "pair": {
     "slots": [
@@ -361,8 +361,8 @@
     ],
     "stage": "saltpan",
     "seed": 291705,
-    "hash": 3514406009,
-    "frames": 3605,
+    "hash": 235999004,
+    "frames": 3543,
     "seat": 0,
     "at": 2777
   }
