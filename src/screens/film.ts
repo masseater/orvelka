@@ -8,7 +8,7 @@ import { words } from "#/words.ts";
 import { SAVED, type App } from "./app.ts";
 import type { Billed, billing } from "./billing.ts";
 import { EditionGone } from "./filming.ts";
-import { cameo, machineName, strips, titleHtml } from "./names.ts";
+import { cameo, machineName, strips, titleHtml, userHtml } from "./names.ts";
 import "./film.css";
 
 const SAYS = words(
@@ -45,7 +45,7 @@ const angleOf = (o: Billed, foe: boolean): Angle => ({
   name: machineName(o.machine),
   picture: cameo(o.machine, foe),
   tint: `--tint:${tintOf(o.machine)}`,
-  tag: `<header class="${foe ? "foe" : "own"}"><b class="chip"><span class="flat${o.user ? "" : " fig"}">${esc(o.user || o.chip)}</span></b></header>`,
+  tag: `<header class="${foe ? "foe" : "own"}">${o.user ? userHtml(o.user) : `<b class="chip"><span class="flat fig">${o.chip}</span></b>`}</header>`,
 });
 
 export function film(
