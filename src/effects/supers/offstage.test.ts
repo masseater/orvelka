@@ -143,3 +143,16 @@ it("KEDGEの船は、浮いている間だけ、その場所を塞ぐ", () => {
   for (let t = 0; t < 180; t++) show.step();
   expect(blocks()).toBe(0);
 });
+
+it("DAVITの巨大な腕は、1度も描かれていなくても、相手までのあいだを塞ぐ", () => {
+  const show = unleashed("davit");
+  const blocked = (): boolean =>
+    Array.from({ length: 24 }, (_, i) => 4 + i * 2).some((y) => show.effects.solid(130, y, 200));
+  const beats = Array.from({ length: 260 }, () => {
+    show.step();
+    return blocked();
+  });
+  expect(beats[0]).toBe(false);
+  expect(beats.filter(Boolean).length).toBeGreaterThan(8);
+  expect(beats.at(-1)).toBe(false);
+});

@@ -762,7 +762,7 @@ export class Staging {
     if (this.known) return this.known;
     const still = obstaclesIn(this.real);
     const solid: Obstacle = (x, y, z) => still(x, y, z) || this.piled(x, y, z);
-    return (this.known = { stage: this.real.stage, solid });
+    return (this.known = { stage: this.real.stage, solid, still });
   }
 
   private get lit(): number {

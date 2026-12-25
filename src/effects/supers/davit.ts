@@ -15,6 +15,7 @@ import { Spouts, facing } from "./spouts.ts";
 const UP = new Vector3(0, 1, 0);
 const ARMS = 14;
 const HAND = 5;
+const GIRTH = 1.4;
 const ARM = { size: 2.7, turned: 6, held: 5, gone: 9 };
 const HALO = { back: 5, up: 13, from: 4, gap: 1.1, grown: 9 };
 const GIANT = { size: 7.6, low: 7, grown: 7, apart: 6, press: 1.6, planted: 9, gone: 8 };
@@ -32,6 +33,20 @@ interface Arm {
   last: { at: Vector3; dir: Vector3 };
 }
 
+interface Limb {
+  fist: Vector3;
+  q: Quaternion;
+  size: number;
+  thick: number;
+  taper: readonly [near: number, far: number];
+}
+
+interface Forearm {
+  elbow: Vector3;
+  way: Vector3;
+  wide: number;
+}
+
 interface Plate {
   at: Vector3;
   axis: Vector3;
@@ -43,6 +58,8 @@ interface Plate {
 
 const FRONT = new Vector3(0, 0, 1);
 const pointing = (dir: Vector3): Quaternion => poised(dir.clone().negate(), FRONT);
+const elbowOf = ({ fist, q, size }: Limb): Vector3 =>
+  new Vector3(0, size * HAND, 0).applyQuaternion(q).add(fist);
 const rung = (y: number, wide: number): V[] => [
   [-wide, y, -wide],
   [wide, y, -wide],
@@ -101,6 +118,8 @@ export class Davit extends Showpiece {
   private readonly cracks: Cracks;
   private readonly dust: Spouts;
   private arms: Arm[] = [];
+  private scene: Scene | null = null;
+  private forearms: readonly Forearm[] | null = null;
   private plates: Plate[] = [];
   private beat = 0;
   private struckAt = -999;
@@ -276,6 +295,8 @@ export class Davit extends Showpiece {
 
   override tick(s: Scene): void {
     this.beat++;
+    this.scene = s;
+    this.forearms = null;
     this.cracks.tick();
     this.dust.tick();
     if (this.beat - this.struckAt === this.held + 1) this.plant(s);
@@ -333,34 +354,55 @@ export class Davit extends Showpiece {
     this.cracks.draw(alpha);
     this.dust.draw(alpha, eye);
     this.broken(alpha, eye);
+    const root = this.root(s);
+    for (const limb of this.limbs(s, alpha)) this.arm(limb, root);
+    for (const { round, done } of this.arms) if (round.last && !done) this.warn(s, round, alpha);
+    this.props.end();
+  }
+
+  override solid(x: number, y: number, z: number): boolean {
+    this.forearms ??= (this.scene ? this.limbs(this.scene, 1) : []).map((limb) => {
+      const elbow = elbowOf(limb);
+      return { elbow, way: limb.fist.clone().sub(elbow), wide: limb.size * GIRTH };
+    });
+    return this.forearms.some(({ elbow, way, wide }) => {
+      const p = this.v.set(x, y, z).sub(elbow);
+      const k = p.dot(way) / way.lengthSq();
+      return k > 0 && k < 1 && p.addScaledVector(way, -k).length() < wide;
+    });
+  }
+
+  private limbs(s: Scene, alpha: number): Limb[] {
     const now = this.since(s);
     const root = this.root(s);
     const spawns = s.f.action?.spawns;
+    const limbs: Limb[] = [];
     if (now >= 0 && spawns)
       for (let n = 0; n < ARMS - 1; n++) {
         if (now >= (spawns[n]?.at ?? 0)) continue;
         const t = now + alpha - 1;
         const { at, q } = this.seated(s, n, t);
         const k = this.grown(n, t);
-        if (k > 0.02) this.arm(at, q, ARM.size * (0.4 + 0.6 * k), root);
+        if (k > 0.02)
+          limbs.push({
+            fist: at,
+            q,
+            size: ARM.size * (0.4 + 0.6 * k),
+            thick: 1,
+            taper: MAST.reach,
+          });
       }
     for (const a of this.arms) {
-      if (a.round.last) this.giant(s, a, alpha, root);
-      else this.reach(a, alpha, root);
+      const limb = a.round.last ? this.giant(a, alpha, root) : this.reach(a, alpha, root);
+      if (limb) limbs.push(limb);
     }
-    this.props.end();
+    return limbs;
   }
 
-  private arm(
-    fist: Vector3,
-    q: Quaternion,
-    size: number,
-    root: Vector3,
-    thick = 1,
-    [near, far]: readonly [number, number] = MAST.reach,
-  ): void {
-    const back = this.v.set(0, 1, 0).applyQuaternion(q);
-    const elbow = fist.clone().addScaledVector(back, size * HAND);
+  private arm(limb: Limb, root: Vector3): void {
+    const { q, size, thick } = limb;
+    const [near, far] = limb.taper;
+    const elbow = elbowOf(limb);
     this.props.put("arm", elbow, q, size);
     const way = root.clone().sub(elbow);
     const long = way.length();
@@ -380,26 +422,24 @@ export class Davit extends Showpiece {
     }
   }
 
-  private reach({ round, pose, done, last }: Arm, alpha: number, root: Vector3): void {
+  private reach({ round, pose, done, last }: Arm, alpha: number, root: Vector3): Limb | null {
     const { flight } = round;
     const t = flight.age + alpha - 1;
     const k = ease(clamp(t / ARM.turned, 0, 1));
     const at = done
       ? last.at.clone()
-      : this.v.lerpVectors(flight.prev, flight.now, alpha).add(flight.off).clone();
+      : new Vector3().lerpVectors(flight.prev, flight.now, alpha).add(flight.off);
     const q = pose.q.clone().slerp(pointing(last.dir), k);
     const gone = done ? ease((done + alpha - 1 - ARM.held) / ARM.gone) : 0;
     const size = ARM.size * (1 - gone);
-    if (size < 0.05) return;
+    if (size < 0.05) return null;
     at.lerp(root, gone * 0.8);
-    this.arm(at, q, size, root, 0.62 + 0.38 * (1 - k));
+    return { fist: at, q, size, thick: 0.62 + 0.38 * (1 - k), taper: MAST.reach };
   }
 
-  private giant(s: Scene, { round, done, last }: Arm, alpha: number, root: Vector3): void {
-    const { kit } = this;
+  private giant({ round, done, last }: Arm, alpha: number, root: Vector3): Limb | null {
     const { flight } = round;
-    const { stage } = s.w;
-    const q = pointing(last.dir);
+    const arm = { q: pointing(last.dir), thick: 1, taper: MAST.giant };
     if (done) {
       const t = done + alpha - 1;
       const { held } = this;
@@ -407,14 +447,18 @@ export class Davit extends Showpiece {
       at.addScaledVector(last.dir, GIANT.press * Math.min(1, t / Math.max(1, held)));
       at.lerp(this.crater, ease((t - held) / 3));
       const gone = ease((t - held - GIANT.planted) / GIANT.gone);
-      if (gone > 0.97) return;
-      return this.arm(at.lerp(root, gone), q, GIANT.size * (1 - gone), root, 1, MAST.giant);
+      if (gone > 0.97) return null;
+      return { ...arm, fist: at.lerp(root, gone), size: GIANT.size * (1 - gone) };
     }
     const at = new Vector3().lerpVectors(flight.prev, flight.now, alpha).add(flight.off);
     const k = clamp((flight.age + alpha - 1) / GIANT.grown, 0.1, 1);
-    this.arm(at, q, GIANT.size * ease(k), root, 1, MAST.giant);
-    const { foe } = s;
+    return { ...arm, fist: at, size: GIANT.size * ease(k) };
+  }
+
+  private warn({ w: { stage }, f, foe }: Scene, { flight }: Round, alpha: number): void {
     if (!foe) return;
+    const { kit } = this;
+    const at = new Vector3().lerpVectors(flight.prev, flight.now, alpha).add(flight.off);
     const left = clamp(Math.hypot(at.x - foe.x, at.y - foe.y, at.z - foe.z) / 110, 0, 1);
     for (const [far, wide] of [
       [26, 1],
@@ -425,7 +469,7 @@ export class Davit extends Showpiece {
         [foe.x, groundAt(stage, foe.x, foe.z, foe.y + 4), foe.z],
         9 + far * left,
         wide,
-        kit.sides.tone(s.f.team, 2.2, 0.35),
+        kit.sides.tone(f.team, 2.2, 0.35),
         0.9 * (1 - left * 0.6),
       );
   }
@@ -447,6 +491,8 @@ export class Davit extends Showpiece {
 
   override clear(): void {
     this.arms = [];
+    this.scene = null;
+    this.forearms = null;
     this.plates = [];
     this.struckAt = -999;
     this.cracks.clear();

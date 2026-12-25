@@ -8,6 +8,7 @@ import type { Take } from "./camera.ts";
 export interface Scenery {
   stage: Stage;
   solid: Obstacle;
+  still: Obstacle;
 }
 
 export interface Mass {
@@ -23,7 +24,9 @@ const TOUCH = 0.97;
 const SKIN = 2.5;
 const ROOM = 9;
 
-export function free({ stage, solid }: Scenery, from: Vector3, to: Vector3, skin = 0): number {
+type Sight = Pick<Scenery, "stage" | "solid">;
+
+export function free({ stage, solid }: Sight, from: Vector3, to: Vector3, skin = 0): number {
   const hit = segmentHit(stage, from.x, from.y, from.z, to.x, to.y, to.z);
   const wall = hit < 0 || hit > TOUCH ? 1 : hit;
   const way = to.clone().sub(from);
@@ -32,8 +35,11 @@ export function free({ stage, solid }: Scenery, from: Vector3, to: Vector3, skin
   return open < far ? open / way.length() : wall;
 }
 
-export const sees = (scenery: Scenery, eye: Vector3, points: readonly Vector3[]): boolean =>
-  points.every((p) => free(scenery, eye, p, SKIN) === 1);
+export const sees = (
+  { stage, still }: Scenery,
+  eye: Vector3,
+  points: readonly Vector3[],
+): boolean => points.every((p) => free({ stage, solid: still }, eye, p, SKIN) === 1);
 
 export const openness = (scenery: Scenery, eye: Vector3, { at, tall, half }: Mass): number =>
   RAYS.filter(([wide, k]) => {
