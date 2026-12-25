@@ -1,4 +1,4 @@
-import { Box3, Triangle, Vector3, type Vector3Like } from "three/webgpu";
+import { Box3, Vector3, type Vector3Like } from "three/webgpu";
 import type { MechModel } from "./build.ts";
 
 export const CELL = 0.25;
@@ -8,6 +8,9 @@ export const CLUMP = { most: 16, wide: 0.9, slack: 1e-3, step: 5 };
 export const VEIL = 2;
 export const DENT = 1 / 32;
 const WEAVE = 0.5;
+const MARGIN = 4;
+const FAR = 1 + CELL;
+const ROUNDS = 2;
 
 type Spot = [x: number, y: number, z: number];
 
@@ -29,59 +32,68 @@ interface Veil {
 }
 export type Shells = Map<string, Shell>;
 
-const tri = new Triangle();
 const long = (x: number, y: number, z: number): number => Math.sqrt(x * x + y * y + z * z);
 
-function shellOf(model: MechModel, bone: string, rest: Vector3): Shell | null {
-  const pos = model.solid.getAttribute("position").array as Float32Array;
-  const index = model.solid.getIndex()!.array;
-  const parts = model.parts.filter((p) => p.armor && p.bone === bone);
-  if (!parts.length) return null;
-  const faces: Float32Array[] = parts.map(() => new Float32Array(0));
-  const lists: number[][] = parts.map(() => []);
-  const owner = new Map<number, number>();
-  parts.forEach((p, i) => {
-    for (let k = p.from; k < p.to; k++) owner.set(k, i);
-  });
+function armorOf({ solid, parts }: MechModel): Map<string, Float32Array[]> {
+  const pos = solid.getAttribute("position").array;
+  const index = solid.getIndex()!.array;
+  const owner = new Int16Array(pos.length / 3).fill(-1);
+  parts.forEach((p, i) => p.armor && owner.fill(i, p.from, p.to));
+  const lists = parts.map((): number[] => []);
   for (let i = 0; i < index.length; i += 3) {
-    const o = owner.get(index[i]!);
-    if (o === undefined) continue;
+    const o = owner[index[i]!]!;
+    if (o < 0) continue;
     for (let k = 0; k < 3; k++) {
       const v = index[i + k]! * 3;
-      lists[o]!.push(pos[v]! - rest.x, pos[v + 1]! - rest.y, pos[v + 2]! - rest.z);
+      lists[o]!.push(pos[v]!, pos[v + 1]!, pos[v + 2]!);
     }
   }
-  lists.forEach((l, i) => {
-    faces[i] = new Float32Array(l);
+  const byBone = new Map<string, Float32Array[]>();
+  parts.forEach((p, i) => {
+    if (p.armor) byBone.set(p.bone, [...(byBone.get(p.bone) ?? []), Float32Array.from(lists[i]!)]);
   });
-  const lo = new Vector3(1e9, 1e9, 1e9);
-  const hi = new Vector3(-1e9, -1e9, -1e9);
+  return byBone;
+}
+
+function strewn(faces: readonly Float32Array[]): Spot[] {
   const kept = new Map<number, Spot>();
-  const v = new Vector3();
-  for (const f of faces) {
-    for (let i = 0; i < f.length; i += 9) {
-      tri.a.fromArray(f, i);
-      tri.b.fromArray(f, i + 3);
-      tri.c.fromArray(f, i + 6);
-      lo.min(tri.a).min(tri.b).min(tri.c);
-      hi.max(tri.a).max(tri.b).max(tri.c);
-      const long = Math.max(tri.a.distanceTo(tri.b), tri.b.distanceTo(tri.c), tri.c.distanceTo(tri.a));
-      const n = Math.max(1, Math.ceil(long / SPREAD));
-      for (let a = 0; a <= n; a++) for (let b = 0; b <= n - a; b++) {
-        v.copy(tri.a).multiplyScalar(a / n).addScaledVector(tri.b, b / n).addScaledVector(tri.c, (n - a - b) / n);
-        const key = ((Math.round(v.x / SPREAD) + 512) * 1024 + Math.round(v.y / SPREAD) + 512) * 1024 + Math.round(v.z / SPREAD) + 512;
-        if (!kept.has(key)) kept.set(key, [v.x, v.y, v.z]);
-      }
+  for (const f of faces) for (let i = 0; i < f.length; i += 9) {
+    const ax = f[i]!, ay = f[i + 1]!, az = f[i + 2]!, bx = f[i + 3]!, by = f[i + 4]!, bz = f[i + 5]!, cx = f[i + 6]!, cy = f[i + 7]!, cz = f[i + 8]!;
+    const n = Math.max(1, Math.ceil(Math.max(long(ax - bx, ay - by, az - bz), long(bx - cx, by - cy, bz - cz), long(cx - ax, cy - ay, cz - az)) / SPREAD));
+    for (let a = 0; a <= n; a++) for (let b = 0; b <= n - a; b++) {
+      const u = a / n, v = b / n, w = (n - a - b) / n;
+      const x = ax * u + bx * v + cx * w, y = ay * u + by * v + cy * w, z = az * u + bz * v + cz * w;
+      const key = ((Math.round(x / SPREAD) + 512) * 1024 + Math.round(y / SPREAD) + 512) * 1024 + Math.round(z / SPREAD) + 512;
+      if (!kept.has(key)) kept.set(key, [x, y, z]);
     }
   }
+  return [...kept.values()];
+}
+
+function boundsOf(faces: readonly Float32Array[]): [lo: Vector3, hi: Vector3] {
+  const lo: Spot = [1e9, 1e9, 1e9];
+  const hi: Spot = [-1e9, -1e9, -1e9];
+  for (const f of faces) for (let i = 0; i < f.length; i += 3) for (const k of [0, 1, 2] as const) {
+    lo[k] = Math.min(lo[k], f[i + k]!);
+    hi[k] = Math.max(hi[k], f[i + k]!);
+  }
+  return [new Vector3(...lo), new Vector3(...hi)];
+}
+
+function shellOf(faces: readonly Float32Array[], rest: Vector3): Shell {
+  for (const f of faces) for (let i = 0; i < f.length; i += 3) {
+    f[i]! -= rest.x;
+    f[i + 1]! -= rest.y;
+    f[i + 2]! -= rest.z;
+  }
+  const [lo, hi] = boundsOf(faces);
   const mid = lo.clone().add(hi).multiplyScalar(0.5);
   const radius = lo.distanceTo(hi) / 2;
   lo.addScalar(-PAD * CELL);
-  const size = (["x", "y", "z"] as const).map((k) => Math.ceil((hi[k] - lo[k]) / CELL) + PAD + 1) as [number, number, number];
-  const [nx, ny, nz] = size;
-  const sd = new Float32Array(nx * ny * nz).fill(1);
+  const size = (["x", "y", "z"] as const).map((k) => Math.ceil((hi[k] - lo[k]) / CELL) + PAD + 1) as Shell["size"];
+  const sd = new Float32Array(size[0] * size[1] * size[2]).fill(1);
   for (const f of faces) if (f.length) carve(f, lo, size, sd);
-  const points = new Float32Array(woven([...kept.values()], lo).flat());
+  const points = new Float32Array(woven(strewn(faces), lo).flat());
   const least = leastOf(size, sd);
   return { points, clumps: clumpsOf(points), lo, size, sd, dents: dentsOf(least), veil: veilOf(size, least), mid, radius };
 }
@@ -125,25 +137,27 @@ function leastOf([nx, ny, nz]: Shell["size"], sd: Float32Array): Float32Array {
   return out;
 }
 
-const dentsOf = (least: Float32Array): Uint8Array => Uint8Array.from(least, (d) => Math.min(255, Math.ceil(Math.max(0, -d) / DENT)));
+function dentsOf(least: Float32Array): Uint8Array {
+  const out = new Uint8Array(least.length);
+  for (let i = 0; i < least.length; i++) out[i] = Math.min(255, Math.ceil(Math.max(0, -least[i]!) / DENT));
+  return out;
+}
 
 function veilOf(size: Shell["size"], least: Float32Array): Veil {
   const rim = Math.ceil((CLUMP.wide + CLUMP.slack) / CELL);
   let from = least;
-  let now: [number, number, number] = [...size];
+  let now = size;
   for (const axis of [0, 1, 2] as const) {
-    const next: [number, number, number] = [...now];
-    next[axis] = Math.ceil((now[axis] + rim * 2) / VEIL);
-    const out = new Float32Array(next[0] * next[1] * next[2]).fill(1);
-    for (let k = 0; k < next[2]; k++) for (let j = 0; j < next[1]; j++) for (let i = 0; i < next[0]; i++) {
-      const spot = [i, j, k];
-      const first = spot[axis]! * VEIL - rim * 2;
-      let low = 1;
-      for (let q = Math.max(0, first); q < Math.min(now[axis], first + VEIL + rim * 2); q++) {
-        spot[axis] = q;
-        low = Math.min(low, from[spot[0]! + now[0] * (spot[1]! + now[1] * spot[2]!)]!);
+    const next = now.map((n, k) => (k === axis ? Math.ceil((n + rim * 2) / VEIL) : n)) as Shell["size"];
+    const out = new Float32Array(next[0] * next[1] * next[2]);
+    const [step, wide] = [now.slice(0, axis).reduce((a, n) => a * n, 1), now[axis]];
+    for (let row = 0, o = 0; o < out.length; row += step * wide) for (let i = 0; i < next[axis]; i++) {
+      const [first, end] = [Math.max(0, i * VEIL - rim * 2), Math.min(wide, (i + 1) * VEIL)];
+      for (let q = row; q < row + step; q++, o++) {
+        let low = 1;
+        for (let c = q + step * first; c < q + step * end; c += step) low = Math.min(low, from[c]!);
+        out[o] = low;
       }
-      out[i + next[0] * (j + next[1] * k)] = low;
     }
     from = out;
     now = next;
@@ -186,73 +200,89 @@ function reach(f: Float32Array, t: number, px: number, py: number, pz: number): 
   return long(ax + ux * v + wx * w - px, ay + uy * v + wy * w - py, az + uz * v + wz * w - pz);
 }
 
-function carve(f: Float32Array, lo: Vector3, [nx, ny, nz]: Shell["size"], sd: Float32Array): void {
-  const id = new Int32Array(sd.length).fill(-1);
-  const dist = new Float32Array(sd.length).fill(1e9);
-  const when = new Uint8Array(sd.length);
-  const inside = new Uint8Array(sd.length);
+function planesOf(f: Float32Array, lo: Vector3): Float64Array {
+  const out = new Float64Array(f.length);
+  for (let t = 0; t < f.length; t += 9) {
+    const ax = f[t]!, ay = f[t + 1]!, az = f[t + 2]!;
+    const ux = f[t + 3]! - ax, uy = f[t + 4]! - ay, uz = f[t + 5]! - az;
+    const wx = f[t + 6]! - ax, wy = f[t + 7]! - ay, wz = f[t + 8]! - az;
+    const px = uy * wz - uz * wy, py = uz * wx - ux * wz, pz = ux * wy - uy * wx;
+    const l = long(px, py, pz);
+    if (l < 1e-9) continue;
+    out[t] = (px / l) * CELL;
+    out[t + 1] = (py / l) * CELL;
+    out[t + 2] = (pz / l) * CELL;
+    out[t + 3] = (px * (lo.x - ax) + py * (lo.y - ay) + pz * (lo.z - az)) / l;
+  }
+  return out;
+}
+
+function carve(f: Float32Array, lo: Vector3, size: Shell["size"], sd: Float32Array): void {
+  const [low, high] = boundsOf([f]);
+  const [sx, sy, sz] = (["x", "y", "z"] as const).map((k) => Math.max(0, Math.floor((low[k] - lo[k]) / CELL) - MARGIN)) as Shell["size"];
+  const [nx, ny, nz] = ([["x", sx], ["y", sy], ["z", sz]] as const).map(([k, from], i) => Math.min(size[i]!, Math.ceil((high[k] - lo[k]) / CELL) + MARGIN + 1) - from) as Shell["size"];
   const [a, b] = [nx, nx * ny];
-  let pass = 0;
+  const id = new Int32Array(b * nz).fill(-1);
+  const dist = new Float32Array(id.length).fill(1e9);
+  const inside = new Uint8Array(id.length);
+  const planes = planesOf(f, lo);
   const test = (c: number, x: number, y: number, z: number, t: number): void => {
-    const d = reach(f, t, lo.x + x * CELL, lo.y + y * CELL, lo.z + z * CELL);
-    if (d < dist[c]!) {
-      dist[c] = d;
-      id[c] = t;
-      when[c] = pass;
-    }
+    const gx = x + sx, gy = y + sy, gz = z + sz;
+    if (Math.abs(planes[t]! * gx + planes[t + 1]! * gy + planes[t + 2]! * gz + planes[t + 3]!) >= dist[c]!) return;
+    const d = Math.fround(reach(f, t, lo.x + gx * CELL, lo.y + gy * CELL, lo.z + gz * CELL));
+    if (d >= dist[c]!) return;
+    dist[c] = d;
+    id[c] = t;
   };
-  const lend = (c: number, x: number, y: number, z: number, from: number): void => {
-    const t = id[from]!;
-    const known = pass > 2 && when[from]! <= pass - 2 && when[c]! <= pass - 3;
-    if (t >= 0 && t !== id[c] && !known) test(c, x, y, z, t);
+  const lent = (c: number, from: number): number => (dist[from]! < FAR || inside[c] ? id[from]! : -1);
+  const visit = (c: number, x: number, y: number, z: number, i: number, j: number, k: number): void => {
+    const own = id[c]!, p = lent(c, i), q = lent(c, j), r = lent(c, k);
+    if (p >= 0 && p !== own) test(c, x, y, z, p);
+    if (q >= 0 && q !== own && q !== p) test(c, x, y, z, q);
+    if (r >= 0 && r !== own && r !== p && r !== q) test(c, x, y, z, r);
   };
-  const cells = (o: number, n: number, ...v: [number, number, number]): [number, number] => {
-    const cell = (at: number): number => Math.min(n - 1, Math.max(0, (at - o) / CELL));
+  const cells = (o: number, s: number, n: number, ...v: Spot): [number, number] => {
+    const cell = (at: number): number => Math.min(n - 1, Math.max(0, (at - o) / CELL - s));
     return [Math.floor(cell(Math.min(...v))), Math.ceil(cell(Math.max(...v)))];
   };
   for (let t = 0; t < f.length; t += 9) {
     const ax = f[t]!, ay = f[t + 1]!, az = f[t + 2]!, bx = f[t + 3]!, by = f[t + 4]!, bz = f[t + 5]!, cx = f[t + 6]!, cy = f[t + 7]!, cz = f[t + 8]!;
-    const [x0, x1] = cells(lo.x, nx, ax, bx, cx);
-    const [y0, y1] = cells(lo.y, ny, ay, by, cy);
-    const [z0, z1] = cells(lo.z, nz, az, bz, cz);
+    const [x0, x1] = cells(lo.x, sx, nx, ax, bx, cx);
+    const [y0, y1] = cells(lo.y, sy, ny, ay, by, cy);
+    const [z0, z1] = cells(lo.z, sz, nz, az, bz, cz);
     const area = (bx - ax) * (cz - az) - (cx - ax) * (bz - az);
     for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) {
       const c = x + b * z;
       for (let y = y0; y <= y1; y++) test(c + a * y, x, y, z, t);
       if (Math.abs(area) < 1e-10) continue;
-      const qx = lo.x + x * CELL + 0.00131 - ax;
-      const qz = lo.z + z * CELL + 0.00077 - az;
+      const qx = lo.x + (x + sx) * CELL + 0.00131 - ax;
+      const qz = lo.z + (z + sz) * CELL + 0.00077 - az;
       const u = (qx * (cz - az) - (cx - ax) * qz) / area;
       const w = ((bx - ax) * qz - qx * (bz - az)) / area;
       if (u < 0 || w < 0 || u + w > 1) continue;
-      const top = (ay + u * (by - ay) + w * (cy - ay) - lo.y) / CELL;
+      const top = (ay + u * (by - ay) + w * (cy - ay) - lo.y) / CELL - sy;
       for (let y = 0; y < ny && y < top; y++) inside[c + a * y]! ^= 1;
     }
   }
-  for (let round = 0; round < 3; round++) {
-    pass++;
-    for (let z = 0, c = 0; z < nz; z++) for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++, c++) {
-      if (x) lend(c, x, y, z, c - 1);
-      if (y) lend(c, x, y, z, c - a);
-      if (z) lend(c, x, y, z, c - b);
-    }
-    pass++;
-    for (let z = nz - 1, c = sd.length - 1; z >= 0; z--) for (let y = ny - 1; y >= 0; y--) for (let x = nx - 1; x >= 0; x--, c--) {
-      if (x < nx - 1) lend(c, x, y, z, c + 1);
-      if (y < ny - 1) lend(c, x, y, z, c + a);
-      if (z < nz - 1) lend(c, x, y, z, c + b);
-    }
+  for (let round = 0; round < ROUNDS; round++) {
+    for (let z = 0, c = 0; z < nz; z++) for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++, c++) visit(c, x, y, z, x ? c - 1 : c, y ? c - a : c, z ? c - b : c);
+    for (let z = nz - 1, c = id.length - 1; z >= 0; z--) for (let y = ny - 1; y >= 0; y--) for (let x = nx - 1; x >= 0; x--, c--) visit(c, x, y, z, x < nx - 1 ? c + 1 : c, y < ny - 1 ? c + a : c, z < nz - 1 ? c + b : c);
   }
-  for (let i = 0; i < sd.length; i++) sd[i] = Math.min(sd[i]!, inside[i] ? -dist[i]! : dist[i]!);
+  for (let z = 0, c = 0; z < nz; z++) for (let y = 0; y < ny; y++) {
+    let o = sx + size[0] * (y + sy + size[1] * (z + sz));
+    for (let x = 0; x < nx; x++, c++, o++) sd[o] = Math.min(sd[o]!, inside[c] ? -dist[c]! : dist[c]!);
+  }
 }
 
 export function shellsOf(model: MechModel): Shells {
+  const armor = armorOf(model);
   const found: Shells = new Map();
   for (const b of model.bones) {
+    const faces = armor.get(b.name);
+    if (!faces) continue;
     const at = new Vector3();
     for (let q: typeof b | undefined = b; q; q = model.bones.find((n) => n.name === q!.parent)) at.add(new Vector3(...q.at));
-    const s = shellOf(model, b.name, at);
-    if (s) found.set(b.name, s);
+    found.set(b.name, shellOf(faces, at));
   }
   return found;
 }

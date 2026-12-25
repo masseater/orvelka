@@ -62,45 +62,55 @@ const indices = (body: Uint8Array, l: Lump): Uint32Array => {
   return new Uint32Array(out.buffer);
 };
 
+const PAINTS = 32;
+const SHADED = 32;
+const unit = Float64Array.from({ length: 256 }, (_, v) => v / 252);
+const shadeOf = [Uint16Array.from(unit, (v) => Math.round(v * 65535)), Uint16Array.from(unit, (v) => Math.round(Math.min(0.1, v) * 65535))] as const;
+const ridgeOf = Uint16Array.from({ length: 256 }, (_, v) => Math.round((v / 240) * 65535));
+
+function paintsOf(palette: Head["palette"]): { colors: Uint16Array; surfs: Uint8Array } {
+  const [colors, surfs] = [new Uint16Array(PAINTS * 4), new Uint8Array(PAINTS * 4)];
+  for (let k = 0; k < PAINTS; k++) {
+    const { color, kind = 0, rough, metal, glow = 0 } = palette[k] ?? palette[0]!;
+    const c = new Color(color);
+    colors.set([c.r, c.g, c.b, kind / 32].map((v) => Math.round(v * 65535)), k * 4);
+    surfs.set([rough, metal, glow / 2].map((v) => Math.round(v * 255)), k * 4);
+  }
+  return { colors, surfs };
+}
+
 function geometryOf(head: Head, body: Uint8Array, l: Lump, sheet: Sheet): BufferGeometry {
   const v = vertices(body, l);
-  const d = new DataView(v.buffer);
+  const [words, signed] = [new Uint16Array(v.buffer), new Int16Array(v.buffer)];
   const n = l.verts;
   const position = new Float32Array(n * 3), normal = new Int16Array(n * 4), color = new Uint16Array(n * 4), surf = new Uint8Array(n * 4), look = new Uint16Array(n * 4);
   const skin = new Uint32Array(n);
-  const paints = Object.fromEntries(Object.entries(head.palette).map(([k, p]) => {
-    const c = new Color(p.color);
-    return [k, { c: [c.r, c.g, c.b, (p.kind ?? 0) / 32].map((v) => Math.round(v * 65535)), s: [p.rough, p.metal, (p.glow ?? 0) / 2].map((v) => Math.round(v * 255)) }];
-  }));
+  const { colors, surfs } = paintsOf(head.palette);
+  const [x0, y0, z0] = head.lo, [dx, dy, dz] = head.step;
   for (let i = 0; i < n; i++) {
-    const o = i * STRIDE;
-    for (let k = 0; k < 3; k++) position[i * 3 + k] = head.lo[k]! + d.getUint16(o + k * 2, true) * head.step[k]!;
-    let x = d.getInt16(o + 8, true) / 32736, y = d.getInt16(o + 10, true) / 32736;
+    const o = i * STRIDE, h = i * (STRIDE / 2), p = i * 3, q = i * 4;
+    position[p] = x0 + words[h]! * dx;
+    position[p + 1] = y0 + words[h + 1]! * dy;
+    position[p + 2] = z0 + words[h + 2]! * dz;
+    let x = signed[h + 4]! / 32736, y = signed[h + 5]! / 32736;
     const z = 1 - Math.abs(x) - Math.abs(y);
     if (z < 0) {
       const t = x;
       x = (1 - Math.abs(y)) * (t < 0 ? -1 : 1);
       y = (1 - Math.abs(t)) * (y < 0 ? -1 : 1);
     }
-    const r = Math.hypot(x, y, z) || 1;
-    normal[i * 4] = Math.round((x / r) * 32767);
-    normal[i * 4 + 1] = Math.round((y / r) * 32767);
-    normal[i * 4 + 2] = Math.round((z / r) * 32767);
-    const p = paints[v[o + 7]! & 31] ?? paints[0]!;
-    color.set(p.c, i * 4);
-    surf.set(p.s, i * 4);
-    surf[i * 4 + 3] = v[o + 13]!;
-    look[i * 4] = Math.round((v[o + 7]! & 32 ? Math.min(0.1, v[o + 12]! / 252) : v[o + 12]! / 252) * 65535);
-    look[i * 4 + 1] = Math.round((v[o + 15]! / 240) * 65535);
-    const s = v[o + 14]!;
-    if (s) {
-      const m = head.stamps[s - 1]!, spot = sheet.spots[m.spot]!;
-      const q = [0, 1, 2].map((k) => position[i * 3 + k]! - m.at[k]!);
-      const side = (w: V3): number => 0.5 + 0.5 * Math.max(-1, Math.min(1, q[0]! * w[0] + q[1]! * w[1] + q[2]! * w[2]));
-      look[i * 4 + 2] = Math.round(((spot.x + spot.w * side(m.right)) / sheet.size) * 65535);
-      look[i * 4 + 3] = Math.round(((spot.y + spot.h * (1 - side(m.up))) / sheet.size) * 65535);
-    }
+    const long = 32767 / Math.sqrt(x * x + y * y + z * z);
+    normal[q] = Math.round(x * long);
+    normal[q + 1] = Math.round(y * long);
+    normal[q + 2] = Math.round(z * long);
+    const mark = v[o + 7]!, k = (mark % PAINTS) * 4;
+    for (let c = 0; c < 4; c++) color[q + c] = colors[k + c]!;
+    for (let c = 0; c < 3; c++) surf[q + c] = surfs[k + c]!;
+    surf[q + 3] = v[o + 13]!;
+    look[q] = shadeOf[mark & SHADED ? 1 : 0][v[o + 12]!]!;
+    look[q + 1] = ridgeOf[v[o + 15]!]!;
     skin[i] = v[o + 6]!;
+    if (v[o + 14]) stick(head.stamps[v[o + 14]! - 1]!, sheet, position, look, i);
   }
   const g = new BufferGeometry();
   g.setAttribute("position", new BufferAttribute(position, 3));
@@ -111,6 +121,14 @@ function geometryOf(head: Head, body: Uint8Array, l: Lump, sheet: Sheet): Buffer
   g.setAttribute("skinIndex", new BufferAttribute(skin, 1));
   g.setIndex(new BufferAttribute(indices(body, l), 1));
   return g;
+}
+
+function stick({ at, right, up, spot }: Stamp, { spots, size }: Sheet, position: Float32Array, look: Uint16Array, i: number): void {
+  const [x, y, z] = [position[i * 3]! - at[0], position[i * 3 + 1]! - at[1], position[i * 3 + 2]! - at[2]];
+  const side = (w: V3): number => 0.5 + 0.5 * Math.max(-1, Math.min(1, x * w[0] + y * w[1] + z * w[2]));
+  const { x: left, y: top, w, h } = spots[spot]!;
+  look[i * 4 + 2] = Math.round(((left + w * side(right)) / size) * 65535);
+  look[i * 4 + 3] = Math.round(((top + h * (1 - side(up))) / size) * 65535);
 }
 
 export function solidOf(head: Head, body: Uint8Array): BufferGeometry {
