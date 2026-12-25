@@ -2,11 +2,11 @@ import { MACHINES, STAGES } from "#/tuning/index.ts";
 import { words } from "#/words.ts";
 
 const FORMS: Record<string, readonly string[]> = {
-  halyard: ["REEFED", "FULL SAIL"],
-  kedge: ["TOWING", "ANCHORED"],
+  halyard: ["NORMAL", "BOOSTED"],
+  kedge: ["RAPID", "LONG GUN"],
   harpoon: ["SPEAR", "UNARMED"],
-  ballast: ["BOW LOAD", "STERN LOAD", "UNLADEN"],
-  outrigger: ["TUCKED", "EXTENDED"],
+  ballast: ["FRONT LOAD", "REAR LOAD", "NO LOAD"],
+  outrigger: ["ATTACHED", "DEPLOYED"],
   capstan: ["SLACK", "1 TURN", "2 TURNS", "3 TURNS", "REVERSE"],
 };
 const CRAFT: Record<string, string> = {
@@ -27,7 +27,7 @@ const NAMES = words(
   {
     machines: MACHINES.map((m) => m.name),
     stages: STAGES.map((s) => s.name),
-    forms: MACHINES.map((m) => m.modes.map((_, i) => FORMS[m.id]?.[i] ?? "STANDARD")),
+    forms: MACHINES.map((m) => m.modes.map((_, i) => FORMS[m.id]?.[i] ?? "NORMAL")),
     craft: MACHINES.map((m) => CRAFT[m.id] ?? ""),
     upright: "MECH",
   },
