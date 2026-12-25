@@ -69,7 +69,7 @@ export const SYSTEM = {
     dashLift: 0.16,
     dashLiftFrames: 10,
     hover: { height: 1.4, rise: 0.5 },
-    crawl: { gravity: 0.03, terminal: -0.7 },
+    crawl: { gravity: 0.03, terminal: -0.7, hug: 6 },
     dashEnd: 12,
     dashEndSink: 0.03,
     riseMin: 4,

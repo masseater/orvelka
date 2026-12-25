@@ -1,7 +1,7 @@
 import { clamp } from "#/math.ts";
 import { share } from "#/mech/index.ts";
 import type { Actor } from "#/motion/index.ts";
-import { ST, groundAt, meleeOf, type Fighter } from "#/sim/index.ts";
+import { ST, groundAt, meleeOf, spec, type Fighter } from "#/sim/index.ts";
 import { SYSTEM, type Stage } from "#/tuning/index.ts";
 import { billow, type Curl } from "./billow.ts";
 import { caught, charging, sliding, soaring } from "./fighters.ts";
@@ -9,6 +9,8 @@ import type { Kit } from "./kit.ts";
 
 const LIFE = 30;
 const FADE = 4;
+const GLIDE = { wide: 1.3, tall: 2.9, lead: 5 };
+const PLOUGH = { wide: 2.6, tall: 5.4, lead: 7 };
 const CURL: Curl = { ahead: [0.06, 0.42, 0.7], up: [0.6, 1.16, 1.12], sink: 0.4 };
 
 export interface Keel {
@@ -149,13 +151,12 @@ export function keel(f: Fighter, a: Actor, g: number): Keel | null {
   )
     return null;
   const k = clamp(1 - (f.y - g) / 13, 0, 1) * clamp((v - 1.1) / 1.1, 0, 1);
+  const ploughing = f.state === ST.dash && f.grounded === 1 && spec(f).crawler;
   return {
     ...at,
+    ...(ploughing ? PLOUGH : GLIDE),
     dx: f.vx / v,
     dz: f.vz / v,
-    wide: 1.3,
-    tall: 2.9,
-    lead: 5,
     deep: [k * (1 - 0.45 * circling), k * (1 + 0.45 * circling)],
   };
 }
