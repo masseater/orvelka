@@ -292,7 +292,7 @@ export function water(stage: Stage, tide: Tide, air: Air): Mesh {
   const paint = f3(mix(mix(body, white, line), white, foam));
   const here = f1(smoothstep(0.3, 3, high).mul(smoothstep(8, 24, far)));
   const alpha = f1(cover.mul(here));
-  const seen = f3(mix(sunlit(air, paint), f3(air.haze), air.fade(at).mul(0.45)));
+  const seen = f3(mix(sunlit(air, paint), air.veil(at), air.fade(at).mul(0.45)));
   m.outputNode = vec4(seen.mul(alpha), alpha) as unknown as F4;
   const mesh = new Mesh(sheet(stage), m);
   mesh.frustumCulled = false;

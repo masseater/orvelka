@@ -162,7 +162,7 @@ export class Clouds {
         .mul(soft)
         .mul(clear),
     );
-    const body = f3(mix(f3(B.xyz).mul(shade), f3(air.haze), mist.mul(0.8)));
+    const body = f3(mix(f3(B.xyz).mul(shade), f3(varying(air.veil(at), "vVeil")), mist.mul(0.8)));
     const out = f3(body.add(flame(heat).mul(C.z)).mul(cover));
     m.outputNode = vec4(out, cover) as unknown as F4;
     this.batch = b;
