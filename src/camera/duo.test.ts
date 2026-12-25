@@ -1,7 +1,7 @@
 import { Vector3 } from "three/webgpu";
 import { describe, expect, it } from "vite-plus/test";
 import { segmentHit, surfaceAt } from "#/sim/index.ts";
-import { reach, type Obstacle } from "#/stage/index.ts";
+import { reach, type Obstacle } from "#/stage/index.glance.ts";
 import { STAGES, type Stage } from "#/tuning/index.ts";
 import { xyz } from "#/vec.ts";
 import { corners, seatFor, veiled, type Moment, type Pairing } from "./duo.ts";

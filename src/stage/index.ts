@@ -6,7 +6,7 @@ export { dice } from "./dice.ts";
 export { Lamps } from "./lamps.ts";
 export { letters, sign, spanOf, type Letter, type Mount } from "./letters.ts";
 export { LOOKS, type StageLook } from "./looks.ts";
-export { clutter, obstaclesIn, reach } from "./obstacle.ts";
+export { obstaclesIn } from "./obstacle.ts";
 export { quarry } from "./quarry.ts";
 export { release } from "./release.ts";
 export type { Thud } from "./ruins.ts";

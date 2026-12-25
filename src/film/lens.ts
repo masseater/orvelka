@@ -8,7 +8,7 @@ import {
   type World,
 } from "#/sim/index.ts";
 import { FOE, HERO, MATE, type Bout } from "#/sparring/index.ts";
-import { clutter, reach, type Obstacle } from "#/stage/index.ts";
+import { clutter, reach, type Obstacle } from "#/stage/index.glance.ts";
 import type { Stage } from "#/tuning/index.ts";
 import type { Place } from "./place.ts";
 

@@ -7,7 +7,8 @@ import { xyz, type V3 } from "#/vec.ts";
 import type { Mosaic } from "./brittle.ts";
 import { bulkOf, solidOf, type Obstacle } from "./bulk.ts";
 import { facesAround } from "./index.testing.ts";
-import { obstaclesIn, reach } from "./obstacle.ts";
+import { reach } from "./glance.ts";
+import { obstaclesIn } from "./obstacle.ts";
 
 const PROP = 7;
 const FLAT = STAGES[0]!;

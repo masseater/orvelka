@@ -1,6 +1,6 @@
 import { Vector3 } from "three/webgpu";
 import { segmentHit } from "#/sim/index.ts";
-import { clutter, reach, type Obstacle } from "#/stage/index.ts";
+import { clutter, reach, type Obstacle } from "#/stage/index.glance.ts";
 import type { Stage } from "#/tuning/index.ts";
 import { xyz } from "#/vec.ts";
 import type { Take } from "./camera.ts";
