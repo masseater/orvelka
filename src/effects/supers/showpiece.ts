@@ -1,6 +1,7 @@
 import type { Group, Vector3 } from "three/webgpu";
 import type { Kit } from "#/effects/kit.ts";
 import type { Flight, Volleys } from "#/effects/volleys.ts";
+import type { MechModel } from "#/mech/index.ts";
 import type { Actor } from "#/motion/index.ts";
 import type { Fighter, Shot, SimEvent, World } from "#/sim/index.ts";
 
@@ -24,6 +25,7 @@ export interface Backstage {
   readonly group: Group;
   readonly kit: Kit;
   readonly volleys: Volleys;
+  readonly model: MechModel;
 }
 
 export abstract class Showpiece {

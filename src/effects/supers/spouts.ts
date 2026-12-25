@@ -20,12 +20,13 @@ export interface Spout {
   r: number;
   life: number;
   lean?: readonly [x: number, z: number];
-  body?: V;
+  body?: V | null;
   spray?: V;
   thick?: number;
 }
 
-interface Column extends Required<Omit<Spout, "spray" | "thick">> {
+interface Column extends Required<Omit<Spout, "body" | "spray" | "thick">> {
+  body: V;
   age: number;
   seed: number;
 }
@@ -41,7 +42,7 @@ export class Spouts {
   add(stage: Stage, o: Spout): void {
     const { kit } = this;
     const { at, tall, r, life, lean = [0, 0], body = BRINE, spray = SPUME, thick = 1 } = o;
-    this.list.push({ at, tall, r, life, lean, body, age: 0, seed: kit.r(9, 0) });
+    if (body) this.list.push({ at, tall, r, life, lean, body, age: 0, seed: kit.r(9, 0) });
     const n = Math.round((3 + tall * 0.12) * thick);
     const lit = kit.lit(stage, at[0], at[1], at[2]);
     for (let i = 0; i < n; i++) {

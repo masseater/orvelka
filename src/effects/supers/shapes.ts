@@ -1,4 +1,12 @@
-import { BufferAttribute, BufferGeometry, IcosahedronGeometry, Vector3 } from "three/webgpu";
+import {
+  BufferAttribute,
+  BufferGeometry,
+  IcosahedronGeometry,
+  Matrix4,
+  Vector3,
+  type Quaternion,
+} from "three/webgpu";
+import type { MechModel } from "#/mech/index.ts";
 import type { V } from "#/render/index.ts";
 
 type Move = (x: number, y: number, z: number) => V;
@@ -127,4 +135,48 @@ export function rock(flat: number, paint: (...mid: V) => V): BufferGeometry {
     spot(i * 3 + 2),
   ]);
   return solid(faces, paint);
+}
+
+export function limb(
+  { bones, levels }: MechModel,
+  root: string,
+  bend: Readonly<Record<string, Quaternion>>,
+): BufferGeometry {
+  const spots = new Map<string, { bound: Vector3; pose: Matrix4 }>();
+  for (const { name, parent, at } of bones) {
+    const from = parent ? spots.get(parent) : undefined;
+    const bound = new Vector3(...at).add(from?.bound ?? new Vector3());
+    const pose = new Matrix4();
+    if (from && name !== root)
+      pose.copy(from.pose).multiply(new Matrix4().makeTranslation(new Vector3(...at)));
+    const turn = bend[name];
+    if (turn) pose.multiply(new Matrix4().makeRotationFromQuaternion(turn));
+    spots.set(name, { bound, pose });
+  }
+  const mine = new Set([root]);
+  for (const { name, parent } of bones) if (parent && mine.has(parent)) mine.add(name);
+  const skin = levels.at(-1)!;
+  const [index, bone] = [skin.index!, skin.getAttribute("skinIndex")];
+  const kept: number[] = [];
+  for (let i = 0; i < index.count; i += 3)
+    if (mine.has(bones[bone.getX(index.getX(i))]!.name))
+      kept.push(index.getX(i), index.getX(i + 1), index.getX(i + 2));
+  const out = new BufferGeometry();
+  const v = new Vector3();
+  for (const [name, size] of PARTS) {
+    const a = skin.getAttribute(name);
+    const to = new Float32Array(kept.length * size);
+    kept.forEach((i, k) => {
+      for (let c = 0; c < size; c++)
+        to[k * size + c] = a.getComponent(i, c) * (name === "aSurf" && c === 2 ? 2 : 1);
+      if (size !== 3) return;
+      const { bound, pose } = spots.get(bones[bone.getX(i)]!.name)!;
+      v.fromArray(to, k * size);
+      if (name === "position") v.sub(bound).applyMatrix4(pose);
+      else v.transformDirection(pose);
+      v.toArray(to, k * size);
+    });
+    out.setAttribute(name, new BufferAttribute(to, size));
+  }
+  return out;
 }

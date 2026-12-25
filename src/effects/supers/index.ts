@@ -1,13 +1,16 @@
 import { Vector3 } from "three/webgpu";
+import type { Volleys } from "#/effects/volleys.ts";
 import type { Actor } from "#/motion/index.ts";
 import { bySlot, type SimEvent, type World } from "#/sim/index.ts";
 import { Capstan } from "./capstan.ts";
+import { Davit } from "./davit.ts";
 import { Fender } from "./fender.ts";
 import { Skipjack } from "./skipjack.ts";
 import type { Backstage, Round, Scene, Showpiece } from "./showpiece.ts";
 
 const CASTS: Readonly<Record<string, new (b: Backstage, tag: string) => Showpiece>> = {
   capstan: Capstan,
+  davit: Davit,
   fender: Fender,
   skipjack: Skipjack,
 };
@@ -22,17 +25,17 @@ interface Act {
 }
 
 export class Supers {
-  private readonly backstage: Backstage;
+  private readonly volleys: Volleys;
   private readonly acts: Act[] = [];
 
-  constructor(backstage: Backstage, actors: readonly Actor[]) {
-    this.backstage = backstage;
+  constructor(backstage: Omit<Backstage, "model">, actors: readonly Actor[]) {
+    this.volleys = backstage.volleys;
     for (const { slot, rig } of actors) {
       const Cast = CASTS[rig.model.id];
       if (Cast)
         this.acts.push({
           slot,
-          piece: new Cast(backstage, `${rig.model.id}.super`),
+          piece: new Cast({ ...backstage, model: rig.model }, `${rig.model.id}.super`),
           rounds: [],
           sent: 0,
         });
@@ -80,7 +83,7 @@ export class Supers {
   private fire(w: World, e: SimEvent, act: Act, actors: readonly Actor[]): void {
     const { piece } = act;
     const shot = w.shots.find((s) => s.id === e.b);
-    const flight = shot && this.backstage.volleys.stage(shot.id, piece.takes(shot));
+    const flight = shot && this.volleys.stage(shot.id, piece.takes(shot));
     if (!flight) return;
     const s = this.scene(w, actors, act.slot);
     const spawns = (s.f.action?.id === piece.tag && s.f.action.spawns) || [];
