@@ -1,9 +1,7 @@
 import type { BattleView } from "#/battle/index.ts";
-import { BURST, CUT, INK, SALT, SIDE, SLANT, alpha, type Brush } from "#/lettering/index.ts";
+import { BURST, CUT, INK, SALT, SIDE, SLANT, alpha, eased, type Brush } from "#/lettering/index.ts";
 import { bySlot, spec, type World } from "#/sim/index.ts";
 import { BURSTS } from "#/tuning/index.ts";
-
-const out = (x: number): number => 1 - (1 - Math.min(1, Math.max(0, x))) ** 3;
 
 export function proclaim(
   b: Brush,
@@ -37,7 +35,7 @@ export function proclaim(
   const narrow = wide < 1.3;
   const size = (narrow ? 0.2 : 0.29) * vh;
   const at = side * (narrow ? 0.21 : 0.24) * vh;
-  const slam = out((click + 3) / 3);
+  const slam = eased((click + 3) / 3);
   if (click > -3) {
     g.save();
     g.translate(at + side * click * 0.0006 * vh, 0);
@@ -53,7 +51,7 @@ export function proclaim(
     g.restore();
   }
   if (!narrow && click > 0) {
-    const slide = (1 - out(click / 6)) * 540;
+    const slide = (1 - eased(click / 6)) * 540;
     const x = at + side * (size / 2 + 38 + slide);
     const align = own ? "left" : "right";
     const { reading } = BURSTS[by.burstType]!;

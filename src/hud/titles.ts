@@ -1,5 +1,5 @@
 import type { BattleView } from "#/battle/index.ts";
-import { GOLD, INK, SALT, SIDE, SKIP, alpha, trace, type Brush } from "#/lettering/index.ts";
+import { GOLD, INK, SALT, SIDE, SKIP, alpha, eased, trace, type Brush } from "#/lettering/index.ts";
 import { bySlot, spec, type Fighter, type World } from "#/sim/index.ts";
 import { TOLD } from "./told.ts";
 
@@ -21,10 +21,9 @@ const PLATE = { tall: 84, chip: 146, least: 400 } as const;
 const CLEAR = 15;
 
 const clamp = (x: number): number => Math.min(1, Math.max(0, x));
-const out = (x: number): number => 1 - (1 - clamp(x)) ** 3;
 
 function caption(b: Brush, w: World, u: number, heading: Heading | null, vh: number): void {
-  const come = out((u - 12) / 13);
+  const come = eased((u - 12) / 13);
   if (come > 0) {
     const wide = b.sayLong(w.stage.kana, 66) + 150;
     const y = vh - 190;
@@ -33,7 +32,7 @@ function caption(b: Brush, w: World, u: number, heading: Heading | null, vh: num
     b.slab(x + wide + 128, y, 16, 104, SALT);
     b.say(w.stage.kana, x + 192, y + 76, 66, SALT, { lean: true });
   }
-  const led = out((u - 4) / 12);
+  const led = eased((u - 4) / 12);
   if (!heading || led <= 0) return;
   const mark = b.figureLong(String(heading.leg), 128);
   const title = b.sayLong(heading.title, 38);
@@ -80,7 +79,7 @@ function names(b: Brush, w: World, view: BattleView, who: Billing, vw: number, v
     }
   }
   for (const c of cards) {
-    const come = out((u - c.from) / 9);
+    const come = eased((u - c.from) / 9);
     if (come <= 0) continue;
     const half = c.wide / 2;
     const x = Math.min(vw - half - 60, Math.max(half + 40, c.x)) - half - (1 - come) * 220;
@@ -103,7 +102,7 @@ function names(b: Brush, w: World, view: BattleView, who: Billing, vw: number, v
 
 function ready(b: Brush, n: number, long: number, vw: number, vh: number): void {
   if (n < 0) return;
-  const come = out(n / 9);
+  const come = eased(n / 9);
   const wide = 520;
   const x = vw / 2 - wide / 2 - (1 - come) * 700;
   const y = vh * 0.68;
@@ -116,7 +115,7 @@ function go(b: Brush, n: number, vw: number, vh: number): void {
   if (n > CLEAR + 10) return;
   const { g } = b;
   const leave = Math.max(0, n - 5) / CLEAR;
-  const k = n < 4 ? 1.5 - 0.5 * out(n / 4) : 1 + leave * 0.5;
+  const k = n < 4 ? 1.5 - 0.5 * eased(n / 4) : 1 + leave * 0.5;
   g.save();
   g.globalAlpha = 1 - clamp((n - CLEAR) / 10);
   g.translate(vw / 2 + leave * leave * vw * 0.5, vh * 0.6 + leave * leave * vh * 0.2);
@@ -129,7 +128,7 @@ function go(b: Brush, n: number, vw: number, vh: number): void {
 function halt(b: Brush, t: number, word: string, until: number, vw: number, vh: number): void {
   const n = t - 9;
   if (n < 0) return;
-  const come = out(n / 8);
+  const come = eased(n / 8);
   const away = clamp((t - until) / 10);
   const wide = b.figureLong(word, 178) + 150;
   const y = vh - 230;

@@ -4,6 +4,7 @@ import {
   INK,
   RELOAD,
   SALT,
+  SPACE,
   STATES,
   alpha,
   trace,
@@ -20,7 +21,7 @@ import { Wound, vigour } from "./vigour.ts";
 
 const BAR = { top: 24, tall: 26, core: 94 } as const;
 const TIMER = { wide: 146, tall: 64, top: 10 } as const;
-const CARD = { wide: 322, tall: 56, gap: 7, top: 70, chip: 62 } as const;
+const CARD = { wide: 322, tall: 56, gap: SPACE.gap, top: 70, chip: 62 } as const;
 const LOSS = { foot: 112, life: 130 } as const;
 const PITCH = CARD.tall + CARD.gap;
 const NAME = 160;

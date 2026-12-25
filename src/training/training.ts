@@ -1,6 +1,6 @@
 import { Cpu } from "#/ai/index.ts";
 import { HULL, KeyLog, RACK } from "#/hud/index.ts";
-import { ALERT, Brush, GOLD, INK, SALT, SEA, SIDE, alpha } from "#/lettering/index.ts";
+import { ALERT, BURST, Brush, GOLD, INK, SALT, SEA, SIDE, alpha } from "#/lettering/index.ts";
 import {
   BTN,
   NEUTRAL,
@@ -29,11 +29,11 @@ const COLOR: Record<Phase, string> = {
   free: alpha(SALT, 0.14),
   start: GOLD,
   active: ALERT,
-  end: "#6f9bff",
+  end: SIDE[0],
   land: SALT,
-  hurt: "#ff8a3a",
+  hurt: BURST[0],
   safe: SEA,
-  move: "#8d93a5",
+  move: alpha(SALT, 0.54),
 };
 const LEGEND: readonly (readonly [Phase, string])[] = [
   ["start", "出始め"],

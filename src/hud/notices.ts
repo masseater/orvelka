@@ -1,4 +1,4 @@
-import { INK, LEAN, SALT, alpha, type Brush } from "#/lettering/index.ts";
+import { INK, LEAN, SALT, SPACE, alpha, entered, type Brush } from "#/lettering/index.ts";
 
 export interface Notice {
   text: string;
@@ -16,11 +16,9 @@ interface Shown extends Notice {
 
 const MOST = 3;
 const AT_ONCE = 6;
-const BAND = { left: 84, top: 0.2, gap: 10, least: 230 } as const;
+const BAND = { left: 84, top: 0.2, gap: SPACE.gap, least: 230 } as const;
 const PLAIN = { tall: 60, size: 38, sub: 24, foot: 44 } as const;
 const GRAND = { tall: 80, size: 48, sub: 28, foot: 58 } as const;
-
-const out = (x: number): number => 1 - (1 - Math.min(1, Math.max(0, x))) ** 3;
 
 export class Notices {
   private readonly b: Brush;
@@ -55,7 +53,7 @@ export class Notices {
     let down = 0;
     for (const n of this.list) {
       const { tall, size, sub: small, foot } = n.grand ? GRAND : PLAIN;
-      const come = out(n.age / 8);
+      const come = entered(n.age);
       const gone = Math.min(1, (n.life - n.age) / 10);
       const head = b.sayLong(n.text, size);
       const sub = n.sub ? b.sayLong(n.sub, small) + 22 : 0;

@@ -5,6 +5,7 @@ import {
   SALT,
   SIDE,
   SIGNS,
+  SPACE,
   alpha,
   signOf,
   trace,
@@ -18,7 +19,7 @@ import type { Box } from "./slate.ts";
 import { formsOf, stockOf, type Form, type Item, type Key, type Load } from "./stock.ts";
 
 const EDGE = 74;
-const GAP = 6;
+const GAP = SPACE.gap;
 const MAIN = { wide: 318, tall: 104, cap: 34 } as const;
 const HOLD = { wide: 78, cap: 28 } as const;
 const TILE = { tall: 92, cap: 28 } as const;

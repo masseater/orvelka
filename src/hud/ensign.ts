@@ -1,4 +1,4 @@
-import { BURST, INK, LEAN, SALT, alpha, type Brush } from "#/lettering/index.ts";
+import { BURST, INK, LEAN, SALT, alpha, eased, entered, type Brush } from "#/lettering/index.ts";
 import { ST, alive, burstReady, isReacting, type Fighter } from "#/sim/index.ts";
 import { BURSTS } from "#/tuning/index.ts";
 import { burstLeft } from "./forces.ts";
@@ -10,8 +10,6 @@ const CAP = { tall: 40, from: FLAG.x + FLAG.wide + 36 } as const;
 export const REACH = CAP.from + CAP.tall * 4;
 const CALLED = 110;
 const CALL = { wide: 260, tall: 48, up: 128 } as const;
-
-const out = (x: number): number => 1 - (1 - Math.min(1, Math.max(0, x))) ** 3;
 
 export class Ensign {
   private readonly b: Brush;
@@ -94,7 +92,7 @@ export class Ensign {
     const t = this.raised / 26;
     if (t >= 1 || !this.able) return;
     const { b } = this;
-    const grown = 90 * out(t);
+    const grown = 90 * eased(t);
     b.slabPath(x - grown / 2, y - grown / 2, wide + grown, tall + grown);
     b.g.lineWidth = 12 * (1 - t);
     b.g.strokeStyle = alpha(tint, 1 - t);
@@ -106,7 +104,7 @@ export class Ensign {
     const { g } = b;
     if (!able || (raised > CALLED && !urged)) return;
     const age = urged ? Math.min(urged, raised) : raised;
-    const come = out(age / 7);
+    const come = entered(age);
     const { wide, tall } = CALL;
     const x = vw / 2 - wide / 2 - (1 - come) * 160;
     const y = vh - CALL.up - tall;

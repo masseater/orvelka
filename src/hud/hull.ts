@@ -4,6 +4,7 @@ import {
   INK,
   SALT,
   SEA,
+  SPACE,
   STATES,
   alpha,
   trace,
@@ -17,7 +18,7 @@ import { TOLD } from "./told.ts";
 import { Wound, vigour } from "./vigour.ts";
 
 const LEFT = 58;
-export const FOOT = 44;
+export const FOOT = SPACE.edge;
 const LIFE = { wide: 344, tall: 14 } as const;
 const NAME = 172;
 const TAG = { wide: 46, tall: 42 } as const;
