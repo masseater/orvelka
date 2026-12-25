@@ -9,6 +9,7 @@ import { Capstan } from "./capstan.ts";
 import { Davit } from "./davit.ts";
 import { Fender } from "./fender.ts";
 import { Foghorn } from "./foghorn.ts";
+import { Fresnel } from "./fresnel.ts";
 import { Halyard } from "./halyard.ts";
 import { Limpet } from "./limpet.ts";
 import { Outrigger } from "./outrigger.ts";
@@ -24,6 +25,7 @@ const CASTS: Readonly<Record<string, new (b: Backstage, tag: string) => Showpiec
   davit: Davit,
   fender: Fender,
   foghorn: Foghorn,
+  fresnel: Fresnel,
   halyard: Halyard,
   limpet: Limpet,
   outrigger: Outrigger,
