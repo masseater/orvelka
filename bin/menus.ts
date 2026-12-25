@@ -160,7 +160,7 @@ async function begin(opened: Opened[], more: Opening = {}) {
 
 const auditDrawn = (): string[] => {
   const bad: string[] = [];
-  const screen = document.querySelector<HTMLElement>(".screen")!;
+  const screen = document.querySelector<HTMLElement>(".screen:not(.veil)")!;
   const name = (e: Element) =>
     `${e.tagName.toLowerCase()}${e.className && `.${e.className}`}「${e.textContent.trim().slice(0, 18)}」`;
   const outside = (r: DOMRect) =>
