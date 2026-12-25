@@ -1,6 +1,7 @@
 import type { BattleView } from "#/battle/index.ts";
 import { BURST, CUT, INK, SALT, SIDE, SLANT, alpha, eased, type Brush } from "#/lettering/index.ts";
-import { bySlot, spec, type World } from "#/sim/index.ts";
+import { nameOf } from "#/names.ts";
+import { bySlot, type World } from "#/sim/index.ts";
 import { BURSTS } from "#/tuning/index.ts";
 
 export function proclaim(
@@ -57,12 +58,12 @@ export function proclaim(
     const { reading } = BURSTS[by.burstType]!;
     const tall = b.figureLong(reading, 178) > 454 ? 128 : 178;
     b.figure(reading, x, 54, tall, own ? INK : SALT, { align, room: 454 });
-    const { kana } = spec(by);
+    const name = nameOf(by.machine);
     const who = names[by.slot];
     const y = 74;
-    const long = b.sayLong(kana, 28) + 46;
+    const long = b.sayLong(name, 28) + 46;
     b.slab(own ? x : x - long, y, long, 50, own ? INK : SIDE[1]);
-    b.say(kana, own ? x + 27 : x - long + 27, y + 35, 28, own ? SALT : INK);
+    b.say(name, own ? x + 27 : x - long + 27, y + 35, 28, own ? SALT : INK);
     if (who)
       b.say(who, own ? x + long + 26 : x - long - 16, y + 35, 28, own ? INK : SALT, { align });
   }

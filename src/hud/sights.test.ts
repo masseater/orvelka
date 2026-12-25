@@ -13,7 +13,11 @@ interface Written {
   y: number;
 }
 
-function look(names: Record<number, string>, height = 0): { at: (s: string) => Written; w: World } {
+function look(
+  names: Record<number, string>,
+  height = 0,
+  aside = 0,
+): { at: (s: string) => Written; w: World } {
   const written: Written[] = [];
   const g = new Proxy(
     { measureText: (s: string) => ({ width: s.length * 22 }) } as Record<string, unknown>,
@@ -32,7 +36,11 @@ function look(names: Record<number, string>, height = 0): { at: (s: string) => W
   const view = {
     actors: w.fighters.map((f) => ({ slot: f.slot, at: { x: f.slot * 0.2 - 0.6, y: 0, z: 0 } })),
     viewers: [{ follow: { heading: 0 } }],
-    project: (_: number, x: number, y: number) => ({ x, y: height + y * 0.01, front: true }),
+    project: (_: number, x: number, y: number) => ({
+      x: x + aside,
+      y: height + y * 0.01,
+      front: true,
+    }),
   } as unknown as BattleView;
   const sights = new Sights(new Brush(g as unknown as CanvasRenderingContext2D));
   sights.tick(w, me);
@@ -62,5 +70,11 @@ describe("敵の名前", () => {
   it("狙っている敵が画面の上の端にいても、名前は上の戦力の表示に重ならない", () => {
     const { at, w } = look({ 2: "カワセミ" }, 0.95);
     expect(at(spec(w.fighters.find((q) => q.slot === 2)!).kana).y).toBeGreaterThan(156 + 18);
+  });
+
+  it("狙っていない敵が画面の横の端にいても、名前は画面からはみ出さない", () => {
+    const { at, w } = look({}, 0, 0.96);
+    const { kana } = spec(w.fighters.find((q) => q.slot === 3)!);
+    expect(at(kana).x + (kana.length * 22) / 2).toBeLessThan(VW);
   });
 });

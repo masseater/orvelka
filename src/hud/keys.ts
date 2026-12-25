@@ -51,6 +51,8 @@ export function cap(
   return wide;
 }
 
+export const charged = (age: number): boolean => age > 0 && (age < 5 || age > 9);
+
 export function holdCap(
   b: Brush,
   s: string,
@@ -63,6 +65,7 @@ export function holdCap(
   lit: boolean,
 ): void {
   const [paper, ink] = lit ? [INK, SALT] : on ? [SALT, INK] : [alpha(INK, 0.8), SALT];
+  const pale = (k: number): string => alpha(ink, on ? k : k * 0.5);
   const long = Math.min(wide - 26, capLong(b, s, tall));
   b.slab(x, y, wide, tall, paper);
   b.say(s, x + (long + tall * LEAN) / 2, y + tall * 0.8, LETTERS[tall], alpha(ink, on ? 1 : 0.62), {
@@ -71,8 +74,8 @@ export function holdCap(
   });
   const [thick, rest] = [tall * 0.34, wide - long - 6];
   const [from, top] = [x + long + (tall * LEAN) / 3, y + (tall - thick) / 2];
-  b.slab(from, top, rest, thick, alpha(ink, 0.26));
-  b.slab(from, top, rest * held, thick, ink);
+  b.slab(from, top, rest, thick, pale(0.26));
+  b.slab(from, top, rest * held, thick, pale(1));
 }
 
 const POINT: Record<Lever, readonly number[]> = {

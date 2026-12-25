@@ -63,6 +63,17 @@ describe("警告", () => {
     expect(r.log.some((e) => e.t === "hit")).toBe(false);
   });
 
+  test("着地で固まっている間も、当たる弾の知らせは消えない", () => {
+    const r = duel("halyard.main", 60);
+    const [f, foe] = r.w.fighters;
+    const due: number[] = [];
+    r.play([ready(f!, CARDS.get("halyard.main")!)], 30, (w) => {
+      Object.assign(foe!, { state: ST.land, stateFrame: 0, stateLength: 24 });
+      due.push(...attacks(threatsTo(w, foe!)).map((t) => t.due));
+    });
+    expect(Math.min(...due)).toBeLessThan(12);
+  });
+
   test("届かない格闘と、横を抜ける弾は、赤で知らせない", () => {
     const far = duel("halyard.n", 200);
     far.play(["B"], 60, (w) => expect(attacks(threatsTo(w, w.fighters[1]!))).toEqual([]));

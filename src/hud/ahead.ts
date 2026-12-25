@@ -14,20 +14,29 @@ export class Ahead {
   private age = 0;
   private left = 0;
   private aimed = 0;
+  private eyes = 1;
   private last = 0;
 
   constructor(b: Brush) {
     this.b = b;
   }
 
-  draw(list: readonly Threat[], now: number, mid: number, room: number): void {
+  draw(
+    list: readonly Threat[],
+    now: number,
+    mid: number,
+    { half, drop }: { half: number; drop: number },
+  ): void {
     const gone = now - this.last;
     this.last = now;
     this.age += gone;
     this.left = Math.max(0, this.left - gone);
     this.aimed = Math.max(0, this.aimed - gone);
     const hits = worst(list.filter((t) => t.kind !== "lock"));
-    if (list.length) this.aimed = HOLD;
+    if (list.length) {
+      this.aimed = HOLD;
+      this.eyes = Math.min(2, new Set(list.map((t) => t.by)).size);
+    }
     if (hits[0]) {
       const hue = hueOf(hits[0]);
       if (!this.left || hue !== this.hue) this.age = 0;
@@ -35,19 +44,22 @@ export class Ahead {
       this.left = HOLD;
       this.near = Math.max(...hits.map((t) => t.near));
       this.beat = Math.max(...hits.map(beatOf));
-      this.marks = [
-        ...new Set(hits.filter((t) => hueOf(t) === hue).map((t) => t.kind as Mark)),
-      ].slice(0, 2);
+      this.marks = [...new Set(hits.filter((t) => hueOf(t) === hue).map((t) => t.kind))].slice(
+        0,
+        2,
+      );
     }
-    if (this.left) this.strike(mid, room);
-    else if (this.aimed) this.watch(mid);
-  }
-
-  private watch(mid: number): void {
     const { g } = this.b;
     g.save();
+    g.translate(mid, drop);
+    if (this.left) this.strike(half);
+    else if (this.aimed) this.watch();
+    g.restore();
+  }
+
+  private watch(): void {
+    const { g } = this.b;
     g.globalAlpha = Math.min(1, this.aimed / FADE);
-    g.translate(mid, 0);
     for (const [wide, color] of [
       [15, alpha(INK, 0.85)],
       [8, GOLD],
@@ -55,25 +67,23 @@ export class Ahead {
       g.lineWidth = wide;
       g.strokeStyle = color;
       g.beginPath();
-      for (const s of [-1, 1]) {
-        g.moveTo(s * 112, 84);
-        g.lineTo(s * 206, 118);
-      }
+      for (const s of [-1, 1])
+        for (let n = 0; n < this.eyes; n++) {
+          g.moveTo(s * 112, 84 + n * 24);
+          g.lineTo(s * 206, 118 + n * 24);
+        }
       g.stroke();
     }
-    g.restore();
   }
 
-  private strike(mid: number, room: number): void {
+  private strike(room: number): void {
     const { b, beat, near } = this;
     const { g } = b;
     const pop = Math.max(0, 1 - this.age / POP);
     const far = Math.min(room, 226 + near * 48 + beat * 10 + pop * 26);
     const sink = 132 + near * 14 + pop * 4;
     const tint = pop > 0.4 ? SALT : this.hue;
-    g.save();
     g.globalAlpha = Math.min(1, this.left / FADE);
-    g.translate(mid, 0);
     for (const s of [-1, 1]) {
       b.shape([
         [s * 108, 74],
@@ -91,6 +101,5 @@ export class Ahead {
     this.marks.forEach((m, i) =>
       badge(b, m, (i - (n - 1) / 2) * 68, 130, 1.14 + near * 0.12 + pop * 0.2, tint),
     );
-    g.restore();
   }
 }

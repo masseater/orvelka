@@ -29,7 +29,7 @@ import {
 } from "./foresee.ts";
 
 export interface Threat {
-  kind: Mark | "lock";
+  kind: Mark;
   x: number;
   z: number;
   y: number;
@@ -68,7 +68,6 @@ export function boundFor(f: Fighter): number {
     case ST.stagger:
     case ST.stun:
     case ST.recoil:
-    case ST.land:
     case ST.burst:
     case ST.getUp:
     case ST.guard:
