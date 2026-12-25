@@ -21,7 +21,7 @@ export class Booth {
   private stirred = false;
 
   constructor(after: Element) {
-    this.el.className = "booth";
+    this.el.className = "booth lean";
     this.el.append(this.tally, this.bar);
     after.after(this.el);
     const stir = (e: PointerEvent): void => {
@@ -49,11 +49,11 @@ export class Booth {
     this.stirred = false;
     this.el.classList.toggle("open", now < this.until);
     this.el.classList.toggle("tallied", !!tally);
-    if (this.tally.textContent !== tally) this.tally.textContent = tally;
+    if (this.tally.textContent !== tally) this.tally.innerHTML = tally && `<b>${esc(tally)}</b>`;
     const html = levers
       .map(
         ({ id, key, text, value }) =>
-          `<span data-id="${id}"><kbd>${esc(key)}</kbd>${esc(text)}${value ? `<b>${esc(value)}</b>` : ""}</span>`,
+          `<span data-id="${id}"><kbd><b>${esc(key)}</b></kbd><b>${esc(text)}</b>${value ? `<b class="now">${esc(value)}</b>` : ""}</span>`,
       )
       .join("");
     if (html === this.drawn) return;

@@ -414,7 +414,9 @@ const scenes: Scenes<Opened> = {
     await click(at("burst:me:2"));
     must((await form()).meBurst === 2, "覚醒を押しても決まらない");
     const level = async (across: number) => {
-      await click(at("level:foeA"), across);
+      await spot(at("level:foeA"));
+      await t.drive(1);
+      await click(`${at("level:foeA")} [data-gauge]`, across);
       return (await form()).foeALevel;
     };
     must((await level(0.96)) === 5 && (await level(0.04)) === 0, "CPU の強さの目盛りが合わない");
@@ -1016,16 +1018,16 @@ const scenes: Scenes<Opened> = {
       await tap("視点");
       const { auto, slot, same } = await seen();
       must(same, "画面の表示とカメラが別の機体を見ている");
-      views.push(auto ? "おまかせ" : slot);
+      views.push(auto ? "自動" : slot);
     }
-    must(views.join() === "0,1,2,3,おまかせ", `視点が ${views} と替わる`);
+    must(views.join() === "0,1,2,3,自動", `視点が ${views} と替わる`);
     await tap("速さ");
     must((await seen()).speed === 2, "速くならない");
     await tap("止める");
     const { frame } = await seen();
     await t.drive(20);
     must((await seen()).paused && (await seen()).frame === frame, "止まらない");
-    await tap("1コマ進める");
+    await tap("1コマ");
     must((await seen()).frame === frame + 1, "1コマ進まない");
     await tap("再開");
     await t.drive(300);

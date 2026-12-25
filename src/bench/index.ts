@@ -1,6 +1,7 @@
 import { arms } from "./arms.ts";
 import { board } from "./board.ts";
 import { bouts } from "./bouts.ts";
+import { card } from "./card.ts";
 import { cue } from "./cue.ts";
 import { duel } from "./duel.ts";
 import { faces } from "./faces.ts";
@@ -37,6 +38,7 @@ const run = async (): Promise<void> => {
   if (mode === "strip") await strip(q);
   if (mode === "reel") await reel(q);
   if (mode === "bouts") await bouts(q);
+  if (mode === "card") await card(q);
   if (mode === "cue") await cue(q);
   if (mode === "arms") await arms(q);
   if (mode === "sight") await sight(q);

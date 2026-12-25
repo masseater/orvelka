@@ -1,7 +1,7 @@
 .scores {
   position: absolute;
   display: grid;
-  grid-template-rows: auto auto 1fr auto;
+  grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr);
   gap: 0.24rem;
   padding-top: 0.3rem;
   background: color-mix(in srgb, var(--ink) 92%, transparent);
@@ -58,7 +58,7 @@
 }
 .scores ol {
   display: grid;
-  grid-auto-rows: 0.4rem;
+  grid-auto-rows: minmax(0, 0.4rem);
 }
 .scores ol > li {
   display: grid;
@@ -93,7 +93,8 @@
 }
 .scores .load {
   display: flex;
-  gap: 0.5rem;
+  flex-wrap: wrap;
+  gap: 0 0.5rem;
   padding-bottom: 0.3rem;
 }
 .scores .load > li {

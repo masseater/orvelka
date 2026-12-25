@@ -129,6 +129,15 @@
   .pause .commands ul i.fig {
     min-width: 0;
   }
+  .pause:has(.scores) .list {
+    width: 7.9rem;
+  }
+  .pause:has(.scores) .seg {
+    width: 2.6rem;
+  }
+  .pause .scores {
+    left: 6.9rem;
+  }
 }
 @media (max-aspect-ratio: 1/1) {
   .pause .list {

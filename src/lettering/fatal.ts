@@ -1,10 +1,19 @@
 import { esc } from "#/html.ts";
+import { words } from "#/words.ts";
 import { icon } from "./icons.ts";
+import "./fatal.css";
 
-export function fatal(title: string, lines: readonly string[], detail = ""): void {
+const RELOAD = words("読み込み直す", "Reload");
+
+const traceOf = (e: unknown): string => {
+  if (!(e instanceof Error)) return String(e);
+  return e.stack?.includes(e.message) ? e.stack : `${e}\n${e.stack ?? ""}`;
+};
+
+export function fatal(said: string, cause: unknown, ways: readonly string[] = []): void {
   const el = document.createElement("section");
   el.className = "fatal";
-  el.innerHTML = `<h1 class="draft">${title}</h1>${lines.map((t) => `<p class="fact">${icon(lines.length > 1 ? "aim" : "warn")}${t}</p>`).join("")}${detail ? `<pre>${esc(detail)}</pre>` : ""}<button type="button">読み込み直す</button>`;
+  el.innerHTML = `<h1>${icon("warn")}${esc(said)}</h1>${ways.length ? `<ul>${ways.map((way) => `<li>${esc(way)}</li>`).join("")}</ul>` : ""}<button type="button">${RELOAD}</button><pre>${esc(traceOf(cause))}</pre>`;
   const again = el.querySelector("button")!;
   again.addEventListener("click", () => location.reload());
   document.body.append(el);

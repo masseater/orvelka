@@ -7,12 +7,35 @@ import { hideVersionInAddress } from "#/online/index.ts";
 import { Opening, Shell } from "#/shell/index.ts";
 import { createRenderer } from "#/stage/index.ts";
 import { SYSTEM } from "#/tuning/index.ts";
+import { words } from "#/words.ts";
 
 hideVersionInAddress();
 const q = new URLSearchParams(location.search);
 const manual = q.has("manual");
 const filming = q.has("film");
 const GIVE_UP = 40;
+const SAYS = words(
+  {
+    severed: "GPU との接続が切れた",
+    blind: "画面を描けない",
+    ways: [
+      "新しい Chrome、Edge、Firefox、Safari で開く",
+      "ブラウザの設定で、アクセラレーションを有効にする",
+    ],
+    absent: "機体を読み込めなかった",
+    stopped: "エラーで止まった",
+  },
+  {
+    severed: "Lost connection to the GPU",
+    blind: "Can't draw the game",
+    ways: [
+      "Open it in a recent Chrome, Edge, Firefox or Safari",
+      "Turn on graphics acceleration in your browser settings",
+    ],
+    absent: "Couldn't load the machines",
+    stopped: "Stopped by an error",
+  },
+);
 
 async function boot(): Promise<Shell | null> {
   const opening = new Opening(q);
@@ -22,8 +45,7 @@ async function boot(): Promise<Shell | null> {
     const renderer = made.value;
     renderer.domElement.className = "world";
     renderer.onDeviceLost = (info) => {
-      if (info.reason !== "destroyed")
-        fatal("ビョウガ テイシ", ["GPU との接続が切れた"], String(info.message ?? ""));
+      if (info.reason !== "destroyed") fatal(SAYS.severed, info.message ?? "");
     };
     return new Shell(
       renderer,
@@ -33,14 +55,7 @@ async function boot(): Promise<Shell | null> {
     );
   } catch (e) {
     console.warn(e);
-    fatal(
-      "エガケナイ",
-      [
-        "新しい Chrome、Edge、Firefox、Safari で開く",
-        "ブラウザの設定で、アクセラレーションを有効にする",
-      ],
-      e instanceof Error ? e.message : String(e),
-    );
+    fatal(SAYS.blind, e, SAYS.ways);
     return null;
   }
 }
@@ -50,7 +65,7 @@ const opened = (shell: Shell): Promise<boolean> =>
     () => true,
     (e: unknown) => {
       console.warn(e);
-      fatal("トドカナイ", ["機体を読み込めなかった"], e instanceof Error ? e.message : String(e));
+      fatal(SAYS.absent, e);
       return false;
     },
   );
@@ -110,12 +125,7 @@ if (shell) {
     } catch (e) {
       failed++;
       if (failed <= 3) console.error(e);
-      if (failed === GIVE_UP)
-        fatal(
-          "トマッタ",
-          ["エラーが続いた"],
-          e instanceof Error ? (e.stack ?? e.message) : String(e),
-        );
+      if (failed === GIVE_UP) fatal(SAYS.stopped, e);
     }
     speedometer(now);
   };
