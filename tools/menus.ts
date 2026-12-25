@@ -1135,11 +1135,12 @@ const scenes: Scenes<Opened> = {
 
   async slow(opened) {
     const { promise: gate, resolve: arrive } = Promise.withResolvers<void>();
+    const { promise: sortie, resolve: depart } = Promise.withResolvers<void>();
     let late = 0;
     const t = await begin(opened, { route: [MECH, async (r) => {
       const name = r.request().url();
       if (/\/bollard(-[^/.]+)?\.bin$/.test(name)) await gate;
-      if (name.includes(".fine")) await new Promise((done) => setTimeout(done, 700 * ++late));
+      if (name.includes(".fine")) await sortie.then(() => new Promise((done) => setTimeout(done, 700 * ++late)));
       await r.continue();
     }] });
     const { page } = t;
@@ -1163,6 +1164,7 @@ const scenes: Scenes<Opened> = {
       }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["style"] });
     });
     await t.choose("シュツゲキ");
+    depart();
     await t.inMatch("battle");
     const bar = await page.evaluate(() => window.bar);
     must(bar.length >= 6 && bar.every((v, i) => !i || v > bar[i - 1]!) && bar.at(-1)! > 99.9, `読み込みの棒の進みが ${bar.map(Math.round)}`);
