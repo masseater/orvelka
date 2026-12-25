@@ -22,7 +22,7 @@ export interface Score {
   total: number;
 }
 
-const SPAN: Record<Dial, readonly [number, number]> = {
+export const SPAN: Record<Dial, readonly [number, number]> = {
   start: [4, 60],
   stop: [0, 30],
   freeze: [0, 30],

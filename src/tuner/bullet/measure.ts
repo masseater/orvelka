@@ -10,7 +10,7 @@ import {
 import { parse, press, rig } from "#/trials/index.ts";
 import { SYSTEM, machineIndex } from "#/tuning/index.ts";
 import type { Grip } from "../curve.ts";
-import type { Study } from "../panel.ts";
+import type { Study } from "../screen.ts";
 import { flat, gun } from "./guns.ts";
 
 const FOE = machineIndex("halyard");

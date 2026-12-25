@@ -1,17 +1,7 @@
 import { DEG } from "#/math.ts";
-import { restart } from "#/records/index.ts";
-import {
-  NEUTRAL,
-  ST,
-  bySlot,
-  createWorld,
-  groundAt,
-  stepWorld,
-  type Fighter,
-  type World,
-} from "#/sim/index.ts";
+import { NEUTRAL, ST, stepWorld } from "#/sim/index.ts";
 import { parse } from "#/trials/index.ts";
-import type { Said } from "../panel.ts";
+import { Player, type Said } from "../player.ts";
 import { gun } from "./guns.ts";
 import { LEAD, MAIN, MIDDLE, REACT, boosting, gapOf, runUp } from "./measure.ts";
 
@@ -20,7 +10,6 @@ const LINGER = 48;
 const LONGEST = 400;
 
 export const SCENES = [
-  { id: "hand", name: "自分で動かす" },
   { id: "edge", name: "赤ロックの端から" },
   { id: "boost", name: "ブーストする敵へ" },
   { id: "stand", name: "止まった敵へ" },
@@ -52,13 +41,10 @@ interface Outcome {
   hit: boolean;
 }
 
-export class Range {
-  readonly world: World;
+export class Range extends Player {
   private readonly machine: number;
   private readonly scenes: Record<string, Scene>;
-  private scene = "edge";
-  private byHand = false;
-  private clock = 0;
+  protected override scene = "edge";
   private rest = 0;
   private round = 0;
   private said = { me: [] as number[], foe: [] as number[] };
@@ -67,13 +53,8 @@ export class Range {
   private outcome: Outcome | null = null;
 
   constructor(machine: number) {
+    super(machine, machine);
     this.machine = machine;
-    this.world = createWorld({
-      stage: 0,
-      seed: 7,
-      training: true,
-      slots: [{ machine, burst: 0 }, null, { machine, burst: 0 }, null],
-    });
     const always = (): boolean => true;
     const ready = (): boolean => this.clock >= LEAD;
     const stand: Part = { cue: always, words: () => "5" };
@@ -112,42 +93,23 @@ export class Range {
         roam: () => `${MAIN} 5*104`,
       },
     };
-    this.place();
   }
 
-  private get me(): Fighter {
-    return bySlot(this.world, 0)!;
+  protected get over(): boolean {
+    return this.rest > LINGER;
   }
 
-  private get foe(): Fighter {
-    return bySlot(this.world, 2)!;
-  }
-
-  play(scene: string): void {
-    this.byHand = scene === "hand";
+  override play(scene: string, tab: string): void {
     this.said = { me: [], foe: [] };
-    if (this.byHand) return;
-    this.scene = scene;
     this.round = 0;
-    this.place();
+    super.play(scene, tab);
   }
 
-  tick(own: number): boolean {
-    const again = !this.byHand && this.rest > LINGER;
-    if (again) this.place();
-    const words = this.byHand ? [own, this.roam()] : [this.word("me"), this.word("foe")];
-    this.clock++;
-    stepWorld(this.world, [words[0]!, NEUTRAL, words[1]!, NEUTRAL]);
-    for (const f of this.world.fighters) {
-      f.hp = f.hpMax;
-      f.ammo = f.ammo.map((n) => Math.max(1, n));
-    }
-    this.watch();
-    if (this.outcome || this.clock > LONGEST) this.rest++;
-    return again;
+  protected words(own: number): readonly [number, number] {
+    return this.byHand ? [own, this.roam()] : [this.word("me"), this.word("foe")];
   }
 
-  meter(): Said {
+  override meter(): Said {
     const { me, foe, outcome } = this;
     const far = Math.hypot(foe.x - me.x, foe.y - me.y, foe.z - me.z);
     const lock = far <= gun(this.machine).lock ? "赤ロック" : "緑ロック";
@@ -184,17 +146,17 @@ export class Range {
     return this.said.foe.shift()!;
   }
 
-  private place(): void {
+  protected place(): void {
     this.round++;
     const { lock, def } = gun(this.machine);
     const far = Math.min(LANE.far, this.scenes[this.scene]!.far * lock);
-    this.put(LANE.x + Math.sin(LANE.way) * far, LANE.z + Math.cos(LANE.way) * far);
+    this.face(LANE.x + Math.sin(LANE.way) * far, LANE.z + Math.cos(LANE.way) * far);
     if (this.scene === "boost") {
       const words = parse(this.boost());
       for (let i = 0; i < LEAD + def.start; i++)
         stepWorld(this.world, [NEUTRAL, NEUTRAL, words[i]!, NEUTRAL]);
       const from = runUp(this.me, this.foe, LANE.way, far);
-      this.put(from.x, from.z);
+      this.face(from.x, from.z);
     }
     if (this.scene === "land")
       Object.assign(this.foe, {
@@ -205,21 +167,13 @@ export class Range {
         boost: 0,
       });
     this.said = { me: [], foe: [] };
-    [this.clock, this.rest] = [0, 0];
+    this.rest = 0;
     [this.first, this.flying, this.outcome] = [null, [], null];
   }
 
-  private put(x: number, z: number): void {
-    restart(this.world);
-    const { stage } = this.world;
-    const back = Math.atan2(LANE.x - x, LANE.z - z);
-    Object.assign(this.me, {
-      x: LANE.x,
-      z: LANE.z,
-      y: groundAt(stage, LANE.x, LANE.z, 0),
-      yaw: LANE.way,
-    });
-    Object.assign(this.foe, { x, z, y: groundAt(stage, x, z, 0), yaw: back });
+  private face(x: number, z: number): void {
+    this.put([LANE.x, LANE.z], [x, z]);
+    this.me.yaw = LANE.way;
   }
 
   private word(who: "me" | "foe"): number {
@@ -229,7 +183,8 @@ export class Range {
     return said[who].length > 1 ? said[who].shift()! : NEUTRAL;
   }
 
-  private watch(): void {
+  protected override watch(): void {
+    if (this.outcome || this.clock > LONGEST) this.rest++;
     const { events, shots } = this.world;
     for (const e of events) {
       if (e.t !== "shoot" || !e.s.includes("main")) continue;
