@@ -30,7 +30,7 @@
   display: grid;
   grid-template-columns: calc(var(--u) * 51.6) calc(var(--u) * 34) 1fr;
   align-items: start;
-  gap: calc(var(--u) * 3.4);
+  gap: calc(var(--u) * 2.4);
   height: calc(var(--u) * 13.4);
 }
 .panel.dossier header b {
@@ -54,6 +54,9 @@
 }
 .panel.dossier .burst + p {
   white-space: nowrap;
+}
+.panel.dossier header .spacing {
+  margin-top: calc(var(--u) * 0.4);
 }
 .panel.dossier h1 + p {
   margin-top: calc(var(--u) * 0.2);
@@ -117,7 +120,7 @@
 .dossier .part {
   display: flex;
   gap: calc(var(--u) * 2.4);
-  margin-top: calc(var(--u) * 1);
+  margin-top: calc(var(--u) * 0.6);
 }
 .dossier .part section {
   flex: 1;
@@ -160,7 +163,8 @@
 }
 .dossier .part .two {
   columns: 2;
-  column-gap: calc(var(--u) * 3);
+  column-gap: calc(var(--u) * 1.6);
+  line-height: 1.34;
 }
 .dossier .part li {
   break-inside: avoid;

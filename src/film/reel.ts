@@ -4,7 +4,7 @@ import { BattleView } from "#/battle/index.ts";
 import { crestOf, type Take } from "#/camera/index.ts";
 import { Hud, proclaim } from "#/hud/index.ts";
 import { Brush } from "#/lettering/index.ts";
-import type { Actor, Playing } from "#/motion/index.ts";
+import { outlineOf, type Actor, type Playing } from "#/motion/index.ts";
 import type { Quality } from "#/render/index.ts";
 import { NEUTRAL, ST, bySlot, cloneWorld, setState, stepWorld, type World } from "#/sim/index.ts";
 import { FOE, HERO, MATE, setting, type Casting, type Spot } from "#/sparring/index.ts";
@@ -15,11 +15,10 @@ import { FPS, beatOf, edit, type Clip, type Score } from "./edit.ts";
 import { choose, follow, type Choice, type Size, type View } from "./lens.ts";
 import { obstaclesOf, type Obstacle } from "./obstacle.ts";
 import { placesOf, type Place } from "./place.ts";
-import { Plates, TALL, WIDE, loadFaces } from "./plates.ts";
+import { Plates, TALL, WIDE, spellMoves } from "./plates.ts";
 import {
   arrive,
   clickAt,
-  outlineOf,
   roomFor,
   stay,
   watchFace,
@@ -83,7 +82,8 @@ export class Reel {
   static async open(order: Order): Promise<Reel> {
     const { hero, foe, stage, quality, gl, game, size } = order;
     const cast = castOf(hero, foe, stage, game);
-    await Promise.all([loadFaces(hero), assemble(cast.machines, stage)]);
+    spellMoves(hero);
+    await assemble(cast.machines, stage);
     const renderer = await createRenderer(false, gl);
     renderer.setPixelRatio(1);
     renderer.setSize(WIDE * size, TALL * size, false);

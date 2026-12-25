@@ -1,7 +1,7 @@
 import { clamp } from "#/math.ts";
 import type { V } from "#/render/index.ts";
 import { bySlot, groundAt, type SimEvent, type World } from "#/sim/index.ts";
-import { SHAFT } from "./beams.ts";
+import { WEAVE } from "./columns.ts";
 import type { Kit } from "./kit.ts";
 
 const SHINE = 20;
@@ -33,17 +33,17 @@ export class Pillars {
   }
 
   draw(alpha: number): void {
-    const { beams, sides } = this.kit;
+    const { columns, sides } = this.kit;
     for (const { at, tall, team, t } of this.list) {
       const k = clamp((t + alpha) / SHINE, 0, 1);
       const [x, y, z] = at;
-      beams.put(
-        [x, y, z],
+      columns.put(
+        [x, y - 4, z],
         [x, y + tall * Math.min(1, 0.35 + k * 3), z],
-        3.1 * (1 - k) ** 0.7,
-        sides.tone(team, 1.2, 0.25),
-        SHAFT.pillar,
+        4.2 * (1 - k) ** 0.7,
+        sides.tone(team, 1.3),
         1.2 - k * 0.7,
+        WEAVE.ringed,
         0.61,
       );
     }

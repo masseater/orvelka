@@ -60,6 +60,7 @@ export function createFighter(slot: number, s: Slot, stage: Stage): Fighter {
     meleeStage: 0,
     meleePhase: 0,
     hitsLanded: 0,
+    foeFell: 0,
     plannedPress: 0,
     meleeSide: 1,
     pathHeading: 0,

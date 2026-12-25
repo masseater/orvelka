@@ -1,17 +1,23 @@
 import { chain, circle, smash, strings, through, thrust } from "#/tuning/language/index.ts";
 
 export default strings({
+  heft: 1.05,
   n: chain({
     hold: 11.5,
     stages: [
+      { start: 13, dmg: 52, reach: 15.5 },
       {
         way: "back",
-        start: 15,
-        spot: [0, 8, 0],
-        exit: [0, 38, 9],
+        start: 25,
+        via: [
+          [-13, 0, 18, 3],
+          [-5, 0, 15, 8],
+        ],
+        spot: [0, 8, 1],
+        exit: [0, 36, 8],
         by: 18,
-        total: 48,
-        dmg: 90,
+        total: 54,
+        dmg: 108,
         reach: 15.5,
       },
     ],
@@ -20,12 +26,12 @@ export default strings({
     stages: [
       {
         way: "carry",
-        start: 13,
+        start: 14,
         spot: [0, 7, 0],
-        exit: [0, -19, 0],
+        exit: [0, -24, 0],
         by: 16,
-        total: 48,
-        dmg: 92,
+        total: 50,
+        dmg: 98,
         reach: 15.5,
       },
     ],
@@ -33,14 +39,16 @@ export default strings({
   s: circle({
     bend: 4.6,
     stages: [
+      { start: 14, dmg: 50, reach: 15.5, arc: 120 },
       {
         way: "around",
-        start: 15,
-        spot: [36, 8, 0],
-        exit: [112, 31, 2],
+        start: 25,
+        via: [[-13, 14, 20, 1]],
+        spot: [46, 8, 0],
+        exit: [118, 31, 2],
         by: 16,
-        total: 48,
-        dmg: 84,
+        total: 54,
+        dmg: 102,
         reach: 16,
         arc: 130,
       },
@@ -51,15 +59,17 @@ export default strings({
     stages: [
       {
         way: "drop",
-        start: 17,
-        via: [[-8, 0, 14, 17]],
+        start: 20,
+        via: [
+          [-15, 0, 17, 17],
+          [-6, 0, 13, 27],
+        ],
         spot: [0, 8, 3],
-        exit: [0, 22, -9],
+        exit: [0, 22, -14],
         by: 12,
-        total: 44,
-        dmg: 86,
+        total: 43,
+        dmg: 102,
         reach: 15.5,
-        stop: 10,
       },
     ],
   }),
@@ -68,12 +78,13 @@ export default strings({
     stages: [
       {
         way: "through",
-        start: 15,
+        start: 16,
         spot: [0, 7, 0],
-        exit: [0, -36, 0],
-        by: 14,
-        total: 44,
-        dmg: 84,
+        exit: [0, -44, 0],
+        by: 16,
+        total: 46,
+        dmg: 88,
+        freeze: 8,
         reach: 15.5,
       },
     ],

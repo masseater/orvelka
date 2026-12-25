@@ -18,7 +18,7 @@ export {
 } from "#/sim/hit/index.ts";
 export { glideOf, rushLimit } from "#/sim/melee/index.ts";
 export { dashCost, landingFrames, lever, rushRate, stepShut, stepTime } from "#/sim/move/index.ts";
-export { legOf, planned, spotAt, trace, turnsAt, type Leg } from "#/sim/path/index.ts";
+export { legOf, planned, replot, spotAt, trace, turnsAt, type Leg } from "#/sim/path/index.ts";
 export {
   LASER_TICK,
   accelerate,
@@ -67,6 +67,7 @@ export { createFighter, createWorld } from "./create.ts";
 export { courseOf, type Course } from "./forecast.ts";
 export {
   BTN,
+  gripped,
   NEUTRAL,
   createInput,
   packPad,
@@ -79,6 +80,7 @@ export { climbOf, dashSpeed, glideSpeed, legsOf, type Climb } from "./legs.ts";
 export { needsLoading } from "./magazine.ts";
 export { cloneWorld, hashWorld } from "./snapshot.ts";
 export { groundAt, hillHeight, segmentHit, surfaceAt, without, type Brittle } from "./stage.ts";
+export { holdsOut } from "./respawn.ts";
 export {
   ORDER,
   ST,

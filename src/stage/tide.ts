@@ -35,6 +35,7 @@ import {
   f3,
   grainTexture,
   lin,
+  luma,
   power,
   shining,
   type Air,
@@ -52,22 +53,24 @@ export const RINGS = 8;
 const CREW = 4;
 const CLOSE = 8;
 const CREST = 18;
-const SPREAD = 58;
+const SPREAD = 112;
 const STEP = 4;
 const FACE = 14;
 const APRON = 5.5;
 const CROWN = 3.6;
 const HUSHED = 0.14;
-const CALM = 34;
+const TOP = 0.93;
+const STEEP = { from: 0.08, to: 0.4 };
+const CALM = 80;
 const AHEAD = [0, -0.42, 0.02, 0.14] as const;
 const UP = [0, 0.28, 1.28, 0.9] as const;
 const ARC = 1.25;
 export const LIP = { ahead: 0.06, up: 0.985 };
 export const GOLD = lin(0xe6a52a);
-export const FOAM = lin(0xfbf5e8);
-const FROTH = lin(0xdde5da);
-const DEEP = lin(0x1f433e);
-const GLASS = lin(0x86b5a0);
+export const FOAM = lin(0xf8f7f2);
+const FROTH = lin(0xd3e1e8);
+const DEEP = lin(0x123b57);
+const GLASS = lin(0x6fb0c6);
 const GIVE = { wide: 15, deep: 3.4 };
 
 type Curve = typeof AHEAD | typeof UP;
@@ -124,6 +127,15 @@ export class Tide {
     return f1(smoothstep(12, 46, length(cameraPosition.xz.sub(this.line(run, side)))));
   }
 
+  private lowered(s: F4, low: F1, side: F2): F1 {
+    const crest = s.y.sub(low).add(CREST).mul(TOP).add(low);
+    const over = abs(cameraPosition.y).sub(crest);
+    const away = length(cameraPosition.xz.sub(this.line(f1(dot(s.xz, along(side))), side)));
+    return f1(
+      mix(float(1), float(HUSHED), smoothstep(STEEP.from, STEEP.to, over.div(max(away, 1)))),
+    );
+  }
+
   high(run: F1, low: F1, side: F2): F1 {
     let high = f1(float(0));
     for (let i = 0; i < CREW; i++) {
@@ -131,15 +143,18 @@ export class Tide {
       const gap = float(this.half).sub(dot(s.xz, side));
       const tall = s.y.sub(low).add(CREST);
       const off = run.sub(dot(s.xz, along(side))).div(tall.mul(0.35).add(SPREAD));
-      const square = off.mul(off);
-      const bell = clamp(float(1).sub(square.mul(square)), 0, 1);
-      high = f1(max(high, smoothstep(REACH, CLOSE, gap).mul(bell.mul(bell)).mul(tall).mul(s.w)));
+      const bell = clamp(float(1).sub(off.mul(off)), 0, 1);
+      const near = smoothstep(REACH, CLOSE, gap)
+        .mul(s.w)
+        .mul(this.lowered(s, low, side));
+      high = f1(max(high, near.mul(bell.mul(bell)).mul(tall)));
     }
     const t = this.clock;
-    const chop = sin(run.mul(0.12).add(t.mul(0.9)))
-      .mul(0.11)
-      .add(sin(run.mul(0.29).sub(t.mul(1.6))).mul(0.06))
-      .sub(0.06);
+    const chop = sin(run.mul(0.071).add(t.mul(0.5)))
+      .mul(0.15)
+      .add(sin(run.mul(0.163).sub(t.mul(0.9))).mul(0.09))
+      .add(sin(run.mul(0.37).add(t.mul(1.7))).mul(0.035))
+      .sub(0.04);
     const inside = smoothstep(-4, 10, float(this.half).sub(dot(cameraPosition.xz, side)));
     return f1(
       high
@@ -182,6 +197,15 @@ const sheet = (stage: Stage): BufferGeometry =>
 
 export const sunlit = (air: Air, c: F3): F3 =>
   f3(c.mul(f3(air.light).mul(0.72).add(f3(air.sky).mul(0.85))));
+
+const evenly = (air: Air, c: F3): F3 =>
+  f3(
+    c.mul(
+      luma(f3(air.light))
+        .mul(0.72)
+        .add(luma(f3(air.sky)).mul(0.85)),
+    ),
+  );
 
 export function water(stage: Stage, tide: Tide, air: Air): Mesh {
   const m = shining();
@@ -289,10 +313,11 @@ export function water(stage: Stage, tide: Tide, air: Air): Mesh {
   const cover = f1(
     either(loose, foam.mul(0.92), mix(mix(thin, float(0.8), line), float(0.95), foam)),
   );
-  const paint = f3(mix(mix(body, white, line), white, foam));
+  const lit = sunlit(air, white);
+  const paint = f3(mix(mix(evenly(air, body), lit, line), lit, foam));
   const here = f1(smoothstep(0.3, 3, high).mul(smoothstep(8, 24, far)));
   const alpha = f1(cover.mul(here));
-  const seen = f3(mix(sunlit(air, paint), air.veil(at), air.fade(at).mul(0.45)));
+  const seen = f3(mix(paint, air.veil(at), air.fade(at).mul(0.45)));
   m.outputNode = vec4(seen.mul(alpha), alpha) as unknown as F4;
   const mesh = new Mesh(sheet(stage), m);
   mesh.frustumCulled = false;

@@ -1,6 +1,6 @@
 import { Group, type Vector3 } from "three/webgpu";
 import { clamp } from "#/math.ts";
-import { BURST_TINT, type Actor } from "#/motion/index.ts";
+import type { Actor } from "#/motion/index.ts";
 import { hidden, type V } from "#/render/index.ts";
 import {
   ST,
@@ -16,6 +16,7 @@ import {
 import type { Arena, StageLook, Thud } from "#/stage/index.ts";
 import { afflict, ails } from "./ails.ts";
 import { barriers } from "./barriers.ts";
+import { engulf } from "./bite.ts";
 import { Blades } from "./blades.ts";
 import { refit } from "./boat.ts";
 import { Echoes } from "./echoes.ts";
@@ -23,9 +24,10 @@ import { under } from "./fighters.ts";
 import { thrown } from "./flung.ts";
 import { Footwork } from "./footwork.ts";
 import { Gunfire } from "./gunfire.ts";
+import { halo } from "./halo.ts";
 import { clash, fizzle, hurt, parry, strikeWall } from "./hits.ts";
 import { recall, seek } from "./homing.ts";
-import { jets } from "./jets.ts";
+import { jets, tintOf } from "./jets.ts";
 import { Kit, type Ground, type Shake } from "./kit.ts";
 import { Mantle } from "./mirage.ts";
 import { glint, shift, tow } from "./modes.ts";
@@ -38,9 +40,10 @@ import { crumble, demise, smolder, wreckage } from "./ruin.ts";
 import { Sand, keel } from "./sand.ts";
 import { HUES, Seams, mark } from "./seams.ts";
 import { brim, drench, erupt, waterline } from "./stand.ts";
+import { Supers } from "./supers/index.ts";
 import { gather, telegraph } from "./telegraph.ts";
 import { moor } from "./tethers.ts";
-import { JET, Volleys } from "./volleys.ts";
+import { Volleys } from "./volleys.ts";
 import { Wakes } from "./wakes.ts";
 import { coil, wound } from "./winding.ts";
 
@@ -49,6 +52,7 @@ export class Effects {
   readonly kit: Kit;
   private readonly volleys: Volleys;
   private readonly gunfire: Gunfire;
+  private readonly supers: Supers;
   private readonly footwork: Footwork;
   private readonly blades: Blades;
   private readonly wakes: Wakes;
@@ -73,13 +77,16 @@ export class Effects {
     this.rubble = new Rubble(kit, field);
     this.volleys = new Volleys(this.group, kit, actors);
     this.gunfire = new Gunfire(kit, this.volleys);
+    this.supers = new Supers({ group: this.group, kit, volleys: this.volleys, mirror }, actors);
     this.echoes = new Echoes(this.group, kit.sides, actors);
-    this.footwork = new Footwork(kit, this.echoes);
+    this.footwork = new Footwork(this.group, kit, this.echoes);
     this.blades = new Blades(kit);
     this.wakes = new Wakes(kit);
     this.pillars = new Pillars(kit);
     this.mantles = new Map(actors.map((a) => [a.slot, new Mantle(a.rig)]));
-    mirror.asides.push(hidden(kit.marks.mesh), () => kit.peek.whole());
+    mirror.asides.push(hidden(kit.marks.mesh), hidden(this.footwork.prints.mesh), () =>
+      kit.peek.whole(),
+    );
     scene.add(this.group);
   }
 
@@ -124,6 +131,7 @@ export class Effects {
   clear(): void {
     this.kit.clear();
     this.volleys.clear();
+    this.supers.clear();
     this.footwork.clear();
     this.blades.clear();
     this.wakes.clear();
@@ -142,15 +150,18 @@ export class Effects {
         this.rubble.struck(w, e);
         continue;
       }
-      this.hear(w, e, actors);
+      if (!this.supers.shows(w, e, actors)) this.hear(w, e, actors);
+      this.supers.hear(w, e, actors);
       this.join(w, e);
     }
     this.rubble.landed(w, thuds);
     this.seams.tick(w);
     this.volleys.tick(w);
+    this.supers.tick(w, actors);
     this.gunfire.holdBeams(w, actors);
     this.echoes.tick();
     this.pillars.tick();
+    this.footwork.fade();
     for (const a of actors) this.follow(w, bySlot(w, a.slot)!, a);
   }
 
@@ -158,14 +169,16 @@ export class Effects {
     const { kit } = this;
     kit.open(alpha);
     for (const a of actors) moor(kit, this.volleys, bySlot(w, a.slot)!, a, actors, alpha);
+    this.supers.draw(w, actors, alpha, eye);
     this.volleys.frame(w, actors, alpha, eye);
     for (const a of actors) {
       const f = bySlot(w, a.slot)!;
       telegraph(kit, w, f, a, actors, eye);
-      if (f.state !== ST.dead) this.dress(w, f, a);
+      if (f.state !== ST.dead) this.dress(w, f, a, eye);
       this.sand.draw(a.slot, alpha);
     }
     this.pillars.draw(alpha);
+    this.footwork.draw(alpha);
     kit.close();
     kit.eye(alpha, eye);
   }
@@ -191,10 +204,11 @@ export class Effects {
       case "hit":
         this.pillars.hear(w, e);
         if (f && armored(f)) this.mantles.get(f.slot)?.strike();
+        engulf(kit, w, e);
         return hurt(kit, w, e, actors);
       case "guard":
       case "deflect":
-        return parry(kit, e, this.volleys.clad(e.a), actor);
+        return parry(kit, e, f?.team ?? 0, this.volleys.clad(e.a), actor);
       case "counter":
       case "clash":
         return clash(kit, e);
@@ -211,7 +225,7 @@ export class Effects {
       case "burst":
         return rouse(kit, w, e, f);
       case "soak":
-        return drench(kit, w, e);
+        return drench(kit, w, e, f?.team ?? 0);
       case "mode":
         if (f && actor?.motion.winch) return wound(kit, w, f, actor, e.v);
         return shift(kit, e);
@@ -288,18 +302,19 @@ export class Effects {
     aura(kit, w, f);
     brim(kit, w, f);
     this.sand.tick(w.stage, a.slot, keel(f, a, g));
-    this.wakes.tick(w, f, a);
+    this.wakes.tick(w, f, a, tintOf(f));
   }
 
-  private dress(w: World, f: Fighter, a: Actor): void {
+  private dress(w: World, f: Fighter, a: Actor, eye: Vector3): void {
     const { kit } = this;
-    const tint = f.burstLeft > 0 ? BURST_TINT[f.burstType]! : JET;
+    const tint = tintOf(f);
     jets(kit, f, a, tint);
-    this.wakes.draw(f, a, tint);
+    this.wakes.draw(f, a, tint, eye);
     this.blades.draw(f, a);
     barriers(kit, w, f, a);
     ails(kit, w, f, a);
     waterline(kit, w, f, a);
     if (a.motion.winch) coil(kit, w, f, a, a.motion.winch.load);
+    if (a.rig.bones["lens"]) halo(kit, w, f, a);
   }
 }

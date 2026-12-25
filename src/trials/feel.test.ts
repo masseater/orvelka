@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vite-plus/test";
 import { ST } from "#/sim/index.ts";
 import { MACHINES, SYSTEM, machineIndex } from "#/tuning/index.ts";
-import { rig } from "./drive.ts";
+import { rig, until } from "./drive.ts";
 
 const RIFLE = MACHINES[0]!.actions.main[0]!.spawns![0]!.shot.dmg;
 const cut = (rate: number): number => Math.ceil(RIFLE * rate - 1e-6);
@@ -95,11 +95,16 @@ describe("キャンセル", () => {
     r.play(["S 5*13 6C 6 6C 6*3"]);
     expect(r.w.fighters[0]!.state).toBe(ST.dash);
   });
-  test("格闘はステップで消せる", () => {
+  test("格闘はステップで消せる。止まっているあいだに入れても、動き出しで出る", () => {
     const r = solo(0, 0, 14);
-    r.play(["B 5*18 6 5 6"]);
-    expect(r.w.fighters[0]!.state).toBe(ST.step);
-    expect(r.w.fighters[0]!.rainbow).toBe(1);
+    const f = r.w.fighters[0]!;
+    r.play(["B 5"]);
+    until(r, () => f.hitstop > 0);
+    r.play(["6 5 6"]);
+    until(r, () => !f.hitstop);
+    r.play([], 1);
+    expect(f.state).toBe(ST.step);
+    expect(f.rainbow).toBe(1);
   });
   test("射撃はステップでは消せない", () => {
     const r = solo(0);

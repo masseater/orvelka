@@ -7,6 +7,7 @@ import {
   inset,
   lit,
   nuts,
+  rod,
   steps,
   twin,
   vent,
@@ -29,26 +30,13 @@ import {
 } from "#/forge/cage.ts";
 import { hexNut, tracer, wrapped } from "#/forge/joinery.ts";
 import { HARD, M, aim, hand, hub, piston } from "#/forge/kit.ts";
-import { flatRump, hamstring, skirtPin, upperArm } from "#/forge/limbs.ts";
+import { flatRump, hamstring, pillar, roundFoot, skirtPin, upperArm } from "#/forge/limbs.ts";
 import { add, around, box, cyl, flip, move, paint, sym, type Solid } from "#/forge/sdf.ts";
 import { abdomen, flanks, hinge, skeleton } from "#/forge/skeleton.ts";
 import { turnZ, turned } from "#/forge/turnery.ts";
 import type { V2, V3 } from "#/vec.ts";
 
-const {
-  main,
-  second: coal,
-  accent: pale,
-  frame,
-  rubber,
-  eye,
-  trim,
-  gun,
-  heat,
-  steel,
-  iron,
-  dark,
-} = M;
+const { main, second: coal, accent: pale, frame, eye, trim, gun, heat, steel, iron, dark } = M;
 
 export const BOLLARD = {
   ...HARD,
@@ -1124,27 +1112,24 @@ function thigh(b: Blueprint): void {
 }
 
 function shin(b: Blueprint): void {
-  const blade = chamfered(
+  const guard = chamfered(
       carve(
         {
           front: [
-            [-0.54, -2.2],
-            [-0.68, -0.5],
+            [-0.62, -0.36],
             [-0.52, 0.72],
             [0.6, 1.08],
             [0.86, 0.66],
-            [0.94, -0.6],
-            [0.8, -2.36],
-            [0.3, -2.76],
+            [0.8, -0.3],
+            [0.1, -0.9],
           ],
           side: [
             [0.46, 1.08],
             [0.82, 1.08],
-            [1.46, 0.4],
-            [1.42, -0.7],
-            [0.92, -2.4],
-            [0.66, -2.76],
-            [0.4, -2.76],
+            [1.5, 0.4],
+            [1.54, -0.3],
+            [1.3, -0.9],
+            [0.7, -0.9],
             [0.4, -0.2],
           ],
         },
@@ -1152,87 +1137,29 @@ function shin(b: Blueprint): void {
       ),
       0.05,
     ),
-    rise = (y: number): Cut => through([-0.5, 0.866, 0], [0.1, y, 0]);
-  const [knee, low] = steps(blade, 0.24, rise(-0.4)),
-    [plate, tip] = steps(low!, 0.055, rise(-2.02));
+    [knee, tip] = steps(guard, 0.05, through([-0.5, 0.866, 0], [0.1, -0.24, 0]));
   b.armor(
     "knee",
     add(
       plated(facing(knee!, [0, 0, 1], 0.12, 0.05, 0.9, 0.3), 0.028),
-      plated(facing(plate!, [0, -0.2, 1], 0.13, 0.05, 0.85, 0.3), 0.028),
       plated(dye(tip!, all, coal), 0.026),
-      core(blade, 0.13),
+      core(guard, 0.13),
       nuts(knee!, [0, 0, 1], 0.22, 0.045),
     ),
     { mat: main, name: "shield" },
   );
-  const calf = chamfered(
-    carve(
-      {
-        front: [
-          [-0.5, -0.4],
-          [0.66, -0.4],
-          [0.8, -2.2],
-          [0.6, -2.84],
-          [-0.56, -2.84],
-          [-0.84, -2.2],
-          [-0.8, -1],
-        ],
-        side: [
-          [-0.5, -0.4],
-          [0.36, -0.4],
-          [0.36, -2.84],
-          [-0.62, -2.84],
-          [-1.36, -2.2],
-          [-1.24, -1],
-        ],
-      },
-      coal,
-    ),
-    0.06,
-  );
-  b.armor(
-    "knee",
-    add(
-      plated(
-        facing(facing(calf, [-1, 0, 0], 0.14, 0.05, 0.9, 0.5), [0, 0.1, -1], 0.13, 0.08, 0.85, 0.4),
-        0.03,
-      ),
-      vent([0.3, 0.3, 4, coal], calf, [0, 0.1, -1], 0, 0.1, -0.08),
-    ),
-    { mat: coal, name: "calf" },
-  );
-  const wing = chamfered(
-    carve(
-      {
-        front: [
-          [0.7, -0.1],
-          [0.96, -0.1],
-          [1.24, -0.8],
-          [1.56, -2.3],
-          [1.42, -2.86],
-          [0.8, -2.86],
-          [0.7, -1.4],
-        ],
-        side: [
-          [-0.36, -0.1],
-          [0.5, -0.1],
-          [0.98, -0.7],
-          [1.04, -2.1],
-          [0.6, -2.86],
-          [-0.84, -2.86],
-          [-1.46, -2.2],
-          [-1.2, -0.9],
-        ],
-      },
-      main,
-    ),
-    0.055,
-  );
-  b.armor(
-    "knee",
-    riven(wing, slash(-0.12, -1.5), 0.3, (q) => facing(q, [1, 0.2, 0], 0.13, 0.05, 0.9, 0.4), 0.14),
-    { mat: main, name: "wing" },
+  pillar(
+    b,
+    [0.1, 0],
+    [
+      [-0.4, -0.92, 1.36, 1.5, main],
+      [-0.97, -1.42, 1.24, 1.24, main],
+      [-1.46, -1.76, 1.3, 1.3, coal],
+      [-1.8, -2.26, 1.24, 1.24, main],
+      [-2.31, -2.84, 1.34, 1.54, coal],
+    ],
+    through([0, 0.77, -0.64], [0, -0.42, -0.56]),
+    main,
   );
   b.frame(
     "gaiter",
@@ -1266,165 +1193,24 @@ function shin(b: Blueprint): void {
 }
 
 function foot(b: Blueprint): void {
-  const shoe = chamfered(
-    carve(
-      {
-        front: twin([
-          [0.44, 0],
-          [0.86, -0.5],
-          [0.98, -1.08],
-        ]),
-        side: [
-          [-1.36, -0.72],
-          [-0.6, -0.1],
-          [0.3, 0],
-          [0.96, -0.5],
-          [1.06, -1.08],
-          [-1.5, -1.08],
-        ],
-      },
-      coal,
-    ),
-    0.055,
+  const collar = rod(
+    [
+      [-0.62, 1.06],
+      [-0.04, 0.72],
+    ],
+    coal,
+    12,
   );
-  b.armor(
-    "ankle",
-    plated(
-      facing(facing(shoe, [1, 0.3, 0], 0.14, 0.045, 0.8, 0.4), [-1, 0.3, 0], 0.14, 0.045, 0.8, 0.4),
-      0.028,
-    ),
-    { mat: coal, name: "shoe" },
-  );
-  const tongue = chamfered(
-    carve(
-      {
-        front: twin([
-          [0.28, 0.24],
-          [0.52, -0.16],
-          [0.5, -0.52],
-        ]),
-        side: [
-          [0.4, 0.24],
-          [0.56, 0.24],
-          [1.14, -0.32],
-          [1.18, -0.52],
-          [0.7, -0.52],
-        ],
-      },
-      main,
-    ),
-    0.045,
-  );
-  b.armor("ankle", plated(facing(tongue, [0, 0.7, 0.72], 0.09, 0.04), 0.024), {
-    mat: main,
-    name: "tongue",
+  b.armor("ankle", plated(collar, 0.028), { mat: coal, name: "collar" });
+  roundFoot(b, {
+    floor: -1.297,
+    rise: 0.84,
+    w: 1.62,
+    z: [-1.7, 2.3],
+    toe: [0, -0.727, 1.154],
+    split: 1.06,
+    inks: [main, coal],
   });
-  const spade = chamfered(
-    carve(
-      {
-        side: [
-          [-1.1, -0.42],
-          [-1.5, -0.5],
-          [-2.16, -1.12],
-          [-1.9, -1.26],
-          [-1.1, -1.2],
-        ],
-        front: twin([
-          [0.36, -0.42],
-          [0.6, -0.8],
-          [0.7, -1.26],
-        ]),
-      },
-      coal,
-    ),
-    0.045,
-  );
-  b.armor("ankle", plated(facing(spade, [0, 0.7, -0.7], 0.1, 0.04), 0.024), {
-    mat: coal,
-    name: "spade",
-  });
-  const pad = carve(
-    {
-      side: [
-        [-1.4, -1.04],
-        [1, -1.04],
-        [0.94, -1.3],
-        [-1.3, -1.3],
-      ],
-      front: twin([
-        [0.9, -1.04],
-        [0.84, -1.3],
-      ]),
-    },
-    rubber,
-  );
-  b.frame("ankle", plated(pad, 0.02), { name: "sole" });
-  const ski = (x0: number, x1: number, z1: number): Cage =>
-    chamfered(
-      carve(
-        {
-          side: [
-            [-0.24, 0.42],
-            [0.5, 0.36],
-            [z1 - 0.14, 0.12],
-            [z1, -0.1],
-            [z1 - 0.5, -0.42],
-            [-0.24, -0.42],
-          ],
-          front:
-            x1 > 0
-              ? [
-                  [x0, 0.42],
-                  [x1 - 0.36, 0.42],
-                  [x1, -0.06],
-                  [x1, -0.42],
-                  [x0, -0.42],
-                ]
-              : [
-                  [x0, -0.42],
-                  [x0, -0.06],
-                  [x0 + 0.36, 0.42],
-                  [x1, 0.42],
-                  [x1, -0.42],
-                ],
-        },
-        main,
-      ),
-      0.05,
-    );
-  const runner = (c: Cage, z: number): Solid => {
-    const [tip, heel] = steps(c, 0.05, slash(z));
-    return add(
-      plated(dye(tip!, all, coal), 0.024),
-      plated(facing(heel!, [0, 1, 0.1], 0.1, 0.04, 0.8, 0.2), 0.026),
-      core(c, 0.09),
-    );
-  };
-  const outer = shave(ski(0.1, 1.2, 1.72), through([-0.95, 0, -0.3], [0.1, 0, 0.7])),
-    inner = shave(ski(-1.06, -0.1, 1.52), through([0.95, 0, -0.3], [-0.1, 0, 0.7]));
-  b.armor("toe", add(runner(outer, 0.92), runner(inner, 0.76)), { mat: main, name: "runners" });
-  const sole = (x0: number, x1: number, z1: number): Solid =>
-    plated(
-      carve(
-        {
-          side: [
-            [-0.2, -0.38],
-            [z1 - 0.5, -0.38],
-            [z1 - 0.7, -0.57],
-            [-0.14, -0.57],
-          ],
-          front: [
-            [x0, -0.38],
-            [x1, -0.38],
-            [x1 - 0.06, -0.57],
-            [x0 + 0.06, -0.57],
-          ],
-        },
-        rubber,
-      ),
-      0.018,
-    );
-  b.frame("toe", add(sole(0.24, 1.14, 1.72), sole(-1, -0.24, 1.52)), { name: "sole" });
 }
 
 const strapped = (r: number, y: number, n = 6): Solid =>

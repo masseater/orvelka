@@ -434,14 +434,13 @@ describe("重り、写し灯、足を鈍らせるもの", () => {
     const r = solo("halyard", 110, "fresnel");
     r.play([undefined, undefined, ready(at(r, 2), c)], (c.def as ActionDef).start);
     const image = r.w.shots.find((s) => s.spec.lure)!;
-    const from = image.x;
+    const { x, z } = image;
     r.play(["A 5*60"]);
     expect(hurt(r)).toEqual([]);
-    expect(Math.abs(image.x - from)).toBeCloseTo(image.spec.run! * 61, 0);
-    Object.assign(image, { x: 0, z: 0 });
-    r.play(["A 5*40"], 0, () => {
-      image.x = 0;
-    });
+    expect(Math.hypot(image.x - x, image.z - z)).toBeCloseTo(image.spec.run! * 61, 0);
+    const hold = (): void => void Object.assign(image, { x: 0, z: 0 });
+    hold();
+    r.play(["A 5*40"], 0, hold);
     expect(image.hp).toBeLessThan(image.spec.hp!);
     r.play([`5*${image.spec.life} A 5*60`]);
     expect(r.w.shots.includes(image)).toBe(false);
@@ -587,8 +586,9 @@ describe("地面で跳ね返る光と石", () => {
         `${far}m ${up}m`,
       ).toBeCloseTo(up);
     }
-    expect(leap("skipjack.super", 260, 30)).toBe(hop);
-    expect(leap("skipjack.super", 90, SYSTEM.body.center)).toBe(hop);
+    const low = stone("skipjack.super").hop;
+    expect(leap("skipjack.super", 260, 30)).toBe(low);
+    expect(leap("skipjack.super", 90, SYSTEM.body.center)).toBe(low);
     expect(leap("skipjack.sub", 90, 30)).toBe(hop);
   });
   test("潮だまりに近づかれた敵は足が鈍り、離れれば戻る。味方は鈍らない", () => {

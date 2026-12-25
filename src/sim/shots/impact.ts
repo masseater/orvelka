@@ -92,7 +92,6 @@ export function hitBy(
     held: s.spec.kind === "laser",
     melee: false,
     rate: s.damageRate,
-    heavy: false,
     remote: false,
     source: s.source,
     shot: serial(s.id),

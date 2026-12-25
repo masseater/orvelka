@@ -35,15 +35,15 @@ import { abdomen, hinge, skeleton } from "#/forge/skeleton.ts";
 import { turned } from "#/forge/turnery.ts";
 import type { V3 } from "#/vec.ts";
 
-const { main: plum, second: coal, accent: lime, eye, frame, steel, gun, dark, extra: lead } = M;
+const { main: lead, second: coal, accent: yellow, eye, frame, steel, gun, dark, extra: cast } = M;
 
 export const BALLAST = {
   ...HARD,
-  [plum]: { color: 0x5d4a80, rough: 0.42, metal: 0 },
+  [lead]: { color: 0x858891, rough: 0.44, metal: 0.1 },
   [coal]: { color: 0x26252b, rough: 0.56, metal: 0.06 },
-  [lime]: { color: 0xc4d62a, rough: 0.4, metal: 0 },
+  [yellow]: { color: 0xf0d60e, rough: 0.4, metal: 0 },
   [eye]: { color: 0xbfe01c, rough: 0.2, metal: 0, glow: 0.5 },
-  [lead]: { color: 0x9a98a6, rough: 0.46, metal: 0.25 },
+  [cast]: { color: 0x5b5e68, rough: 0.46, metal: 0.25 },
 };
 
 export default function ballast(): Blueprint {
@@ -118,7 +118,7 @@ function craft(b: Blueprint): void {
 }
 
 const deck = (z: number): Cut => [0, 0, 1, z];
-const seam = (c: Cage, cut: Cut, by?: number): Solid => inlay(c, cut, lime, by);
+const seam = (c: Cage, cut: Cut, by?: number): Solid => inlay(c, cut, yellow, by);
 const chined = (c: Cage, cut: Cut, line = true): [high: Cage, low: Cage, inside: Solid] => {
   const [low, high] = cleave(c, cut, line ? 0.1 : 0.05);
   return [high, dye(low, all, coal), line ? add(seam(c, cut), core(c, 0.1)) : core(c, 0.1)];
@@ -198,7 +198,7 @@ function hips(b: Blueprint): void {
           [-0.04, -0.3],
         ],
       },
-      plum,
+      lead,
       [0.1, 0, 0],
     ),
     0.045,
@@ -207,7 +207,7 @@ function hips(b: Blueprint): void {
   b.armor(
     "skirtF",
     add(plated(facing(cloth, [0, 0, 1], 0.1, 0.045, 0.85, 0.2), 0.028), plated(point, 0.026), line),
-    { mat: plum, name: "front" },
+    { mat: lead, name: "front" },
   );
   hinge(b, "skirtF", 0.34, -0.06, 0.1);
   const rudder = chamfered(
@@ -234,7 +234,7 @@ function hips(b: Blueprint): void {
           [0.08, -1.08],
         ]),
       },
-      plum,
+      lead,
     ),
     0.045,
   );
@@ -258,7 +258,7 @@ function hips(b: Blueprint): void {
       seam(rudder, cut),
       core(rudder, 0.09),
     ),
-    { mat: plum, name: "rudder" },
+    { mat: lead, name: "rudder" },
   );
   const block = chamfered(
     carve(
@@ -337,7 +337,7 @@ function turret(b: Blueprint): void {
           [2.2, -0.7],
         ]),
       },
-      plum,
+      lead,
     ),
     0.05,
   );
@@ -362,10 +362,10 @@ function turret(b: Blueprint): void {
         nuts(wing, [0.3, 0.9, 0.4], 0.26, 0.05),
       ),
     ),
-    { mat: plum, name: "glacis" },
+    { mat: lead, name: "glacis" },
   );
   b.armor("chest", add(plated(facing(spine, [0, 0.9, 0.3], 0.1, 0.045, 0.8, 0.2), 0.03), line), {
-    mat: plum,
+    mat: lead,
     name: "stem",
   });
   b.armor(
@@ -413,7 +413,7 @@ function turret(b: Blueprint): void {
           [0.84, -1.1],
         ],
       },
-      plum,
+      lead,
       [1.3, 2.6, 0],
     ),
     0.045,
@@ -433,7 +433,7 @@ function turret(b: Blueprint): void {
         0.028,
       ),
     ),
-    { mat: plum, name: "collar" },
+    { mat: lead, name: "collar" },
   );
   b.frame(
     "chest",
@@ -487,7 +487,7 @@ function bustle(b: Blueprint): void {
           [-0.6, -0.1],
         ],
       },
-      plum,
+      lead,
     ),
     0.06,
   );
@@ -499,7 +499,7 @@ function bustle(b: Blueprint): void {
       plated(facing(hull, [0, -0.4, -1], 0.1, 0.045, 0.9, 0.3), 0.03),
       belt,
     ),
-    { mat: plum, name: "bustle" },
+    { mat: lead, name: "bustle" },
   );
   const rack = chamfered(
     carve(
@@ -519,7 +519,7 @@ function bustle(b: Blueprint): void {
           [-1, -0.16],
         ],
       },
-      plum,
+      lead,
     ),
     0.05,
   );
@@ -541,7 +541,7 @@ function bustle(b: Blueprint): void {
       plated(facing(low, [0, -0.5, -0.8], 0.1, 0.05, 0.8, 0.2), 0.028),
       line,
     ),
-    { mat: plum, name: "rack", marks: [tag(high, [0, 0.6, -0.8], "num/w/13", 0.56)] },
+    { mat: lead, name: "rack", marks: [tag(high, [0, 0.6, -0.8], "num/w/13", 0.56)] },
   );
   const pod = chamfered(
     carve(
@@ -565,37 +565,37 @@ function bustle(b: Blueprint): void {
           [0.12, -0.4],
         ],
       },
-      plum,
+      lead,
     ),
     0.05,
   );
   const [cowl, sump, belt2] = chined(pod, through([0, 1, 0.2], [0, -0.1, -0.5]));
-  const fin = chamfered(
-    carve(
-      {
-        front: [
-          [0.86, -0.3],
-          [0.8, 0.5],
-          [0.1, 3.3],
-          [-0.06, 3.3],
-          [-0.6, 1.6],
-          [-0.76, -0.3],
-        ],
-        side: [
-          [-0.15, -0.3],
-          [0.15, -0.3],
-          [0.05, 3.3],
-          [-0.05, 3.3],
-        ],
-      },
-      plum,
-    ),
-    0.035,
-  );
-  const cut = through([0.2, 1, 0], [0, 2.1, 0]),
-    [blade, tip] = cleave(fin, cut, 0.1),
-    out: V3 = [0.72, 0.52, -0.46],
-    face: V3 = [-0.6, 0.2, -0.77];
+  const horn = (from: number, to: number, w0: number, w1: number): Cage =>
+    chamfered(
+      carve(
+        {
+          front: [
+            [w0, from],
+            [w1, to],
+            [-w1, to],
+            [-w0, from],
+          ],
+          side: twin([
+            [w1 * 0.42, to],
+            [w0 * 0.42, from],
+          ]),
+        },
+        yellow,
+      ),
+      0.04,
+    );
+  const root = horn(-0.4, 2.1, 0.74, 0.62),
+    [blade, tip] = steps(horn(-0.36, 2.7, 0.62, 0.06), 0.09, flat(1.3)).reverse(),
+    rake: V3 = [0.7, 0.66, -0.26],
+    rise: V3 = [0.02, 0.98, -0.2],
+    face: V3 = [-0.4, 0.2, -0.9],
+    heel: V3 = [0.24, 0.16, -0.3],
+    bend: V3 = [heel[0] + rake[0] * 2, heel[1] + rake[1] * 2, heel[2] + rake[2] * 2];
   b.armor(
     "pump",
     add(
@@ -613,28 +613,22 @@ function bustle(b: Blueprint): void {
       plated(sump, 0.028),
       belt2,
       along(
-        add(
-          plated(
-            facing(
-              facing(blade, [0, 0, 1], 0.12, 0.045, 0.8, 0.2),
-              [0, 0, -1],
-              0.12,
-              0.045,
-              0.8,
-              0.2,
-            ),
-            0.022,
-          ),
-          plated(dye(tip, all, coal), 0.02),
-          seam(fin, cut, 0.03),
-          core(fin, 0.05),
-        ),
-        out,
+        plated(facing(facing(root, [0, 0, 1], 0.13, 0.045), [0, 0, -1], 0.13, 0.045), 0.024),
+        rake,
         face,
-        [0.3, 0.2, -0.3],
+        heel,
+      ),
+      along(
+        add(
+          plated(facing(facing(blade!, [0, 0, 1], 0.1, 0.045), [0, 0, -1], 0.1, 0.045), 0.024),
+          plated(dye(tip!, all, coal), 0.02),
+        ),
+        rise,
+        face,
+        bend,
       ),
     ),
-    { mat: plum, name: "pump" },
+    { mat: lead, name: "pump" },
   );
   burner(b, "pump", [0.1, -0.62, -1.24], [0, -0.6, -0.8], 0.46, "back");
   b.nozzle("pump", [0.1, -0.62, -1.24], [0, -0.6, -0.8], 0.46, "back", true);
@@ -667,7 +661,7 @@ function helm(b: Blueprint): void {
           [0.46, -0.9],
         ]),
       },
-      plum,
+      lead,
     ),
     0.03,
   );
@@ -698,7 +692,7 @@ function helm(b: Blueprint): void {
       ),
       plated(dye(low, all, coal), 0.02),
     ),
-    { mat: plum, h: 0.018, name: "casque" },
+    { mat: lead, h: 0.018, name: "casque" },
   );
   const sight = chamfered(
     carve(
@@ -763,61 +757,52 @@ function loop(b: Blueprint): void {
   );
 }
 
+const HANG = 3;
 const INGOT = ((): Solid => {
   const mass = chamfered(
     carve(
       {
         front: twin([
-          [0.26, 0],
-          [0.62, -0.5],
-          [0.66, -0.7],
-          [0.52, -1.46],
-          [0.05, -2.6],
+          [0.28, 0],
+          [0.86, -0.86],
+          [0.86, -1.24],
+          [0.56, -2.3],
+          [0.26, -HANG],
         ]),
         side: [
-          [-0.16, 0],
-          [0.2, 0],
-          [0.52, -0.62],
-          [0.54, -0.8],
-          [0.38, -1.5],
-          [0, -2.6],
-          [-0.1, -2.6],
-          [-0.24, -1.5],
-          [-0.26, -0.6],
+          [-0.14, 0],
+          [0.26, 0],
+          [0.66, -0.86],
+          [0.68, -1.24],
+          [0.52, -2.3],
+          [0.3, -HANG],
+          [-0.06, -HANG],
+          [-0.24, -2.2],
+          [-0.26, -0.5],
         ],
         top: twin([
-          [0.05, 0.54],
-          [0.66, 0.02],
-          [0.52, -0.26],
+          [0.64, 0.72],
+          [0.88, 0.5],
+          [0.5, -0.28],
         ]),
       },
-      lead,
+      yellow,
     ),
-    0.035,
+    0.045,
   );
-  const cut = through([0, 1, -0.2], [0, -1.4, 0]),
-    [low, high] = cleave(mass, cut, 0.1);
+  const [cap, block, foot] = steps(mass, 0.1, flat(-0.74), flat(-2.16));
   return add(
+    plated(dye(cap!, all, cast), 0.03),
     plated(
-      facing(
-        facing(
-          facing(high, [0.6, 0.1, 0.8], 0.1, 0.045, 0.9, 0.2),
-          [-0.6, 0.1, 0.8],
-          0.1,
-          0.045,
-          0.9,
-          0.2,
-        ),
-        [0, 0.1, -1],
-        0.1,
-        0.045,
-        0.8,
-        0.2,
-      ),
+      [
+        [0, 0, 1],
+        [0.95, 0, -0.3],
+        [-0.95, 0, -0.3],
+        [0, 0, -1],
+      ].reduce<Cage>((c, n) => facing(c, n as unknown as V3, 0.13, 0.05, 0.85, 0.2), block!),
       0.03,
     ),
-    plated(dye(low, all, coal), 0.03),
-    seam(mass, cut),
+    plated(dye(foot!, all, coal), 0.03),
     core(mass, 0.1),
     plated(
       chamfered(
@@ -844,7 +829,7 @@ const INGOT = ((): Solid => {
 })();
 
 export const castLead = (b: Blueprint): void =>
-  b.frame("weight", turn(move(INGOT, 0, 1.18, 0), -Math.PI / 2, 0, 0), {
+  b.frame("weight", turn(move(INGOT, 0, HANG / 2, -0.26), -Math.PI / 2, 0, 0), {
     h: 0.03,
     name: "cast lead",
   });
@@ -879,105 +864,84 @@ function weights(b: Blueprint): void {
       name: "boom",
     });
     b.armor(`bob${n}`, INGOT, {
-      mat: lead,
+      mat: yellow,
       h: 0.022,
       name: "ingot",
-      marks: [{ key: `num/k/${i + 1}`, at: [0.3, -0.96, 0.32], n: [0.62, 0.1, 0.78], w: 0.26 }],
+      marks: [{ key: `num/k/${i + 1}`, at: [0, -1.3, 0.68], n: [0, -0.12, 1], w: 0.4 }],
     });
   });
 }
 
 function shoulders(b: Blueprint): void {
-  const flare = chamfered(
+  const slope = chamfered(
     carve(
       {
         front: [
-          [-0.36, 0.04],
-          [-0.36, 0.34],
-          [-0.1, 0.94],
-          [0.8, 1.14],
-          [2.52, 1.04],
-          [2.6, 0.88],
-          [1.4, -1.5],
-          [1.06, -1.5],
+          [-0.36, -0.1],
+          [-0.3, 0.3],
+          [0.24, 0.52],
+          [1.1, 0.4],
+          [1.7, -0.24],
+          [1.56, -1.3],
+          [1.2, -1.6],
+          [0.9, -1.5],
         ],
-        side: [
-          [-0.6, 1.14],
-          [0.6, 1.14],
-          [1.26, 0.56],
-          [1.2, 0.2],
-          [0.3, -1.5],
-          [-0.3, -1.5],
-          [-1.2, 0.2],
-          [-1.26, 0.56],
-        ],
+        side: twin([
+          [0.5, 0.52],
+          [1.1, 0.2],
+          [1.3, -0.4],
+          [0.4, -1.6],
+        ]),
         top: [
           [-0.36, 0.7],
           [0.5, 1.26],
-          [1.2, 1.2],
-          [2.6, 0.2],
-          [2.6, -0.2],
-          [1.2, -1.2],
+          [1.2, 1.1],
+          [1.7, 0.4],
+          [1.7, -0.4],
+          [1.2, -1.1],
           [0.5, -1.26],
           [-0.36, -0.7],
         ],
       },
-      plum,
-      [0.8, 0.4, 0],
+      lead,
+      [0.7, 0, 0],
     ),
     0.05,
   );
-  const cut = flat(0.2, -0.17),
-    [low, high] = cleave(flare, cut, 0.1),
-    wall = shave(low, [-1, 0, 0, -1.06]);
+  const cut = flat(-0.3, 0.12),
+    [low, high] = cleave(slope, cut, 0.1),
+    wall = shave(low, [-1, 0, 0, -1.02]);
   b.armor(
     "pauldron",
     add(
       plated(
-        facing(
-          facing(
-            facing(high, [0, 1, 0], 0.13, 0.05, 0.85, 0.3),
-            [0.5, 0, 0.8],
-            0.1,
-            0.045,
-            0.8,
-            0.2,
-          ),
-          [0.5, 0, -0.8],
-          0.1,
-          0.045,
-          0.8,
-          0.2,
-        ),
+        [
+          [0.1, 1, 0],
+          [0.3, 0.5, 0.8],
+          [0.3, 0.5, -0.8],
+        ].reduce<Cage>((c, n) => facing(c, n as unknown as V3, 0.12, 0.05, 0.85, 0.2), high),
         0.032,
       ),
-      nuts(high, [0, 1, 0], 0.25, 0.05),
+      nuts(high, [0.1, 1, 0], 0.24, 0.05),
       core(high, 0.1),
     ),
-    { mat: plum, name: "flare", marks: [tag(high, [0.5, 0, 0.8], "num/w/13", 0.44)] },
+    { mat: lead, name: "cap", marks: [tag(high, [0.3, 0.5, 0.8], "num/w/13", 0.4)] },
   );
   b.armor(
     "pauldron",
     add(
       plated(
-        facing(
-          facing(
-            facing(dye(wall, all, coal), [1, -0.4, 0], 0.11, 0.05, 0.8, 0.2),
-            [0.5, -0.2, 0.8],
-            0.08,
-            0.045,
-            0.8,
-            0.2,
-          ),
+        [
+          [1, -0.1, 0],
+          [0.5, -0.2, 0.8],
           [0.5, -0.2, -0.8],
-          0.08,
-          0.045,
-          0.8,
-          0.2,
+        ].reduce<Cage>(
+          (c, n) => facing(c, n as unknown as V3, 0.1, 0.05, 0.8, 0.2),
+          dye(wall, all, coal),
         ),
         0.03,
       ),
-      seam(shave(flare, [-1, 0, 0, -1.06]), cut),
+      seam(shave(slope, [-1, 0, 0, -1.02]), cut),
     ),
     { mat: coal, name: "curtain" },
   );
@@ -1044,7 +1008,7 @@ function arm(b: Blueprint): void {
           [-0.58, -0.2],
         ],
       },
-      plum,
+      lead,
     ),
     0.045,
   );
@@ -1066,7 +1030,7 @@ function arm(b: Blueprint): void {
       plated(facing(low, [0.9, 0, -0.3], 0.1, 0.045, 0.8, 0.2), 0.028),
       line,
     ),
-    { mat: plum, name: "forearm" },
+    { mat: lead, name: "forearm" },
   );
   hand(b, { k: 0.885, back: coal, knuckle: steel });
 }
@@ -1101,7 +1065,7 @@ function repeaters(b: Blueprint): void {
           [0.16, -3.3],
         ]),
       },
-      plum,
+      lead,
     ),
     0.04,
   );
@@ -1312,7 +1276,7 @@ function thigh(b: Blueprint): void {
           [-0.78, -0.9],
         ],
       },
-      plum,
+      lead,
     ),
     0.05,
   );
@@ -1336,7 +1300,7 @@ function thigh(b: Blueprint): void {
       plated(dye(hem!, all, coal), 0.028),
       line,
     ),
-    { mat: plum, name: "cuisse" },
+    { mat: lead, name: "cuisse" },
   );
   b.armor(
     "hip",
@@ -1379,7 +1343,7 @@ function shin(b: Blueprint): void {
           [-0.62, 0.6],
         ],
       },
-      plum,
+      lead,
       [0, 0, 1],
     ),
     0.045,
@@ -1404,7 +1368,7 @@ function shin(b: Blueprint): void {
       seam(spike, cut, 0.03),
       core(spike, 0.08),
     ),
-    { mat: plum, name: "knee" },
+    { mat: lead, name: "knee" },
   );
   const shield = chamfered(
     carve(
@@ -1439,7 +1403,7 @@ function shin(b: Blueprint): void {
           [-0.78, -0.1],
         ],
       },
-      plum,
+      lead,
     ),
     0.055,
   );
@@ -1468,7 +1432,7 @@ function shin(b: Blueprint): void {
       seam(shave(shield, [0, 0, -1, -0.05]), hem, 0.04),
       core(shave(shield, [0, 0, -1, -0.05]), 0.1),
     ),
-    { mat: plum, name: "greave", marks: [tag(front, [0.5, 0, 0.86], "num/w/13", 0.42, 0, 0.3)] },
+    { mat: lead, name: "greave", marks: [tag(front, [0.5, 0, 0.86], "num/w/13", 0.42, 0, 0.3)] },
   );
   const calf = chamfered(
     carve(
@@ -1532,7 +1496,7 @@ function shin(b: Blueprint): void {
           [-0.6, -2.3],
         ],
       },
-      plum,
+      lead,
     ),
     0.045,
   );
@@ -1544,7 +1508,7 @@ function shin(b: Blueprint): void {
       plated(base, 0.026),
       line,
     ),
-    { mat: plum, name: "calf jet" },
+    { mat: lead, name: "calf jet" },
   );
   burner(b, "knee", [0.089, -2.66, -1.3], [0, -1, -0.12], 0.358, "leg");
 }
@@ -1590,7 +1554,7 @@ function foot(b: Blueprint): void {
   b.armor(
     "ankle",
     add(
-      plated(facing(dye(instep!, all, plum), [0.1, 0.6, 0.78], 0.1, 0.045, 0.8, 0.2), 0.028),
+      plated(facing(dye(instep!, all, lead), [0.1, 0.6, 0.78], 0.1, 0.045, 0.8, 0.2), 0.028),
       plated(facing(body!, [0.9, 0.3, 0], 0.1, 0.045, 0.7, 0.2), 0.03),
       plated(spur!, 0.03),
       core(mid, 0.1),

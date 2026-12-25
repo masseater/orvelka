@@ -212,14 +212,73 @@ export const pass =
       from: 0,
       to: total - 4,
       hit: true,
-      ease: 12,
+      ease: 7,
       back: 30,
-      orbit: 34,
-      dolly: 1.06,
+      orbit: 66,
+      dolly: 1,
       rise: -7,
-      fov: 5,
+      fov: 2,
+      focus: 0.4,
+      ...o,
+    },
+  ];
+
+export const crush =
+  (o: Tweak = {}): Make =>
+  ({ start, total }) => [
+    {
+      from: 0,
+      to: start - 3,
+      ease: start * 0.8,
+      orbit: 54,
+      dolly: 0.7,
+      rise: -14,
+      fov: -6,
+      roll: 4,
+      focus: 0.35,
+      ...o,
+    },
+    {
+      from: start - 3,
+      to: total - 6,
+      hit: true,
+      ease: 5,
+      back: 34,
+      orbit: o.orbit ?? 46,
+      dolly: 1,
+      rise: -10,
+      fov: 6,
+      roll: -3,
+      focus: 0.5,
+    },
+  ];
+
+export const sever =
+  (o: Tweak = {}): Make =>
+  ({ start, total }) => [
+    {
+      from: 0,
+      to: start - 4,
+      ease: start * 0.7,
+      orbit: 58,
+      dolly: 0.74,
+      rise: -8,
+      fov: -6,
       focus: 0.3,
       ...o,
+    },
+    {
+      from: start - 4,
+      to: total - 4,
+      hit: true,
+      ease: 8,
+      back: 34,
+      orbit: 34,
+      dolly: 1.1,
+      rise: -7,
+      fov: 6,
+      roll: 3,
+      focus: 0.35,
     },
   ];
 
@@ -257,6 +316,7 @@ export const RAM: Bout = { last: finish({ orbit: 48, dolly: 0.84, fov: 4 }) };
 export const DASH = { ease: 6, back: 18, dolly: 0.94, rise: -2, fov: 6 };
 export const KIT = { ease: 6, back: 18, dolly: 0.84, rise: -5, fov: 0 };
 export const BLAST = { ease: 8, orbit: 54, dolly: 0.96, rise: -13, fov: 5 };
+export const ABOVE = { dolly: 1.08, rise: 0 };
 export const CHOP = finish({ orbit: 40, dolly: 0.92, rise: -9, hang: 0.5 });
 
 export interface Bout {

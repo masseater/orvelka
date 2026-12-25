@@ -70,7 +70,7 @@ export default defineConfig({
     },
   ],
   optimizeDeps: { include: ["@trystero-p2p/nostr"] },
-  define: { __REV__: markOf(...FIGHT), [ROOM]: markOf(...FIGHT, "net") },
+  define: { __REV__: markOf(...FIGHT), [ROOM]: markOf(...FIGHT, "net"), __SCREEN__: `""` },
   test: { include: ["src/**/*.test.ts"], testTimeout: 60000 },
   fmt: { ignorePatterns: ["public/**"] },
   staged: { "*": "vp fmt --no-error-on-unmatched-pattern" },
@@ -115,6 +115,34 @@ export default defineConfig({
                 "CallExpression[callee.property.name=/^(sort|toSorted)$/][arguments.length=0], CallExpression[callee.property.name='localeCompare']",
               message:
                 "文字の順や言語の設定で並ぶので、通信対戦の結果が食い違う。数を比べる関数を渡して並べる",
+            },
+          ],
+        },
+      },
+      {
+        files: ["src/{dossier,hud,match,menu,online,records,screens,shell,training}/**"],
+        excludeFiles: ["**/*.test.ts"],
+        jsPlugins: [{ name: "eslint-js", specifier: "oxlint-plugin-eslint" }],
+        rules: {
+          "eslint-js/no-restricted-syntax": [
+            "error",
+            {
+              selector:
+                "Literal[value=/^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i], TemplateElement[value.raw=/#[0-9a-f]{6}/i], TemplateElement[value.raw=/\\brgba?\\(/]",
+              message:
+                "色を直接書くと、ほかの画面と意味がそろわない。DESIGN.md の表から選び、src/lettering の名前で書く",
+            },
+            {
+              selector:
+                "AssignmentExpression[left.property.name=/^(font|filter|shadowBlur|shadowColor|shadowOffsetX|shadowOffsetY)$/]",
+              message:
+                "書体と大きさは DESIGN.md の段階から選び、Brush の figure と say で書く。影とぼかしは使わない",
+            },
+            {
+              selector:
+                "CallExpression[callee.property.name=/^(roundRect|createLinearGradient|createRadialGradient|createConicGradient)$/]",
+              message:
+                "面は斜めに切った1色だけにする。丸い角とグラデーションは使わない（DESIGN.md）",
             },
           ],
         },

@@ -1,9 +1,22 @@
 import type { BattleView } from "#/battle/index.ts";
-import { BODY, GOLD, INK, SALT, SIDE, SKIP, alpha, trace, type Pen } from "#/lettering/index.ts";
+import {
+  GOLD,
+  INK,
+  LEAN,
+  SALT,
+  SIDE,
+  SKIP,
+  SPACE,
+  alpha,
+  eased,
+  trace,
+  type Brush,
+} from "#/lettering/index.ts";
 import { bySlot, spec, type Fighter, type World } from "#/sim/index.ts";
+import { TOLD } from "./told.ts";
 
 export interface Heading {
-  mark: string;
+  leg: number;
   title: string;
 }
 
@@ -16,76 +29,60 @@ export interface Billing {
   side(team: number): 0 | 1;
 }
 
+const PLATE = { tall: 84, chip: 146, least: 400 } as const;
+const CLEAR = 15;
+
 const clamp = (x: number): number => Math.min(1, Math.max(0, x));
-const out = (x: number): number => 1 - (1 - clamp(x)) ** 3;
-const stop = (n: number, long: number): number =>
-  n < long
-    ? out(n / long)
-    : 1 + Math.sin(((n - long) / 7) * Math.PI) * 0.016 * (n < long + 7 ? 1 : 0);
 
-const WORD = 118;
-
-function bolts(g: CanvasRenderingContext2D, at: readonly [number, number][], color: string): void {
-  g.fillStyle = color;
-  for (const [x, y] of at) {
-    g.beginPath();
-    g.arc(x, y, 3.4, 0, 7);
-    g.fill();
+function caption(b: Brush, w: World, u: number, heading: Heading | null, vh: number): void {
+  const come = eased((u - 12) / 13);
+  if (come > 0) {
+    const wide = b.sayLong(w.stage.kana, 66) + 150;
+    const y = vh - 190;
+    const x = -120 - (1 - come) * (wide + 80);
+    b.slab(x, y, wide + 120, 104, alpha(INK, 0.92));
+    b.slab(x + wide + 128, y, 16, 104, SALT);
+    b.say(w.stage.kana, x + 192, y + 76, 66, SALT, { lean: true });
   }
-}
-
-function wide(pen: Pen, s: string, size: number, family = "Orvelka", weight = 700): number {
-  pen.g.font = `${weight} ${size}px ${family}`;
-  return pen.g.measureText(s).width;
-}
-
-function caption(pen: Pen, w: World, u: number, heading: Heading | null, vh: number): void {
-  const { stage } = w;
-  const e = stop(u - 12, 13);
-  if (u <= 12) return;
-  const x = -760 * (1 - e);
-  const y = vh - 176;
-  const kana = wide(pen, stage.kana, 46, BODY, 800);
-  pen.plate(x - 60, y, kana + 196, 78, alpha(INK, 0.93));
-  pen.text(stage.kana, x + 56, y + 55, 46, SALT, "left", 800, BODY);
-  bolts(
-    pen.g,
-    [
-      [x + kana + 110, y + 18],
-      [x + kana + 96, y + 60],
-    ],
-    alpha(SALT, 0.4),
-  );
-  const name = wide(pen, stage.name, 30);
-  pen.plate(x - 60, y - 44, name + 146, 44, GOLD);
-  pen.text(stage.name, x + 56, y - 11, 30, INK);
-  if (!heading) return;
-  const k = stop(u - 4, 12);
-  const at = -900 * (1 - k);
-  const mark = wide(pen, heading.mark, 58);
-  const title = wide(pen, heading.title, 28, BODY, 700);
-  pen.plate(at - 60, 74, mark + title + 226, 88, alpha(INK, 0.93));
-  pen.text(heading.mark, at + 56, 138, 58, GOLD);
-  pen.text(heading.title, at + 92 + mark, 130, 28, SALT, "left", 700, BODY);
-  bolts(
-    pen.g,
-    [
-      [at + mark + title + 142, 96],
-      [at + mark + title + 127, 140],
-    ],
-    alpha(SALT, 0.4),
-  );
+  const led = eased((u - 4) / 12);
+  if (!heading || led <= 0) return;
+  const mark = b.figureLong(String(heading.leg), 128);
+  const title = b.sayLong(heading.title, 38);
+  const x = -120 - (1 - led) * (mark + title + 360);
+  b.slab(x, 72, mark + title + 300, 104, alpha(INK, 0.92));
+  b.slab(x, 72, mark + 214, 104, GOLD);
+  b.figure(String(heading.leg), x + 178, 168, 128, INK);
+  b.say(heading.title, x + mark + 246, 138, 38, SALT, { lean: true });
 }
 
 interface Card {
   f: Fighter;
   x: number;
-  w: number;
-  tag: string;
+  wide: number;
   from: number;
 }
 
-function names(pen: Pen, w: World, view: BattleView, who: Billing, vw: number, vh: number): void {
+const tagOf = (f: Fighter, who: Billing): string => who.names[f.slot] || who.squads?.[f.team] || "";
+
+const spanOf = (b: Brush, f: Fighter): number =>
+  Math.max(PLATE.least, b.sayLong(spec(f).kana, 48) + PLATE.chip + 74);
+
+function plate(b: Brush, f: Fighter, who: Billing, x: number, y: number, wide: number): void {
+  const { tall, chip } = PLATE;
+  b.slab(x, y, wide, tall, alpha(INK, 0.92));
+  b.slab(x, y, chip, tall, f.slot === who.slot ? SALT : SIDE[who.side(f.team)]);
+  b.figure(String(spec(f).cost), x + chip / 2 + 8, y + 67, 74, INK, { align: "center" });
+  b.say(spec(f).kana, x + chip + 38, y + 60, 48, SALT, { lean: true });
+}
+
+function label(b: Brush, f: Fighter, who: Billing, x: number, y: number): void {
+  const tag = tagOf(f, who);
+  if (!tag) return;
+  b.slab(x, y, b.sayLong(tag, 24) + 46, 42, SIDE[who.side(f.team)]);
+  b.say(tag, x + 26, y + 30, 24, INK);
+}
+
+function names(b: Brush, w: World, view: BattleView, who: Billing, vw: number, vh: number): void {
   const s = view.staging;
   const { u, cast, down } = s.scene;
   const own = bySlot(w, who.slot)!.team;
@@ -95,151 +92,102 @@ function names(pen: Pen, w: World, view: BattleView, who: Billing, vw: number, v
     .map((f) => {
       const a = view.actors.find((q) => q.slot === f.slot)!.at;
       const p = view.project(who.index, a.x, a.y, a.z);
-      const kana = spec(f).kana;
-      const tag =
-        who.names[f.slot] ||
-        who.squads?.[f.team] ||
-        (cast === "own" ? (f.slot === who.slot ? "自機" : "相方") : "");
       return {
         f,
-        tag,
         x: (p.x * 0.5 + 0.5) * vw,
-        w: Math.max(290, wide(pen, kana, 50) + 78),
+        wide: spanOf(b, f),
         from: (f.slot === s.lead(f.team) ? down[0] : down[1]) + 12,
       };
     })
-    .sort((a, b) => a.x - b.x);
-  const [a, b] = cards;
-  if (a && b) {
-    const lack = (a.w + b.w) / 2 + 44 - (b.x - a.x);
+    .sort((a, z) => a.x - z.x);
+  const [a, z] = cards;
+  if (a && z) {
+    const lack = (a.wide + z.wide) / 2 + 44 - (z.x - a.x);
     if (lack > 0) {
       a.x -= lack / 2;
-      b.x += lack / 2;
+      z.x += lack / 2;
     }
   }
   for (const c of cards) {
-    const n = u - c.from;
-    if (n <= 0) continue;
-    const e = stop(n, 11);
-    const x = Math.min(vw - c.w / 2 - 46, Math.max(c.w / 2 + 46, c.x)) - c.w / 2;
-    const y = vh * 0.795 + (1 - e) * 240;
-    const m = spec(c.f);
-    const color = SIDE[who.side(c.f.team)];
-    const role = wide(pen, m.role, 18, BODY, 700);
-    pen.plate(x + 26, y + 64, role + 138, 36, color);
-    pen.text(String(m.cost), x + 36, y + 92, 28, INK);
-    pen.text(m.role, x + 122, y + 89, 18, INK, "left", 700, BODY);
-    pen.plate(x, y, c.w, 66, alpha(INK, 0.95));
-    pen.text(m.kana, x + 34, y + 50, 50, SALT);
-    bolts(
-      pen.g,
-      [
-        [x + c.w - 8, y + 15],
-        [x + c.w - 20, y + 51],
-      ],
-      alpha(SALT, 0.4),
-    );
-    if (c.tag) {
-      const t = wide(pen, c.tag, 18, BODY, 700);
-      const top = who.names[c.f.slot] ? y + 104 : y - 29;
-      pen.plate(x + 18, top, t + 30, 30, SALT);
-      pen.text(c.tag, x + 33, top + 21, 18, INK, "left", 700, BODY);
-    }
+    const come = eased((u - c.from) / 9);
+    if (come <= 0) continue;
+    const half = c.wide / 2;
+    const x = Math.min(vw - half - 60, Math.max(half + 40, c.x)) - half - (1 - come) * 220;
+    const y = vh * 0.79;
+    b.g.globalAlpha = come;
+    plate(b, c.f, who, x, y, c.wide);
+    label(b, c.f, who, x - 11, y + PLATE.tall + 7);
+    b.g.globalAlpha = 1;
   }
 }
 
-function ready(pen: Pen, n: number, long: number, vw: number, vh: number): void {
+function versus(b: Brush, w: World, view: BattleView, who: Billing, vw: number, vh: number): void {
+  const s = view.staging;
+  const own = bySlot(w, who.slot)!.team;
+  const step = PLATE.tall + SPACE.gap;
+  for (const f of w.fighters) {
+    const row = f.slot === s.lead(f.team) ? 0 : 1;
+    const come = eased((s.scene.u - 6 - row * 4) / 9);
+    if (come <= 0) continue;
+    const wide = spanOf(b, f);
+    const away = (1 - come) * (wide + SPACE.edge * 2);
+    const y = vh - SPACE.edge - step * (2 - row);
+    const slant = (1 - row) * step * LEAN;
+    const left = f.team === own;
+    const x = left
+      ? SPACE.edge + slant - away
+      : vw - SPACE.edge - (step + PLATE.tall) * LEAN + slant - wide + away;
+    plate(b, f, who, x, y, wide);
+    const long = b.sayLong(tagOf(f, who), 24) + 46;
+    label(b, f, who, left ? x + wide + SPACE.gap : x - long - SPACE.gap, y + PLATE.tall - 42);
+  }
+}
+
+function ready(b: Brush, n: number, long: number, vw: number, vh: number): void {
   if (n < 0) return;
-  const e = stop(n, 10);
-  const x = vw / 2 - 215 + (1 - e) * 1100;
-  const y = vh * 0.7;
-  pen.plate(x, y, 430, 104, alpha(INK, 0.94));
-  pen.text("ヨウイ", x + 215, y + 78, 76, SALT, "center");
-  pen.plate(x - 25, y + 110, 430 * (1 - clamp(n / long)), 9, GOLD);
+  const come = eased(n / 9);
+  const wide = 520;
+  const x = vw / 2 - wide / 2 - (1 - come) * 700;
+  const y = vh * 0.68;
+  b.slab(x, y, wide, 118, alpha(INK, 0.9));
+  b.figure(TOLD.ready, x + wide / 2 + 10, y + 98, 128, SALT, { align: "center" });
+  b.slab(x - 5, y + 124, wide * (1 - clamp(n / long)), 12, GOLD);
 }
 
-function go(pen: Pen, n: number, vw: number): void {
-  if (n > 40) return;
-  const { g } = pen;
-  const k = n < 4 ? 1.42 - 0.42 * out(n / 4) : 1 + n * 0.0012;
-  const part = Math.max(0, n - 20);
-  const [x, y, w, h] = [vw / 2, 206, 560, 150];
-  for (const s of part ? [-1, 1] : [0]) {
-    g.save();
-    g.globalAlpha = 1 - clamp((part - 9) / 9);
-    g.translate(x + s * part * part * 0.9, y - s * part * part * 0.34);
-    g.scale(k, k);
-    if (s) {
-      g.beginPath();
-      g.moveTo(-w, -s * h);
-      g.lineTo(w, -s * h);
-      g.lineTo(w, -44);
-      g.lineTo(-w, 44);
-      g.closePath();
-      g.clip();
-    }
-    pen.plate(-w / 2 + 9, -h / 2 + 12, w, h, alpha(INK, 0.9));
-    pen.plate(-w / 2, -h / 2, w, h, GOLD);
-    pen.text("カカレ", 0, 60, 168, INK, "center");
-    bolts(
-      g,
-      [
-        [-w / 2 + 34, -h / 2 + 18],
-        [w / 2 + 14, -h / 2 + 18],
-        [-w / 2 - 12, h / 2 - 18],
-        [w / 2 - 36, h / 2 - 18],
-      ],
-      alpha(INK, 0.6),
-    );
-    g.restore();
-  }
+function go(b: Brush, n: number, vw: number, vh: number): void {
+  if (n > CLEAR + 10) return;
+  const { g } = b;
+  const leave = Math.max(0, n - 5) / CLEAR;
+  const k = n < 4 ? 1.5 - 0.5 * eased(n / 4) : 1 + leave * 0.5;
+  g.save();
+  g.globalAlpha = 1 - clamp((n - CLEAR) / 10);
+  g.translate(vw / 2 + leave * leave * vw * 0.5, vh * 0.6 + leave * leave * vh * 0.2);
+  g.scale(k, k);
+  b.slab(-300, -118, 560, 236, GOLD);
+  b.figure(TOLD.go, 6, 112, 330, INK, { align: "center" });
+  g.restore();
 }
 
-function halt(pen: Pen, t: number, word: string, until: number, vw: number, vh: number): void {
-  const { g } = pen;
-  const list = Array.from(word);
-  const step = Math.min(WORD + 12, (vw - 120) / list.length);
-  const size = step - 12;
-  const x0 = vw - 70 - step * list.length;
-  const y = Math.min(130, vh * 0.12);
-  list.forEach((c, i) => {
-    const n = t - 9 - i * 5;
-    if (n < 0) return;
-    const drop =
-      n < 6
-        ? (1 - (n / 6) ** 2) * -(y + size + 90)
-        : n < 13
-          ? -Math.sin(((n - 6) / 7) * Math.PI) * 9
-          : 0;
-    const away = Math.max(0, t - until - i * 2);
-    g.save();
-    g.translate(x0 + i * step + size / 2, y + drop - away * away * 2.4 + size / 2);
-    g.rotate((i % 2 ? 1 : -1) * (n < 13 ? 0.02 : 0.008));
-    g.fillStyle = alpha(INK, 0.95);
-    g.fillRect(-size / 2, -size / 2, size, size * 1.12);
-    pen.text(c, 0, size * 0.4, size * 0.98, SALT, "center");
-    bolts(
-      g,
-      [
-        [-size / 2 + 11, -size / 2 + 11],
-        [size / 2 - 11, -size / 2 + 11],
-      ],
-      alpha(SALT, 0.4),
-    );
-    g.restore();
-  });
+function halt(b: Brush, t: number, word: string, until: number, vw: number, vh: number): void {
+  const n = t - 9;
+  if (n < 0) return;
+  const come = eased(n / 8);
+  const away = clamp((t - until) / 10);
+  const wide = b.figureLong(word, 178) + 150;
+  const y = vh - 230;
+  const x = vw - wide + (1 - come + away * away) * (wide + 200);
+  b.slab(x, y, wide + 200, 152, alpha(INK, 0.92));
+  b.slab(x - 26, y, 18, 152, GOLD);
+  b.figure(word, x + 60, y + 133, 178, SALT);
 }
 
-function hint(pen: Pen, vw: number): void {
-  const s = "飛ばす";
-  const w = wide(pen, s, 17, BODY, 600);
-  pen.plate(vw - w - 98, 34, w + 72, 34, alpha(INK, 0.66));
-  trace(pen.g, SKIP, vw - w - 66, 51, 0.62, SALT);
-  pen.text(s, vw - w - 46, 57, 17, SALT, "left", 600, BODY);
+function hint(b: Brush, vw: number): void {
+  b.slab(vw - 136, 34, 92, 52, alpha(INK, 0.86));
+  trace(b.g, SKIP, vw - 85, 60, 0.96, SALT);
 }
 
 export function titles(
-  pen: Pen,
+  b: Brush,
   w: World,
   view: BattleView,
   who: Billing,
@@ -249,12 +197,13 @@ export function titles(
   const s = view.staging;
   if (s.phase === "open") {
     const { cast, u } = s.scene;
-    if (cast === "title") caption(pen, w, u, who.heading, vh);
-    else if (cast !== "front") names(pen, w, view, who, vw, vh);
-    ready(pen, s.t - s.span + 60, 60, vw, vh);
+    if (cast === "title") caption(b, w, u, who.heading, vh);
+    else if (cast === "duel") versus(b, w, view, who, vw, vh);
+    else if (cast !== "front") names(b, w, view, who, vw, vh);
+    ready(b, s.t - s.span + 60, 60, vw, vh);
   } else if (s.phase === "play") {
-    if (s.span) go(pen, s.since, vw);
+    if (s.span) go(b, s.since, vw, vh);
   } else if (s.phase === "blow")
-    halt(pen, s.t, s.idle ? "ジカンギレ" : "ソレマデ", s.idle ? 130 : 88, vw, vh);
-  if (s.skippable) hint(pen, vw);
+    halt(b, s.t, s.idle ? TOLD.over : TOLD.finish, s.idle ? 130 : 88, vw, vh);
+  if (s.skippable) hint(b, vw);
 }

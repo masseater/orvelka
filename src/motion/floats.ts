@@ -182,7 +182,7 @@ export class Floats implements Reacher {
   private reach(f: Fighter): number {
     const a = f.action;
     if (a?.id !== "outrigger.super") return STATION.wide;
-    return f.moveFrame < a.start ? 18 : 18 + 2 * clamp((f.moveFrame - a.start) / 9, 0, 6);
+    return a.spawns?.find((s) => s.at >= f.moveFrame && s.from[0] > 0)?.from[0] ?? STATION.wide;
   }
 
   tick(

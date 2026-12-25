@@ -1,0 +1,509 @@
+.setup {
+  --edge: 0.6rem;
+  --head: 0.96rem;
+  --crews: 4.04rem;
+  background: color-mix(in srgb, var(--salt) 4%, var(--ink));
+}
+.setup .own {
+  --side: var(--own);
+}
+.setup .foe {
+  --side: var(--foe);
+}
+
+.setup .bar {
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--head);
+  display: flex;
+  align-items: center;
+  gap: 0.28rem;
+  padding: 0 0.3rem 0 0.44rem;
+  background: var(--ink);
+  animation: from-top var(--enter) var(--glide) backwards;
+}
+.setup h1 {
+  font-size: 0.74rem;
+}
+.setup h1.big {
+  font-size: 0.56rem;
+}
+.setup .segment {
+  display: flex;
+  gap: 0.06rem;
+  margin-left: 0.3rem;
+}
+.setup .segment b {
+  padding: 0.09rem 0.26rem;
+  background: color-mix(in srgb, var(--salt) 14%, transparent);
+}
+.setup .segment span {
+  display: block;
+}
+.setup .segment .on {
+  background: var(--salt);
+  color: var(--ink);
+}
+.setup .segment[aria-selected="true"] {
+  box-shadow: 0 0 0 0.08rem var(--gold);
+}
+.setup .site {
+  position: relative;
+  z-index: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.22rem;
+  height: 100%;
+  margin-left: auto;
+  padding: 0 0.3rem 0 0.42rem;
+  font-size: 0.32rem;
+}
+.setup .site .turn {
+  color: var(--gold);
+}
+.setup .site[aria-selected="true"],
+.setup .site[aria-selected="true"] .turn {
+  color: var(--ink);
+}
+.setup .site[aria-selected="true"]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--gold);
+  transform: skewX(calc(-1 * atan(var(--lean))));
+}
+.setup .view {
+  position: relative;
+  width: 2.5rem;
+  height: 0.76rem;
+  margin: 0 0.12rem 0 0.2rem;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--salt) 14%, var(--ink));
+}
+.setup .view img {
+  position: absolute;
+  left: -0.2rem;
+  top: 50%;
+  width: calc(100% + 0.4rem);
+  translate: 0 -56%;
+}
+.setup .view i {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 0.52rem;
+  color: var(--salt);
+}
+.setup .legs {
+  display: flex;
+  gap: 0.05rem;
+}
+.setup .legs li {
+  min-width: 0.36rem;
+  padding: 0.07rem 0.08rem;
+  background: color-mix(in srgb, var(--salt) 14%, var(--ink));
+  color: var(--salt);
+  font-size: 0.34rem;
+  text-align: center;
+}
+.setup .legs b {
+  display: block;
+  line-height: 1;
+}
+.setup .legs .won {
+  background: color-mix(in srgb, var(--salt) 46%, var(--ink));
+}
+.setup .legs .on {
+  background: var(--salt);
+  color: var(--ink);
+}
+.setup .legs .shut {
+  color: color-mix(in srgb, var(--salt) 40%, var(--ink));
+}
+
+.setup .roster {
+  --most: 2.26rem;
+  --gap: 0.06rem;
+  --line: 0.3rem;
+  --tall: min(
+    var(--most),
+    (100vh - var(--head) - 0.36rem - var(--crews) - 0.24rem) / var(--rows) - var(--line)
+  );
+  --shift: calc((var(--rows) * (var(--tall) + var(--line)) - var(--line)) * var(--lean));
+  --wide: min(2.5rem, (100vw - 2 * var(--edge) - var(--shift)) / var(--cols) - var(--gap));
+  position: absolute;
+  left: calc(50% - (var(--cols) * (var(--wide) + var(--gap)) - var(--gap) + var(--shift)) / 2);
+  top: calc(var(--head) + 0.36rem);
+  display: grid;
+  grid-template-columns: repeat(var(--cols), var(--wide));
+  grid-auto-rows: var(--tall);
+  gap: var(--line) var(--gap);
+  transform-origin: 0 100%;
+}
+.setup .tile {
+  position: relative;
+  animation: from-left var(--enter) var(--glide) backwards;
+  animation-delay: calc(var(--i) * 8ms);
+  transition:
+    scale var(--focus) var(--glide),
+    translate var(--focus) var(--glide);
+}
+.setup .tile img {
+  bottom: calc(var(--wide) * -0.14);
+  width: min(var(--wide) * 2.17, var(--tall) * 2);
+}
+.setup .tile .any {
+  top: 0.24rem;
+  font-size: min(1.5rem, var(--tall) * 0.7);
+}
+.setup .tile .name {
+  position: absolute;
+  inset: auto 0 0;
+  height: 0.34rem;
+  padding-left: 0.14rem;
+  background: color-mix(in srgb, var(--ink) 90%, transparent);
+  font-size: min(0.2rem, (var(--wide) - 0.18rem) / 8.2);
+  line-height: 0.34rem;
+  white-space: nowrap;
+}
+.setup .tile .name span {
+  display: block;
+}
+.setup .tile .moves {
+  display: none;
+}
+.setup .tile[aria-selected="true"] {
+  z-index: 2;
+  scale: 1.09;
+  translate: 0 -0.05rem;
+  box-shadow: 0 0 0 0.08rem var(--gold);
+}
+.setup .tile[aria-selected="true"] .cut {
+  clip-path: inset(-0.12rem 0 0);
+}
+.setup .tile[aria-selected="true"] img {
+  width: min(var(--wide) * 2.3, var(--tall) * 2.12);
+}
+.setup .tile[aria-selected="true"] .moves {
+  position: absolute;
+  right: 0;
+  bottom: 0.34rem;
+  display: flex;
+  background: var(--ink);
+  font-size: 0.18rem;
+}
+.setup .tile .moves kbd {
+  transform: none;
+}
+.setup .tile .moves b {
+  padding: 0.04rem 0.12rem;
+  transform: skewX(atan(var(--lean)));
+}
+.setup .roster > :is(.cost, .chip) {
+  position: absolute;
+  left: 0;
+  top: 0;
+  font-size: 0.34rem;
+  pointer-events: none;
+}
+.setup .roster > .cost {
+  translate: calc(var(--c) * (var(--wide) + var(--gap)) + 0.02rem)
+    calc(var(--r) * (var(--tall) + var(--line)) - 0.25rem);
+}
+.setup .roster > .cost.up {
+  z-index: 3;
+  margin: -0.05rem 0 0 -0.16rem;
+  padding: 0.05rem 0.08rem 0.04rem;
+  background: var(--ink);
+}
+.setup .chip {
+  display: grid;
+  place-items: center;
+  padding: 0.05rem 0.13rem 0.04rem;
+  background: var(--side);
+  color: var(--ink);
+}
+.setup .roster > .chip {
+  --high: 0.16rem;
+  z-index: 3;
+  translate: calc(var(--c) * (var(--wide) + var(--gap)) + var(--wide) - var(--n) * 0.56rem - 100%)
+    calc(var(--r) * (var(--tall) + var(--line)) - var(--high));
+  transition: translate var(--focus) var(--glide);
+}
+.setup .roster > .chip.live {
+  --high: 0.3rem;
+  z-index: 4;
+  font-size: 0.42rem;
+}
+
+.setup .crews {
+  --tall: calc(var(--crews) - 0.62rem);
+  position: absolute;
+  inset: auto 0 0;
+  height: var(--crews);
+  display: grid;
+  grid-template-columns:
+    repeat(var(--n), minmax(0, 1fr)) 1.16rem repeat(var(--n), minmax(0, 1fr))
+    2.3rem;
+  gap: 0.2rem;
+  align-items: end;
+  padding: 0 0 0.48rem 0.38rem;
+  animation: from-bottom var(--enter) var(--glide) backwards;
+}
+.setup .half {
+  position: relative;
+  grid-row: 1;
+  align-self: stretch;
+  margin: 0 -0.48rem -0.48rem -0.44rem;
+  background: color-mix(in srgb, var(--side) 27%, var(--ink));
+  transform-origin: 0 100%;
+}
+.setup .half.own {
+  grid-column: 1 / span var(--n);
+  margin-left: -2rem;
+}
+.setup .half.foe {
+  grid-column: calc(var(--n) + 2) / -1;
+  margin-right: -2rem;
+}
+.setup .versus {
+  grid-area: 1 / calc(var(--n) + 1);
+  align-self: center;
+  justify-self: center;
+  z-index: 3;
+  font-size: 1.5rem;
+  translate: 0.16rem 0.1rem;
+}
+.setup .slot {
+  container-type: inline-size;
+  position: relative;
+  grid-area: 1 / var(--at);
+  height: var(--tall);
+  transform-origin: 0 100%;
+}
+.setup .slot img {
+  animation: from-left var(--enter) var(--glide) backwards;
+  bottom: -0.3rem;
+  width: max(var(--tall) * 1.87, 100%);
+}
+.setup .slot .cut {
+  clip-path: inset(-0.22rem 0 0);
+}
+.setup .slot.live {
+  z-index: 2;
+}
+.setup .slot.live .cut {
+  clip-path: inset(-0.46rem 0 0);
+}
+.setup .slot .any {
+  bottom: 0.76rem;
+  color: color-mix(in srgb, var(--salt) 28%, transparent);
+  font-size: 1.9rem;
+}
+.setup .slot .cut {
+  --blank: color-mix(in srgb, var(--salt) 10%, transparent);
+  background: var(--tint, var(--blank));
+}
+.setup .slot header {
+  position: absolute;
+  left: -0.1rem;
+  top: -0.16rem;
+  display: flex;
+  align-items: start;
+  gap: 0.12rem;
+}
+.setup .slot .chip {
+  height: 0.46rem;
+  font-size: 0.42rem;
+}
+.setup .pips {
+  display: flex;
+  gap: 0.05rem;
+  padding: 0.08rem;
+  background: var(--ink);
+  transform-origin: 0 50%;
+  transition: scale var(--focus) var(--glide);
+}
+.setup .pips li {
+  width: 0.16rem;
+  height: 0.26rem;
+  background: color-mix(in srgb, var(--salt) 22%, transparent);
+}
+.setup .pips .on {
+  background: var(--salt);
+}
+.setup .pips[aria-selected="true"] {
+  box-shadow: 0 0 0 0.07rem var(--gold);
+  scale: 1.3;
+}
+.setup .pad {
+  display: flex;
+  align-items: center;
+  gap: 0.1rem;
+  padding: 0.09rem 0.14rem;
+  background: var(--ink);
+  font-size: 0.2rem;
+  white-space: nowrap;
+}
+.setup .pad.off {
+  color: var(--foe);
+}
+.setup .pad .turn {
+  visibility: hidden;
+}
+.setup .pad[aria-selected="true"] {
+  background: var(--gold);
+  color: var(--ink);
+}
+.setup .pad[aria-selected="true"] .turn {
+  visibility: visible;
+}
+.setup .slot footer {
+  position: absolute;
+  inset: auto -0.24rem 0 -0.06rem;
+  height: 0.78rem;
+  padding: 0.09rem 0.2rem 0;
+  background: var(--ink);
+}
+.setup .slot footer span {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+}
+.setup .slot footer i {
+  color: var(--side);
+  font-size: 0.34rem;
+}
+.setup .slot footer b {
+  font-size: min(0.38rem, (100cqw - 0.9rem) / 6.6);
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.setup .slot[aria-selected="true"] {
+  z-index: 2;
+  box-shadow: 0 0 0 0.08rem var(--gold);
+}
+.setup .slot[aria-selected="true"] footer {
+  background: var(--gold);
+  color: var(--ink);
+}
+.setup .slot[aria-selected="true"] footer i {
+  color: var(--ink);
+}
+.setup .burst {
+  position: absolute;
+  right: -0.3rem;
+  bottom: -0.08rem;
+  width: 0.86rem;
+  height: 0.92rem;
+  display: grid;
+  place-items: center;
+  background: var(--ink);
+  color: var(--burst);
+  font: 900 0.62rem/1 var(--body);
+}
+.setup .bursts {
+  position: absolute;
+  left: -0.06rem;
+  bottom: -0.12rem;
+  z-index: 2;
+  height: 1.62rem;
+  display: grid;
+  grid-template-columns: repeat(4, 1.4rem);
+  background: var(--ink);
+}
+.setup .crews:has(.bursts) .versus,
+.setup .crews:has(.own .bursts) .own:not(.live) > :is(footer, .burst),
+.setup .crews:has(.foe .bursts) .foe:not(.live) > :is(footer, .burst) {
+  visibility: hidden;
+}
+.setup .bursts li {
+  animation: grow var(--focus) var(--glide) backwards;
+}
+.setup :is(.slot.own ~ .slot.own, .slot.foe ~ .slot.foe) .bursts {
+  left: auto;
+  right: -0.24rem;
+}
+.setup .bursts li {
+  display: grid;
+  place-items: center;
+  background: var(--ink);
+  color: var(--burst);
+}
+.setup .bursts li > span {
+  display: grid;
+  justify-items: center;
+  gap: 0.1rem;
+}
+.setup .bursts b {
+  font: 900 0.78rem/1 var(--body);
+}
+.setup .bursts i {
+  display: flex;
+  align-items: center;
+  gap: 0.05rem;
+  color: var(--salt);
+  font-size: 0.38rem;
+}
+.setup .bursts svg {
+  width: 0.3rem;
+  height: 0.3rem;
+  fill: currentColor;
+  stroke: currentColor;
+}
+.setup .bursts [aria-selected="true"],
+.setup .bursts [aria-selected="true"] i {
+  background: var(--gold);
+  color: var(--ink);
+}
+.setup .go {
+  grid-area: 1 / -2;
+  align-self: center;
+  z-index: 2;
+  height: 1.5rem;
+  margin: 0.5rem -0.6rem 0 0.1rem;
+  padding-left: 0.42rem;
+  display: grid;
+  align-items: center;
+  background: var(--salt);
+  color: var(--ink);
+  font-size: 0.66rem;
+  transform-origin: 0 100%;
+}
+.setup .go b {
+  line-height: 1;
+  white-space: nowrap;
+}
+.setup .go[aria-disabled] {
+  background: color-mix(in srgb, var(--salt) 30%, var(--ink));
+}
+.setup .go[aria-selected="true"] {
+  background: var(--gold);
+}
+
+@container (max-width: 2.9rem) {
+  .setup .bursts {
+    grid-template-columns: repeat(4, 1.2rem);
+  }
+  .setup .slot .burst {
+    bottom: 0.72rem;
+  }
+  .setup .slot footer b {
+    font-size: min(0.38rem, (100cqw - 0.1rem) / 7.2);
+  }
+}
+@media (1/1 < aspect-ratio <= 3/2) {
+  .setup .versus {
+    font-size: 1.2rem;
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  .setup {
+    --crews: clamp(4.04rem, 100vh - 11.4rem, 6.6rem);
+  }
+  .setup .roster {
+    --most: 2.9rem;
+  }
+}

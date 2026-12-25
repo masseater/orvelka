@@ -62,11 +62,14 @@ export interface InputState {
   cmdX: number;
   cmdY: number;
   cmdLeverHeld: number;
+  cmdRootX: number;
   heldBack: number;
   next: Cmd;
   nextX: number;
   nextY: number;
   nextLeverHeld: number;
+  nextRootX: number;
+  rootX: number;
   leanAge: number;
   leverHeld: number;
   leverStill: number;
@@ -106,11 +109,14 @@ export const createInput = (): InputState => ({
   cmdX: 0,
   cmdY: 0,
   cmdLeverHeld: 0,
+  cmdRootX: 0,
   heldBack: 0,
   next: CMD.none,
   nextX: 0,
   nextY: 0,
   nextLeverHeld: 0,
+  nextRootX: 0,
+  rootX: 0,
   leanAge: 99,
   leverHeld: 0,
   leverStill: 0,
@@ -146,6 +152,7 @@ function queueNext(s: InputState, cmd: Cmd): void {
   s.nextX = s.x;
   s.nextY = s.y;
   s.nextLeverHeld = s.leverHeld;
+  s.nextRootX = s.rootX;
 }
 
 function register(s: InputState, cmd: Cmd): void {
@@ -157,6 +164,7 @@ function register(s: InputState, cmd: Cmd): void {
   s.cmdX = s.x;
   s.cmdY = s.y;
   s.cmdLeverHeld = s.leverHeld;
+  s.cmdRootX = s.rootX;
   s.next = CMD.none;
 }
 
@@ -167,6 +175,7 @@ export function takeQueued(s: InputState): void {
   s.cmdX = s.nextX;
   s.cmdY = s.nextY;
   s.cmdLeverHeld = s.nextLeverHeld;
+  s.cmdRootX = s.nextRootX;
   s.next = CMD.none;
 }
 
@@ -213,6 +222,7 @@ export function readInput(
   s.btn = p.btn;
   s.heldBack = stuck || stopped ? 2 : Math.max(0, s.heldBack - 1);
   if (!stopped && (!stuck || s.cmdAge > 0)) s.cmdAge = Math.min(99, s.cmdAge + 1);
+  if (s.x !== s.rootX) s.rootX = 0;
   s.leverHeld = s.x || s.y ? Math.min(99, s.leverHeld + 1) : 0;
   s.leverStill = s.leverHeld ? 0 : Math.min(99, s.leverStill + 1);
   if (s.cmdAge > SYSTEM.input.buffer) {

@@ -16,7 +16,7 @@ const FAR = 5;
 const SLACK = 5;
 const SIDE = 6;
 
-export const DUET = { fov: 46, rise: 11 * RAD, side: 74 * RAD };
+export const DUET = { fov: 46, rise: 11 * RAD, side: 74 * RAD, apart: 130 };
 
 const wrap = (a: number): number => a - Math.round(a / (TURN * 2)) * TURN * 2;
 
@@ -95,7 +95,7 @@ export class Duet {
     this.live = false;
   }
 
-  tick(a: Fighter, target: Fighter | undefined): void {
+  tick(a: Fighter, target: Fighter | undefined, pace: number): void {
     this.prev = this.cur;
     const own = spot(a);
     const foe =
@@ -113,7 +113,7 @@ export class Duet {
         wide > SQUARE.most
           ? Math.min(PACE.back, (wide - SQUARE.most) * 0.1)
           : -Math.min(PACE.out, Math.max(0, SQUARE.least - wide) * 0.14);
-      c.yaw = wrap(c.yaw + (off < 0 ? -1 : 1) * turn);
+      c.yaw = wrap(c.yaw + (off < 0 ? -1 : 1) * turn * pace);
     }
     this.cur = c;
     this.fit(0);

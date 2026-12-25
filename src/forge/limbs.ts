@@ -1,5 +1,18 @@
-import type { V2, V3 } from "#/vec.ts";
-import { all, core, facing, facings, steps, twin, vent, type Cut } from "./armour.ts";
+import { sub, unit, type V2, type V3 } from "#/vec.ts";
+import {
+  all,
+  along,
+  core,
+  facing,
+  facings,
+  flat,
+  rod,
+  staves,
+  steps,
+  twin,
+  vent,
+  type Cut,
+} from "./armour.ts";
 import type { Blueprint } from "./blueprint.ts";
 import {
   carve,
@@ -8,6 +21,7 @@ import {
   dent,
   dye,
   plated,
+  ribbed3,
   shave,
   swollen,
   through,
@@ -160,6 +174,231 @@ export const shinPlates = (
     ),
     { mat, name: "shin" },
   );
+};
+interface Hocked {
+  hock: V3;
+  ankle: V3;
+  w: number;
+  inks: readonly [shell: number, dark: number, spur: number];
+  spur: number;
+}
+export const hockPlates = (b: Blueprint, { hock, ankle, w, inks, spur }: Hocked): void => {
+  const [shell, dark, tip] = inks,
+    long = Math.hypot(...hock),
+    low = Math.hypot(...sub(hock, ankle)),
+    tibia = chamfered(
+      carve(
+        {
+          front: twin([
+            [w * 0.8, 0.1],
+            [w, -0.8],
+            [w * 0.84, -long * 0.62],
+            [w * 0.5, -long - 0.3],
+          ]),
+          side: [
+            [-0.16, -0.1],
+            [0.5, 0.1],
+            [w * 1.36, -0.5],
+            [w * 1.3, -1.3],
+            [w * 0.6, -long - 0.06],
+            [-w * 0.5, -long - 0.34],
+            [-w * 1.1, -long + 0.24],
+            [-w * 1.1, -1.3],
+          ],
+        },
+        shell,
+      ),
+      0.04,
+    ),
+    [rear, front] = cleave(tibia, through([0, 0, 1], [0, 0, 0]), 0.06),
+    [plate, hem] = steps(front, 0.05, flat(-long * 0.68)),
+    cannon = chamfered(
+      carve(
+        {
+          front: twin([
+            [w * 0.5, 0.24],
+            [w * 0.62, -0.4],
+            [w * 0.42, -low + 0.3],
+          ]),
+          side: [
+            [-w * 0.6, 0.3],
+            [w * 0.34, 0.1],
+            [w * 0.6, -0.5],
+            [w * 0.42, -low + 0.3],
+            [-w * 0.36, -low + 0.3],
+            [-w * 0.7, -0.5],
+          ],
+        },
+        shell,
+      ),
+      0.035,
+    ),
+    [sinew, facia] = cleave(cannon, through([0, 0, 1], [0, 0, 0.04]), 0.05),
+    spike = chamfered(
+      carve(
+        {
+          front: twin([
+            [w * 0.5, -0.3],
+            [w * 0.5, 0.2],
+            [0.03, spur],
+          ]),
+          side: [
+            [-0.3, -0.3],
+            [0.34, -0.3],
+            [0.3, 0.2],
+            [0.04, spur],
+            [-0.04, spur],
+            [-0.34, 0.2],
+          ],
+        },
+        tip,
+      ),
+      0.03,
+    );
+  b.armor(
+    "knee",
+    add(
+      along(
+        add(
+          plated(facings(plate!, [0.6, 0, 0.8], 0.09, 0.045, 0.7, 0.2), 0.024),
+          plated(dye(hem!, all, dark), 0.022),
+          plated(facings(dye(rear, all, dark), [0.7, 0, -0.7], 0.09, 0.04, 0.7, 0.2), 0.024),
+          core(tibia, 0.09),
+        ),
+        unit([-hock[0], -hock[1], -hock[2]]),
+        [0, 0, 1],
+        [0, 0, 0],
+      ),
+      along(
+        add(plated(facia, 0.02), plated(dye(sinew, all, dark), 0.02), core(cannon, 0.07)),
+        unit(sub(hock, ankle)),
+        [0, 0, 1],
+        hock,
+      ),
+      along(plated(spike, 0.018), [0, 0.5, -0.866], [0, 0.866, 0.5], hock),
+    ),
+    { mat: shell, name: "hocked shin" },
+  );
+};
+type Hoop = readonly [top: number, foot: number, r: number, base: number, ink: number];
+export const pillar = (
+  b: Blueprint,
+  [x, z]: V2,
+  hoops: readonly Hoop[],
+  fold: Cut,
+  mat: number,
+): void =>
+  b.armor(
+    "knee",
+    move(
+      add(
+        ...hoops.map(([top, foot, r, base, ink]) => {
+          const ring = shave(
+            rod(
+              [
+                [foot, base],
+                [top, r],
+              ],
+              ink,
+              12,
+            ),
+            fold,
+          );
+          return plated(
+            top - foot > 0.5 ? facings(ring, [0.7, 0, 0.7], 0.09, 0.04, 0.6, 0.2) : ring,
+            0.026,
+          );
+        }),
+      ),
+      x,
+      0,
+      z,
+    ),
+    { mat, name: "pillar" },
+  );
+interface Flare {
+  arch: readonly [x: number, y: number, half: number, slope: number];
+  foot: number;
+  band: number;
+  inks: readonly [shell: number, hem: number];
+}
+export const flaredHem = (
+  b: Blueprint,
+  bell: Cage,
+  { arch: [x, y, half, slope], foot, band, inks: [shell, hem] }: Flare,
+): void =>
+  b.armor(
+    "knee",
+    add(
+      ...staves(bell, 0.2).flatMap(({ plate, n }) => {
+        if (n[2] < -0.85) return [];
+        const side = Math.abs(n[0]) < 0.1 ? 0 : Math.sign(n[0]),
+          brow = (up: number, k: 1 | -1): Cut =>
+            through([k * slope * side, k, 0], [x + side * half, y + up, 0]),
+          open = n[2] > 0.3;
+        return steps(
+          chamfered(open ? shave(plate, brow(0, -1)) : plate, 0.04),
+          0.06,
+          open ? brow(band, 1) : flat(foot + band),
+        ).map((q, i) =>
+          plated(facing(dye(q, all, i ? hem : shell), n, 0.11, 0.045, 0.9, 0.2), 0.026),
+        );
+      }),
+    ),
+    { mat: shell, name: "hem" },
+  );
+interface Pad {
+  floor: number;
+  rise: number;
+  w: number;
+  z: V2;
+  toe: V3;
+  split: number;
+  inks: readonly [shell: number, rim: number];
+}
+export const roundFoot = (
+  b: Blueprint,
+  { floor, rise, w, z: [back, front], toe, split, inks: [shell, rim] }: Pad,
+): void => {
+  const middle = (back + front) / 2,
+    long = (front - back) / 2,
+    oval = (k: number): V2[] =>
+      Array.from({ length: 12 }, (_, i): V2 => {
+        const a = ((i + 0.5) / 12) * Math.PI * 2;
+        return [Math.sin(a) * w * k, middle + Math.cos(a) * long * k];
+      }),
+    hoof = ribbed3(
+      [
+        { at: floor + 0.2, p: oval(1) },
+        { at: floor + rise * 0.56, p: oval(0.96) },
+        { at: floor + rise, p: oval(0.7) },
+      ],
+      "y",
+      shell,
+    ),
+    tread = ribbed3(
+      [
+        { at: floor, p: oval(0.94) },
+        { at: floor + 0.18, p: oval(0.97) },
+      ],
+      "y",
+      rubber,
+    ),
+    cut = through([0, 0.2, 1], [0, floor, split]),
+    dressed = (c: Cage): Solid => {
+      const [upper, hem] = steps(c, 0.045, flat(floor + rise * 0.56));
+      return add(
+        plated(facings(upper!, [0, 0.8, 0.6], 0.09, 0.04, 0.5, 0.2), 0.026),
+        plated(dye(hem!, all, rim), 0.026),
+      );
+    },
+    [heel, tip] = cleave(hoof, cut, 0.07),
+    [rear, fore] = cleave(tread, cut, 0.07);
+  b.armor("ankle", add(dressed(heel), plated(rear, 0.018)), { mat: shell, name: "heel" });
+  b.armor("toe", move(add(dressed(tip), plated(fore, 0.018)), 0, -toe[1], -toe[2]), {
+    mat: shell,
+    name: "toe",
+  });
 };
 export const calfPlates = (b: Blueprint, c: Cage, mat: number, bevel = 0.028): void =>
   b.armor(

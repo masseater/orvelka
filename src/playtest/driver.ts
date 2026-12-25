@@ -1,4 +1,5 @@
 import type { Browser, BrowserContext, BrowserContextOptions, Page } from "playwright-core";
+import type { Kind } from "#/sortie/index.ts";
 import { LocalRelays } from "./localrelays.ts";
 
 export const URL = process.env.URL ?? "http://localhost:5199/";
@@ -100,32 +101,56 @@ export async function open(
         ? { id: r.id, label: r.label, value: r.value?.() ?? "", off: r.off ?? "", sure: !!r.sure }
         : null;
     });
-  const said = () => page.evaluate(() => document.querySelector(".lead")!.textContent);
-  const pick = async (label: string) => {
-    const [i, aside] = await page.evaluate((l) => {
-      const { spec, row: now } = window.orvelka.sheet!;
-      const n = spec!.rows.findIndex((r) => r.label.startsWith(l));
-      return [n, (spec!.rows[n]?.col ?? 0) - (now?.col ?? 0)] as const;
-    }, label);
-    if (i < 0) throw new Error(`「${label}」が無い (${await title()})`);
-    if (aside) await press(aside > 0 ? "ArrowRight" : "ArrowLeft");
-    for (let k = 0; k < 40 && (await page.evaluate(() => window.orvelka.sheet!.at)) !== i; k++)
-      await press("ArrowDown");
+  const said = () => page.evaluate(() => window.orvelka.shell.menu.word);
+  const on = () => page.evaluate(() => window.orvelka.shell.menu.page);
+  const pick = async (id: string) => {
+    const lacking = await page.evaluate((to) => {
+      const { menu } = window.orvelka.shell;
+      const ids = menu.spec?.rows.map((r) => r.id) ?? [];
+      if (!ids.includes(to)) return ids;
+      menu.hover(ids.indexOf(to));
+      return null;
+    }, id);
+    must(!lacking, `「${id}」の行が無い ${await on()} ${lacking?.join(" ")}`);
+    await drive(2);
   };
-  const choose = async (label: string) => {
-    await pick(label);
+  const choose = async (id: string) => {
+    await pick(id);
     const { sure } = (await row())!;
     await press("Enter");
     if (!sure) return;
     await drive(24);
     await press("Enter");
   };
-  const expect = async (want: string, what: string) => {
-    const got = await title();
-    if (got !== want) throw new Error(`${what}: 「${want}」のはずが「${got}」`);
+  const expect = async (id: string, what: string) => {
+    const got = await on();
+    must(got === id, `${what}: 「${id}」のはずが「${got}」`);
   };
+  const turnTo = async (tab: string, id: string) => {
+    await choose(`tab:${tab}`);
+    await pick(id);
+  };
+  const muster = async (kind: Exclude<Kind, "course">) => {
+    if (kind === "training") {
+      await choose("practice");
+      await choose("free");
+    } else if (kind === "watch" || kind === "endless") {
+      await choose("watch");
+      if (kind === "endless") {
+        await pick("run");
+        await press("ArrowRight");
+      }
+    } else {
+      await pick("versus");
+      for (let k = 0; k < 3 && (await spread()) !== kind; k++) await press("ArrowRight");
+      await press("Enter");
+    }
+    await expect("setup", kind);
+  };
+  const spread = () =>
+    page.evaluate(() => ["tag", "solo", "pair"][window.orvelka.shell.form.spread]);
   const until = waitOn(page, patience);
-  const arrive = (name: string) => until((n) => window.orvelka.sheet?.spec?.title === n, name);
+  const arrive = (id: string) => until((n) => window.orvelka.shell.menu.page === n, id);
   const reload = async () => {
     await page.reload({ waitUntil: "commit", timeout: patience });
     await until(() => window.orvelka);
@@ -161,8 +186,11 @@ export async function open(
     title,
     row,
     said,
+    on,
     pick,
     choose,
+    turnTo,
+    muster,
     expect,
     until,
     arrive,
@@ -206,7 +234,7 @@ export async function runAll<T extends Opened>(
         ),
       );
       note = [
-        (e instanceof Error ? e.message : String(e)).slice(0, 400),
+        (e instanceof Error ? e.message : String(e)).slice(0, 4000),
         ...at,
         ...opened.flatMap((t) => t.hints ?? []).slice(-4),
       ].join("\n");

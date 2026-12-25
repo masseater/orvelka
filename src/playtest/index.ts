@@ -14,6 +14,7 @@ export {
 } from "./driver.ts";
 export { endless } from "./endless.ts";
 export { compareEngines } from "./engines.ts";
+export { drawFaces } from "./faces.ts";
 export { measureLatency } from "./latency.ts";
 export { measureLoad } from "./load.ts";
 export { LocalRelays } from "./localrelays.ts";

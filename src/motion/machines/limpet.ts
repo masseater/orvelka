@@ -1,7 +1,7 @@
 import { arms, jab, lean } from "#/motion/action-kit.ts";
 import { ease } from "#/motion/keyframes.ts";
 import type { MachineMotion } from "#/motion/machine-motion.ts";
-import { FIST, mirrored, on, twist, type Strike } from "#/motion/melee-kit.ts";
+import { FIST, brace, mirrored, on, twist, type Strike } from "#/motion/melee-kit.ts";
 import { armL, armR, feet, legs, type Part } from "#/motion/pose.ts";
 import { BALL, scenes } from "#/motion/scenes.ts";
 import { at, both } from "#/motion/show-kit.ts";
@@ -182,7 +182,15 @@ export const limpet: MachineMotion = {
         }),
       }),
     ],
-    f: [on(FIST.butt, {})],
+    f: [
+      on(FIST.butt, { swing: 4 }),
+      on(FIST.butt, {
+        swing: 5,
+        wind: { ...twist(0, -0.95), pitch: -0.4, headX: 0.5, pz: -1.6 },
+        hit: { ...twist(0, 1.05), pitch: 0.72, headX: -0.4, pz: 2.2 },
+        ...brace("L"),
+      }),
+    ],
     s: [
       on(FIST.shove, {
         swing: 5,

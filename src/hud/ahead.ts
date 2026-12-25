@@ -48,16 +48,16 @@ export class Ahead {
     g.save();
     g.globalAlpha = Math.min(1, this.aimed / FADE);
     g.translate(mid, 0);
-    for (const [w, c] of [
-      [14, alpha(INK, 0.85)],
-      [7, GOLD],
+    for (const [wide, color] of [
+      [15, alpha(INK, 0.85)],
+      [8, GOLD],
     ] as const) {
-      g.lineWidth = w;
-      g.strokeStyle = c;
+      g.lineWidth = wide;
+      g.strokeStyle = color;
       g.beginPath();
       for (const s of [-1, 1]) {
-        g.moveTo(s * 94, 78);
-        g.lineTo(s * 186, 111);
+        g.moveTo(s * 112, 84);
+        g.lineTo(s * 206, 118);
       }
       g.stroke();
     }
@@ -68,30 +68,28 @@ export class Ahead {
     const { b, beat, near } = this;
     const { g } = b;
     const pop = Math.max(0, 1 - this.age / POP);
-    const far = Math.min(room, 212 + near * 48 + beat * 10 + pop * 26);
-    const sink = 128 + near * 14 + pop * 4;
+    const far = Math.min(room, 226 + near * 48 + beat * 10 + pop * 26);
+    const sink = 132 + near * 14 + pop * 4;
     const tint = pop > 0.4 ? SALT : this.hue;
     g.save();
     g.globalAlpha = Math.min(1, this.left / FADE);
     g.translate(mid, 0);
     for (const s of [-1, 1]) {
       b.shape([
-        [s * 92, 70],
+        [s * 108, 74],
         [s * far, sink + 8],
         [s * far * 0.66, sink - 4],
-        [s * 86, 110 + near * 8],
+        [s * 100, 116 + near * 8],
       ]);
       g.lineWidth = 10;
-      g.lineJoin = "round";
       g.strokeStyle = alpha(INK, 0.9);
       g.stroke();
-      g.lineJoin = "miter";
       g.fillStyle = tint;
       g.fill();
     }
     const n = this.marks.length;
     this.marks.forEach((m, i) =>
-      badge(b, m, (i - (n - 1) / 2) * 68, 122, 1.14 + near * 0.12 + pop * 0.2, tint),
+      badge(b, m, (i - (n - 1) / 2) * 68, 130, 1.14 + near * 0.12 + pop * 0.2, tint),
     );
     g.restore();
   }

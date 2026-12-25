@@ -13,6 +13,7 @@ import {
   Cutin,
   Follow,
   STUDIO,
+  Setpiece,
   Staging,
   crestOf,
   deckOf,
@@ -20,19 +21,21 @@ import {
   type Figure,
 } from "#/camera/index.ts";
 import { Effects, plumes } from "#/effects/index.ts";
+import { clamp } from "#/math.ts";
 import { Actor, Helpers, isClose, isSeen, type Heed } from "#/motion/index.ts";
 import {
   GUEST,
   HIDDEN,
   Insert,
   Marks,
+  TEAM,
   createPipeline,
   hidden,
   type Pen,
   type Quality,
   type ViewPipeline,
 } from "#/render/index.ts";
-import { ST, bySlot, groundAt, isStray, type World } from "#/sim/index.ts";
+import { ST, armored, bySlot, groundAt, isStray, type World } from "#/sim/index.ts";
 import { LOOKS, Verge, createArena, type Arena } from "#/stage/index.ts";
 import { STAGES } from "#/tuning/index.ts";
 import { prepare, rehearse } from "./rehearse.ts";
@@ -41,6 +44,7 @@ export interface Viewer {
   slot: number;
   target: CanvasTarget | null;
   follow: Follow;
+  setpiece: Setpiece;
   marks: Marks;
   pipe: ViewPipeline;
   hurt: number;
@@ -55,44 +59,41 @@ const RIVAL: Record<
   { keep: number; wash: [number, number, number]; alt: [number, number, number] }
 > = {
   halyard: { keep: 1, wash: [1, 1, 1], alt: [0.085, 0.1, 0.12] },
-  cutwater: { keep: 0, wash: [0.6, 2.2, 3.2], alt: [1.1, 0.92, 0.6] },
+  cutwater: { keep: 0, wash: [0.25, 0.85, 1.2], alt: [1.1, 0.92, 0.6] },
   bollard: { keep: 0, wash: [0.75, 0.2, 0.13], alt: [1.3, 1.2, 1] },
   kedge: { keep: 0, wash: [2.1, 1.7, 1.05], alt: [0.3, 0.12, 0.08] },
   fresnel: { keep: 0, wash: [0.7, 2.6, 1.6], alt: [1, 0.9, 0.68] },
   fid: { keep: 0, wash: [0.42, 0.36, 0.4], alt: [0.8, 0.5, 0.12] },
   sextant: { keep: 0, wash: [0.5, 0.8, 1.1], alt: [0.5, 0.42, 0.3] },
-  harpoon: { keep: 0, wash: [0.7, 2.4, 2.2], alt: [0.6, 0.55, 0.45] },
+  harpoon: { keep: 0, wash: [0.7, 2.4, 2.2], alt: [0.14, 0.17, 0.22] },
   fender: { keep: 0, wash: [0.25, 0.7, 2.6], alt: [0.75, 0.7, 0.6] },
   foghorn: { keep: 0, wash: [2.4, 1.3, 0.55], alt: [1.3, 0.9, 0.5] },
   limpet: { keep: 0, wash: [1.5, 0.9, 1.7], alt: [0.2, 0.16, 0.2] },
   semaphore: { keep: 0, wash: [0.35, 0.75, 0.9], alt: [0.85, 0.75, 0.5] },
-  ballast: { keep: 0, wash: [0.55, 0.85, 1.05], alt: [0.6, 0.3, 0.12] },
+  ballast: { keep: 0, wash: [1.7, 0.75, 0.2], alt: [0.28, 0.26, 0.32] },
   skipjack: { keep: 0, wash: [1.5, 0.7, 0.5], alt: [0.14, 0.2, 0.3] },
   outrigger: { keep: 0, wash: [0.6, 0.8, 1.2], alt: [0.7, 0.62, 0.5] },
-  capstan: { keep: 0, wash: [2.6, 0.35, 0.25], alt: [5, 4.5, 3.8] },
-  davit: { keep: 0, wash: [0.5, 1.5, 1.3], alt: [0.6, 0.12, 0.3] },
+  capstan: { keep: 0, wash: [0.3, 0.95, 0.4], alt: [6, 5.6, 4.6] },
+  davit: { keep: 0, wash: [2.3, 0.95, 0.25], alt: [0.55, 0.5, 0.42] },
 };
 
-const TRIM = { own: 0x8f8f80, foe: 0x7c2c42 };
-const [BLUE, RED] = [0x23c4ea, 0xff2f52];
-const PENS: readonly [
-  Record<"near" | "mark" | "veil", Pen>,
-  Record<"near" | "mark" | "veil", Pen>,
-] = [
-  {
-    near: { color: BLUE, width: 1.3, alpha: 0.85, dark: 0 },
-    mark: { color: BLUE, width: 2, alpha: 1, dark: 0.5 },
-    veil: { color: 0x7fdcf2, width: 1.1, alpha: 0.75, dark: 0 },
-  },
-  {
-    near: { color: RED, width: 1.4, alpha: 0.9, dark: 0.25 },
-    mark: { color: RED, width: 2, alpha: 1, dark: 0.5 },
-    veil: { color: 0xff6a92, width: 1.1, alpha: 0.75, dark: 0 },
-  },
+type Stroke = Omit<Pen, "color">;
+const NEAR_PEN: readonly [own: Stroke, foe: Stroke] = [
+  { width: 1.3, alpha: 0.85, dark: 0 },
+  { width: 1.4, alpha: 0.9, dark: 0.25 },
 ];
+const MARK_PEN: Stroke = { width: 2, alpha: 1, dark: 0.5 };
+const VEIL_PEN: Stroke = { width: 1.1, alpha: 0.75, dark: 0 };
+const SELF: Pen = { color: 0xd6f7ff, width: 1.4, alpha: 0.9, dark: 0.35 };
 const BULK = 15;
+const [CROWDED, APART] = [45, 75];
 const CLINCH = 46;
 
+const lined = (near: number): Pen => ({
+  ...SELF,
+  alpha: SELF.alpha * near,
+  dark: SELF.dark * near,
+});
 const figureOf = ({ at, rig }: Actor): Figure => ({ at, tall: crestOf(rig.model) });
 
 const SHADOW: Record<Quality, number> = { low: 2048, mid: 4096, high: 4096 };
@@ -121,8 +122,9 @@ export class BattleView {
   private p = new Vector3();
   private facing = -1;
   home: number | null = null;
+  flash = 1;
   private graded = 0;
-  private spots: { mesh: Mesh; k: { value: number } }[];
+  private spots: { slot: number; mesh: Mesh; k: { value: number } }[];
 
   constructor(
     renderer: WebGPURenderer,
@@ -146,7 +148,7 @@ export class BattleView {
       a.rig.code.value = Marks.code(a.slot);
       this.arena.scene.add(a.rig.mesh);
     }
-    this.spots = this.actors.map(() => {
+    this.spots = [...this.actors, ...this.helpers.all].map(({ slot }) => {
       const k = uniform(0.5);
       const m = new MeshBasicNodeMaterial({
         color: 0x0b0708,
@@ -159,7 +161,7 @@ export class BattleView {
       const mesh = new Mesh(new CircleGeometry(1, 40).rotateX(-Math.PI / 2), m);
       mesh.renderOrder = 1;
       this.arena.scene.add(mesh);
-      return { mesh, k };
+      return { slot, mesh, k };
     });
     this.effects = new Effects(this.arena, LOOKS[world.stage.id]!, this.actors);
     const { asides } = this.arena.mirror;
@@ -177,6 +179,7 @@ export class BattleView {
         slot,
         target,
         follow,
+        setpiece: new Setpiece(),
         marks,
         insert,
         pipe: createPipeline(renderer, this.arena, follow.camera, quality, marks, insert),
@@ -199,6 +202,10 @@ export class BattleView {
     ]);
   }
 
+  recolor(): void {
+    this.facing = -1;
+  }
+
   private face(team: number): void {
     if (team === this.facing) return;
     this.facing = team;
@@ -210,7 +217,7 @@ export class BattleView {
     const dress = (a: Actor, side: number): void => {
       const own = side === team;
       const { uniforms, model } = a.rig;
-      uniforms.side.value.set(own ? TRIM.own : TRIM.foe);
+      uniforms.side.value.set(TEAM[own ? 0 : 1].trim);
       uniforms.ink.value = own ? 0 : stage.id === "saltpan" ? 0.4 : 0.22;
       const rival = !own && ours.has(model.id) ? RIVAL[model.id]! : null;
       uniforms.swap.value = rival ? 1 : 0;
@@ -244,6 +251,12 @@ export class BattleView {
     }));
   }
 
+  private beside(w: World, me: Actor): number {
+    const others = this.actors.filter((q) => q !== me && bySlot(w, q.slot)!.state !== ST.dead);
+    const gap = Math.min(...others.map((q) => q.at.distanceTo(me.at)));
+    return clamp((APART - gap) / (APART - CROWDED), 0, 1);
+  }
+
   private heed({ slot, at }: Actor): Heed {
     if (this.viewers.some((v) => v.slot === slot)) return "whole";
     const seen = this.viewers.filter((v) => isSeen(v.follow.camera, at));
@@ -255,6 +268,7 @@ export class BattleView {
     const { staging, cutin } = this;
     const w = staging.world;
     if (cutin.tick(w)) return;
+    const all = this.helpers.follow(w);
     const heed = (a: Actor): Heed => (last ? this.heed(a) : "none");
     const other = (slot: number): Actor["motion"] | undefined =>
       this.actors.find((q) => q.slot === slot)?.motion;
@@ -262,17 +276,18 @@ export class BattleView {
       const a = this.actors.find((q) => q.slot === f.slot)!;
       a.motion.show = staging.show(f.slot);
       a.motion.heed = heed(a);
-      a.tick(w, f, other);
+      a.tick(all, f, other);
     }
-    this.helpers.tick(w, other, heed);
+    this.helpers.tick(all, other, heed);
     if (staging.wipe) {
       this.effects.clear();
       this.verge.clear();
+      this.helpers.clear();
     }
-    const told = cutin.told(w);
+    const told = cutin.told(all);
     const { ruins } = this.arena;
     ruins.tick(told);
-    this.effects.tick(told, this.actors, ruins.thuds);
+    this.effects.tick(told, [...this.actors, ...this.helpers.out], ruins.thuds);
     this.verge.tick(w, new Set(this.viewers.map((v) => v.slot)));
     for (const g of this.verge.grazes) this.effects.graze(g.at, g.way, g.speed);
     for (const t of staging.thuds) this.effects.thud(w, t);
@@ -282,12 +297,16 @@ export class BattleView {
       const {
         rig: { model },
         motion,
+        at: own,
       } = this.actors.find((q) => q.slot === v.slot)!;
       v.follow.crest = crestOf(model);
       v.follow.deck = deckOf(model);
       v.follow.lay = motion.p.sink;
       if (enters) v.follow.reset();
       const at = staging.focus(i);
+      if (at || !v.follow.superCam) v.setpiece.reset();
+      else v.setpiece.tick(w.stage, f, bySlot(w, f.moveTarget));
+      const subject = v.setpiece.subject(own);
       if (at) v.follow.rattle(this.effects.shakes, at, -9);
       else
         v.follow.tick(
@@ -295,14 +314,11 @@ export class BattleView {
           f,
           bySlot(w, f.target),
           this.effects.shakes,
-          staging.cue,
+          staging.cue === undefined ? v.setpiece.cue : staging.cue,
           bySlot(w, f.grippedBy),
+          subject,
         );
-      this.arena.glass.tick(
-        i,
-        v.follow.camera.position,
-        at ? null : this.actors.find((q) => q.slot === v.slot)!.at,
-      );
+      this.arena.glass.tick(i, v.follow.camera.position, at ? null : subject);
       for (const e of w.events)
         if (e.t === "hit" && e.a === v.slot)
           v.hurt = Math.min(1, v.hurt + (isStray(w, e) ? 0.06 : 0.3) + e.v / 220);
@@ -327,15 +343,17 @@ export class BattleView {
     }
     for (const a of this.actors) a.place(w, bySlot(w, a.slot)!, alpha);
     this.helpers.frame(w, alpha);
+    const all = this.helpers.join(w);
+    const crew = [...this.actors, ...this.helpers.out];
     this.arena.ruins.frame(alpha);
     this.arena.drift((w.frame + alpha) / 60);
     this.verge.frame(alpha);
-    this.actors.forEach((a, i) => {
-      const f = bySlot(w, a.slot)!;
-      const { mesh, k } = this.spots[i]!;
+    for (const { slot, mesh, k } of this.spots) {
+      const a = crew.find((q) => q.slot === slot);
+      mesh.visible = !!a && bySlot(all, slot)!.state !== ST.dead;
+      if (!a) continue;
       const g = groundAt(w.stage, a.at.x, a.at.z, a.at.y + 2);
       const up = Math.max(0, a.at.y - g);
-      mesh.visible = f.state !== ST.dead;
       mesh.position.set(a.at.x, g + 0.22, a.at.z);
       const e = 1.5;
       this.p
@@ -349,17 +367,18 @@ export class BattleView {
         .normalize();
       mesh.quaternion.setFromUnitVectors(mesh.up, this.p);
       mesh.scale.setScalar(5.6 + Math.min(5, up * 0.05));
-      k.value = 0.62 * Math.max(0.35, 1 - up / 90);
-    });
+      k.value = 0.62 * Math.max(0.35, 1 - up / 90) * (1 - this.helpers.faded(slot));
+    }
     const first = this.viewers.findIndex((_, i) => open(i));
     this.viewers.forEach((v, i) => {
       if (!open(i)) return;
       const a = this.actors.find((q) => q.slot === v.slot)!;
-      const take = staging.take(i, real, aspect(i));
+      const shot = staging.take(i, real, aspect(i));
+      const take = shot ?? v.setpiece.take(real, a.at, w.stage, aspect(i));
       v.follow.frame(real, a.at, w.stage, aspect(i), take);
       const own = this.home ?? bySlot(w, v.slot)!.team;
       this.face(own);
-      if (i === first) this.effects.frame(w, this.actors, alpha, v.follow.camera.position);
+      if (i === first) this.effects.frame(all, crew, alpha, v.follow.camera.position);
       else this.effects.eye(alpha, v.follow.camera.position);
       const staged = !!take || staging.holds;
       const mark = bySlot(w, bySlot(w, v.slot)!.target);
@@ -372,9 +391,11 @@ export class BattleView {
       v.marks.begin(v.slot);
       const veil = (q: Actor): number => {
         const k = staged || q === a ? 0 : veilOf(camera, figureOf(a), figureOf(q));
-        q.rig.veil(k);
-        return k;
+        const thin = Math.max(k, this.helpers.faded(q.slot));
+        q.rig.veil(thin);
+        return thin;
       };
+      const self = lined(this.beside(w, a));
       for (const q of this.actors) {
         const f = bySlot(w, q.slot)!;
         const target = q.slot === mark?.slot && !!seen && !staged;
@@ -383,33 +404,36 @@ export class BattleView {
         q.rig.ghost.renderOrder = q.at.distanceTo(a.at) > CLINCH ? 3 : 1;
         const k = veil(q);
         this.effects.veil(q.slot, k);
-        if (staged || q === a || f.state === ST.dead) continue;
+        if (staged || f.state === ST.dead) continue;
         this.p.copy(q.at);
         this.p.y += 9;
-        const pen = PENS[f.team === own ? 0 : 1];
-        v.marks.put(q.slot + 1, target ? pen.mark : pen.near, this.p, BULK, camera, k);
-        if (target) v.marks.put(HIDDEN, pen.veil, this.p, BULK, camera);
+        const side = f.team === own ? 0 : 1;
+        const { edge, veil: faint } = TEAM[side];
+        const line = q === a ? self : { ...(target ? MARK_PEN : NEAR_PEN[side]), color: edge };
+        const gilt = armored(f) ? 1 : 0;
+        if (line.alpha || gilt) v.marks.put(q.slot + 1, line, this.p, BULK, camera, k, gilt);
+        if (target) v.marks.put(HIDDEN, { ...VEIL_PEN, color: faint }, this.p, BULK, camera);
       }
       this.effects.peek(staged ? null : seen);
       const guest = (at: Vector3, r: number, side: number, k = 0): void =>
         v.marks.put(
           GUEST + 1 + (side === own ? 0 : 1),
-          PENS[side === own ? 0 : 1].near,
+          { ...NEAR_PEN[side === own ? 0 : 1], color: TEAM[side === own ? 0 : 1].edge },
           at,
           r,
           camera,
           k,
         );
-      if (staged) this.helpers.each((q) => q.rig.veil(0));
-      else {
-        this.helpers.present((q, side) => {
-          this.p.copy(q.at);
-          this.p.y += 9;
-          guest(this.p, BULK, side, veil(q));
-        });
-        this.effects.present(guest);
-      }
-      this.arena.focus(i, camera.position, staged ? null : a.at);
+      this.helpers.present((q, side) => {
+        const k = veil(q);
+        this.effects.veil(q.slot, k);
+        if (staged) return;
+        this.p.copy(q.at);
+        this.p.y += 9;
+        guest(this.p, BULK, side, k);
+      });
+      if (!staged) this.effects.present(guest);
+      this.arena.focus(i, camera.position, shot || staging.holds ? null : v.setpiece.subject(a.at));
       if (staged)
         this.arena.tighten(
           Math.round((take?.look ?? a.at).x),
@@ -426,6 +450,7 @@ export class BattleView {
         this.arena.aim(this.p.x, this.p.y, this.p.z, NEAR);
       }
       v.pipe.hurt.value = staged ? 0 : v.hurt;
+      v.pipe.flare.value = this.flash;
       if (v.target) this.renderer.setCanvasTarget(v.target);
       if (!cutin.on) return v.pipe.render();
       v.pipe.hold();

@@ -21,7 +21,7 @@ import {
   type MoveCard,
   type MoveKey,
 } from "#/tuning/index.ts";
-import { close, opensAt, press, ready, rig, runway, type Rig } from "./drive.ts";
+import { close, opensAt, press, ready, rig, runway, until, type Rig } from "./drive.ts";
 
 const cards = [...CARDS.values()];
 const own = (m: number): MoveCard[] => cards.filter((c) => c.machine === m);
@@ -354,8 +354,11 @@ describe("キャンセル表のとおりに動く", () => {
   test("FID は、格闘が当たればジャンプで抜けられる", () => {
     const go = (m: string): number => {
       const r = rig([machineIndex(m), null, 0, null], { dist: 16 });
-      r.play(["B 5*16 C*4"]);
-      return r.w.fighters[0]!.state;
+      const f = r.w.fighters[0]!;
+      r.play(["B"]);
+      until(r, () => f.hitsLanded > 0);
+      r.play([`5*${f.hitstop} C*6`]);
+      return f.state;
     };
     expect(go("fid")).toBe(ST.rise);
     expect(go("halyard")).toBe(ST.act);
@@ -392,7 +395,9 @@ describe("チャージショットで打ち切る", () => {
     const rule = { ...SYSTEM.charge.cuts, ...MACHINES[m]!.actions.chargeShot.cuts };
     for (const key of ["main", "sub", "spShot", "spMelee", "melee.n"]) {
       const banned =
-        rule[key as MoveKey] === "never" || rule[key.split(".")[0] as MoveKey] === "never";
+        rule[key as MoveKey] === "never" ||
+        rule[key.split(".")[0] as MoveKey] === "never" ||
+        own(m).find((q) => q.key === key)!.def.noDash === true;
       expect(cut(m, key, 3), key).toBe(!banned);
     }
   });

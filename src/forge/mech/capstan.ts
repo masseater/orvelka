@@ -37,13 +37,13 @@ const { main: black, second: copper, accent: spark, frame, eye, gun, dark, iron 
 
 export const CAPSTAN = {
   ...HARD,
-  [black]: { color: 0x282d38, rough: 0.46, metal: 0.2 },
-  [copper]: { color: 0xaa5d38, rough: 0.32, metal: 0.8 },
-  [spark]: { color: 0x2fd4ff, rough: 0.5, metal: 0, glow: 0.6 },
+  [black]: { color: 0x3b4252, rough: 0.46, metal: 0.1 },
+  [copper]: { color: 0xff7d1c, rough: 0.36, metal: 0.05 },
+  [spark]: { color: 0xffc23d, rough: 0.5, metal: 0, glow: 0.7 },
   [frame]: { color: 0x5b6069, rough: 0.42, metal: 0.7 },
-  [iron]: { color: 0x474b54, rough: 0.46, metal: 0.55 },
+  [iron]: { color: 0x585d68, rough: 0.46, metal: 0.4 },
   [gun]: { color: 0x71767e, rough: 0.38, metal: 0.7 },
-  [eye]: { color: 0x7fe4ff, rough: 0.6, metal: 0, glow: 0.7 },
+  [eye]: { color: 0xffd98a, rough: 0.6, metal: 0, glow: 0.8 },
 };
 
 const BARF: V3 = [1.816, 0, 0.389],
@@ -769,117 +769,113 @@ function helm(b: Blueprint): void {
 }
 
 function shoulders(b: Blueprint): void {
-  const roof = chamfered(
+  const bar = chamfered(
       carve(
         {
           front: [
             [-0.62, 0.3],
-            [-0.5, 0.72],
-            [2.5, 1.7],
-            [3.4, 1.72],
-            [3.3, 1.3],
-            [2.4, 0.5],
+            [-0.5, 0.9],
+            [0.6, 1.34],
+            [3.7, 1.26],
+            [3.7, 0.34],
+            [1.4, 0.12],
             [-0.4, 0.12],
           ],
-          side: [
-            [-1.7, 0.5],
-            [-1.36, 1.1],
-            [-0.5, 1.74],
-            [0.5, 1.74],
-            [1.3, 1.1],
-            [1.64, 0.5],
-            [1.3, 0.1],
-            [-1.36, 0.1],
-          ],
+          side: twin([
+            [0.5, 1.34],
+            [1.06, 1.06],
+            [1.3, 0.56],
+            [1, 0.12],
+          ]),
           top: [
-            [-0.62, -1],
-            [-0.62, 1],
-            [0.8, 1.6],
-            [2.1, 1.42],
-            [3.4, 0],
-            [3.2, -0.9],
-            [1.7, -1.7],
-            [0.2, -1.6],
+            [-0.62, -0.9],
+            [-0.62, 0.9],
+            [0.7, 1.3],
+            [3.7, 0.84],
+            [3.7, -0.84],
+            [0.7, -1.3],
           ],
         },
         black,
       ),
       0.045,
     ),
-    [rim, slab] = steps(roof, 0.06, through([1, 0.1, 0.35], [2.86, 1.6, 0])),
-    [wedge, rear, fore] = keyed(slab!, 1, 0.16, -0.24, 0.09, -0.1);
+    [wedge, rear, fore] = keyed(bar, 1, 0.2, 0, 0.09);
   b.armor(
     "pauldron",
     add(
-      plated(rim!, 0.026),
       ...[rear, fore].map((q) =>
-        plated(facing(q, [-0.3, 1, q === rear ? -0.3 : 0.3], 0.12, 0.045, 0.8, 0.3), 0.028),
+        plated(facing(q, [0, 1, q === rear ? -0.3 : 0.3], 0.12, 0.045, 0.8, 0.3), 0.028),
       ),
-      plated(facing(dye(wedge, all, copper), [-0.3, 1, 0], 0.1, 0.045, 0.8, 0.2), 0.024),
-      core(roof, 0.09),
+      plated(facing(dye(wedge, all, copper), [0, 1, 0], 0.1, 0.045, 0.8, 0.2), 0.024),
+      core(bar, 0.09),
     ),
-    { mat: black, name: "roof" },
+    { mat: black, name: "bar" },
   );
-  const fang = chamfered(
+  const hammer = chamfered(
       carve(
         {
           front: [
-            [1.7, 0.7],
-            [2.7, 0.7],
-            [3, 0],
-            [2.86, -0.9],
-            [2.3, -3],
-            [2.2, -3],
-            [1.7, -0.8],
+            [3.56, 1.46],
+            [4.5, 1.46],
+            [4.86, 1.1],
+            [4.86, 0.5],
+            [4.5, 0.12],
+            [3.56, 0.12],
           ],
-          side: [
-            [-1.26, 0.7],
-            [1.36, 0.7],
-            [1.5, 0],
-            [1.06, -1.2],
-            [0.1, -3],
-            [-0.02, -3],
-            [-0.96, -1.2],
-            [-1.42, 0],
-          ],
-          top: [
-            [1.6, -1.5],
-            [1.6, 1.54],
-            [2.3, 1.5],
-            [3.04, 0.04],
-            [2.3, -1.42],
-          ],
+          side: twin([
+            [0.7, 1.46],
+            [1.12, 1.06],
+            [1.12, 0.52],
+            [0.7, 0.12],
+          ]),
         },
-        black,
-        [2.2, -0.8, 0],
+        copper,
       ),
-      0.035,
+      0.045,
     ),
-    low = shave(fang, [0, 1, 0, 0.36]),
-    [mid, back, front] = keyed(low, 2, 1.36, -0.62, 0.09);
+    [end, socket] = steps(hammer, 0.07, through([1, 0, 0], [3.94, 0, 0]));
   b.armor(
     "pauldron",
     add(
-      plated(
-        facing(
-          facing(mid, [0.9, 0, 0.45], 0.13, 0.05, 0.9, 0.3),
-          [0.9, 0, -0.45],
-          0.13,
-          0.05,
-          0.9,
-          0.3,
-        ),
-        0.028,
-      ),
-      ...[back, front].map((q) =>
-        plated(
-          facing(dye(q, all, copper), [0.1, 0, q === back ? -1 : 1], 0.1, 0.045, 0.8, 0.2),
-          0.024,
-        ),
-      ),
-      core(fang, 0.1),
+      plated(facing(facing(end!, [1, 0, 0], 0.14, 0.05, 0.9, 0.2), [0, 1, 0], 0.1), 0.028),
+      plated(dye(socket!, all, gun), 0.024),
+      core(hammer, 0.09),
     ),
-    { mat: black, name: "fang", marks: [tag(mid, [0.9, 0, 0.45], "num/w/16", 0.46, 0, 0)] },
+    { mat: copper, name: "bar end" },
+  );
+  const plate = chamfered(
+      carve(
+        {
+          front: [
+            [1.7, 0.5],
+            [2.66, 0.5],
+            [2.86, -0.2],
+            [2.6, -1.1],
+            [2.2, -1.5],
+            [1.8, -1.1],
+          ],
+          side: twin([
+            [1.16, 0.5],
+            [1.26, -0.2],
+            [0.86, -1],
+            [0.24, -1.5],
+          ]),
+        },
+        black,
+        [2.2, -0.4, 0],
+      ),
+      0.035,
+    ),
+    [mid, back, front] = keyed(shave(plate, [0, 1, 0, 0.1]), 2, 0.86, -0.5, 0.09);
+  b.armor(
+    "pauldron",
+    add(
+      plated(facing(mid, [1, 0, 0], 0.13, 0.05, 0.8, 0.3), 0.028),
+      ...[back, front].map((q) => plated(dye(q, all, copper), 0.024)),
+      core(plate, 0.1),
+    ),
+    { mat: black, name: "guard", marks: [tag(mid, [1, 0, 0], "num/w/16", 0.46)] },
   );
 }
 

@@ -1,5 +1,5 @@
 import { PI, TAU, clamp, cos, len2, sin } from "#/math.ts";
-import { breakStand, gainEx, toss } from "#/sim/hit/index.ts";
+import { breakStand, gainEx, onLastStand, toss } from "#/sim/hit/index.ts";
 import { REACTIONS, SYSTEM } from "#/tuning/index.ts";
 import { dismissAll } from "./assist.ts";
 import { alive, endAction, setState } from "./condition.ts";
@@ -7,7 +7,8 @@ import { loadAmmo } from "./magazine.ts";
 import { groundAt } from "./stage.ts";
 import { ST, allyOf, bySlot, emit, spec, type Fighter, type World } from "./state.ts";
 
-export const holdsOut = (f: Fighter): boolean => spec(f).rally !== undefined && !f.rallied;
+export const holdsOut = (w: World, f: Fighter): boolean =>
+  spec(f).rally !== undefined && !f.rallied && onLastStand(w, f);
 
 export function rally(w: World, f: Fighter): void {
   const { hp } = spec(f).rally!;

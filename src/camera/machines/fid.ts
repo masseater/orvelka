@@ -1,4 +1,4 @@
-import { DASH, both, charge, cut, finish, loft, pass, snipe, wide } from "#/camera/cue-kit.ts";
+import { both, charge, crush, cut, DASH, finish, loft, snipe, wide } from "#/camera/cue-kit.ts";
 import type { MachineCues } from "#/camera/machine-cues.ts";
 
 export const fid: MachineCues = {
@@ -12,8 +12,8 @@ export const fid: MachineCues = {
     drop: both(charge({ to: 18, orbit: 30, rise: -9 }), finish()),
   },
   bouts: {
-    n: { each: cut({ dolly: 1 }), last: finish({ ease: 8, orbit: 44, dolly: 0.98, fov: 6 }) },
-    f: { each: cut({ orbit: 48, dolly: 0.9 }), last: pass({ orbit: 48, dolly: 0.96, fov: 2 }) },
+    n: { each: cut({ dolly: 1 }), last: crush({ orbit: 48, dolly: 0.74, rise: -12 }) },
+    f: { each: cut({ orbit: 48, dolly: 0.9 }), last: crush({ orbit: 44, dolly: 0.8, rise: -8 }) },
     b: { last: loft() },
   },
 };

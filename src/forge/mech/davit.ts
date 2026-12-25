@@ -10,6 +10,7 @@ import {
   lit,
   nuts,
   steps,
+  tower,
   twin,
   vent,
   type Cut,
@@ -27,17 +28,17 @@ import {
   type Cage,
 } from "#/forge/cage.ts";
 import { HARD, M, hand, piston } from "#/forge/kit.ts";
-import { calfPlates, footArch } from "#/forge/limbs.ts";
+import { calfPlates, flaredHem, footArch } from "#/forge/limbs.ts";
 import { add, cyl, move, paint, scale, sym, type Solid } from "#/forge/sdf.ts";
 import { abdomen, hinge, skeleton } from "#/forge/skeleton.ts";
 import { step } from "#/forge/turnery.ts";
 import { unit, type V3 } from "#/vec.ts";
 
-const { main: rose, second: coal, accent: bone, frame, eye, trim: silver, gun, extra: mint } = M;
+const { main: violet, second: coal, accent: bone, frame, eye, trim: silver, gun, extra: mint } = M;
 
 export const DAVIT = {
   ...HARD,
-  [rose]: { color: 0xb01f58, rough: 0.44, metal: 0 },
+  [violet]: { color: 0x7345d6, rough: 0.44, metal: 0 },
   [coal]: { color: 0x25262b, rough: 0.56, metal: 0.06 },
   [bone]: { color: 0xded6c6, rough: 0.46, metal: 0 },
   [silver]: { color: 0xa9adb0, rough: 0.36, metal: 0.8 },
@@ -118,7 +119,7 @@ const digits = (
   dir: V3,
   high: number,
   low: number,
-  inks: readonly [number, number, number] = [rose, rose, coal],
+  inks: readonly [number, number, number] = [violet, violet, coal],
   by = 0.12,
 ): Solid => {
   const cuts = [high, low].map((d): Cut => [n[0], n[1], n[2], d]),
@@ -173,7 +174,7 @@ function hips(b: Blueprint): void {
             [0.4, -1.3],
           ],
         },
-        rose,
+        violet,
       ),
       0.035,
     ),
@@ -237,13 +238,13 @@ function skirts(b: Blueprint): void {
           [-0.1, -0.5],
         ],
       },
-      rose,
+      violet,
       [0.3, 0, 0],
     ),
     0.045,
   );
   b.armor("skirtF", digits(front, [-0.6, 0.8, 0], [0, 0, 1], -0.62, -1.24), {
-    mat: rose,
+    mat: violet,
     name: "front plate",
   });
   hinge(b, "skirtF", 0.36, 0, 0.1);
@@ -270,12 +271,12 @@ function skirts(b: Blueprint): void {
           [0.04, -1.2],
         ],
       },
-      rose,
+      violet,
     ),
     0.045,
   );
   b.armor("skirtS", digits(side, [0, 0.86, 0.5], [1, 0, 0], -0.52, -1.24), {
-    mat: rose,
+    mat: violet,
     name: "side plate",
   });
   hinge(b, "skirtS", 0.1, 0, 0.13);
@@ -301,14 +302,14 @@ function skirts(b: Blueprint): void {
           [0.08, -0.6],
         ],
       },
-      rose,
+      violet,
     ),
     0.045,
   );
   b.armor(
     "skirtB",
-    sym(digits(stern, [-0.5, 0.86, 0], [0.1, 0, -1], -0.62, -1.3, [coal, rose, coal])),
-    { mat: rose, name: "stern plate" },
+    sym(digits(stern, [-0.5, 0.86, 0], [0.1, 0, -1], -0.62, -1.3, [coal, violet, coal])),
+    { mat: violet, name: "stern plate" },
   );
   hinge(b, "skirtB", 0.6, 0.04, 0.1);
 }
@@ -372,7 +373,7 @@ function chest(b: Blueprint): void {
           [2.2, 0],
         ],
       },
-      rose,
+      violet,
       [1.1, 1.2, 0.9],
     ),
     0.05,
@@ -385,7 +386,7 @@ function chest(b: Blueprint): void {
         ...bars.map((q, i) =>
           plated(
             facing(
-              facing(dye(q, all, i === 2 ? coal : rose), [0.4, 0.1, 0.9], 0.12, 0.05, 0.7, 0.2),
+              facing(dye(q, all, i === 2 ? coal : violet), [0.4, 0.1, 0.9], 0.12, 0.05, 0.7, 0.2),
               [0.3, 0.7, 0.6],
               0.11,
               0.045,
@@ -399,7 +400,7 @@ function chest(b: Blueprint): void {
         inlay(wing, [-0.5, 0.866, 0, 0.36], mint, 0.05, 0.05),
       ),
     ),
-    { mat: rose, name: "clasped bars" },
+    { mat: violet, name: "clasped bars" },
   );
   const keel = chamfered(
       carve(
@@ -486,14 +487,14 @@ function back(b: Blueprint): void {
           [-1, 1.3],
         ],
       },
-      rose,
+      violet,
     ),
     0.045,
   );
   b.armor(
     "chest",
-    sym(digits(yoke, [0, 0.86, -0.5], [0.1, 0.5, -1], 3.5, 2.78, [rose, rose, coal])),
-    { mat: rose, name: "yoke" },
+    sym(digits(yoke, [0, 0.86, -0.5], [0.1, 0.5, -1], 3.5, 2.78, [violet, violet, coal])),
+    { mat: violet, name: "yoke" },
   );
   const engine = chamfered(
       carve(
@@ -517,7 +518,7 @@ function back(b: Blueprint): void {
             [-0.1, -1.8],
           ],
         },
-        rose,
+        violet,
       ),
       0.04,
     ),
@@ -526,13 +527,13 @@ function back(b: Blueprint): void {
     "chest",
     sym(
       along(
-        digits(engine, [0.3, 0.95, 0], [0, 0, 1], 0.74, -0.3, [coal, rose, rose]),
+        digits(engine, [0.3, 0.95, 0], [0, 0, 1], 0.74, -0.3, [coal, violet, violet]),
         DOWN,
         ABAFT,
         at,
       ),
     ),
-    { mat: rose, name: "boosters" },
+    { mat: violet, name: "boosters" },
   );
   burners(b, "chest", step(at, unit(DOWN), 2.1), unit(DOWN), 0.42, "back", mint);
 }
@@ -561,7 +562,7 @@ function helm(b: Blueprint): void {
         [0.36, -1.4],
       ]),
     },
-    rose,
+    violet,
     [0, 0.7, 0],
   );
   const [ridge, side] = [
@@ -581,7 +582,7 @@ function helm(b: Blueprint): void {
       plated(dye(ridge, all, bone), 0.018),
       core(shell, 0.07),
     ),
-    { mat: rose, h: 0.018, name: "crown" },
+    { mat: violet, h: 0.018, name: "crown" },
   );
   const skull = chamfered(
     carve(
@@ -645,7 +646,7 @@ function helm(b: Blueprint): void {
         [0.4, -0.5],
       ],
     },
-    rose,
+    violet,
   );
   b.armor("head", add(sym(plated(cheek, 0.018)), plated(chin, 0.02)), {
     mat: coal,
@@ -701,7 +702,7 @@ function shoulders(b: Blueprint): void {
           [-1.34, -0.1],
         ],
       },
-      rose,
+      violet,
       [0.7, 0.2, 0],
     ),
     0.05,
@@ -719,7 +720,7 @@ function shoulders(b: Blueprint): void {
       0.03,
     );
   b.armor("pauldron", add(framed(cap!), framed(dye(brim!, all, coal)), core(roof, 0.12)), {
-    mat: rose,
+    mat: violet,
     name: "shoulder",
   });
   const flank = chamfered(
@@ -745,15 +746,15 @@ function shoulders(b: Blueprint): void {
           [-1.16, -0.5],
         ],
       },
-      rose,
+      violet,
       [1.4, -0.8, 0],
     ),
     0.045,
   );
   b.armor(
     "pauldron",
-    digits(flank, [0, 0.88, 0.47], [1, -0.1, 0], -0.5, -1.2, [rose, rose, coal], 0.08),
-    { mat: rose, name: "shoulder bars" },
+    digits(flank, [0, 0.88, 0.47], [1, -0.1, 0], -0.5, -1.2, [violet, violet, coal], 0.08),
+    { mat: violet, name: "shoulder bars" },
   );
 }
 
@@ -801,7 +802,7 @@ function arm(b: Blueprint): void {
             [0.64, -2.02],
           ]),
         },
-        rose,
+        violet,
       ),
       0.045,
     ),
@@ -810,10 +811,10 @@ function arm(b: Blueprint): void {
     "elbow",
     add(
       plated(dye(sleeve, all, coal), 0.026),
-      digits(plate, [0, 0.94, 0.34], [1, 0, 0], -0.84, -1.36, [rose, rose, bone], 0.08),
+      digits(plate, [0, 0.94, 0.34], [1, 0, 0], -0.84, -1.36, [violet, violet, bone], 0.08),
       core(fore, 0.08),
     ),
-    { mat: rose, name: "gauntlet" },
+    { mat: violet, name: "gauntlet" },
   );
   const plate2 = chamfered(
     carve(
@@ -834,12 +835,12 @@ function arm(b: Blueprint): void {
           [0.3, -1.5],
         ],
       },
-      rose,
+      violet,
     ),
     0.04,
   );
   b.armor("wrist", plated(facing(plate2, [1, 0, 0], 0.09, 0.04, 0.7, 0.2), 0.024), {
-    mat: rose,
+    mat: violet,
     h: 0.02,
     name: "knuckle",
   });
@@ -900,7 +901,7 @@ function thigh(b: Blueprint): void {
         ),
         0.028,
       ),
-      digits(outer, [0, 0.8, -0.6], [0.9, 0, 0.4], -0.96, -1.96, [rose, rose, coal]),
+      digits(outer, [0, 0.8, -0.6], [0.9, 0, 0.4], -0.96, -1.96, [violet, violet, coal]),
       core(blank, 0.1),
     ),
     { mat: coal, name: "thigh" },
@@ -942,7 +943,7 @@ function shin(b: Blueprint): void {
             [1.04, -0.1],
           ],
         },
-        rose,
+        violet,
       ),
       0.05,
     ),
@@ -952,32 +953,31 @@ function shin(b: Blueprint): void {
     "knee",
     add(
       plated(facing(knee, [0, 0.2, 1], 0.1, 0.045, 0.7, 0.2), 0.028),
-      ...steps(shave(lower, [0, 0, -1, 0]), 0.1, [0.4, 0.916, 0, -1.3], [0.4, 0.916, 0, -2.1]).map(
-        (q, i) =>
-          plated(
-            facing(
-              facing(
-                facing(dye(q, all, i === 2 ? coal : rose), [0.7, 0, 0.7], 0.11, 0.05, 0.7, 0.2),
-                [-0.7, 0, 0.7],
-                0.11,
-                0.05,
-                0.7,
-                0.2,
-              ),
-              [0, 0, 1],
-              0.1,
-              0.045,
-              0.85,
-              0.2,
-            ),
-            0.028,
-          ),
+      plated(
+        [
+          [0.7, 0, 0.7],
+          [-0.7, 0, 0.7],
+          [0, 0, 1],
+        ].reduce<Cage>(
+          (c, n) => facing(c, n as unknown as V3, 0.11, 0.05, 0.8, 0.2),
+          shave(shave(lower, [0, 0, -1, 0]), [0, -1, 0, 1.96]),
+        ),
+        0.028,
       ),
-      core(shave(guard, [0, 0, -1, -0.38]), 0.16),
-      inlay(lower, [0.4, 0.916, 0, -2.1], mint, 0.05, 0.05),
+      core(shave(shave(guard, [0, 0, -1, -0.38]), [0, -1, 0, 2.2]), 0.16),
     ),
-    { mat: rose, name: "long greave" },
+    { mat: violet, name: "greave" },
   );
+  const bell = tower(violet, [
+    [-1.92, 0.98, 1.12, 1, 0.42, 0.06],
+    [-3.6, 1.5, 1.72, 1.74, 0.72, 0.3],
+  ]);
+  flaredHem(b, bell, {
+    arch: [0.3, -2.6, 0.72, 0.94],
+    foot: -3.6,
+    band: 0.44,
+    inks: [violet, bone],
+  });
   const calf = chamfered(
     carve(
       {
@@ -1030,12 +1030,12 @@ function shin(b: Blueprint): void {
           [-0.6, -2.6],
         ],
       },
-      rose,
+      violet,
     ),
     0.035,
   );
   b.armor("knee", plated(facing(pod, [0, 0.2, -1], 0.09, 0.04, 0.7, 0.14), 0.024), {
-    mat: rose,
+    mat: violet,
     name: "calf jet",
   });
 }
@@ -1092,7 +1092,7 @@ function foot(b: Blueprint): void {
               [m - w * 1.05 + tip * 0.3, 0.5],
             ],
           },
-          rose,
+          violet,
           [m, 0, 0.3],
         ),
         0.03,
@@ -1107,7 +1107,7 @@ function foot(b: Blueprint): void {
   b.armor(
     "toe",
     add(nail(-0.32, 0.32, 0, 1.96), nail(0.4, 0.92, 0.22, 1.6), nail(-0.92, -0.4, -0.22, 1.6)),
-    { mat: rose, name: "talons" },
+    { mat: violet, name: "talons" },
   );
 }
 
@@ -1166,14 +1166,14 @@ function jib(b: Blueprint): void {
             [-0.5, -0.8],
           ],
         },
-        rose,
+        violet,
       ),
       0.045,
     ),
     [near, far] = cleave(spar, [1, 0, 0, 0], 0.36);
   const half = (q: Cage, s: number): Solid[] =>
     steps(q, 0.09, flat(-2.1, 0, 0)).map((c, i) =>
-      plated(facing(dye(c, all, i ? coal : rose), [s, 0, 0], 0.12, 0.05, 0.8, 0.2), 0.026),
+      plated(facing(dye(c, all, i ? coal : violet), [s, 0, 0], 0.12, 0.05, 0.8, 0.2), 0.026),
     );
   b.armor(
     "davit",
@@ -1187,7 +1187,7 @@ function jib(b: Blueprint): void {
       0,
       0,
     ),
-    { mat: rose, name: "jib" },
+    { mat: violet, name: "jib" },
   );
   b.frame(
     "davit",
@@ -1243,7 +1243,7 @@ const hullOf = (): Cage =>
           [-0.96, -0.7],
         ],
       },
-      rose,
+      violet,
     ),
     0.06,
   );
@@ -1268,7 +1268,7 @@ const shellOf = (): Solid => {
           [0, 0, -1],
         ].reduce<Cage>(
           (c, d) => facing(c, d as unknown as V3, 0.13, 0.055, 0.86, 0.24),
-          dye(q, all, [coal, rose, rose, bone][i]!),
+          dye(q, all, [coal, violet, violet, bone][i]!),
         ),
         0.034,
       ),
@@ -1281,7 +1281,7 @@ const shellOf = (): Solid => {
           [-0.6, 0, -0.7],
         ].reduce<Cage>(
           (c, d) => facing(c, d as unknown as V3, 0.13, 0.055, 0.8, 0.24),
-          dye(q, all, i === 1 ? rose : coal),
+          dye(q, all, i === 1 ? violet : coal),
         ),
         0.03,
       ),
@@ -1294,7 +1294,7 @@ const FIN = [1, -1] as const;
 
 function boat(b: Blueprint): void {
   b.armor("crane", shellOf(), {
-    mat: rose,
+    mat: violet,
     name: "hull",
     marks: [tag(steps(hullOf(), 0.13, flat(-1.2), flat(-2.1))[1]!, [1, 0, 0], "num/w/17", 0.86)],
   });

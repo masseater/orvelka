@@ -16,6 +16,8 @@ export default rules({
   hp: 710,
   lock: 186,
   gun: [-3, 13, 6],
+  jet: { form: "barbs", tone: 0x6dff4a },
+  foot: "sole",
   charge: { shot: 85, melee: 105 },
   legs: {
     dash: 3.6,

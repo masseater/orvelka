@@ -149,7 +149,7 @@ export function stepWorld(w: World, inputs: readonly number[]): void {
 
   for (const f of w.fighters) {
     if (f.state !== ST.dead && f.hp <= 0) {
-      if (holdsOut(f)) rally(w, f);
+      if (holdsOut(w, f)) rally(w, f);
       else kill(w, f.slot);
     } else if (f.state === ST.dead) {
       f.stateFrame++;

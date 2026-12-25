@@ -1,5 +1,6 @@
 import { BTN, NEUTRAL, packPad, type Pad } from "#/sim/index.ts";
-import { buttonName, keyName, learnKey, makeOf, type Make } from "./keynames.ts";
+import { words } from "#/words.ts";
+import { buttonName, capName, keyName, learnKey, makeOf, type Make } from "./keynames.ts";
 import type { Knock } from "./rumble.ts";
 
 export const ACTIONS = [
@@ -19,32 +20,48 @@ export const ACTIONS = [
   "pause",
 ] as const;
 export type Action = (typeof ACTIONS)[number];
-export const ACTION_NAME: Record<Action, string> = {
-  up: "レバー 上",
-  down: "レバー 下",
-  left: "レバー 左",
-  right: "レバー 右",
-  shot: "射撃 A",
-  melee: "格闘 B",
-  jump: "ジャンプ C",
-  search: "サーチ D",
-  sub: "サブ A+B",
-  spShot: "特射 A+C",
-  spMelee: "特格 B+C",
-  burst: "覚醒 A+B+C",
-  order: "相方への指示",
-  pause: "ポーズ",
-};
+export const ACTION_NAME: Record<Action, string> = words(
+  {
+    up: "レバー 上",
+    down: "レバー 下",
+    left: "レバー 左",
+    right: "レバー 右",
+    shot: "射撃 A",
+    melee: "格闘 B",
+    jump: "ジャンプ C",
+    search: "サーチ D",
+    sub: "サブ A+B",
+    spShot: "特射 A+C",
+    spMelee: "特格 B+C",
+    burst: "覚醒 A+B+C",
+    order: "相方への指示",
+    pause: "ポーズ",
+  },
+  {
+    up: "Move up",
+    down: "Move down",
+    left: "Move left",
+    right: "Move right",
+    shot: "Shot A",
+    melee: "Melee B",
+    jump: "Jump C",
+    search: "Search D",
+    sub: "Sub A+B",
+    spShot: "SP shot A+C",
+    spMelee: "SP melee B+C",
+    burst: "Burst A+B+C",
+    order: "Order partner",
+    pause: "Pause",
+  },
+);
 const LEVER: ReadonlySet<Action> = new Set(["up", "down", "left", "right"]);
 
 export type DeviceId = "keysA" | "keysB" | "pad0" | "pad1";
 export const DEVICES: readonly DeviceId[] = ["keysA", "keysB", "pad0", "pad1"];
-export const DEVICE_NAME: Record<DeviceId, string> = {
-  keysA: "キーボード 左",
-  keysB: "キーボード 右",
-  pad0: "パッド 1",
-  pad1: "パッド 2",
-};
+export const DEVICE_NAME: Record<DeviceId, string> = words(
+  { keysA: "キーボード 左", keysB: "キーボード 右", pad0: "パッド 1", pad1: "パッド 2" },
+  { keysA: "Keyboard left", keysB: "Keyboard right", pad0: "Pad 1", pad1: "Pad 2" },
+);
 export type Bindings = Record<DeviceId, Record<Action, string>>;
 export const isPad = (id: DeviceId): boolean => id === "pad0" || id === "pad1";
 
@@ -108,6 +125,13 @@ export function assign(set: Record<Action, string>, action: Action, code: string
   set[action] = code;
   return other;
 }
+
+const CHORDS: Partial<Record<Action, readonly ("shot" | "melee" | "jump")[]>> = {
+  sub: ["shot", "melee"],
+  spShot: ["shot", "jump"],
+  spMelee: ["melee", "jump"],
+  burst: ["shot", "melee", "jump"],
+};
 
 const BITS: Partial<Record<Action, number>> = {
   shot: BTN.shot,
@@ -682,6 +706,14 @@ export class Devices {
   label(id: DeviceId, a: Action): string {
     const code = this.bindings[id][a];
     return isPad(id) ? buttonName(code, this.makeOf(id)) : keyName(code);
+  }
+
+  cap(id: DeviceId, a: Action): string {
+    const { [a]: code, shot, melee, jump } = this.bindings[id];
+    const [make, both] = [this.makeOf(id), CHORDS[a]];
+    if (code || !both) return code && capName(code, make);
+    const of = { shot, melee, jump };
+    return both.map((q) => capName(of[q], make)).join("+");
   }
 
   padName(id: DeviceId): string {

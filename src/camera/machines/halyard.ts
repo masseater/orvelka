@@ -1,4 +1,15 @@
-import { DASH, beam, charge, cut, finish, pose, reveal, snipe, wide } from "#/camera/cue-kit.ts";
+import {
+  ABOVE,
+  beam,
+  charge,
+  crush,
+  cut,
+  DASH,
+  pose,
+  reveal,
+  snipe,
+  wide,
+} from "#/camera/cue-kit.ts";
 import type { MachineCues } from "#/camera/machine-cues.ts";
 
 export const halyard: MachineCues = {
@@ -14,6 +25,7 @@ export const halyard: MachineCues = {
     super: reveal({ orbit: 28, focus: 0.4 }),
   },
   bouts: {
-    f: { each: cut({ orbit: 47, dolly: 0.84 }), last: finish({ orbit: 48, dolly: 0.78, fov: -7 }) },
+    f: { each: cut({ orbit: 47, dolly: 0.84 }) },
+    s: { last: crush({ ...ABOVE, orbit: 50 }) },
   },
 };

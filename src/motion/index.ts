@@ -11,6 +11,7 @@ export { mechMaterial } from "./material.ts";
 export type { Strike } from "./melee-kit.ts";
 export { MIGHT, STRIKES } from "./melee-poses.ts";
 export { Motion, type Heed } from "./motion.ts";
+export { outlineOf } from "./outline.ts";
 export type { Lash } from "./perform.ts";
 export { fired } from "./recoil.ts";
 export { RANKS, Sight, createRig, isClose, isSeen, type MechRig } from "./rig.ts";

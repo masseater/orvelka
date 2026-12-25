@@ -1,4 +1,5 @@
-import { HEAVY, RAM, both, charge, cut, finish, reveal, wide } from "#/camera/cue-kit.ts";
+import { beyond, lands, stance, under } from "#/camera/board-kit.ts";
+import { both, charge, crush, cut, finish, HEAVY, wide } from "#/camera/cue-kit.ts";
 import type { MachineCues } from "#/camera/machine-cues.ts";
 
 export const fender: MachineCues = {
@@ -10,7 +11,6 @@ export const fender: MachineCues = {
     "spmelee.fore": both(charge(), finish({ orbit: 48 })),
     "spmelee.back": wide({ dolly: 1.25 }),
     cs: wide({ dolly: 1.12 }),
-    super: reveal({ dolly: 1.22 }),
     back: both(
       ({ start }) => [
         { from: 0, to: start, ease: 9, orbit: 48, dolly: 0.76, rise: -9, focus: 0.5 },
@@ -18,16 +18,24 @@ export const fender: MachineCues = {
       finish({ ease: 6, orbit: 60, dolly: 0.96, fov: 5, rise: -9, roll: 4 }),
     ),
   },
+  boards: {
+    super: ({ start }) => ({
+      cuts: [
+        stance({ far: [25, 32], high: [5, 4], look: [10.5, 13], rush: 1.8 }),
+        under(start - 6, { far: [31, 26], look: [12, 12.5], fov: [58, 54] }),
+        beyond(lands(74, 4.8, -13), { far: [44, 38] }),
+      ],
+      back: lands(74, 4.8, 13),
+    }),
+  },
   bouts: {
-    n: { each: cut({ dolly: 0.88 }), last: finish({ dolly: 0.74, rise: -9 }) },
-    f: { last: finish({ orbit: 46, dolly: 0.74 }) },
-    s: { last: finish({ orbit: 56, dolly: 0.84, fov: 0 }) },
+    n: { each: cut({ dolly: 0.88 }), last: crush({ orbit: 52, dolly: 0.64, rise: -12 }) },
+    s: { last: crush({ orbit: 56, dolly: 0.86, rise: -9 }) },
     b: HEAVY,
-    d: RAM,
     slam: HEAVY,
     throw: {
       each: cut({ orbit: 50, dolly: 0.8, rise: -8 }),
-      last: finish({ ease: 14, orbit: 70, dolly: 0.92, rise: -13, fov: 4 }),
+      last: crush({ orbit: 64, dolly: 0.86, rise: -14 }),
     },
   },
 };

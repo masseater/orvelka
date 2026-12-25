@@ -26,7 +26,7 @@ export async function cue(q: URLSearchParams): Promise<void> {
   const made = Math.round(performance.now() - born);
   const album = new Album(renderer, cw, ch, cols, Math.ceil(times.length / cols));
   const hud = new Hud(album.layer, slots[0]!, 0);
-  if (q.has("title")) hud.heading = { mark: "ダイ2セン", title: q.get("title")! };
+  if (q.has("title")) hud.heading = { leg: 2, title: q.get("title")! };
   if (q.has("names"))
     hud.names = Object.fromEntries(
       q
@@ -35,6 +35,8 @@ export async function cue(q: URLSearchParams): Promise<void> {
         .map((n, i) => [i, n]),
     );
   const s = view.staging;
+  const [left, right, top, bottom] = listed("vacant", "");
+  if (bottom) s.vacant = () => ({ left: left!, right: right!, top: top!, bottom });
   if (kind === "end") {
     const foe = bySlot(w, num("foe", 2))!;
     const me = bySlot(w, num("by", 0))!;
@@ -46,6 +48,7 @@ export async function cue(q: URLSearchParams): Promise<void> {
       y: groundAt(w.stage, x, z, 4) + num("up", 0),
       yaw: num("yaw", 0),
       hp: 1,
+      stood: 1,
       target: me.slot,
     });
     if (num("up", 0)) Object.assign(foe, { state: ST.fall, grounded: 0 });
