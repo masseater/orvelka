@@ -176,8 +176,12 @@ export class Setpiece {
     this.seen = null;
   }
 
+  get victim(): Vector3 | null {
+    return this.cut?.on === "foe" ? this.foe : null;
+  }
+
   subject(own: Vector3): Vector3 {
-    return this.cut?.on === "foe" ? this.foe : own;
+    return this.victim ?? own;
   }
 
   take(alpha: number, own: Vector3, stage: Stage, aspect: number): Take | null {

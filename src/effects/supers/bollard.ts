@@ -27,7 +27,7 @@ const DEPLOY = { from: 2, reach: 7, raised: 8, fall: 3, stow: 124, gone: 10, hip
 const PILE = { long: 13, deep: 3.4, thick: 1.15 };
 const PAIR = 2;
 const ROUND = { size: 1.05, streak: 11 };
-const GIANT = { size: 3.7, small: 1.1, grown: 7, apart: 5, streak: 34 };
+const GIANT = { size: 3.7, small: 1.1, grown: 7, apart: 5, short: 9, streak: 34 };
 const FLASH = { life: 5, giant: 9 };
 const HEAT = { shot: 0.13, cool: 0.006 };
 const YELLOW: V = lin(0xe0a02c);
@@ -373,8 +373,19 @@ export class Bollard extends Showpiece {
       return;
     }
     const { dir } = r.flight;
-    const spot: V = [at[0] + dir.z * left * GIANT.apart, at[1], at[2] - dir.x * left * GIANT.apart];
-    kit.boom(spot, 14, { stage, long: 1.2, lumps: 12, paint: kit.dust });
+    const spot: V = [
+      at[0] + dir.z * left * GIANT.apart - dir.x * GIANT.short,
+      at[1],
+      at[2] - dir.x * left * GIANT.apart - dir.z * GIANT.short,
+    ];
+    kit.boom(spot, 14, {
+      stage,
+      long: 1.2,
+      lumps: 12,
+      soot: 0.6,
+      paint: kit.dust,
+      force: 0.3,
+    });
     if (this.beat - this.doomed > 6) this.doom(s, at, dir);
   }
 
@@ -384,7 +395,14 @@ export class Bollard extends Showpiece {
     const [x, , z] = at;
     this.doomed = this.beat;
     const y = groundAt(stage, x, z, at[1] + 4);
-    kit.glows.add(GLOW.star, { at, size: 84, color: [6, 4.8, 3.2], life: 7, hold: 0.5 });
+    kit.glows.add(GLOW.star, {
+      at,
+      size: 76,
+      color: [5, 3.9, 2.4],
+      life: 7,
+      hold: 0.5,
+      front: -BEHIND * 2,
+    });
     kit.glows.add(GLOW.disc, {
       at,
       normal: xyz(dir),
@@ -395,7 +413,7 @@ export class Bollard extends Showpiece {
       spin: 0,
       hold: 0.4,
     });
-    kit.lamps.flash([x, at[1] + 10, z], [1, 0.72, 0.42], 9000, 20);
+    kit.lamps.flash([x, at[1] + 22, z], [1, 0.72, 0.42], 2600, 20);
     kit.quake(...at, 4.2, s.f.slot);
     kit.sparks(at, 54, 5, { size: 0.32, life: 42, floor: y });
     if (at[1] - y > 26) return;
@@ -409,7 +427,7 @@ export class Bollard extends Showpiece {
       lean: [c * 0.4 + dir.x * 0.5, e * 0.4 + dir.z * 0.5],
       thick: 2,
     }));
-    kit.skirt(ground, 40, { stage, tall: 7.5, alpha: 0.85, life: 58 });
+    kit.skirt(ground, 40, { stage, tall: 5, alpha: 0.85, life: 58 });
   }
 
   override spent(_s: Scene, r: Round): void {

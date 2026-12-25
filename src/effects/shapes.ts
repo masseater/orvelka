@@ -19,6 +19,8 @@ export function hollow(r: F1, rag: F1, life: F1, broad = f1(float(0.26))): F1 {
   const thick = f1(mix(broad, float(0.05), power(life, 0.6)));
   const wall = f1(r.sub(float(0.9).sub(rag.mul(0.1))));
   return f1(
-    smoothstep(thick, 0, abs(wall)).mul(mix(float(0.35), float(1), smoothstep(0.35, 0.65, rag))),
+    smoothstep(thick, 0, abs(wall))
+      .mul(mix(float(0.35), float(1), smoothstep(0.35, 0.65, rag)))
+      .mul(smoothstep(1, 0.93, r)),
   );
 }

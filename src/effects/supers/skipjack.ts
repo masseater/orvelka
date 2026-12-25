@@ -2,6 +2,7 @@ import { Quaternion, Vector3 } from "three/webgpu";
 import { clamp } from "#/math.ts";
 import { ease, mix } from "#/motion/index.ts";
 import { GLOW } from "#/effects/glows.ts";
+import { BEHIND } from "#/effects/kit.ts";
 import { LUMP } from "#/effects/shards.ts";
 import { SPUME } from "#/effects/splash.ts";
 import { ARC } from "#/effects/trails.ts";
@@ -205,7 +206,14 @@ export class Skipjack extends Showpiece {
         life: kit.r(96, 70),
       });
     }
-    kit.glows.add(GLOW.star, { at: p, size: 34, color: [5, 4.6, 4], life: 5, hold: 0.5 });
+    kit.glows.add(GLOW.star, {
+      at: p,
+      size: 34,
+      color: [5, 4.6, 4],
+      life: 5,
+      hold: 0.5,
+      front: -BEHIND,
+    });
     kit.glows.add(GLOW.ring, {
       at: p,
       size: 8,
@@ -300,7 +308,7 @@ export class Skipjack extends Showpiece {
     this.props.begin();
     this.scraps.draw(this.props, alpha);
     this.spouts.draw(alpha, eye);
-    for (const q of this.scoops) this.scoop(s, q, alpha);
+    for (const q of this.scoops) this.scoop(s, q, alpha, eye);
     for (const r of this.hands.keys()) {
       if (r.last) this.boulder(s, this.rolling(r, alpha), r, alpha);
       else this.stone(s, r, alpha);
@@ -391,11 +399,13 @@ export class Skipjack extends Showpiece {
     }
   }
 
-  private scoop(s: Scene, { at, yaw, side, age }: Scoop, alpha: number): void {
+  private scoop(s: Scene, { at, yaw, side, age }: Scoop, alpha: number, eye: Vector3): void {
     const t = (age + alpha - 1) / SCOOP.life;
     const reach = SCOOP.r * (0.7 + 0.9 * t);
+    const away = Math.atan2(at[0] - eye.x, at[2] - eye.z);
+    const turn = (u: number): number => yaw + side * mix(1.5, -1.2, u);
     const point = (i: number, v: number): V => {
-      const a = yaw + side * mix(1.5, -1.2, i / 15);
+      const a = turn(i / 15);
       const out = reach * (1 + 0.24 * v);
       const high = SCOOP.tall * Math.sin(Math.PI * Math.min(1, 0.25 + t * 0.8)) * v;
       return [at[0] + Math.sin(a) * out, at[1] - 0.2 + high, at[2] + Math.cos(a) * out];
@@ -408,7 +418,11 @@ export class Skipjack extends Showpiece {
       BRINE,
       ARC.surf,
       side + yaw,
-      () => 0.8 * (1 - t * t),
+      (u) =>
+        0.8 *
+        (1 - t * t) *
+        Math.sin(u * Math.PI) ** 0.7 *
+        (0.1 + 0.9 * Math.abs(Math.cos(turn(u) - away)) ** 1.3),
       (i) => 0.08 + 0.05 * Math.sin((i / 15) * Math.PI),
     );
     const [c, e] = [Math.cos(yaw), Math.sin(yaw)];
