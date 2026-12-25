@@ -129,6 +129,7 @@ export function perform(kit: Kit, me: Fighter, play: Play): number {
 }
 
 export function startMelee(kit: Kit, me: Fighter, c: MeleeStart): number {
+  if (!isCharged(me, BTN.shot)) kit.mind.heldButtons &= ~BTN.shot;
   if (c.key === "fly") return tapButton(kit, me, kit.mind.leverX, kit.mind.leverY, BTN.melee);
   return tapButton(kit, me, c.x ? kit.mind.leverX || 1 : 0, c.y, BTN.melee);
 }

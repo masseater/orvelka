@@ -412,7 +412,7 @@ describe("巻いた数だけ重くなる一発", () => {
   });
 });
 
-describe("重り、写し灯、足を鈍らせるもの", () => {
+describe("重り、身代わり灯、足を鈍らせるもの", () => {
   const hurt = (r: Rig): number[] =>
     r.log.filter((e) => e.t === "hit" && e.a === 2).map((e) => e.v);
   test("重りを前へ積んだ BALLAST は、後ろへ積んだときより早く地面に着く", () => {
@@ -429,7 +429,7 @@ describe("重り、写し灯、足を鈍らせるもの", () => {
     };
     expect(fall(0)).toBeLessThan(fall(1) * 0.85);
   });
-  test("写し灯を走らせると、狙ってきた弾は像を追い、像が消えるとまた本人へ飛ぶ", () => {
+  test("身代わり灯を走らせると、狙ってきた弾は像を追い、像が消えるとまた本人へ飛ぶ", () => {
     const c = CARDS.get("fresnel.spmelee.side")!;
     const r = solo("halyard", 110, "fresnel");
     r.play([undefined, undefined, ready(at(r, 2), c)], (c.def as ActionDef).start);
@@ -446,7 +446,7 @@ describe("重り、写し灯、足を鈍らせるもの", () => {
     expect(r.w.shots.includes(image)).toBe(false);
     expect(hurt(r).length).toBe(1);
   });
-  test("真上から落ちる弾と格闘は、写し灯に欺かれない", () => {
+  test("真上から落ちる弾と格闘は、身代わり灯に欺かれない", () => {
     const go = (id: string, key: string, dist: number): boolean => {
       const r = solo(id, dist, "fresnel");
       r.play(["5*4", undefined, ready(at(r, 2), CARDS.get("fresnel.spmelee.side")!)]);
@@ -502,7 +502,7 @@ describe("地面で跳ね返る光と石", () => {
     };
     expect(Array.from({ length: 24 }, (_, k) => 20 + k * 4).some(land)).toBe(true);
   });
-  test("大石は、横へステップされても、次に跳ねたところから狙い直して当たる", () => {
+  test("大岩は、横へステップされても、次に跳ねたところから狙い直して当たる", () => {
     const r = solo("skipjack", 130);
     r.play([`5*4 ${ready(at(r), CARDS.get("skipjack.spshot")!)}`, undefined, "5*34 6 5 6*3"], 160);
     expect(r.log.some((e) => e.t === "cut" && e.a === 2)).toBe(true);

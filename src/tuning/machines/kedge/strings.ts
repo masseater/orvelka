@@ -55,7 +55,7 @@ export default strings({
         reach: 15,
         arc: 180,
         hits: 3,
-        every: 6,
+        every: 4,
         end: { dmg: 58, hit: "flip" },
       },
     ],

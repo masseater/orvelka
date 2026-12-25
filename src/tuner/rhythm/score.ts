@@ -1,5 +1,5 @@
 import { clamp } from "#/math.ts";
-import { leaveOf, type MeleeStage } from "#/tuning/index.ts";
+import { SYSTEM, leaveOf, type MeleeStage } from "#/tuning/index.ts";
 
 export const DIALS = ["start", "stop", "freeze", "leave", "rest"] as const;
 export type Dial = (typeof DIALS)[number];
@@ -39,6 +39,8 @@ export const beatOf = (s: MeleeStage): Beat => ({
 });
 
 const spread = (s: MeleeStage): number => ((s.hits ?? 1) - 1) * (s.every ?? 0);
+const held = (s: MeleeStage, stop: number): number =>
+  s.far ? Math.round(stop * SYSTEM.react.stop.afar) : stop;
 
 export function fit(s: MeleeStage, dial: Dial, v: number): number {
   const [least, most] = SPAN[dial];
@@ -74,7 +76,7 @@ export function scoreOf(stages: readonly MeleeStage[]): Score {
     const strikes = Array.from({ length: hits }, (_, n): Strike => {
       const q = n === hits - 1 ? { ...s, ...s.end } : s;
       const at = now;
-      now += (s.far ? 0 : q.stop) + (n < hits - 1 ? every : 0);
+      now += held(s, q.stop) + (n < hits - 1 ? every : 0);
       return { at, stop: q.stop, freeze: q.freeze ?? 0, dmg: q.dmg };
     });
     const past = now + Math.max(0, leaveOf(s) - spread(s));

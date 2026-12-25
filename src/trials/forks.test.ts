@@ -125,7 +125,7 @@ describe("技の途中のボタンで出る派生", () => {
       expect([m, high > 25]).toEqual([m, true]);
     }
   });
-  test("KEDGE の二の砲は投錨のときだけ、撃ってから出る。弾は別に数える", () => {
+  test("KEDGE の追い撃ちは長砲のときだけ、撃ってから出る。弾は別に数える", () => {
     const K = id("kedge");
     const main = card("kedge.main.b");
     const go = (mode: number): { keys: string[]; shots: number } => {

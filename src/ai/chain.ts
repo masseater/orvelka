@@ -27,8 +27,10 @@ import {
   meleeTurnsFrom,
   nextMovesFrom,
   strokeOf,
+  valueNow,
   type NextMove,
   type Stroke,
+  type Wound,
 } from "./combo.ts";
 import type { Kit, Weighted } from "./kit.ts";
 import { autofireFrames, chargeShotCuts, hasAmmo, isCharged, perform } from "./perform.ts";
@@ -49,11 +51,12 @@ export function comboTime(kit: Kit, now: Moment): number {
     return W.timeWhenOtherFoeIsOut;
   const d = len2(other.x - me.x, other.z - me.z);
   if (d > other.lockRange + 20) return W.timeWhenOtherFoeIsFar;
-  return (
-    (other.target === me.slot ? W.timeWhenOtherFoeAimsAtMe : W.timeWhenOtherFoeLooksAway) +
-    d * W.timePerUnitToOtherFoe
-  );
+  const hurries = other.target === me.slot || kit.mind.tactic === "helpMate";
+  return (hurries ? W.timeBeforeCut : W.timeWhenOtherFoeLooksAway) + d * W.timePerUnitToOtherFoe;
 }
+
+const valueOfLeaving = (kit: Kit, me: Fighter, wound: Wound, time: number): number =>
+  valueNow({ ...wound, at: kit.weights.combo.leavingTakes }, time, me.boost);
 
 export function superStroke(scene: Scene): Stroke {
   const { me } = scene;
@@ -112,7 +115,7 @@ export function forkFromAction(kit: Kit, scene: Scene): number | undefined {
           afterHits(strokeOf(fork.to), foeWound, time),
           time,
           me.boost,
-        ) > 0
+        ) > valueOfLeaving(kit, me, foeWound, time)
       )
         return takeFork(kit, me, fork);
       continue;
@@ -189,13 +192,14 @@ export function continueCombo(kit: Kit, scene: Scene): number | undefined {
   }
   if (me.burstLeft > 0 && !me.superUsed)
     bag.push([() => padOf(0, 0, BTN.burst), valueAfter("super", 0, superStroke(scene), me.boost)]);
-  const best = bag.reduce((n, [, v]) => Math.max(n, v), 0);
+  const leaving = valueOfLeaving(kit, me, foeWound, time);
+  const best = bag.reduce((n, [, v]) => Math.max(n, v), leaving);
   const tolerance = kit.weights.combo.acceptsDamageBelowBest + 80 * (1 - skill.avoidsWaste);
   const pick = kit.pickWeighted(
     bag.map(([go, v]): [() => number, number] => [go, Math.max(0, v - best + tolerance)]),
     untilFinish ? kit.rollOf(`combo ${me.meleeStage}.${me.meleeKey}.${foeWound.taken}`) : undefined,
   );
-  return best > 0 && pick ? pick() : undefined;
+  return best > leaving && pick ? pick() : undefined;
 }
 
 export function swing(kit: Kit, scene: Scene): number {

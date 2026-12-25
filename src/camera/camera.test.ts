@@ -183,7 +183,7 @@ describe.each(MACHINES.map((m, i) => [m.name, i] as const))("%s のカメラ", (
   });
 });
 
-describe("FRESNEL の写し灯", () => {
+describe("FRESNEL の身代わり灯", () => {
   const card = CARDS.get("fresnel.spmelee.side")!;
   it.each([40, 110, 200])("走らせた像は、消えるまで画面に映り続ける（距離 %i）", (dist) => {
     for (const { lever } of takesOf(card)) {
