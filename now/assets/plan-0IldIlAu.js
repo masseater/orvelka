@@ -19381,7 +19381,7 @@ function ahead$1(g, at, yaw, nose) {
 		vz: 0
 	};
 }
-function fire(w, f, sp, source, rate, g, unit) {
+function fire$1(w, f, sp, source, rate, g, unit) {
 	if (sp.over) return strike$1(w, f, sp, source, rate, g);
 	const side = unit ? 1 : f.side;
 	if (!unit && g.live && !sp.nose && turns(f, sp)) f.yaw = sight(f, mouth(f, sp)[0] * side, g);
@@ -20429,7 +20429,7 @@ function drift$3(q, x, y, z, speed, base) {
 function volley(w, q, f, t) {
 	if (t && alive(t)) q.yaw = turnTo(q.yaw, bearing(q, t), R$4.turn);
 	q.af++;
-	for (const s of q.spec.spawns) if (q.af === s.at) fire(w, f, s, q.source, 1, goalAt(q.target, t, q.track === 1), q);
+	for (const s of q.spec.spawns) if (q.af === s.at) fire$1(w, f, s, q.source, 1, goalAt(q.target, t, q.track === 1), q);
 }
 function shoot(w, q, f, t) {
 	q.act = q.spec.act;
@@ -21344,7 +21344,7 @@ function updateMelee(w, f, hits) {
 	const leg = legOf(d, f.mStage);
 	if (leg) ride(w, f, d, leg, at, past);
 	else lunge$2(w, f, d, s, scale, at, past);
-	for (const q of s.spawns ?? []) if (f.af === at + q.at) fire(w, f, q, d.id, 1, goalOf(w, f));
+	for (const q of s.spawns ?? []) if (f.af === at + q.at) fire$1(w, f, q, d.id, 1, goalOf(w, f));
 	if (s.reach > 0 && f.af >= at && f.af < at + s.active && (s.hits ? (f.af - at) % (s.every ?? 99) === 0 && f.mHits < s.hits : f.mHits === 0)) {
 		if (swingHit(w, s.far ? {
 			x: f.aimX,
@@ -21487,7 +21487,7 @@ function updateAction(w, f, hits) {
 		if (a.rehome) f.actTrack = f.red;
 		const g = goalOf(w, f);
 		if (a.face === "follow" && g.slot >= 0) f.yaw = bearing(f, g);
-		fire(w, f, s, a.id, f.actCancelled ? SYSTEM.damage.cancelRate : 1, g);
+		fire$1(w, f, s, a.id, f.actCancelled ? SYSTEM.damage.cancelRate : 1, g);
 		if (s === a.spawns[0]) {
 			echo(w, f, a.id, g);
 			relay(w, f, a.id, g);
@@ -21917,7 +21917,7 @@ function skim(w, f) {
 	emit(w, "skip", f, f.skips);
 	return true;
 }
-function settle$1(w, f) {
+function settle$2(w, f) {
 	if (f.st === ST.dead) return;
 	const floor = groundAt(w.stage, f.x, f.z, f.y - Math.min(0, f.vy));
 	if (f.grounded) {
@@ -24651,7 +24651,7 @@ function stepWorld(w, inputs) {
 	for (const f of w.fighters) {
 		if (f.st === ST.dead) continue;
 		pushOut(w.stage, f, f.st === ST.dash || f.st === ST.step || f.st === ST.morph || f.st === ST.act && (f.mk !== "" || !!f.act?.glide));
-		settle$1(w, f);
+		settle$2(w, f);
 	}
 	separate(w, false);
 	for (const f of w.fighters) if (f.grip) haul(w, f);
@@ -88762,8 +88762,8 @@ var _shadowSide = {
 	[1]: 0,
 	[2]: 2
 };
-var _compileYieldInterval = 200;
-var _maxCompilingPipelines = 64;
+var _compileYieldInterval = 8;
+var _maxCompilingPipelines = 16;
 /**
 * Yields to the main thread during an async compilation, but only after a time
 * budget, so the compilation does not wait for a new task or frame after every
@@ -110667,7 +110667,7 @@ function spring$1(w, z) {
 		vv: co - z * w * si
 	};
 }
-function settle(x, v, w, z) {
+function settle$1(x, v, w, z) {
 	const s = spring$1(w, z);
 	return [x * s.xx + v * s.xv, x * s.vx + v * s.vv];
 }
@@ -111154,6 +111154,7 @@ function shining() {
 		transparent: true,
 		depthWrite: false,
 		side: 2,
+		forceSinglePass: true,
 		fog: false
 	});
 	m.blending = 5;
@@ -111394,17 +111395,60 @@ function grainTexture() {
 	t.needsUpdate = true;
 	return made$4 = t;
 }
+// src/view/kiln.ts
+var loads = /* @__PURE__ */ new WeakMap();
+function withoutWaiting(backend, waits, draw) {
+	const { createRenderPipeline, createComputePipeline, compute } = backend;
+	const patient = {
+		createRenderPipeline: (drawn, to) => createRenderPipeline.call(backend, drawn, to ?? waits),
+		createComputePipeline: (pipeline, bindings, to) => createComputePipeline.call(backend, pipeline, bindings, to ?? waits),
+		compute(group, node, bindings, pipeline, size) {
+			if (backend.get(pipeline).pipeline) compute.call(backend, group, node, bindings, pipeline, size);
+		}
+	};
+	Object.assign(backend, patient);
+	try {
+		return draw();
+	} finally {
+		for (const k of Object.keys(patient)) Reflect.deleteProperty(backend, k);
+	}
+}
+function fire(renderer, draw, sweep) {
+	const load = loads.get(renderer) ?? {
+		waits: [],
+		draws: [],
+		sweeps: []
+	};
+	loads.set(renderer, load);
+	const drawn = withoutWaiting(renderer.backend, load.waits, () => draw(null));
+	load.draws.push(() => void draw(drawn));
+	if (sweep) load.sweeps.push(sweep);
+	return drawn;
+}
+async function settle(renderer) {
+	const load = loads.get(renderer);
+	if (!load) return;
+	loads.delete(renderer);
+	await Promise.all(load.waits);
+	renderer.updateFrame();
+	for (const f of [...load.draws, ...load.sweeps]) f();
+}
 // src/view/bake.ts
-function bake$1(renderer, target, picture) {
+function bake$1(renderer, target, picture, sweep = () => {}) {
 	const m = new NodeMaterial();
 	m.fragmentNode = picture;
 	m.blending = 0;
 	m.depthTest = m.depthWrite = false;
-	const was = renderer.getRenderTarget();
-	renderer.setRenderTarget(target);
-	new QuadMesh(m).render(renderer);
-	renderer.setRenderTarget(was);
-	m.dispose();
+	const quad = new QuadMesh(m);
+	fire(renderer, () => {
+		const was = renderer.getRenderTarget();
+		renderer.setRenderTarget(target);
+		quad.render(renderer);
+		renderer.setRenderTarget(was);
+	}, () => {
+		m.dispose();
+		sweep();
+	});
 }
 // src/view/loam.ts
 var SIZE$1 = 2048;
@@ -111545,8 +111589,7 @@ function loam(renderer, soil) {
 	const step = 2 * TILE$1[soil] / SIZE$1;
 	const here = read(0, 0);
 	const slope = vec2(read(-1, 0).x.sub(read(1, 0).x), read(0, -1).x.sub(read(0, 1).x)).div(step);
-	bake$1(renderer, map, vec4(slope.div(length(vec3(slope, 1))).mul(.5).add(.5), here.y.clamp(0, 1), here.z.clamp(0, 1)));
-	rough.dispose();
+	bake$1(renderer, map, vec4(slope.div(length(vec3(slope, 1))).mul(.5).add(.5), here.y.clamp(0, 1), here.z.clamp(0, 1)), () => rough.dispose());
 	had.set(soil, map.texture);
 	return map.texture;
 }
@@ -111762,8 +111805,7 @@ function environment(renderer, look) {
 	const s = new Scene();
 	s.add(skyDome(renderer, look, 50, false));
 	const g = new PMREMGenerator(renderer);
-	const target = g.fromScene(s, .02, .1, 100);
-	release(s);
+	const target = fire(renderer, (renderTarget) => g.fromScene(s, .02, .1, 100, { renderTarget }), () => release(s));
 	return {
 		texture: target.texture,
 		dispose: () => {
@@ -117445,7 +117487,7 @@ async function fetched(name) {
 	return r.blob();
 }
 function sheet() {
-	const t = new DataArrayTexture(new Uint8Array(5308416 * NAMES$1.length), 144, 144, 64 * NAMES$1.length);
+	const t = new DataArrayTexture(null, 144, 144, 64 * NAMES$1.length);
 	t.format = RGBAFormat;
 	t.type = UnsignedByteType;
 	t.colorSpace = "";
@@ -117453,8 +117495,13 @@ function sheet() {
 	t.minFilter = LinearMipmapLinearFilter;
 	t.generateMipmaps = true;
 	t.anisotropy = 1;
-	t.needsUpdate = true;
+	print(t, null);
 	return t;
+}
+function print(t, drawn) {
+	t.image.data = drawn;
+	t.source.dataReady = t.mipmapsAutoUpdate = !!drawn;
+	t.needsUpdate = true;
 }
 var sheets = null;
 var coming = null;
@@ -117466,10 +117513,7 @@ function plumes() {
 			new URL("plume.worker-DWWtRcdc.js", import.meta.url).href,
 			"" + import.meta.url
 		), { type: "module" }), books, (sent) => sent, () => unroll(books));
-		for (const [i, t] of into.entries()) {
-			t.image.data = drawn[i];
-			t.needsUpdate = true;
-		}
+		for (const [i, t] of into.entries()) print(t, drawn[i]);
 	});
 	return coming;
 }
@@ -137108,7 +137152,7 @@ function hullOf(model) {
 	return hull;
 }
 var chase = (s, to, w, z) => {
-	const [x, v] = settle(s.x - to, s.v, w, z);
+	const [x, v] = settle$1(s.x - to, s.v, w, z);
 	s.x = to + x;
 	s.v = v;
 };
@@ -146889,7 +146933,7 @@ var Winch = class {
 	driven(reel) {
 		const last = this.goal !== null && Math.abs(reel.at - this.goal - reel.v) < .5 ? this.goal : reel.at - reel.v;
 		const x = wrap$5(this.angle - last);
-		const [gap, v] = settle(x, (this.rate - reel.v) * 60, DRIVE, .9);
+		const [gap, v] = settle$1(x, (this.rate - reel.v) * 60, DRIVE, .9);
 		this.angle += gap - x + reel.at - last;
 		this.rate = reel.v + v * DT$2;
 		this.goal = reel.at;
@@ -146902,7 +146946,7 @@ var Winch = class {
 			const need = Math.abs(v) / RUN;
 			this.home = Math.abs(v) < .6 ? Math.round(this.angle / TAU$5) * TAU$5 : v < 0 ? Math.floor((this.angle - need) / TAU$5) * TAU$5 : Math.ceil((this.angle + need) / TAU$5) * TAU$5;
 		}
-		const [gap, next] = settle(this.angle - this.home, v, RUN, .98);
+		const [gap, next] = settle$1(this.angle - this.home, v, RUN, .98);
 		this.angle = this.home + gap;
 		this.rate = next * DT$2;
 		this.lift += clamp$4(ease((Math.abs(gap) - .25) / .9) - this.lift, -.07, .16);
@@ -146926,8 +146970,8 @@ var Winch = class {
 				const side = Math.sign(s.way.x);
 				s.vx += push$1(a.z) - push$1(a.y) * .8;
 				s.vz -= push$1(a.x) + push$1(a.y) * .35 * side;
-				[s.x, s.vx] = settle(s.x, s.vx, 7 * s.lag, .24);
-				[s.z, s.vz] = settle(s.z, s.vz, 7.6 * s.lag, .26);
+				[s.x, s.vx] = settle$1(s.x, s.vx, 7 * s.lag, .24);
+				[s.z, s.vz] = settle$1(s.z, s.vz, 7.6 * s.lag, .26);
 				s.x = clamp$4(s.x, -.4, .6);
 				s.z = clamp$4(s.z, -.4, .4);
 			}
@@ -148095,7 +148139,7 @@ var Dress = class {
 			this.pull[k] += (-w * w * this.sway[k] - .64 * w * this.pull[k]) * DT$1;
 			this.sway[k] = clamp$4(this.sway[k] + this.pull[k] * DT$1, -.5, .5);
 		}
-		[this.thud, this.thudV] = settle(this.thud, this.thudV, 27 * heavy, .42);
+		[this.thud, this.thudV] = settle$1(this.thud, this.thudV, 27 * heavy, .42);
 		this.climb += (clamp$4((vy - .2) * 2.5, 0, 1) - this.climb) * .2;
 		this.t += DT$1;
 	}
@@ -149067,7 +149111,7 @@ var Davits = class {
 				x.v.z -= da * 3.4;
 				x.v.y -= dy * 2.6;
 				for (const a of AXES$2) {
-					const [d, v] = settle(x.now[a] - at[a], x.v[a], stiff, .9);
+					const [d, v] = settle$1(x.now[a] - at[a], x.v[a], stiff, .9);
 					x.now[a] = at[a] + d;
 					x.v[a] = v;
 				}
@@ -149419,9 +149463,9 @@ var Floats = class {
 			this.station(w, f, x, firing || x.slung, still, jumped);
 			if (still) continue;
 			x.rockV += clamp$4(da, -2.4, 2.4) * .85 * lag - clamp$4(dy, -2.4, 2.4) * .7 * lag;
-			[x.rock, x.rockV] = settle(x.rock, x.rockV, 6.4 * lag, .24);
+			[x.rock, x.rockV] = settle$1(x.rock, x.rockV, 6.4 * lag, .24);
 			x.rock = clamp$4(x.rock, -.5, .5);
-			[x.kick, x.kickV] = settle(x.kick, x.kickV, 15, .6);
+			[x.kick, x.kickV] = settle$1(x.kick, x.kickV, 15, .6);
 			const was = x.k;
 			x.k = clamp$4(x.k + (out ? SLUNG$1.out : sent ? OUT : x.slung ? -SLUNG$1.home : -.08333333333333333), 0, 1);
 			if (!was && x.k > 0) this.left.push(x.side);
@@ -149479,7 +149523,7 @@ var Floats = class {
 				"x",
 				"y",
 				"z"
-			]) [x.off[a], x.v[a]] = settle(x.off[a], x.v[a], firing ? 20 : 8, .72);
+			]) [x.off[a], x.v[a]] = settle$1(x.off[a], x.v[a], firing ? 20 : 8, .72);
 			x.off.clampLength(0, 7);
 			x.bank += (clamp$4((move.x * c - move.z * s) * .16, -.55, .55) - x.bank) * .12;
 		}
@@ -150048,7 +150092,7 @@ var Lead = class {
 		const plan = this.plan(f);
 		this.blocks.forEach((o, i) => this.send(o, plan[i], i));
 		if (still) return;
-		const [x, v] = settle(this.turn - this.goal, this.turnV, 16, .72);
+		const [x, v] = settle$1(this.turn - this.goal, this.turnV, 16, .72);
 		this.turn = this.goal + x;
 		this.turnV = v;
 		if (Math.abs(this.goal) >= 2 && Math.abs(x) < .01) {
@@ -157300,7 +157344,7 @@ var Motion = class {
 				if (o.frozen) h.gap[k].multiplyScalar(BRUNT);
 				else {
 					const w0 = (hands.firm ? 34 : deed ? 25 : 15) * this.style.heavy * this.yielding();
-					for (const a of AXES$1) [h.gap[k][a], h.rush[k][a]] = settle(h.gap[k][a], h.rush[k][a], w0, .82);
+					for (const a of AXES$1) [h.gap[k][a], h.rush[k][a]] = settle$1(h.gap[k][a], h.rush[k][a], w0, .82);
 				}
 			}
 			copyGrip(h.was, h.now);
@@ -157340,7 +157384,7 @@ var Motion = class {
 		past.k = jumped ? 0 : Math.max(0, past.k - .3);
 		for (const m of BOTH) {
 			const pull = this.slack[m];
-			[pull.k, pull.v] = jumped ? [0, 0] : settle(pull.k, pull.v, LOOSEN * this.style.heavy, .9);
+			[pull.k, pull.v] = jumped ? [0, 0] : settle$1(pull.k, pull.v, LOOSEN * this.style.heavy, .9);
 		}
 		if (jumped) this.step.set(0, 0, 0);
 	}
@@ -157378,7 +157422,7 @@ var Motion = class {
 		this.joltV += (-w0 * w0 * this.jolt - 1.1 * w0 * this.joltV) * DT;
 		this.jolt = clamp$4(this.jolt + this.joltV * DT, -.2, .6);
 		for (const s of BOTH) {
-			const [x, v] = this.style.twin ? settle(this.knock[s], this.knockV[s], 25, .62) : [this.jolt, 0];
+			const [x, v] = this.style.twin ? settle$1(this.knock[s], this.knockV[s], 25, .62) : [this.jolt, 0];
 			this.knock[s] = clamp$4(x, -.2, .6);
 			this.knockV[s] = v;
 		}
@@ -157737,8 +157781,8 @@ var Motion = class {
 		};
 		h.k += (look * sight.on - h.k) * .16;
 		const w0 = 17 * this.style.heavy;
-		const [x, vx] = settle(h.x - want.x, h.vx, w0, .85);
-		const [y, vy] = settle(h.y - want.y, h.vy, w0, .85);
+		const [x, vx] = settle$1(h.x - want.x, h.vx, w0, .85);
+		const [y, vy] = settle$1(h.y - want.y, h.vy, w0, .85);
 		Object.assign(h, {
 			x: want.x + x,
 			y: want.y + y,
@@ -158080,7 +158124,7 @@ function decalTexture(wanted) {
 	let t = made.get(sheet);
 	if (!t) {
 		const c = new OffscreenCanvas(sheet.size, sheet.size);
-		draw(sheet, c.getContext("2d"));
+		draw(sheet, c.getContext("2d", { willReadFrequently: true }));
 		t = new CanvasTexture(c);
 		t.flipY = false;
 		t.premultiplyAlpha = true;
@@ -167659,11 +167703,14 @@ async function prepare(scene, pipes) {
 	await Promise.all(bare(scene, () => pipes.map((p) => p.prepare())));
 }
 async function rehearse(renderer, scene, angles) {
-	await prepare(scene, angles.map((a) => a.pipe));
-	bare(scene, () => angles.forEach(({ target, pipe }) => {
-		if (target) renderer.setCanvasTarget(target);
-		pipe.warm();
-	}));
+	fire(renderer, () => {
+		for (const { shadow } of scene.children) if (shadow) shadow.needsUpdate = true;
+		bare(scene, () => angles.forEach(({ target, pipe }) => {
+			if (target) renderer.setCanvasTarget(target);
+			pipe.warm();
+		}));
+	});
+	await settle(renderer);
 	parade(scene, () => angles[0].pipe.glance());
 	const { device, gl } = renderer.backend;
 	gl?.finish();
@@ -170109,4 +170156,4 @@ function planOf(machine) {
 }
 export { DEVICE_NAME as $, CARDS as $n, armsPanel as $t, WATCHED as A, BUTTONS$1 as An, rockOf as At, isCount as B, isStray as Bn, LineBasicNodeMaterial as Bt, Foundry as C, alpha as Cn, plumes as Ct, PLAYERS as D, stepWorld as Dn, createRenderer as Dt, EVERY as E, hashWorld as En, createArena as Et, admit as F, alive as Fn, load as Ft, readyEveryone as G, segmentHit as Gn, BufferGeometry as Gt, isTable as H, spec as Hn, mrt as Ht, applyRequest as I, bySlot as In, refine as It, seatOf as J, BTN as Jn, PerspectiveCamera as Jt, removeMember as K, surfaceAt as Kn, DynamicDrawUsage as Kt, callBoutWhenReady as L, createFighter as Ln, fileOf as Lt, hand$1 as M, beat$1 as Mn, dice as Mt, sortie as N, ST as Nn, release as Nt, ROSTER as O, icon as On, isEmulated as Ot, COURSES as P, UKEMI as Pn, stock as Pt, DEVICES as Q, CPU as Qn, anyPanel as Qt, cleanName as R, createWorld as Rn, CanvasTarget as Rt, crestOf as S, SIDE$3 as Sn, seam as St, COSTS as T, cloneWorld as Tn, weigh$1 as Tt, newTable as U, stageOf as Un, vec4 as Ut, isInUse as V, meleeOf as Vn, attribute as Vt, notReadyYet as W, groundAt as Wn, BufferAttribute as Wt, ACTIONS as X, packPad as Xn, loadTypeface as Xt, vacantSeats as Y, NEUTRAL as Yn, Vector3 as Yt, ACTION_NAME as Z, unpackPad as Zn, fatal as Zt, CLICK as _, INK$2 as _n, slip as _t, planOf as a, meters as an, formAfter as ar, buttonName as at, lane as b, SALT$1 as bn, opensAt as bt, timingsOn as c, stagePanel as cn, meleeBy as cr, SEATS as ct, OPENING as d, signPaths as dn, SYSTEM as dr, Sound as dt, burstPanel as en, HEAVY$2 as er, Devices as et, prepare as f, strokesFor as fn, clamp$4 as fr, SIDES$1 as ft, Actor as g, GOLD$1 as gn, grab as gt, Effects as h, BODY$3 as hn, decode as ht, callOf as i, lineupPanel as in, forksOf as ir, isPad as it, formOf as j, setState as jn, LOOKS as jt, SQUADS as k, Cpu as kn, quarry as kt, wide as l, SIGNS as ln, KIND$2 as lr, Timeline as lt, createPipeline as m, ALERT as mn, trunk as mr, RATE$1 as mt, PRESS as n, keysPanel as nn, actionsOf as nr, barred$1 as nt, pressOf as o, namePanel as on, isMelee as or, keyName as ot, rehearse as p, trace as pn, wrap$5 as pr, TUNES as pt, sameResult as q, STAGES as qn, LineSegments as qt, SIZE as r, levelPanel as rn, derived as rr, defaultBindings as rt, termsOf as s, spacing as sn, machineIndex as sr, CPU_PLAYS as st, GOALS as t, esc as tn, MACHINES as tr, assign as tt, BattleView as u, signOf as un, BURSTS as ur, Track as ut, Hud as v, NEAR$4 as vn, armsOf as vt, crew as w, markSvg as wn, shotsOf as wt, Brush as x, SEA$1 as xn, running as xt, proclaim as y, ROSE as yn, kinsOf as yt, closeBout as z, isReacting as zn, GPUTimer as zt };
 
-//# sourceMappingURL=plan-Ay9ozNJ5.js.map
+//# sourceMappingURL=plan-0IldIlAu.js.map

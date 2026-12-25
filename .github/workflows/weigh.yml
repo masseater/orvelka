@@ -14,6 +14,10 @@ jobs:
   open:
     runs-on: macos-15
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        lead: [was, now]
     steps:
       - run: |
           git init -q me
@@ -26,14 +30,14 @@ jobs:
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
       - run: |
-          echo "== 初めて"; node me/pipes.mjs "$PWD/me/site" out/cold 1 || true
-          for k in 1 2 3; do for s in site yield; do echo "== $s $k"; node me/pipes.mjs "$PWD/me/$s" out/$s$k || true; done; done
-          echo "== 記録"; node me/pipes.mjs "$PWD/me/site" out/warm 1 || true
-          echo "== CPU を4分の1に"; SLOW=4 node me/pipes.mjs "$PWD/me/site" out/slow || true
+          echo "== 初めて ${{ matrix.lead }}"; node me/pipes.mjs "$PWD/me/${{ matrix.lead }}" out/cold 1 || true
+          for k in 1 2 3; do for s in was now; do echo "== $s $k"; node me/pipes.mjs "$PWD/me/$s" out/$s$k || true; done; done
+          echo "== 記録 ${{ matrix.lead }}"; node me/pipes.mjs "$PWD/me/${{ matrix.lead }}" out/warm 1 || true
+          echo "== CPU を4分の1に ${{ matrix.lead }}"; SLOW=4 node me/pipes.mjs "$PWD/me/${{ matrix.lead }}" out/slow || true
         env:
           CHANNEL: chrome
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: profile
+          name: ${{ matrix.lead }}
           path: out

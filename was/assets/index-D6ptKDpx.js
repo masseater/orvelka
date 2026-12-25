@@ -288,7 +288,7 @@ var Attempts = class {
 var RELAYS = [
 	"wss://yabu.me",
 	"wss://relay.ditto.pub",
-	"wss://bucket.coracle.social",
+	"wss://relay.nostr.com",
 	"wss://relay.snort.social",
 	"wss://relay.primal.net",
 	"wss://relay.mostro.network",
@@ -4288,7 +4288,7 @@ function restart(w) {
 }
 // src/app/rev.ts
 var REV = 0x703b642b;
-var ROOM_REV = 0x9335367d;
+var ROOM_REV = 0xc4a3a3da;
 // src/app/rumble.ts
 var FULL$1 = 130;
 var KICK = 85;
@@ -5079,42 +5079,38 @@ var Pulses = class {
 		this.pulses = new Map(others.map(({ id }) => [id, this.pulses.get(id) ?? {
 			count: 0,
 			heardAt: now,
-			hearsHost: false,
-			hostBeat: 0
+			heardFromHost: null
 		}]));
 	}
 	heardAt(id) {
 		return this.pulses.get(id)?.heardAt ?? Number.NEGATIVE_INFINITY;
 	}
-	hearsHost(id) {
-		return !!this.pulses.get(id)?.hearsHost;
-	}
-	hasHeardHostBeat(id, beat) {
-		return this.hearsHost(id) && this.pulses.get(id).hostBeat >= beat;
-	}
-	forgetWhoHearsHost() {
-		for (const p of this.pulses.values()) p.hearsHost = false;
+	hasHeardHost(id, reign, sinceBeat) {
+		const heard = this.pulses.get(id)?.heardFromHost;
+		return heard?.reign === reign && heard.beat >= sinceBeat;
 	}
 	skipTime(ms, now) {
 		for (const p of this.pulses.values()) p.heardAt = Math.min(now, p.heardAt + ms);
 	}
-	write(w, now, iHearHost, relayed) {
-		const writePulse = (count, hearsHost) => w.count(count * 2 + Number(hearsHost));
+	write(w, now, iHearHost, relayed, hearsHost) {
+		const writePulse = (count, heardHost) => w.count(count * 2 + Number(heardHost));
 		writePulse(Math.floor((this.pageOpenedAt + now) / COUNT_EVERY_MS) % COUNT_WRAPS_AT, iHearHost);
 		w.byte(relayed.length);
 		for (const { no, id } of relayed) {
 			w.count(no);
-			writePulse(this.pulses.get(id).count, this.hearsHost(id));
+			writePulse(this.pulses.get(id).count, hearsHost(id));
 		}
 	}
-	read(r, now, { sender, isNewest, knownByNumber, hostBeat, hostBeatCounts }) {
+	read(r, now, { sender, isNewest, knownByNumber, reign, hostBeat }) {
 		const readPulse = () => {
 			const packed = r.count();
 			return {
 				count: packed >>> 1,
 				heardAt: now,
-				hearsHost: hostBeatCounts && (packed & 1) === 1,
-				hostBeat
+				heardFromHost: packed & 1 ? {
+					reign,
+					beat: hostBeat
+				} : null
 			};
 		};
 		const own = readPulse();
@@ -5274,7 +5270,6 @@ var BEAT_EVERY_MS = {
 	lobby: 200
 };
 var NEXT_IN_LINE_WAITS_MS = 250;
-var WAIT_FOR_TABLE_MS = 3600;
 var RESEND_AFTER_MS = 300;
 var ASK_AGAIN_AFTER_MS = 1e3;
 var ASK_AGAIN_TO_JOIN_AFTER_MS = 2e3;
@@ -5326,7 +5321,6 @@ var Room = class {
 	hostHeardAt;
 	aboutToTakeOver = false;
 	claimForwardedAt = Number.NEGATIVE_INFINITY;
-	followers = [];
 	followedAt = 0;
 	keepsBeating = false;
 	rollCall = {
@@ -5436,6 +5430,9 @@ var Room = class {
 		const silence = this.silentFor(no);
 		return silence > GONE_AFTER_MS || silence > LOST_AFTER_MS[this.mode] && !this.peers.has(m.id);
 	}
+	hearsHost(id, sinceBeat = this.hostBeatsCountFrom) {
+		return this.pulses.hasHeardHost(id, currentReign(this.succession).id, sinceBeat);
+	}
 	get heardOthers() {
 		return this.others.filter((m) => this.isHeard(m.no) && !this.hasLeft(m.no));
 	}
@@ -5447,7 +5444,7 @@ var Room = class {
 		const away = /* @__PURE__ */ new Map();
 		for (const { no, id } of this.others) {
 			const silent = this.silentFor(no) > CHECK_OWN_LINE_AFTER_MS[this.mode];
-			if (!this.hasLeft(no) && (silent || !this.pulses.hearsHost(id))) away.set(no, { silent });
+			if (!this.hasLeft(no) && (silent || !this.hearsHost(id))) away.set(no, { silent });
 		}
 		this.ownLine.watch(now, {
 			boutCount,
@@ -5659,7 +5656,7 @@ var Room = class {
 		const { startedAt, hostBeat } = this.rollCall;
 		const unknownOrMine = [0, ...this.succession.reigns.map((r) => r.id)];
 		const mayFollowMe = this.others.filter((m) => !this.isGone(m.no) && unknownOrMine.includes(this.peers.get(m.id)?.reign ?? 0));
-		const answered = mayFollowMe.filter((m) => this.pulses.hasHeardHostBeat(m.id, hostBeat));
+		const answered = mayFollowMe.filter((m) => this.hearsHost(m.id, hostBeat));
 		const renewed = this.claimWith(answered);
 		if (outranks(renewed, claim)) {
 			this.beginReign(renewed);
@@ -5676,13 +5673,10 @@ var Room = class {
 		this.hostHeardAt = this.options.now();
 		this.ownLine.forget();
 		this.rollCall.startedAt = NaN;
-		this.pulses.forgetWhoHearsHost();
 	}
 	beginReign(succession) {
 		this.succession = succession;
 		this.rollCall.startedAt = NaN;
-		this.pulses.forgetWhoHearsHost();
-		this.followers = [];
 	}
 	claimWith(followers) {
 		return succeededBy(this.succession, {
@@ -5716,7 +5710,7 @@ var Room = class {
 		const lostAfter = LOST_AFTER_MS[this.mode];
 		const comesBeforeMe = (m) => m.no !== this.host && (this.plays(m.no) === this.plays(this.no) ? m.no < this.no : this.plays(m.no));
 		const hasMoreDecided = (m) => !!bout && now - (this.link(m.no)?.heardAt ?? Number.NEGATIVE_INFINITY) < lostAfter && bout.decidedUntil < bout.decidedUntilOf(m.no);
-		const waitMs = lostAfter + (this.lacksTable ? WAIT_FOR_TABLE_MS : 0) + heardOthers.filter(comesBeforeMe).length * NEXT_IN_LINE_WAITS_MS;
+		const waitMs = lostAfter + heardOthers.filter(comesBeforeMe).length * NEXT_IN_LINE_WAITS_MS;
 		return now - this.hostHeardAt >= waitMs && !heardOthers.some(hasMoreDecided);
 	}
 	becomeHost(now) {
@@ -5746,13 +5740,18 @@ var Room = class {
 		if (t.seats.every(({ no }) => no === null || this.silentFor(no) < LOST_AFTER_MS.bout) && callBoutWhenReady(t, this.options.random)) this.publishTable();
 	}
 	beatWhileFollowed(now) {
-		const near = this.others.filter((m) => this.silentFor(m.no) < MEMBER_HEARD_WITHIN_MS[this.mode]);
-		this.keepsBeating = near.length > 0 || now - this.followedAt < LOST_AFTER_MS[this.mode] || this.nobodyIsLeftToDisagree;
+		this.keepsBeating = this.near.length > 0 || now - this.followedAt < LOST_AFTER_MS[this.mode] || this.nobodyIsLeftToDisagree;
 		if (this.keepsBeating) this.hostBeat++;
-		this.followers = near.filter((m) => this.pulses.hearsHost(m.id));
-		if (!this.followers.length) return;
-		this.followedAt = Math.max(...this.followers.map((m) => this.pulses.heardAt(m.id)));
+		const { followers } = this;
+		if (!followers.length) return;
+		this.followedAt = Math.max(...followers.map((m) => this.pulses.heardAt(m.id)));
 		this.wokeAt = NaN;
+	}
+	get near() {
+		return this.others.filter((m) => this.silentFor(m.no) < MEMBER_HEARD_WITHIN_MS[this.mode]);
+	}
+	get followers() {
+		return this.near.filter((m) => this.hearsHost(m.id));
 	}
 	get nobodyIsLeftToDisagree() {
 		const remaining = this.others.filter((m) => !this.isGone(m.no)).length;
@@ -5851,8 +5850,7 @@ var Room = class {
 	}
 	advanceBout(to, read) {
 		const now = this.options.now();
-		const playersFollow = this.followers.some((m) => this.plays(m.no));
-		if (this.isHost && this.siteReached && !playersFollow) this.bout.countOwnInputs(now);
+		if (this.isHost && this.siteReached && !this.followers.some((m) => this.plays(m.no))) this.bout.countOwnInputs(now);
 		return this.bout.advance(now, to, read, this.jury(now));
 	}
 	settleBout() {
@@ -5861,7 +5859,6 @@ var Room = class {
 	}
 	jury(now) {
 		if (!(this.isHost && this.bout.plan.nthBout === this.table.boutCount)) return null;
-		const reign = currentReign(this.succession).id;
 		const witnesses = /* @__PURE__ */ new Set([this.no]);
 		let isFollowed = false;
 		for (const peer of this.peers.values()) {
@@ -5869,7 +5866,7 @@ var Room = class {
 			const silence = now - peer.link.heardAt;
 			if (no === void 0 || silence > LOST_AFTER_MS.bout) continue;
 			witnesses.add(no);
-			isFollowed ||= silence < HOST_HEARD_WITHIN_MS.bout && peer.reign === reign && this.pulses.hearsHost(peer.id);
+			isFollowed ||= silence < HOST_HEARD_WITHIN_MS.bout && this.hearsHost(peer.id);
 		}
 		if (isFollowed) return {
 			witnesses,
@@ -5904,8 +5901,6 @@ var Room = class {
 	forgetWhoFollowed(now) {
 		this.wokeAt = now;
 		this.hostBeatsCountFrom = this.hostBeat + 1;
-		this.followers = [];
-		this.pulses.forgetWhoHearsHost();
 		if (!this.isHost) this.hostHeardAt = now;
 	}
 	sendBeat(peer, now) {
@@ -5919,7 +5914,7 @@ var Room = class {
 			this.writeReign(w, peer);
 			w.count(this.hostBeat);
 			const iHearHost = this.isHost ? this.keepsBeating : this.host !== this.no && now - this.hostHeardAt < HOST_HEARD_WITHIN_MS[this.mode];
-			this.pulses.write(w, now, iHearHost, this.others.filter((m) => this.silentFor(m.no) < RELAY_PULSES_WITHIN_MS));
+			this.pulses.write(w, now, iHearHost, this.others.filter((m) => this.silentFor(m.no) < RELAY_PULSES_WITHIN_MS), (id) => this.hearsHost(id));
 			if (this.bout && to !== void 0) this.bout.write(w, to);
 		}
 		this.transport.sendLossy(peer.id, w.done());
@@ -5981,8 +5976,8 @@ var Room = class {
 			sender: peer.id,
 			isNewest,
 			knownByNumber: sameReign ? this.others : [],
-			hostBeat,
-			hostBeatCounts: sameReign && hostBeat >= this.hostBeatsCountFrom
+			reign,
+			hostBeat
 		});
 		const sender = this.memberWithId(peer.id)?.no;
 		if (sender !== void 0 && this.bout && r.left && r.hash() === this.bout.plan.id) this.bout.read(r, sender, sameReign, peer.link.clockOffset, now);
@@ -22217,9 +22212,12 @@ var Shell = class {
 		this.loading = false;
 	}
 	async open() {
+		const kind = this.q.get("auto");
+		const lastTicket = kind ? null : ticketOfThisTab();
+		const ticket = lastTicket?.code === codeFromHash(location.hash) ? lastTicket : null;
+		if (ticket) this.reconnect(ticket);
 		await this.forge([this.own], "ORVELKA", this.scene, false, () => this.enter().ready);
 		this.unveil();
-		const kind = this.q.get("auto");
 		if (kind) {
 			this.menu.put([home(this), setup(this, kind)]);
 			this.play(sortie(kind, this.lots.cast(kind, this.form), {
@@ -22230,26 +22228,23 @@ var Shell = class {
 					leg: 0
 				} } : {}
 			}));
-		} else if (!this.rejoin()) this.menu.put([title(this)]);
-	}
-	rejoin() {
-		const ticket = ticketOfThisTab();
-		if (!ticket || ticket.code !== codeFromHash(location.hash)) return false;
-		this.begun = true;
-		if (!history.state) history.pushState(HELD, "");
-		this.menu.put([home(this), online(this, ticket.code)]);
-		this.reclaim(ticket);
-		this.warm();
-		return true;
-	}
-	reclaim({ code, founder, wasAlone }) {
-		this.enterRoom(code, founder, wasAlone ? 0 : founder ? 4e3 : 8e3);
+		} else if (ticket) {
+			this.begun = true;
+			if (!history.state) history.pushState(HELD, "");
+			this.menu.put([
+				home(this),
+				online(this, ticket.code),
+				room(this)
+			]);
+			this.warm();
+		} else this.menu.put([title(this)]);
 	}
 	get lastRoom() {
 		return ticketOfLastTab()?.code ?? "";
 	}
 	returnRoom() {
-		this.reclaim(ticketOfLastTab());
+		this.reconnect(ticketOfLastTab());
+		this.menu.open(room(this));
 	}
 	invited() {
 		const code = codeFromHash(location.hash);
@@ -22263,7 +22258,14 @@ var Shell = class {
 		const page = location.href.split("#")[0];
 		history.replaceState(history.state, "", code ? inviteLink(code, page) : page);
 	}
-	enterRoom(code, founder, openAfterMs = founder ? 0 : Number.POSITIVE_INFINITY) {
+	enterRoom(code, founder) {
+		this.connect(code, founder, founder ? 0 : Number.POSITIVE_INFINITY);
+		this.menu.open(room(this));
+	}
+	reconnect({ code, founder, wasAlone }) {
+		this.connect(code, founder, wasAlone ? 0 : founder ? 4e3 : 8e3);
+	}
+	connect(code, founder, openAfterMs) {
 		const { name, hands, delay } = this.save.online;
 		this.party?.close();
 		const party = new Party({
@@ -22287,7 +22289,6 @@ var Shell = class {
 		});
 		this.party = party;
 		this.mark(code);
-		this.menu.open(room(this));
 	}
 	leaveRoom() {
 		this.party?.close();
@@ -22767,7 +22768,8 @@ var handle = (shell, drive) => ({
 if (filming) __vitePreload(() => import("./main-DivsXvh1.js"), __vite__mapDeps([0,1,2]), import.meta.url);
 var shell = filming ? null : await boot();
 if (!filming) document.querySelector("#boot")?.remove();
-if (shell && await opened(shell)) {
+if (shell) {
+	const isOpen = opened(shell);
 	let failed = 0;
 	const prints = document.createElement("div");
 	prints.className = "fps";
@@ -22807,9 +22809,11 @@ if (shell && await opened(shell)) {
 			turn(fake, !show || i < n - 1);
 		}
 	};
-	window.orvelka = handle(shell, drive);
-	if (manual) drive(2);
-	else requestAnimationFrame(loop);
+	if (!manual) requestAnimationFrame(loop);
+	if (await isOpen) {
+		window.orvelka = handle(shell, drive);
+		if (manual) drive(2);
+	}
 }
 
-//# sourceMappingURL=index-Colo2bHH.js.map
+//# sourceMappingURL=index-D6ptKDpx.js.map
