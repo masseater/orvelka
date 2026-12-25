@@ -7,6 +7,7 @@ import { radiusOf, type Shot, type World } from "#/sim/index.ts";
 import { MOVES } from "#/stage/index.ts";
 import { CARDS, isMelee, type Look } from "#/tuning/index.ts";
 import { xyz } from "#/vec.ts";
+import { bell, blares } from "./blare.ts";
 import { eager, guard, halo, loose, plates, strain } from "./cling.ts";
 import { bonfire } from "./fire.ts";
 import type { Kit } from "./kit.ts";
@@ -287,7 +288,7 @@ export class Volleys {
     if (look === "pulse") return swell(kit, this.shells, w, t, floor, alpha);
     if (look === "ray") return thread(kit, t, p, eye, fresh);
     if (look === "wave")
-      return peal(
+      return (blares(t.source) ? bell : peal)(
         kit,
         t,
         xyz(p),
