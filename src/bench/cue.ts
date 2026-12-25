@@ -26,7 +26,7 @@ export async function cue(q: URLSearchParams): Promise<void> {
   const made = Math.round(performance.now() - born);
   const album = new Album(renderer, cw, ch, cols, Math.ceil(times.length / cols));
   const hud = new Hud(album.layer, slots[0]!, 0);
-  if (q.has("title")) hud.heading = { mark: "ダイ2セン", title: q.get("title")! };
+  if (q.has("title")) hud.heading = { leg: 2, title: q.get("title")! };
   if (q.has("names"))
     hud.names = Object.fromEntries(
       q

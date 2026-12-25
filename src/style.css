@@ -1,19 +1,31 @@
+@import "./lettering/faces.css";
+
 :root {
-  --ink: #2b1a2e;
-  --salt: #f1e9da;
-  --gold: #f2a900;
-  --sea: #6fc3a6;
-  --rose: #d12a52;
-  --own: #35d3e6;
-  --foe: #ff4a66;
+  --ink: #0c0d12;
+  --salt: #ffffff;
+  --gold: #ffd21f;
+  --sea: #62cfa8;
+  --rose: #e0244a;
+  --own: #1fc7ff;
+  --foe: #ff3f58;
+  --rush: #ff6a3a;
+  --volley: #62cfa8;
+  --current: #ffb52a;
+  --holdfast: #d9ccff;
+  --lean: 0.21;
+  --tilt: 0.16;
+  --focus: 90ms;
+  --enter: 160ms;
+  --glide: cubic-bezier(0.33, 1, 0.68, 1);
   --b: clamp(min(6px, 0.73vw), min(1vh, 0.62vw), 15px);
   --u: var(--b);
   --p: calc(var(--b) * 47);
   --dim: color-mix(in srgb, var(--salt) 72%, var(--ink));
   --line: color-mix(in srgb, var(--salt) 14%, transparent);
   --body:
-    "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Noto Sans JP", "IPAPGothic",
-    sans-serif;
+    "M PLUS 1 Variable", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI",
+    "Noto Sans JP", sans-serif;
+  --figure: "Sofia Sans Extra Condensed Variable", "Arial Narrow", sans-serif;
 }
 @media (max-height: 760px) {
   :root {
@@ -321,7 +333,7 @@ kbd {
   font-style: normal;
 }
 .value i {
-  width: calc(var(--u) * 2.8);
+  width: calc(var(--u) * 2);
   height: calc(var(--u) * 3.6);
   display: grid;
   place-items: center;
@@ -610,7 +622,7 @@ li[aria-selected="true"] .value i {
       calc(var(--u) * 5.6),
       calc(var(--u) * 8.2)
     ) 1fr auto;
-  column-gap: calc(var(--u) * 1.6);
+  column-gap: calc(var(--u) * 0.9);
   margin-top: calc(var(--u) * 0.9);
   white-space: nowrap;
 }
@@ -694,7 +706,7 @@ li[aria-selected="true"] .value i {
 }
 .panel table th,
 .panel table td {
-  padding: calc(var(--u) * 0.5) calc(var(--u) * 0.4);
+  padding: calc(var(--u) * 0.5) calc(var(--u) * 0.04);
   text-align: right;
   border-bottom: 2px solid var(--line);
   font-weight: 600;

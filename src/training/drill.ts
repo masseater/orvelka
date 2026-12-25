@@ -1,7 +1,7 @@
 import { Cpu } from "#/ai/index.ts";
 import type { Action } from "#/controls/index.ts";
-import { lane } from "#/hud/index.ts";
-import { BODY, GOLD, INK, ROSE, SALT, SEA, alpha } from "#/lettering/index.ts";
+import { TOLD, lane } from "#/hud/index.ts";
+import { ALERT, Brush, INK, SALT, SEA, alpha } from "#/lettering/index.ts";
 import {
   BTN,
   NEUTRAL,
@@ -98,6 +98,8 @@ export function folded(text: string, wide: (t: string) => number, room: number):
   return ways.length ? ways.reduce((a, b) => (long(b) <= long(a) ? b : a)) : [text];
 }
 
+const GOAL = { top: 172, size: 28, line: 38, pad: 72 } as const;
+const NOTE = { size: 24, life: 150 } as const;
 const FLURRIED = machineIndex("fid");
 const FALLER = machineIndex("skipjack");
 const F = 60;
@@ -568,72 +570,39 @@ export class Drill {
   }
 
   draw(g: CanvasRenderingContext2D, width: number, height: number): void {
-    const s = Math.min(height / 1080, width / 1380);
-    g.setTransform(s, 0, 0, s, 0, 0);
+    const b = new Brush(g);
+    const { vw, vh } = b.spread(width, height);
     if (this.cover > 0) {
       g.fillStyle = alpha(INK, Math.min(1, this.cover / 6));
-      g.fillRect(0, 0, width / s, height / s);
+      g.fillRect(0, 0, vw, vh);
     }
-    const mid = width / s / 2;
-    const y = 94;
-    const pad = 68;
-    const room = lane(width / s) - pad;
-    const say = (px: number): string => `700 ${px}px ${BODY}`;
-    g.textAlign = "center";
-    g.textBaseline = "alphabetic";
-    g.font = say(27);
-    const goal = folded(this.spec.goal(this.key), (t) => g.measureText(t).width, room);
-    const long = Math.max(...goal.map((t) => g.measureText(t).width));
-    const wide = Math.min(room, Math.max(long, 380)) + pad;
-    const foot = y + 36 + goal.length * 34;
-    g.fillStyle = alpha(INK, 0.88);
-    g.beginPath();
-    g.moveTo(mid - wide / 2 + 14, y);
-    g.lineTo(mid + wide / 2 + 14, y);
-    g.lineTo(mid + wide / 2 - 14, foot + 34);
-    g.lineTo(mid - wide / 2 - 14, foot + 34);
-    g.fill();
-    g.fillStyle = this.done ? SEA : SALT;
-    if (this.done) {
-      g.font = "700 40px Orvelka";
-      g.fillText("デキタ", mid, (y + foot) / 2 + 13);
-    } else {
-      g.font = say(27 * Math.min(1, room / long));
-      goal.forEach((t, i) => g.fillText(t, mid, y + 42 + i * 34));
-    }
-    const n = this.spec.need;
-    const gap = 58;
-    const x0 = mid - ((n - 1) * gap) / 2;
-    g.strokeStyle = GOLD;
-    g.lineWidth = 6;
-    g.beginPath();
-    g.moveTo(x0 - 40, foot + 6);
-    g.lineTo(x0 + (n - 1) * gap + 40, foot + 6);
-    g.stroke();
-    for (let i = 0; i < n; i++) {
-      const x = x0 + i * gap;
-      const on = i < this.count;
-      g.fillStyle = on ? GOLD : INK;
-      g.lineWidth = 5;
-      g.strokeStyle = GOLD;
-      g.beginPath();
-      g.moveTo(x - 13, foot + 6);
-      g.lineTo(x, foot - 7);
-      g.lineTo(x + 13, foot + 6);
-      g.lineTo(x, foot + 19);
-      g.closePath();
-      g.fill();
-      g.stroke();
-    }
-    if (this.noteAge < 150 && this.note) {
-      g.globalAlpha = Math.min(1, (150 - this.noteAge) / 20);
-      g.font = `700 24px ${BODY}`;
-      const w = g.measureText(this.note).width + 44;
-      g.fillStyle = this.noteOk ? SEA : ROSE;
-      g.fillRect(mid - w / 2, foot + 42, w, 42);
-      g.fillStyle = this.noteOk ? INK : SALT;
-      g.fillText(this.note, mid, foot + 72);
-      g.globalAlpha = 1;
-    }
+    const mid = vw / 2;
+    const { top, size, line, pad } = GOAL;
+    const room = lane(vw) - pad;
+    const goal = folded(this.spec.goal(this.key), (t) => b.sayLong(t, size), room);
+    const long = Math.min(room, Math.max(380, ...goal.map((t) => b.sayLong(t, size))));
+    const foot = top + 22 + goal.length * line;
+    b.slab(mid - (long + pad) / 2, top, long + pad, foot + 30 - top, alpha(INK, 0.9));
+    if (this.done) b.figure(TOLD.clear, mid, (top + foot) / 2 + 26, 74, SALT, { align: "center" });
+    else
+      goal.forEach((t, i) =>
+        b.say(t, mid, top + 40 + i * line, size, SALT, { align: "center", room }),
+      );
+    const { need } = this.spec;
+    const each = Math.min(92, (long - 12) / need);
+    for (let i = 0; i < need; i++)
+      b.slab(
+        mid - (need * each) / 2 + i * each + 3,
+        foot + 4,
+        each - 8,
+        12,
+        i < this.count ? SALT : alpha(SALT, 0.24),
+      );
+    if (this.noteAge >= NOTE.life || !this.note) return;
+    g.globalAlpha = Math.min(1, (NOTE.life - this.noteAge) / 20);
+    const wide = b.sayLong(this.note, NOTE.size) + 56;
+    b.slab(mid - wide / 2, foot + 40, wide, 46, this.noteOk ? SEA : ALERT);
+    b.say(this.note, mid, foot + 72, NOTE.size, INK, { align: "center" });
+    g.globalAlpha = 1;
   }
 }

@@ -22,7 +22,7 @@ export interface Case {
   events?: Partial<SimEvent>[];
   ticks?: number;
   names?: Record<number, string>;
-  notice?: [string, string, string];
+  notice?: Parameters<Hud["notice"]>[0];
   hint?: string;
 }
 
@@ -125,7 +125,7 @@ export async function board(q: URLSearchParams): Promise<void> {
     layer.height = ch;
     const hud = new Hud(layer, 0, 0);
     if (c.names) hud.names = c.names;
-    if (c.hint) hud.hint = c.hint;
+    if (c.hint) hud.hints = [{ text: c.hint }];
     const view = viewOf({ ...k, at: k.at.map((q) => (c.at?.[q[0]] ? [q[0], ...c.at[q[0]]!] : q)) });
     const ticks = c.ticks ?? 40;
     for (let t = 0; t < ticks; t++) {
@@ -143,7 +143,7 @@ export async function board(q: URLSearchParams): Promise<void> {
               ...e,
             }))
           : [];
-      if (t === 0 && c.notice) hud.notice(c.notice[0], c.notice[1], c.notice[2], 200);
+      if (t === 0 && c.notice) hud.notice({ life: 200, ...c.notice });
       hud.tick(w);
       hud.draw(w, view);
     }

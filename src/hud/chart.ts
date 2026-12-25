@@ -1,8 +1,8 @@
-import { ALERT, INK, SALT, alpha, type Brush } from "#/lettering/index.ts";
+import { INK, SALT, alpha, type Brush } from "#/lettering/index.ts";
 import { aimedAt, alive, spec, type Fighter, type World } from "#/sim/index.ts";
+import type { Box } from "./slate.ts";
 
-export const ROUND = 88;
-export const RIM = ROUND + 20;
+export const ROUND = 84;
 const FAR = 420;
 const SHORES = [
   [1, 0],
@@ -10,6 +10,11 @@ const SHORES = [
   [0, 1],
   [0, -1],
 ] as const;
+
+interface Berth {
+  x: number;
+  y: number;
+}
 
 export class Chart {
   private readonly b: Brush;
@@ -23,48 +28,38 @@ export class Chart {
     this.frames++;
   }
 
+  box({ x, y }: Berth): Box {
+    const reach = ROUND + 4;
+    return [x - reach, y - reach, x + reach, y + reach];
+  }
+
   draw(
     w: World,
     me: Fighter,
     side: (team: number) => string,
     heading: number,
     sight: number,
-    x: number,
-    y: number,
+    { x, y }: Berth,
   ): void {
     const { b } = this;
     const { g } = b;
     const scale = (d: number): number => ROUND * Math.min(1, Math.sqrt(d / FAR));
     g.beginPath();
-    g.arc(x, y, ROUND + 6, 0, 7);
-    g.fillStyle = alpha(INK, 0.82);
+    g.arc(x, y, ROUND, 0, 7);
+    g.fillStyle = alpha(INK, 0.72);
     g.fill();
     g.beginPath();
     g.moveTo(x, y);
     g.arc(x, y, ROUND, -Math.PI / 2 - sight, -Math.PI / 2 + sight);
     g.closePath();
-    g.fillStyle = alpha(SALT, 0.15);
+    g.fillStyle = alpha(SALT, 0.16);
     g.fill();
-    g.strokeStyle = alpha(SALT, 0.5);
+    g.strokeStyle = alpha(SALT, 0.4);
     g.lineWidth = 2;
     g.beginPath();
     g.arc(x, y, scale(spec(me).lock), 0, 7);
     g.stroke();
     this.shore(me, w.stage.half, heading, scale, x, y);
-    g.strokeStyle = SALT;
-    g.lineWidth = 3;
-    g.beginPath();
-    g.arc(x, y, ROUND + 4, 0, 7);
-    g.stroke();
-    g.lineWidth = 3;
-    g.beginPath();
-    for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * 2 * Math.PI + heading;
-      const r = i % 3 ? 7 : 13;
-      g.moveTo(x + Math.sin(a) * (ROUND + 4), y - Math.cos(a) * (ROUND + 4));
-      g.lineTo(x + Math.sin(a) * (ROUND + 4 - r), y - Math.cos(a) * (ROUND + 4 - r));
-    }
-    g.stroke();
     for (const f of w.fighters) {
       if (f === me || !alive(f)) continue;
       const bearing = Math.atan2(f.x - me.x, f.z - me.z) - heading;
@@ -73,8 +68,8 @@ export class Chart {
       const py = y - Math.cos(bearing) * d;
       const color = side(f.team);
       if (f.team !== me.team && aimedAt(f) === me.slot && this.frames % 24 < 14) {
-        g.strokeStyle = alpha(ALERT, 0.8);
-        g.lineWidth = 2.5;
+        g.strokeStyle = alpha(color, 0.85);
+        g.lineWidth = 3;
         g.beginPath();
         g.moveTo(px, py);
         g.lineTo(x, y);
@@ -101,8 +96,8 @@ export class Chart {
     y: number,
   ): void {
     const { g } = this.b;
-    g.strokeStyle = ALERT;
-    g.lineWidth = 3.5;
+    g.strokeStyle = SALT;
+    g.lineWidth = 4;
     g.beginPath();
     for (const [nx, nz] of SHORES) {
       if (Math.abs(nx ? nx * half - me.x : nz * half - me.z) > FAR) continue;

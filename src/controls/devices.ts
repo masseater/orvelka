@@ -1,5 +1,5 @@
 import { BTN, NEUTRAL, packPad, type Pad } from "#/sim/index.ts";
-import { buttonName, keyName, learnKey, makeOf, type Make } from "./keynames.ts";
+import { buttonName, capName, keyName, learnKey, makeOf, type Make } from "./keynames.ts";
 import type { Knock } from "./rumble.ts";
 
 export const ACTIONS = [
@@ -108,6 +108,13 @@ export function assign(set: Record<Action, string>, action: Action, code: string
   set[action] = code;
   return other;
 }
+
+const CHORDS: Partial<Record<Action, readonly ("shot" | "melee" | "jump")[]>> = {
+  sub: ["shot", "melee"],
+  spShot: ["shot", "jump"],
+  spMelee: ["melee", "jump"],
+  burst: ["shot", "melee", "jump"],
+};
 
 const BITS: Partial<Record<Action, number>> = {
   shot: BTN.shot,
@@ -682,6 +689,14 @@ export class Devices {
   label(id: DeviceId, a: Action): string {
     const code = this.bindings[id][a];
     return isPad(id) ? buttonName(code, this.makeOf(id)) : keyName(code);
+  }
+
+  cap(id: DeviceId, a: Action): string {
+    const { [a]: code, shot, melee, jump } = this.bindings[id];
+    const [make, both] = [this.makeOf(id), CHORDS[a]];
+    if (code || !both) return code && capName(code, make);
+    const of = { shot, melee, jump };
+    return both.map((q) => capName(of[q], make)).join("+");
   }
 
   padName(id: DeviceId): string {
