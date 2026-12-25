@@ -4,7 +4,6 @@ export default words({
   name: "BALLAST",
   kana: "バラスト",
   role: "連射・重心変え",
-  creed: "重い船ほど、まっすぐ沈まない",
   modes: { base: "前積み", aft: "後ろ積み", light: "空船" },
   morph: "砲台船",
   character: {

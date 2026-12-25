@@ -1,14 +1,14 @@
+import { beside } from "#/camera/index.ts";
 import { NEUTRAL, stepWorld, type Fighter, type World } from "#/sim/index.ts";
 import { close, parse } from "#/trials/index.ts";
 import { CARDS, MACHINES, isMelee, trunk, type MoveCard } from "#/tuning/index.ts";
 import { Album, battleView, field, loadBattle, screen } from "./album.ts";
 import { during, open } from "./pick.ts";
 import { numbers } from "./query.ts";
-import { beside } from "./reel.ts";
 
 const REST = 40;
 const TAIL = 200;
-const AROUND = [-5, -1, 2, 7] as const;
+const AROUND = "-5,-1,2,7";
 
 const swings = (c: MoveCard): boolean =>
   close(c) && (isMelee(c.def) || !!c.def.blow || !!c.def.dive || trunk(c.key) === "melee");
@@ -20,24 +20,26 @@ const wordsOf = (me: Fighter, c: MoveCard): number[] => [
 function beatsOf(
   run: () => { w: World; me: Fighter },
   c: MoveCard,
+  around: readonly number[],
 ): { at: number[]; from: number } {
   const { w, me } = run();
   const at = new Set<number>();
   let [from, was, landed, swung] = [-1, false, -1, -1];
-  wordsOf(me, c).forEach((word, t) => {
+  for (const [t, word] of wordsOf(me, c).entries()) {
     stepWorld(w, [word, NEUTRAL, NEUTRAL, NEUTRAL]);
     const on = during(me, c);
+    if (was && !on && at.size) break;
     if (on && !was && from < 0) from = t;
     if (on && me.meleeKey && me.meleePhase === 1 && swung < 0) swung = t;
     if (on && w.events.some((e) => e.t === "hit" && e.b === me.slot))
-      for (const k of AROUND) at.add(t + k);
+      for (const k of around) at.add(t + k);
     if (on && me.action?.dive) {
       if (me.stateFrame % 4 === 1) at.add(t);
       if (me.grounded && landed < 0 && me.moveFrame > me.action.dive.from)
         for (const k of [0, 4, 12]) at.add((landed = t) + k);
     }
     was = on;
-  });
+  }
   if (!at.size && from >= 0) for (let k = -1; k < 8; k++) at.add(Math.max(from, swung) + k * 4);
   const last = Math.max(...at);
   return {
@@ -55,6 +57,7 @@ export async function bouts(q: URLSearchParams): Promise<void> {
   const foe = num("foe", m === 6 ? 0 : 6);
   const [cw, ch, cols] = [num("cw", 400), num("ch", 240), num("cols", 10)];
   const keys = q.get("moves")?.split(",");
+  const around = (q.get("around") ?? AROUND).split(",").map(Number);
   const cards = [...CARDS.values()].filter(
     (c) =>
       c.machine === m &&
@@ -66,7 +69,9 @@ export async function bouts(q: URLSearchParams): Promise<void> {
     for (const f of w.fighters) f.ex = 0;
     return { w, me: w.fighters[0]! };
   };
-  const films = cards.map((card) => ({ card, ...beatsOf(stand, card) })).filter((c) => c.from >= 0);
+  const films = cards
+    .map((card) => ({ card, ...beatsOf(stand, card, around) }))
+    .filter((c) => c.from >= 0);
   const rows = films.map((c) => Math.ceil(c.at.length / cols));
   const renderer = await screen(q, cw, ch, 1);
   const { w, me } = stand();

@@ -22,6 +22,7 @@ export default rules({
     walk: 0.34,
     turn: 4,
     crawler: true,
+    treads: true,
   },
   cpu: { range: [108, 178], melee: 0.12, high: 0.1, hop: 0.2 },
   modes: { base: { speed: 1, dashes: 6 } },

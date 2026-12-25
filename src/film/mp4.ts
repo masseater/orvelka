@@ -9,7 +9,7 @@ import {
   type StreamTargetChunk,
 } from "mediabunny";
 
-const PICTURE = new Quality({ bitrate: 14e6, bitrateMode: "variable" });
+const PICTURE = 14e6;
 const VOICE = new Quality({ bitrate: 192e3 });
 
 export interface Mp4 {
@@ -17,14 +17,19 @@ export interface Mp4 {
   finish(sound: AudioBuffer): Promise<Blob>;
 }
 
-export async function openMp4(picture: HTMLCanvasElement, fps: number): Promise<Mp4> {
+export async function openMp4(
+  picture: HTMLCanvasElement,
+  fps: number,
+  bitrate = PICTURE,
+): Promise<Mp4> {
   const parts: Blob[] = [];
   const pile = new WritableStream<StreamTargetChunk>({
     write: ({ data }) => void parts.push(new Blob([data])),
   });
   const format = new Mp4OutputFormat({ fastStart: "in-memory" });
   const output = new Output({ format, target: new StreamTarget(pile, { chunked: true }) });
-  const lens = new CanvasSource(picture, { codec: "avc", quality: PICTURE, keyFrameInterval: 2 });
+  const quality = new Quality({ bitrate, bitrateMode: "variable" });
+  const lens = new CanvasSource(picture, { codec: "avc", quality, keyFrameInterval: 2 });
   const codec = await getFirstEncodableAudioCodec(["aac", "opus"], { quality: VOICE });
   const voice = new AudioBufferSource({ codec: codec!, quality: VOICE });
   output.addVideoTrack(lens, { frameRate: fps });

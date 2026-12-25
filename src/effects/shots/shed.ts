@@ -66,15 +66,9 @@ export function thump(kit: Kit, w: World, s: Shot): void {
     up: 0.12,
     ring: 1,
   });
-  kit.debris(at, 5, 0.42, at[1], { paint: kit.dust, size: 0.34 });
-  kit.marks.add(GLOW.scar, {
-    at: [at[0], at[1] + 0.22, at[2]],
-    size: 3,
-    color: [0.05, 0.04, 0.035],
-    alpha: 0.55,
-    life: 420,
-    spin: 0,
-  });
+  kit.debris(at, 5, 0.42, at[1], { clod: 1, size: 0.34 });
+  if (!kit.wet(at))
+    kit.marks.scar({ at, size: 3, color: [0.05, 0.04, 0.035], alpha: 0.55, life: 420 });
   kit.quake(...at, 0.5);
 }
 
@@ -225,27 +219,25 @@ export function shed(kit: Kit, w: World, s: Shot, t: Track): void {
     }
     case "lob":
       if (s.spec.kind !== "drone" || s.age % 40 !== 24) return;
-      glows.add(GLOW.disc, {
-        at: [s.x, groundAt(w.stage, s.x, s.z, s.y + 2) + 0.4, s.z],
+      kit.marks.ring({
+        at: [s.x, groundAt(w.stage, s.x, s.z, s.y + 2), s.z],
         size: 3,
         grow: 0.34,
         color: sides.tone(s.team, 1.1),
         alpha: 0.9,
         life: 26,
-        spin: 0,
         hold: 0.95,
       });
       return;
     case "barnacle":
       if (s.spec.wary && s.age % 48 === 0)
-        glows.add(GLOW.disc, {
-          at: [s.x, groundAt(w.stage, s.x, s.z, s.y + 2) + 0.4, s.z],
+        kit.marks.ring({
+          at: [s.x, groundAt(w.stage, s.x, s.z, s.y + 2), s.z],
           size: 3,
           grow: 0.6,
           color: sides.tone(s.team, 1.1),
           alpha: 0.9,
           life: 30,
-          spin: 0,
           hold: 0.95,
         });
       return;

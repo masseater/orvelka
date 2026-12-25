@@ -1,11 +1,12 @@
 import { BufferAttribute, BufferGeometry } from "three/webgpu";
 import { MAT, coatsOf, type Paint } from "#/mech/index.ts";
 import type { Solid, Stage } from "#/tuning/index.ts";
-import type { V3 } from "#/vec.ts";
+import { cross, sub, type V3 } from "#/vec.ts";
 import type { Block } from "./block.ts";
 import { aged } from "./carcass.ts";
 import { spanOf } from "./glass.ts";
 import { coral, costa, gypsum, reef } from "./growth.ts";
+import { LATTICE, seatIn, stance, type Lattice } from "./lattice.ts";
 import { LOOKS, linear } from "./looks.ts";
 import type { Span } from "./quilt.ts";
 import { Shell, leafAt, leavesOf, type Core, type Split } from "./shatter.ts";
@@ -73,10 +74,54 @@ function boxOf(shell: Shell, faces: readonly number[], yaw: number): { at: V3; h
   };
 }
 
+const turner = (yaw: number): ((p: V3) => V3) => {
+  const [c, s] = [Math.cos(yaw), Math.sin(yaw)];
+  return ([a, b, d]) => [a * c + d * s, b, d * c - a * s];
+};
+
+function inlay(
+  shell: Shell,
+  faces: readonly number[],
+  lattice: Lattice,
+  { x, y0, z }: Upright,
+  yaw: number,
+): void {
+  const [color, surf, wear] = ["aColor", "aSurf", "aWear"].map(
+    (name) => shell.lists.find((l) => l.name === name)!.array,
+  ) as [number[], number[], number[]];
+  const [seated, back] = [seatIn(lattice), turner(-yaw)];
+  const stands = stance(lattice.axes.map(turner(yaw)), lattice.warm);
+  for (const i of new Set(faces)) {
+    const { seat, tall } = seated(back(sub(shell.spot(i), [x, y0, z])));
+    stands.forEach((v, k) => (color[i * 3 + k] = v));
+    seat.forEach((v, k) => (surf[i * 4 + k] = v));
+    [wear[i * 4 + 2], wear[i * 4 + 3]] = [tall, LATTICE.kind];
+  }
+}
+
+const FLAT = 1e-3;
+
+const solidOnly = (shell: Shell, faces: readonly number[]): readonly number[] =>
+  faces.filter((_, i) => {
+    const [a, b, c] = [0, 1, 2].map((k) => shell.spot(faces[i - (i % 3) + k]!)) as [V3, V3, V3];
+    const [u, v] = [sub(b, a), sub(c, a)];
+    const longest = Math.max(Math.hypot(...u), Math.hypot(...v), Math.hypot(...sub(c, b)));
+    return Math.hypot(...cross(u, v)) > FLAT * longest;
+  });
+
+const SEAM = 0.04;
+
+function sunk(shell: Shell, faces: readonly number[]): void {
+  const [at, normal] = ["position", "normal"].map(
+    (name) => shell.lists.find((l) => l.name === name)!.array,
+  ) as [number[], number[]];
+  for (const i of new Set(faces))
+    for (let k = i * 3; k < i * 3 + 3; k++) at[k]! -= normal[k]! * SEAM;
+}
+
 function placed(plan: Split | undefined, { x, y0, z }: Upright, yaw: number): Split | undefined {
   if (!plan) return undefined;
-  const [c, s] = [Math.cos(yaw), Math.sin(yaw)];
-  const turned = ([a, b, d]: V3): V3 => [a * c + d * s, b, d * c - a * s];
+  const turned = turner(yaw);
   const [u, v, w] = turned(plan.at);
   const [low, high] = [plan.low, plan.high].map((p) => placed(p, { x, y0, z } as Upright, yaw));
   return {
@@ -109,7 +154,11 @@ export function buildBrittle(stage: Stage): Mosaic {
   parts.forEach(({ s, yaw, part: { poly, bevel } }, i) =>
     b.under(i + 1, () => b.place(poly, [s.x, s.y0, s.z], yaw, { bevel })),
   );
-  const baked = aged(b.geometry(), stage);
+  const baked = aged(
+    b.geometry(),
+    stage,
+    parts.map(({ s }) => s),
+  );
   const [owner, order] = [baked.getAttribute("aHost").array, baked.getIndex()!.array];
   const faces = new Map(parts.map(({ part }) => [part, [] as number[]]));
   for (let i = 0; i < order.length; i++)
@@ -128,12 +177,17 @@ export function buildBrittle(stage: Stage): Mosaic {
       }));
       for (const part of own) {
         const all = faces.get(part)!;
+        const inlaid = (faces: readonly number[]): readonly number[] => {
+          if (part.lattice) inlay(shell, faces, part.lattice, s, yaw);
+          return faces;
+        };
         if (!(part.body ?? part.bevel >= BODY))
-          lumps[leafAt(plan, boxOf(shell, all, 0).at)]!.fine.push(...all);
+          lumps[leafAt(plan, boxOf(shell, all, 0).at)]!.fine.push(...inlaid(all));
         else
           shell.split({ skin: all, core: [] }, plan, coreOf(palette[core]!)).forEach((lump, k) => {
-            lumps[k]!.skin.push(...lump.skin);
-            lumps[k]!.core.push(...lump.core);
+            lumps[k]!.skin.push(...inlaid(lump.skin));
+            lumps[k]!.core.push(...inlaid(lump.core));
+            if (part.lattice) sunk(shell, lump.core);
           });
       }
       for (const lump of lumps) {
@@ -141,7 +195,7 @@ export function buildBrittle(stage: Stage): Mosaic {
         if (!solid.length) continue;
         const moved = new Map<number, number>();
         const lay = (list: readonly number[]): number[] =>
-          list.map((i) => {
+          solidOnly(shell, list).map((i) => {
             let to = moved.get(i);
             if (to === undefined) {
               moved.set(i, (to = from.length));

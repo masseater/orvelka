@@ -4,6 +4,7 @@ import { setTimeout as rest } from "node:timers/promises";
 import { parseArgs, promisify } from "node:util";
 import type { Browser } from "playwright-core";
 import { launch, serve } from "#/playtest/index.ts";
+import { pinned } from "#/trailer/index.server.ts";
 
 interface Run {
   status: string;
@@ -27,6 +28,8 @@ const {
     commit: text,
     run: text,
     only: text,
+    again: text,
+    size: text,
     foe: text,
     stage: text,
     tune: text,
@@ -37,7 +40,9 @@ const {
   },
 });
 if (!machines.length && !left)
-  throw new Error("機体の ID を書く。例：node bin/film.ts fid kedge --out film");
+  throw new Error(
+    "機体の ID か pv を書く。例：node bin/film.ts fid kedge --out film、node bin/film.ts pv",
+  );
 mkdirSync(out, { recursive: true });
 
 const messageOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
@@ -123,6 +128,11 @@ async function shoot(browser: Browser, url: string, machine: string): Promise<vo
     (m) => ["error", "warning"].includes(m.type()) && console.error(m.text().slice(0, 400)),
   );
   const failed = new Promise<never>((_, fail) => page.on("pageerror", fail));
+  if (machine === "pv")
+    await page.addInitScript(
+      (takes) => Object.assign(window, { takes }),
+      await pinned(asked.again?.split(",") ?? []),
+    );
   const saved = Promise.all(
     Array.from({ length: asked.sheet ? 1 : 2 }, (_, i) =>
       page

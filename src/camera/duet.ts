@@ -16,7 +16,7 @@ const FAR = 5;
 const SLACK = 5;
 const SIDE = 6;
 
-export const DUET = { fov: 46, rise: 11 * RAD, side: 74 * RAD };
+export const DUET = { fov: 46, rise: 11 * RAD, side: 74 * RAD, apart: 130 };
 
 const wrap = (a: number): number => a - Math.round(a / (TURN * 2)) * TURN * 2;
 

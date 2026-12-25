@@ -1,6 +1,6 @@
 import { SUPPORT, arms, jab, lean } from "#/motion/action-kit.ts";
 import type { MachineMotion } from "#/motion/machine-motion.ts";
-import { BASE, lunge, on, twist } from "#/motion/melee-kit.ts";
+import { BASE, FIST, linger, lunge, on, twist } from "#/motion/melee-kit.ts";
 import { armL, armR, feet, legs, type Part } from "#/motion/pose.ts";
 import { SAIL, scenes } from "#/motion/scenes.ts";
 import { at } from "#/motion/show-kit.ts";
@@ -176,6 +176,7 @@ export const sextant: MachineMotion = {
   },
   strikes: {
     n: [
+      on(BASE.dou, { both: BACK, swing: 4, arc: { tilt: 0.3 } }),
       on(BASE.age, {
         both: BACK,
         wind: { ...twist(-0.6, 1.0), pitch: 0.3, py: -4.0 },
@@ -184,20 +185,24 @@ export const sextant: MachineMotion = {
     ],
     f: [
       on(BASE.tsuki, { hit: { ...lunge("R", 4.8, 4.2, 3.9, 1.8), ...armL([1.15, 0.35, -0.1]) } }),
+      on(FIST.push, { swing: 5, trick: "backflip", hit: { ...twist(0.2, -0.45), pitch: -0.46 } }),
     ],
     s: [
-      on(BASE.gyaku, {
+      on(BASE.gyaku, { both: BACK, swing: 4, arc: { tilt: 0.2 } }),
+      on(BASE.nuki, {
         both: BACK,
-        turns: -1,
-        poise: true,
-        arc: { tilt: 0.36 },
-        hit: { roll: 0.24 },
-        after: {
-          ...twist(-1.15, 0.1, 0.2),
+        swing: 4.5,
+        flip: 1,
+        reap: true,
+        arc: { tilt: 0.95, hand: [-1.4, 1.5], edge: [-2.5, 2.0] },
+        wind: {
+          ...twist(-0.9, -0.5),
           pitch: 0.1,
-          headY: 0.55,
-          ...legs([1.2, 1.5, 0.5, 0.14], [-0.4, 0.5, 1.05, 0.16]),
+          headX: -0.2,
+          ...legs([1.5, 1.95, 0.6, 0.14], [0.7, 1.8, 0.8, 0.14]),
         },
+        hit: { pitch: 0.6, py: -3.4 },
+        ...linger(1, BACK),
       }),
     ],
     b: [on(BASE.age, { both: BACK })],

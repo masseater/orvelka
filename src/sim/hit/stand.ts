@@ -18,10 +18,9 @@ export function breakStand(f: Fighter): void {
   f.shell = 0;
 }
 
-export function soak(w: World, f: Fighter, dmg: number): number {
-  const taken = Math.min(f.shell, dmg);
-  if (!taken) return dmg;
-  f.shell -= taken;
+export function soaks(w: World, f: Fighter, dmg: number): boolean {
+  if (!f.shell || !dmg) return false;
+  f.shell = Math.max(0, f.shell - dmg);
   emit(w, "soak", f, f.shell);
-  return dmg - taken;
+  return true;
 }

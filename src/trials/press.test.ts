@@ -17,6 +17,11 @@ const card = (id: string) => {
   const c = CARDS.get(id)!;
   return { c, slot: c.slot, def: c.def as ActionDef };
 };
+const loaded = (id: string): Rig => {
+  const r = solo(id);
+  ready(r.w.fighters[0]!, card(`${id}.main`).c);
+  return r;
+};
 
 const deeds = (r: Rig, from: number): string[] =>
   r.log
@@ -185,7 +190,7 @@ describe("技で戻る弾", () => {
 
 describe("着地の硬直の間に押した操作", () => {
   const down = (early = ""): Rig => {
-    const r = solo("halyard");
+    const r = loaded("halyard");
     r.play(["5C*9 5*8"]);
     const f = r.w.fighters[0]!;
     while (f.state !== ST.land) {
@@ -348,7 +353,7 @@ describe("斬って止まっている間に押した操作", () => {
     const from = r.log.length;
     r.play([script]);
     expect(f.hitstop).toBeGreaterThan(0);
-    r.play([], 14);
+    r.play([], f.hitstop + 14);
     return deeds(r, from);
   };
   test("ステップに続けて押した格闘は、次の段にならず、ステップの後に最初から出る", () => {
@@ -366,6 +371,9 @@ describe("1段で終わる格闘に続けて押した格闘", () => {
   const LUNGE = "8C 8 8C 8*8 8B";
   const { buffer } = SYSTEM.input;
   const names = MACHINES.map((m) => [m.name, m.id] as const);
+  const single = names.filter(
+    ([, id]) => MACHINES.find((m) => m.id === id)!.melee.d.stages.length === 1,
+  );
   const swung = (id: string, dist: number, y = 0): Rig => {
     const r = rig([MACHINES.findIndex((m) => m.id === id), null, 0, null], { dist });
     if (y) Object.assign(r.w.fighters[0]!, { y, grounded: 0 });
@@ -374,11 +382,11 @@ describe("1段で終わる格闘に続けて押した格闘", () => {
     expect(r.w.fighters[0]!.meleeKey).toBe("d");
     return r;
   };
-  test.each(names)(
+  test.each(single)(
     "%s: 当たる前に押しても、押したときのレバーのまま、当たったあとに出る",
     (_, id) => {
       const r = swung(id, 60);
-      r.play(["6 6B 6 5*40"]);
+      r.play(["6 6B 6 5*80"]);
       expect(
         r.w.fighters[0]!.hitsLanded + r.log.filter((e) => e.t === "hit" && e.a === 2).length,
       ).toBeGreaterThan(0);
@@ -402,7 +410,7 @@ describe("1段で終わる格闘に続けて押した格闘", () => {
 
 describe("2つの同時押し", () => {
   const out = (id: string, script: string): string => {
-    const r = solo(id);
+    const r = loaded(id);
     const f = r.w.fighters[0]!;
     r.play([script]);
     return f.action?.id ?? f.meleeKey;

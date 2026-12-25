@@ -1,12 +1,14 @@
 export { drawAhead, finishDraws, sketch } from "./ahead.ts";
-export { Air, HAZY, Sides, flame, lin, pierce, type SkyLook, type V } from "./air.ts";
+export { Air, HAZY, Sides, flame, lin, pierce, sunward, type SkyLook, type V } from "./air.ts";
 export { bake } from "./bake.ts";
 export { Batch, billboard, elapse, shining, silent } from "./batch.ts";
 export { GUEST, HIDDEN, Marks, ghostMaterial, sift, stamped, type Pen } from "./contour.ts";
 export { density, fit } from "./density.ts";
+export { stretchToSolid } from "./depth.ts";
 export { grainTexture } from "./grain.ts";
 export { HitBoxes } from "./hitboxes.ts";
 export { Insert } from "./inset.ts";
+export { Mirror, held, hidden, type Pool } from "./mirror.ts";
 export {
   either,
   either3,
@@ -21,3 +23,4 @@ export {
   type F4,
 } from "./node.ts";
 export { createPipeline, type Quality, type ViewPipeline } from "./pipeline.ts";
+export { luma } from "./smooth.ts";

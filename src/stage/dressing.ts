@@ -19,7 +19,7 @@ import { dice } from "./dice.ts";
 import { HAUL, PANS, rakedBeds, roomAt } from "./site.ts";
 import type { StageBuilder } from "./stage-builder.ts";
 
-const { main, second, accent, frame, steel, rubber, trim, mark, deep, eye } = MAT;
+const { main, second, accent, frame, steel, rubber, trim, mark, deep } = MAT;
 
 const { rnd, span, reseed } = dice(11);
 const block = (
@@ -100,33 +100,6 @@ function truck(): Poly[] {
     rod([-0.8, 1.5, -3.4], [0.9, 1.5, -3.2], 0.3, steel, 10),
   );
   return [cab, glass, bed, wheels, load];
-}
-
-function lamp(h = 9): Poly[] {
-  return [
-    merge(
-      lathe(
-        [
-          [0.45, 0],
-          [0.45, 0.5],
-          [0.2, 0.7],
-          [0.12, h],
-        ],
-        8,
-        frame,
-        "y",
-      ),
-      rod([0, h - 0.1, 0], [1.9, h + 0.35, 0], 0.08, frame, 6),
-      hull(
-        [
-          { y: h + 0.15, w: 1.1, d: 0.5, x: 2.1, c: 0.1 },
-          { y: h + 0.45, w: 0.9, d: 0.36, x: 2.1, c: 0.1 },
-        ],
-        second,
-      ),
-      block(2.1, h + 0.1, 0, 0.8, 0.06, 0.3, eye, 0.02),
-    ),
-  ];
 }
 
 function pole(h = 11): Poly[] {
@@ -633,19 +606,6 @@ export function dress(b: StageBuilder, stage: Stage): void {
     });
     b.place(merge(...list), [0, 0, 0], 0, { bevel: 0.004 });
   };
-  const bounds = (step: number, make: (i: number) => Poly[], bevel = 0.06): void => {
-    const e = stage.half + 4;
-    let i = 0;
-    for (let q = -e; q < e; q += step)
-      for (const [x, z, yaw] of [
-        [q, -e, 0],
-        [q, e, 0],
-        [-e, q, Math.PI / 2],
-        [e, q, Math.PI / 2],
-      ] as V3[])
-        put(make(i++), x + span(-1.5, 1.5), z + span(-1.5, 1.5), yaw, bevel);
-  };
-
   const onto = (tag: string, n: number, make: () => Poly[], rim = 0.8): void => {
     const hosts = stage.solids.filter((s) => s.t === "box" && s.tag === tag) as Extract<
       Stage["solids"][number],
@@ -673,7 +633,6 @@ export function dress(b: StageBuilder, stage: Stage): void {
       [250, 90, -1.8],
     ] as V3[])
       put(screw(15), x * k, z * k, yaw, 0.08);
-    bounds(19, (i) => (i % 9 === 4 ? lamp(10) : [heap(span(5, 8.5), span(2, 4.2), mark, 11)]), 0);
     wire(
       wide([
         [-205, 40],
@@ -729,9 +688,6 @@ export function dress(b: StageBuilder, stage: Stage): void {
     ] as V3[])
       put(screw(x === -14 ? 11 : 17), x * k, z * k, yaw, 0.08);
     keel(b, stage);
-    bounds(24, (i) =>
-      i % 4 === 1 ? lamp(11) : [block(0, 0, 0, 14, 1.3, 1.4, i % 2 ? main : trim, 0.2)],
-    );
     chain(b, stage, [-60, -90], [-64, 14], 1.7);
     chain(b, stage, [60, 90], [66, -12], 1.7);
     near(9, truck, [2.6, 4]);
@@ -751,20 +707,6 @@ export function dress(b: StageBuilder, stage: Stage): void {
       7,
     );
   } else {
-    bounds(21, () => [
-      lathe(
-        [
-          [2.2, -1],
-          [2.4, 0.4],
-          [1.9, 1.6],
-          [2.3, 2.6],
-          [1.2, 3.1],
-        ],
-        9,
-        rnd() < 0.5 ? main : second,
-        "y",
-      ).scale(span(0.8, 1.7), span(0.7, 1.2), 1),
-    ]);
     wire(
       wide([
         [-206, -20],

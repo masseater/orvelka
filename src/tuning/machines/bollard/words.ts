@@ -4,7 +4,6 @@ export default words({
   name: "BOLLARD",
   kana: "ボラード",
   role: "射撃・地走",
-  creed: "動かないことが、いちばん遠くまで届く",
   modes: { base: "通常" },
   character: {
     plan: "防材をまとって撃たれた弾を受けながら、誰よりも遠くから着地を撃ち抜く",

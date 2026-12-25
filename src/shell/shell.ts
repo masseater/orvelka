@@ -54,6 +54,7 @@ import {
 } from "#/sortie/index.ts";
 import { isEmulated, quarry } from "#/stage/index.ts";
 import { MACHINES, STAGES } from "#/tuning/index.ts";
+import { words } from "#/words.ts";
 import { Booth, type Lever } from "./booth.ts";
 import { desk } from "./desk.ts";
 import type { Opening } from "./opening.ts";
@@ -73,6 +74,24 @@ const SAID: Record<News["what"], readonly [Icon, string]> = {
   lost: ["cut", "の接続が切れた"],
   left: ["exit", "が部屋を出た"],
 };
+const SAYS = words(
+  {
+    flown: "CPU が操縦中",
+    marked: "印を付けた",
+    menu: "メニュー",
+    reset: "位置を戻す",
+    record: "記録",
+    stop: "記録を終える",
+  },
+  {
+    flown: "CPU in control",
+    marked: "Marked",
+    menu: "Menu",
+    reset: "Reset",
+    record: "Record",
+    stop: "Stop",
+  },
+);
 const REST = 400;
 const SETTLE = 220;
 const LATE = 300;
@@ -927,7 +946,7 @@ export class Shell implements App {
     if (lost) return this.halt(`${DEVICE_NAME[lost]}の接続が切れた`);
     if (devices.hit("pause")) return this.halt();
     for (const h of m.huds)
-      h.hint = m.cfg.live && !m.aside && this.autopilot?.isFlying ? "CPU が操縦している" : "";
+      h.hints = m.cfg.live && !m.aside && this.autopilot?.isFlying ? [{ text: SAYS.flown }] : [];
     if (m.aside) this.attend(m, now);
     else {
       if (m.cfg.mode === "training") this.training(m);
@@ -946,7 +965,7 @@ export class Shell implements App {
       this.sound.blip("count");
       this.marked = now + SHOWN;
     }
-    if (now < this.marked) for (const h of m.huds) h.hint = "印を付けた";
+    if (now < this.marked) for (const h of m.huds) h.hints = [{ text: SAYS.marked }];
   }
 
   private training(m: Match): void {
@@ -955,11 +974,13 @@ export class Shell implements App {
     if (devices.hit("order") || devices.tapped("KeyT")) m.resetTraining();
     if (m.training && devices.tapped("KeyR")) m.training.toggleRecord();
     const keys = devices.lastKind === "keys";
-    m.huds[0]!.hint = m.drill
-      ? `${key("order")} 位置を戻す   ${key("pause")} メニュー`
-      : m.training?.recording
-        ? `${keys ? "R" : key("pause")} 記録を終える`
-        : `${key("pause")} メニュー   ${key("order")} 位置を戻す${keys ? "   R 記録する" : ""}`;
+    m.huds[0]!.hints = m.training?.recording
+      ? [{ key: keys ? "R" : key("pause"), text: SAYS.stop }]
+      : [
+          { key: key("order"), text: SAYS.reset },
+          ...(m.training && keys ? [{ key: "R", text: SAYS.record }] : []),
+          { key: key("pause"), text: SAYS.menu },
+        ];
   }
 
   private attend(m: Match, now: number): void {

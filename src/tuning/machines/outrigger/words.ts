@@ -4,7 +4,6 @@ export default words({
   name: "OUTRIGGER",
   kana: "アウトリガー",
   role: "砲撃・張り出し射撃",
-  creed: "横へ張り出した分だけ、波に強い",
   modes: { base: "抱え", away: "張り出し" },
   morph: "双胴船",
   character: {

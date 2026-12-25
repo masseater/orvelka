@@ -4,7 +4,6 @@ export default words({
   name: "HALYARD",
   kana: "ハリヤード",
   role: "万能・前衛",
-  creed: "帆を張るあいだだけ、誰よりも遠くへ走る",
   modes: { base: "巻帆", sail: "展帆" },
   character: {
     plan: "着地を取りながら展帆が溜まるのを待ち、開いた11秒で前へ出て落とし切る",

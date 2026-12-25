@@ -35,6 +35,7 @@ export function startSwing(w: World, f: Fighter, d: MeleeDef, stage: number, nea
   f.meleeStage = stage;
   f.moveFrame = 0;
   f.hitsLanded = 0;
+  f.foeFell = 0;
   f.idsBeforeMove = f.idsIssued;
   spend(f, SYSTEM.boost.meleeSwing);
   const t = bySlot(w, f.moveTarget);

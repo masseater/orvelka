@@ -1,13 +1,7 @@
 import {
-  Break,
-  Fn,
-  If,
-  Loop,
   cameraPosition,
   float,
-  length,
-  max,
-  min,
+  fwidth,
   normalWorldGeometry,
   normalize,
   positionWorld,
@@ -15,17 +9,10 @@ import {
   texture,
   vec2,
   vec3,
-  vec4,
 } from "three/tsl";
-import {
-  DataArrayTexture,
-  LinearFilter,
-  LinearMipmapNearestFilter,
-  NodeMaterial,
-  type Node,
-  type Texture,
-} from "three/webgpu";
-import { f1, f2, f3, f4, type F1, type F2, type F4 } from "#/render/index.ts";
+import { NodeMaterial, type Node, type Texture } from "three/webgpu";
+import { either, f1, f2, f3, f4, type F1, type F2, type F4 } from "#/render/index.ts";
+import { PLANE, charted } from "./chart.ts";
 import type { Daylight } from "./daylight.ts";
 import { docks, wharf } from "./dockfloor.ts";
 import { worn } from "./ground.ts";
@@ -34,63 +21,11 @@ import { TILE, type Soil } from "./loam.ts";
 import { mudflat } from "./mudflat.ts";
 import { saltworks } from "./saltworks.ts";
 import { SITE } from "./site.ts";
+import type { Water } from "./water.ts";
 
 const TURN = [0.8, 0.6] as const;
 const FINER = 7.3;
-const HEIGHTS = 2;
-
-export class Chart extends DataArrayTexture {
-  private sent = false;
-
-  constructor(site: Uint8Array) {
-    super(site as Uint8Array<ArrayBuffer>, SITE.cells, SITE.cells, SITE.layers);
-    this.minFilter = LinearMipmapNearestFilter;
-    this.magFilter = LinearFilter;
-    this.generateMipmaps = true;
-    this.anisotropy = 4;
-    this.needsUpdate = true;
-    this.onUpdate = () => void (this.sent = true);
-  }
-
-  resend(): void {
-    if (this.sent) this.addLayerUpdate(HEIGHTS);
-    this.needsUpdate = true;
-  }
-}
-
-const PACES = 11;
-const MIRRORED = 0.5;
-const placeOf = (at: F2): F2 => f2(min(max(at.div(SITE.side).add(0.5), 0), 1));
-type Layered = { depth(n: number): F4 & { level(n: number): F4 } };
-
-const standing = (map: Texture, at: F2, wet: F1, sway: F1): F4 =>
-  f4(
-    Fn(() => {
-      const seen = vec4(0, 0, 0, 0).toVar();
-      If(wet.greaterThan(0.02), () => {
-        const eye = normalize(positionWorld.sub(cameraPosition)).toVar();
-        const flat = length(eye.xz).toVar();
-        const way = eye.xz.div(flat).toVar();
-        const climb = eye.y.negate().div(flat).mul(sway).toVar();
-        const gone = float(1.5).toVar();
-        Loop(PACES, () => {
-          const s = (texture(map, placeOf(f2(at.add(way.mul(gone))))) as unknown as Layered)
-            .depth(2)
-            .level(0)
-            .toVar();
-          If(s.x.mul(SITE.tall).greaterThan(climb.mul(gone).add(0.4)), () => {
-            const hue = (texture(map, placeOf(f2(at.add(way.mul(gone))))) as unknown as Layered)
-              .depth(3)
-              .level(0).rgb;
-            seen.assign(vec4(hue.mul(hue).mul(MIRRORED), 0.86));
-            Break();
-          });
-          gone.addAssign(max(s.y.mul(SITE.gap), 2));
-        });
-      });
-      return seen;
-    })(),
-  );
+const CLEARER = 1.35;
 
 const across = (n: F1): F1 => f1(n.sub(0.5).mul(2 * SITE.reach));
 
@@ -107,6 +42,7 @@ export function soilMaterial(
   maps: Record<"loam" | "chart", Texture>,
   o: SoilLook,
   day: Daylight,
+  water: Water,
   whole?: Node<"bool">,
 ): NodeMaterial {
   const at = f2(positionWorld.xz);
@@ -122,9 +58,7 @@ export function soilMaterial(
   );
   const near = f1(smoothstep(190, 40, away));
   const tone = f1(wide.z.add(fine.z.sub(0.5).mul(near).mul(0.4)));
-  const read = (layer: number): F4 =>
-    (texture(maps.chart, placeOf(at)) as unknown as Layered).depth(layer);
-  const [shape, lie] = [read(0), read(1)];
+  const [shape, lie] = [charted(maps.chart, at, PLANE.shape), charted(maps.chart, at, PLANE.lie)];
   const shore = f1(
     shape.x
       .sub(0.5)
@@ -132,10 +66,12 @@ export function soilMaterial(
       .add(wide.z.sub(0.5).mul(1.8))
       .add(fine.z.sub(0.5).mul(near).mul(1.1)),
   );
-  const deck = whole ? read(2) : null;
-  const { color, rough, plates, lean, mirror, sway } = laid(
+  const deck = whole ? charted(maps.chart, at, PLANE.heights) : null;
+  const grain = f2(fwidth(at));
+  const ripples = (wet: F1, gust: F1): F2 => water.ripples(at, grain, wet, gust);
+  const { color, rough, plates, lean, mirror, sway, ripple } = laid(
     o,
-    { at, away, near, wide, fine, tone, shape, lie, shore },
+    { at, away, near, wide, fine, tone, shape, lie, shore, ripples },
     deck,
   );
   const crowded = f1(deck ? deck.w : lie.z);
@@ -158,7 +94,12 @@ export function soilMaterial(
       color: f3(color.mul(crowded.mul(crowded).mul(0.42).oneMinus())),
       rough,
       normal,
-      ...(mirror && sway && { metal: mirror, before: standing(maps.chart, at, mirror, sway) }),
+      ...(mirror &&
+        sway &&
+        ripple && {
+          metal: f1(mirror.mul(either(water.mirror.shown, float(CLEARER), float(1)))),
+          before: water.seen(at, mirror, sway, ripple),
+        }),
     }),
     normal,
   );

@@ -59,13 +59,14 @@ function gather(kit: Kit, stage: Stage, f: Fighter, { k, left }: Omen): void {
     const a = kit.r(Math.PI);
     const r = kit.r(30, 19);
     const [x, z] = [f.x + Math.sin(a) * r, f.z + Math.cos(a) * r];
+    const g = groundAt(stage, x, z, f.y + 4);
     kit.clouds.add({
-      at: [x, groundAt(stage, x, z, f.y + 4) + 1.4, z],
+      at: [x, g + 1.4, z],
       vel: [-Math.sin(a) * 1.5, 0.05, -Math.cos(a) * 1.5],
       size: kit.r(2.2, 1.4),
       grow: 0.05,
       life: 26,
-      tint: kit.dust,
+      tint: kit.soil([x, g, z]),
       alpha: 0.3 + 0.4 * k,
       drag: 0.95,
       lit: kit.lit(stage, x, f.y, z),

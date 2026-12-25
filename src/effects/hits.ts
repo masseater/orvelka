@@ -320,12 +320,13 @@ export function strikeWall(kit: Kit, w: World, e: SimEvent): void {
     skim(kit, w, at, heavy ? 2.3 : 0.8);
     if (heavy)
       kit.debris(at, 7, 0.95, groundAt(stage, e.x, e.z, e.y + 2), {
-        paint: gain(kit.dust, 0.75),
+        clod: 0.75,
         size: 0.5,
       });
     return;
   }
   kit.glows.add(GLOW.star, { at, size: 3.4, color: [7, 5, 2.8], life: 4 });
+  if (kit.wet(at)) return skim(kit, w, at, 0.9);
   kit.sparks(at, 9, 1.3, { life: 16, size: 0.11 });
   kit.puffs(at, 4, { stage, size: 2, speed: 0.32, alpha: 0.6, life: 34, up: 0.08 });
   kit.debris(at, 2, 0.5, groundAt(stage, e.x, e.z, e.y + 2), { size: 0.35 });

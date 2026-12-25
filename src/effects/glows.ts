@@ -13,9 +13,7 @@ import {
   mix,
   normalize,
   smoothstep,
-  texture,
   varying,
-  vec2,
   vec3,
   vec4,
 } from "three/tsl";
@@ -28,8 +26,6 @@ import {
   f1,
   f2,
   f3,
-  f4,
-  grainTexture,
   power,
   type Air,
   type Batch,
@@ -38,20 +34,11 @@ import {
   type Sides,
   type V,
 } from "#/render/index.ts";
+import { hollow, ragged } from "./shapes.ts";
 
-export const GLOW = {
-  orb: 0,
-  streak: 1,
-  star: 2,
-  ring: 3,
-  disc: 4,
-  scar: 5,
-  dent: 6,
-  hoop: 7,
-} as const;
+export const GLOW = { orb: 0, streak: 1, star: 2, ring: 3, disc: 4, dent: 5, hoop: 6 } as const;
 
 const TEETH = 9;
-const FLAT = new Set<number>([GLOW.disc, GLOW.scar]);
 const TURNED = new Set<number>([GLOW.ring, GLOW.dent, GLOW.hoop]);
 
 export interface GlowOptions {
@@ -140,13 +127,7 @@ export class Glows {
     const seed = C.w;
     const life = C.z;
     const angle = f1(atan(p.y, p.x));
-    const grain = f4(texture(grainTexture(), vec2(p.mul(0.23).add(vec2(seed, seed.mul(3.7))))));
-    const rag = f1(
-      texture(
-        grainTexture(),
-        vec2(angle.div(Math.PI * 2).add(seed), life.mul(0.07).add(seed.mul(5.1))),
-      ).x,
-    );
+    const rag = ragged(angle, seed, life);
     const orb = f1(
       power(clamp(float(1).sub(r), 0, 1), 2.2).add(
         power(clamp(float(1).sub(r.mul(2.1)), 0, 1), 1.5).mul(1.3),
@@ -172,15 +153,6 @@ export class Glows {
         power(clamp(float(1).sub(r.mul(2.2)), 0, 1), 1.8).mul(1.5),
       ),
     );
-    const broad = either(kind.equal(GLOW.hoop), 0.1, 0.26);
-    const thick = f1(mix(broad, float(0.05), power(life, 0.6)));
-    const wall = f1(r.sub(float(0.9).sub(rag.mul(0.1))));
-    const ring = f1(
-      smoothstep(thick, 0, abs(wall)).mul(mix(float(0.35), float(1), smoothstep(0.35, 0.65, rag))),
-    );
-    const blot = f1(
-      smoothstep(0.98, 0.35, r.add(rag.sub(0.5).mul(0.7)).add(grain.w.sub(0.5).mul(0.55))),
-    );
     const tooth = f1(
       abs(
         fract(
@@ -192,35 +164,25 @@ export class Glows {
       ).mul(2),
     );
     const jag = f1(mix(float(0.56), float(0.76).add(rag.mul(0.24)), power(tooth, 1.3)));
-    const hollow = f1(mix(float(0.34), float(0.94), life));
+    const hole = f1(mix(float(0.34), float(0.94), life));
     const dent = f1(
-      smoothstep(0, 0.05, jag.sub(r)).mul(smoothstep(hollow.sub(0.06), hollow.add(0.04), r)),
+      smoothstep(0, 0.05, jag.sub(r)).mul(smoothstep(hole.sub(0.06), hole.add(0.04), r)),
     );
+    const ring = hollow(r, rag, life, either(kind.equal(GLOW.hoop), 0.1, 0.26));
     const shape = either(
       kind.equal(0),
       orb,
       either(
         kind.equal(1),
         spark,
-        either(
-          kind.equal(2),
-          star,
-          either(kind.equal(GLOW.scar), blot, either(kind.equal(GLOW.dent), dent, ring)),
-        ),
+        either(kind.equal(2), star, either(kind.equal(GLOW.dent), dent, ring)),
       ),
     );
     const tone = f3(varying(sides.read(f3(B.xyz)), "vTone"));
     const mist = f1(varying(air.fade(at), "vHaze"));
     const strength = f1(shape.mul(B.w).mul(float(1).sub(mist.mul(0.55))));
     const hold = f1(either(D.w.greaterThan(1.5), D.w.sub(2), D.w));
-    const coal = f1(texture(grainTexture(), vec2(p.mul(2.6).add(vec2(seed.mul(2.3), seed)))).y);
-    const ember = f1(
-      smoothstep(0.7, 0.82, coal)
-        .mul(smoothstep(0.75, 0.15, r))
-        .mul(power(clamp(float(1).sub(life.mul(4)), 0, 1), 1.5)),
-    );
-    const colour = either3(kind.equal(5), tone.add(vec3(3.2, 0.7, 0.07).mul(ember)), tone);
-    m.outputNode = vec4(colour.mul(strength), clamp(strength.mul(hold), 0, 1)) as unknown as F4;
+    m.outputNode = vec4(tone.mul(strength), clamp(strength.mul(hold), 0, 1)) as unknown as F4;
     this.batch = b;
     this.mesh = b.mesh;
   }
@@ -251,7 +213,7 @@ export class Glows {
       life: o.life,
       grow: o.grow ?? 0,
       alpha: o.alpha ?? 1,
-      hold: (TURNED.has(type) && !o.normal ? 2 : 0) + (o.hold ?? (type === GLOW.scar ? 0.9 : 0.3)),
+      hold: (TURNED.has(type) && !o.normal ? 2 : 0) + (o.hold ?? 0.3),
       drag: o.drag ?? 0.94,
       fall: o.fall ?? 0,
       stretch: o.stretch ?? 0,
@@ -295,11 +257,10 @@ export class Glows {
       const line = s.type === GLOW.streak;
       const [x, y, z] = [s.x - s.vx * back, s.y - s.vy * back, s.z - s.vz * back];
       const far = Math.hypot(x - eye.x, y - eye.y, z - eye.z);
-      const flat = FLAT.has(s.type);
-      const near = flat ? 1 : Math.min(1, Math.max(0, (far - 14 - s.size * 0.9) / 26));
+      const near =
+        s.type === GLOW.disc ? 1 : Math.min(1, Math.max(0, (far - 14 - s.size * 0.9) / 26));
       if (near <= 0) continue;
-      const fade =
-        s.type === GLOW.scar ? Math.min(1, (1 - t) * 3) : line ? 1 - t ** 3 : (1 - t) ** 1.5;
+      const fade = line ? 1 - t ** 3 : (1 - t) ** 1.5;
       const pull = Math.min(s.front, far * 0.55) / Math.max(far, 0.01);
       const tail = s.flown ? Math.min(s.stretch, (s.age + alpha) / 2) : s.stretch;
       this.batch.put(

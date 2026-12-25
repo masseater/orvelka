@@ -45,7 +45,7 @@ function tread(h: Hearing, body: Body, f: Fighter): void {
       gain: gain * (own ? 1 : DOCK.watched),
     });
   }
-  if (shove) h.say("verge", at, rank, { gain: clamp(0.6 + shove / 6, 0.6, 1) });
+  if (shove) h.say("surge", at, rank, { rate: 0.88, gain: clamp(0.55 + shove / 6, 0.55, 0.95) });
 }
 
 export class Jets {

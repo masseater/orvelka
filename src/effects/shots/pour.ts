@@ -83,7 +83,7 @@ export function pour(
     });
     if (age % 3 === 0)
       kit.debris([x, g + 0.5, z], 1, 1, g, {
-        paint: kit.dust,
+        clod: 1,
         size: 0.5,
         way: [side[0] * edge, 0.8, side[2] * edge],
       });

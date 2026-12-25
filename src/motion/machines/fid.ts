@@ -4,8 +4,8 @@ import {
   BASE,
   DRIVE,
   FIST,
-  THRUST,
   air,
+  brace,
   flash,
   linger,
   lunge,
@@ -53,6 +53,31 @@ const SHEATHE: Strike = {
   arc: { tilt: 0.5, hand: [0.9, -1.5], edge: [1.7, -2.3], cross: -1.2 },
   poise: true,
 };
+
+const POUNCE: Strike = on(BASE.kabuto, {
+  swing: 4,
+  reap: true,
+  wake: 12,
+  flip: 1,
+  wind: {
+    ...twist(-0.2, -0.85),
+    pitch: 0.3,
+    headX: -0.45,
+    ...legs([1.35, 1.95, 0.6, 0.14], [0.3, 1.7, 0.9, 0.14]),
+    ...armL([-2.6, 0.5, -0.8]),
+  },
+  hit: {
+    ...twist(0.1, 0.95),
+    pitch: 0.7,
+    headX: -0.8,
+    ...legs([0.95, 1.5, 0.3, 0.2], [0.35, 1.6, 0.8, 0.2]),
+    py: -4.2,
+    pz: 1.6,
+    ...armL([-0.95, 0.5, -0.4]),
+  },
+  arc: { tilt: 1.45, hand: [-1.7, 1.2] },
+  ...brace("L", { ...lunge("L", 3.0, 3.2, 5.0, 0.9), pitch: 0.48, ...armL([-0.45, 0.75, -0.3]) }),
+});
 
 export const fid: MachineMotion = {
   style: {
@@ -177,23 +202,33 @@ export const fid: MachineMotion = {
   strikes: {
     n: [
       on(BASE.kesa, { arc: { tilt: 0.6 }, swing: 4, wind: { ...armL([-0.9, 0.6, -0.8]) } }),
-      on(BASE.gyaku, { arc: { tilt: -0.2 }, swing: 4 }),
-      on(BASE.dou, { arc: { tilt: 0.24 }, swing: 4, trick: "spin" }),
-      on(flash(1, 0.3), {}),
-      on(flash(-1, -0.25), { trick: "barrel" }),
-      on(flash(1), linger(1)),
+      on(BASE.gyaku, { arc: { tilt: -0.2 }, swing: 4, trick: "spin" }),
+      on(flash(1, 0.3), { swing: 4 }),
+      POUNCE,
     ],
     f: [
       on(BASE.tsuki, { swing: 4 }),
-      on(THRUST, { trick: "barrel" }),
-      on(THRUST, { ...linger(-1), hit: { ...DRIVE("L"), pitch: 1.2 } }),
+      on(BASE.tsuki, {
+        drill: "bore",
+        lead: "L",
+        trick: "none",
+        wind: { ...DRIVE("L"), ...twist(0.3, 0.5), pitch: 0.4 },
+        hit: { ...DRIVE("L"), ...twist(0.5, 0.6), pitch: 0.62, headX: -0.6, pz: 1.8, py: -3.8 },
+      }),
+      on(BASE.gyaku, {
+        turns: -1,
+        swing: 4.5,
+        trick: "none",
+        arc: { tilt: 0.5 },
+        wind: { ...twist(1.35, 0.4, -0.2), py: -3.6, pz: -1.2 },
+        hit: { ...twist(-1.2, 0.1, 0.3), ...lunge("L", 4.4, 4.0, 3.6, 1.2) },
+        ...linger(-1),
+      }),
     ],
     s: [
       on(BASE.dou, { arc: { tilt: 0.3 }, swing: 4, hit: { py: -4.0 } }),
       on(BASE.gyaku, { arc: { tilt: -0.1 }, swing: 4, trick: "spin" }),
-      on(BASE.gyaku, { arc: { tilt: 0.42 }, swing: 4, trick: "spin" }),
-      on(BASE.kaeshi, { arc: { tilt: -0.7 }, swing: 4 }),
-      on(flash(1, 0.2), linger(1)),
+      on(flash(1, 0.2), { swing: 4, wind: { ...twist(-1.35, 0.3), py: -3.2 }, ...linger(1) }),
     ],
     b: [
       on(BASE.age, {
@@ -203,7 +238,11 @@ export const fid: MachineMotion = {
         hit: { py: 0.8 },
       }),
     ],
-    d: [flash(1, -0.1), on(flash(-1, 0.2), linger(-1))],
+    d: [
+      flash(1, -0.1),
+      flash(-1, 0.2),
+      on(flash(1, 0.1), { swing: 4, wind: { ...twist(-1.35, 0.3), py: -3.2 }, ...linger(1) }),
+    ],
     rush: [
       flash(1, 0.24),
       flash(-1, -0.2),
