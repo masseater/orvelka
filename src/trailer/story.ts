@@ -6,7 +6,7 @@ import type { Take } from "./take.ts";
 
 export type Sign = { from: number; until: number } & (
   | { kind: "tagline" }
-  | { kind: "line"; text: string }
+  | { kind: "line"; text: string; split: boolean }
   | { kind: "gauge"; side: 0 | 1 }
   | { kind: "machine"; id: string; order: number }
   | { kind: "card" }
@@ -28,12 +28,12 @@ export interface Tempo {
   chord: number;
 }
 
-const HOOK = 8;
+const HOOK = 6;
 const OPEN = 16;
 const FINALE = 64;
 const LINGER = 264;
 const LESSONS = [
-  { role: "landing", hit: 5, text: "着地を取る" },
+  { role: "landing", hit: 4, text: "着地を取る" },
   { role: "dodge", hit: 2, text: "ステップで誘導を切る" },
   { role: "chain", hit: 6, text: "格闘をステップでつなぐ" },
 ] as const;
@@ -76,8 +76,8 @@ export function storyboard(takes: Readonly<Record<string, Take>>, tempo: Tempo):
     stick = false,
   ): void => add(role, "clip", many, () => takes[role]!.at - Math.round(hit * beat), signs, stick);
   const line =
-    (text: string, from = LEAD) =>
-    (until: number): Sign[] => [{ kind: "line", text, from, until }];
+    (text: string, { from = LEAD, split = false } = {}) =>
+    (until: number): Sign[] => [{ kind: "line", text, split, from, until }];
 
   clip("hook", HOOK, 2, () => [], true);
   add(
@@ -87,7 +87,7 @@ export function storyboard(takes: Readonly<Record<string, Take>>, tempo: Tempo):
     () => 0,
     (frames) => [
       { kind: "tagline", from: LEAD, until: Math.round((go * 112) / OPENING.full) },
-      ...line("戦力6000を先に削りきれ", go + 44)(frames),
+      ...line("戦力6000を先に削りきれ", { from: go + 44 })(frames),
     ],
   );
   for (const { role, hit, text } of LESSONS) clip(role, 8, hit, line(text), true);
@@ -97,7 +97,8 @@ export function storyboard(takes: Readonly<Record<string, Take>>, tempo: Tempo):
       { kind: "machine", id, order, from: 0, until },
     ]);
   });
-  for (const [role, text] of Object.entries(COMPANY)) clip(role, 8, 5, line(text));
+  for (const [role, text] of Object.entries(COMPANY))
+    clip(role, 8, 5, line(text, { split: role === "pair" }));
   add(
     "comeback",
     "finale",

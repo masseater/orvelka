@@ -5,6 +5,8 @@ import type { Sign } from "./story.ts";
 
 const SOLID = alpha(INK, 0.95);
 const LEFT = 62;
+const UNDER_NOTICE = 306;
+const FOOT = 950;
 const HOME = "masseater.github.io/orvelka";
 
 export class Signs {
@@ -19,7 +21,7 @@ export class Signs {
     b.g.save();
     b.g.textBaseline = "alphabetic";
     if (sign.kind === "tagline") this.tagline(t);
-    if (sign.kind === "line") this.line(sign.text, t);
+    if (sign.kind === "line") this.line(sign.text, sign.split ? UNDER_NOTICE : FOOT, t);
     if (sign.kind === "gauge") this.gauge(gauge, sign.side, t);
     if (sign.kind === "machine") this.machine(sign.id, sign.order, t);
     if (sign.kind === "card") this.card(t);
@@ -32,10 +34,11 @@ export class Signs {
     ribbon(b, "2対2の3D対戦アクション", LEFT, 862, 78, 124, 48, SALT, SOLID, out(t / 10));
   }
 
-  private line(text: string, t: number): void {
+  private line(text: string, y: number, t: number): void {
     const { b } = this;
-    ribbon(b, text, LEFT, 214, 58, 96, 34, SALT, SOLID, out(t / 8));
-    plate(b, LEFT - 10, 214, 14, 96, GOLD, out(t / 5));
+    const x = WIDE / 2 - b.wide(text, 58, FACE, 900) / 2 - 34;
+    ribbon(b, text, x, y, 58, 96, 34, SALT, SOLID, out(t / 8));
+    plate(b, x - 10, y, 14, 96, GOLD, out(t / 5));
   }
 
   private gauge([own, foe]: readonly [number, number], side: 0 | 1, t: number): void {
@@ -51,9 +54,9 @@ export class Signs {
     ] as const;
     const gap = 22;
     const long = parts.reduce((n, [s, k, , f]) => n + b.wide(s, k, f, 900) + gap, -gap);
-    const k = (side ? 0.5 : 1) * (1.25 - 0.25 * out(t / 9));
-    if (side) g.translate(LEFT + (long / 2 + 70) / 2, 268);
-    else g.translate(WIDE / 2, 372);
+    const scale = side ? 0.5 : 1;
+    const k = scale * (1.25 - 0.25 * out(t / 9));
+    g.translate(side ? LEFT + (long / 2 + 70) * scale : WIDE / 2, UNDER_NOTICE + 112 * scale);
     g.scale(k, k);
     g.globalAlpha = out(t / 4);
     b.plate(-long / 2 - 70, -112, long + 140, 206, SOLID, 0.1);
@@ -71,7 +74,7 @@ export class Signs {
       b,
       `全${MACHINES.length}機`,
       LEFT + 10,
-      214,
+      UNDER_NOTICE - 64,
       34,
       56,
       28,
@@ -81,8 +84,20 @@ export class Signs {
     );
     const e = out((t + 2) / 5);
     const size = Math.min(116, (116 * 620) / b.wide(kana, 116));
-    const w = ribbon(b, kana, LEFT - 26 * (1 - e), 278, size, 150, 40, SALT, SOLID, e, "Orvelka");
-    const y = 436;
+    const w = ribbon(
+      b,
+      kana,
+      LEFT - 26 * (1 - e),
+      UNDER_NOTICE,
+      size,
+      150,
+      40,
+      SALT,
+      SOLID,
+      e,
+      "Orvelka",
+    );
+    const y = UNDER_NOTICE + 158;
     const cw = b.wide(String(cost), 46);
     const long = Math.max(w * 0.62, cw + b.wide(role, 32, FACE, 900) + 84);
     b.g.save();

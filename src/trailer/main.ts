@@ -34,7 +34,7 @@ const HUSH = 0.12;
 const TAIL = 2;
 const MASTER = 40e6;
 const FRIENDS = { 0: "アナタ", 1: "トモダチ", 2: "トモダチ", 3: "トモダチ" };
-const STICK = { x: 62, y: 352 };
+const STICK = { x: 1391, y: 468 };
 const NOBODY = { since: [-1, -1], gauge: [0, 0] } as const;
 
 declare global {
