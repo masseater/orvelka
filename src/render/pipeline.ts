@@ -229,11 +229,11 @@ export function createPipeline(
     onto(still, end);
     end.render();
   };
-  const ready = (s: Show): void => {
+  const ready = (s: Show, finish = (p: RenderPipeline): void => p.render()): void => {
     lay(s);
     s.even.draw();
-    s.far.render();
-    s.near.render();
+    finish(s.far);
+    finish(s.near);
   };
   return {
     get scale() {
@@ -245,7 +245,7 @@ export function createPipeline(
     render: () => lay(main).render(),
     warm() {
       if (within) {
-        hold();
+        ready(main, (p) => onto(still, p));
         ready(within);
         (renderer as WebGPURenderer & { updateFrame(): void }).updateFrame();
       }
