@@ -193,6 +193,7 @@ export default rules({
     ["sub", "fire", ["spShot", "spMelee"]],
     ["spShot", "fire", ["sub"]],
     ["spShot.back", "start", ["sub", "step"]],
+    ["spShot.back", "fire", ["main"], "a"],
     ["spMelee", "fire", ["main", "sub", "spShot"]],
     ["chargeShot", "fire", ["main"], "a"],
     ["chargeShot", "fire", ["sub", "spShot", "spMelee"]],

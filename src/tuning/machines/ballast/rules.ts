@@ -3,7 +3,7 @@ import { lob, ram, rules, shift, tracer } from "#/tuning/language/index.ts";
 export default rules({
   cost: 1500,
   kind: "allround",
-  hp: 560,
+  hp: 570,
   lock: 180,
   gun: [2.6, 11, 9.6],
   jet: { form: "drips", tone: 0xff8a1e },
@@ -247,7 +247,8 @@ export default rules({
     ["sub", "fire", ["spShot", "spMelee", "morph"]],
     ["spShot", "fire", ["main", "sub", "spMelee"]],
     ["spMelee", "fire", ["spShot", "morph"]],
-    ["chargeShot", "fire", ["main", "spShot"]],
+    ["spMelee", "hit", ["sub"]],
+    ["chargeShot", "fire", ["main", "sub", "spShot", "spMelee"]],
   ],
   branches: {
     shot: {

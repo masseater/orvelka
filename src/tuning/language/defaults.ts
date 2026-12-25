@@ -494,7 +494,10 @@ export const ROUTES_BY_KIND = {
     ["main", "fire", ["melee"]],
     ["melee", "hit", ["melee", "spMelee"]],
   ],
-  allround: [["melee", "hit", ["b", "spMelee"]]],
+  allround: [
+    ["sub", "fire", ["main"]],
+    ["melee", "hit", ["b", "spMelee"]],
+  ],
   gunner: [],
   artillery: [["melee", "hit", ["main", "sub", "spShot", "spMelee"]]],
 } as const;
