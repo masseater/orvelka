@@ -3,6 +3,7 @@ export { Air, HAZY, Sides, flame, lin, pierce, sunward, type SkyLook, type V } f
 export { bake } from "./bake.ts";
 export { Batch, billboard, elapse, shining, silent } from "./batch.ts";
 export { GUEST, HIDDEN, Marks, ghostMaterial, sift, stamped, type Pen } from "./contour.ts";
+export { createCutout, type Cutout } from "./cutout.ts";
 export { density, fit } from "./density.ts";
 export { stretchToSolid } from "./depth.ts";
 export { grainTexture } from "./grain.ts";

@@ -1,0 +1,123 @@
+import { NoColorSpace, RenderTarget, type WebGPURenderer } from "three/webgpu";
+import { textOf } from "#/base64.ts";
+
+export interface Plate {
+  wide: number;
+  tall: number;
+  paint: Float32Array;
+  cover: Float32Array;
+}
+
+const SEEN = 2 / 255;
+const FINER = 0.02;
+const CYCLE = 12;
+
+const blank = (wide: number, tall: number): Plate => ({
+  wide,
+  tall,
+  paint: new Float32Array(wide * tall * 3),
+  cover: new Float32Array(wide * tall),
+});
+
+export function spread(i: number, base: number): number {
+  let [at, share] = [0, 1 / base];
+  for (let k = i + 1; k > 0; k = Math.floor(k / base)) {
+    at += share * (k % base);
+    share /= base;
+  }
+  return at;
+}
+
+export async function expose(
+  renderer: WebGPURenderer,
+  wide: number,
+  tall: number,
+  times: number,
+  draw: (i: number) => void,
+): Promise<Plate> {
+  renderer.setSize(wide, tall, false);
+  const film = new RenderTarget(wide, tall, { depthBuffer: false, colorSpace: NoColorSpace });
+  const plate = blank(wide, tall);
+  const { paint, cover } = plate;
+  while (renderer.info.frame % CYCLE) renderer.updateFrame();
+  for (let i = 0; i < times; i++) {
+    renderer.updateFrame();
+    renderer.setRenderTarget(film);
+    draw(i);
+    renderer.setRenderTarget(null);
+    const seen = await renderer.readRenderTargetPixelsAsync(film, 0, 0, wide, tall);
+    for (let k = 0; k < cover.length; k++) {
+      const a = seen[k * 4 + 3]!;
+      cover[k]! += a;
+      for (let c = 0; c < 3; c++) paint[k * 3 + c]! += seen[k * 4 + c]! * a;
+    }
+  }
+  film.dispose();
+  for (let k = 0; k < cover.length; k++) {
+    for (let c = 0; c < 3; c++) paint[k * 3 + c]! /= cover[k] || 1;
+    cover[k]! /= 255 * times;
+  }
+  return plate;
+}
+
+export function halve(from: Plate): Plate {
+  const to = blank(from.wide / 2, from.tall / 2);
+  for (let k = 0; k < to.cover.length; k++) {
+    const at = 2 * (k % to.wide) + 2 * Math.floor(k / to.wide) * from.wide;
+    for (const near of [at, at + 1, at + from.wide, at + from.wide + 1]) {
+      to.cover[k]! += from.cover[near]! / 4;
+      for (let c = 0; c < 3; c++) to.paint[k * 3 + c]! += from.paint[near * 3 + c]! / 4;
+    }
+  }
+  return to;
+}
+
+export function whet({ wide, tall, paint, cover }: Plate, by: number): Plate {
+  const keen = paint.slice();
+  for (let y = 1; y < tall - 1; y++)
+    for (let x = 1; x < wide - 1; x++) {
+      const k = y * wide + x;
+      const near = [k - 1, k + 1, k - wide, k + wide];
+      const heft = near.reduce((sum, n) => sum + cover[n]!, 0);
+      if (!heft) continue;
+      for (let c = 0; c < 3; c++) {
+        const soft = near.reduce((sum, n) => sum + paint[n * 3 + c]! * cover[n]!, 0) / heft;
+        keen[k * 3 + c]! += (paint[k * 3 + c]! - soft) * by;
+      }
+    }
+  return { wide, tall, paint: keen, cover };
+}
+
+export function trim(from: Plate, margin: number): Plate {
+  const { wide, tall, cover } = from;
+  let [left, right, top, bottom] = [wide, 0, tall, 0];
+  for (let k = 0; k < cover.length; k++) {
+    if (cover[k]! < SEEN) continue;
+    const [x, y] = [k % wide, Math.floor(k / wide)];
+    [left, right] = [Math.min(left, x), Math.max(right, x)];
+    [top, bottom] = [Math.min(top, y), Math.max(bottom, y)];
+  }
+  const to = blank(right - left + 1 + 2 * margin, bottom - top + 1 + 2 * margin);
+  for (let y = top; y <= bottom; y++) {
+    const [row, at] = [y * wide + left, (y - top + margin) * to.wide + margin];
+    const long = right - left + 1;
+    to.cover.set(cover.subarray(row, row + long), at);
+    to.paint.set(from.paint.subarray(row * 3, (row + long) * 3), at * 3);
+  }
+  return to;
+}
+
+export async function print({ wide, tall, paint, cover }: Plate, bytes: number): Promise<string> {
+  const sheet = new OffscreenCanvas(wide, tall);
+  const image = new ImageData(wide, tall);
+  for (let k = 0; k < cover.length; k++) {
+    for (let c = 0; c < 3; c++) image.data[k * 4 + c] = paint[k * 3 + c]!;
+    image.data[k * 4 + 3] = cover[k]! * 255;
+  }
+  sheet.getContext("2d")!.putImageData(image, 0, 0);
+  for (let quality = 0.9; quality > 0; quality -= FINER) {
+    const file = await sheet.convertToBlob({ type: "image/webp", quality });
+    if (file.size <= bytes) return textOf(new Uint8Array(await file.arrayBuffer()));
+  }
+  throw new Error(`${wide}x${tall} が ${bytes} バイトに収まらない`);
+}

@@ -4,7 +4,7 @@ import { BattleView } from "#/battle/index.ts";
 import { crestOf, type Take } from "#/camera/index.ts";
 import { Hud, proclaim } from "#/hud/index.ts";
 import { Brush } from "#/lettering/index.ts";
-import type { Actor, Playing } from "#/motion/index.ts";
+import { outlineOf, type Actor, type Playing } from "#/motion/index.ts";
 import type { Quality } from "#/render/index.ts";
 import { NEUTRAL, ST, bySlot, cloneWorld, setState, stepWorld, type World } from "#/sim/index.ts";
 import { FOE, HERO, MATE, setting, type Casting, type Spot } from "#/sparring/index.ts";
@@ -19,7 +19,6 @@ import { Plates, TALL, WIDE, spellMoves } from "./plates.ts";
 import {
   arrive,
   clickAt,
-  outlineOf,
   roomFor,
   stay,
   watchFace,
