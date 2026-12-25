@@ -12,6 +12,7 @@ const HUGE: Partial<Record<Look, { from: number; rate: number }>> = {
   claw: { from: 4, rate: 0.76 },
   beam: { from: 2, rate: 0.84 },
   bolt: { from: 2, rate: 0.84 },
+  wave: { from: 5, rate: 0.74 },
 };
 const TURN = { frames: 22, least: 0.75, most: 1.35, launch: 0.7 };
 const LANDING: Partial<Record<Look, SoundName>> = { hook: "moor" };

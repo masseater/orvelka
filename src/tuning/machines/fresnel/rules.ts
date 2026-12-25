@@ -127,7 +127,7 @@ export default rules({
       radius: 3.4,
       life: 210,
       from: [0, 9.5, 0],
-      yaw: 90,
+      yaw: 35,
       look: "lens",
       hp: 90,
       lure: true,
