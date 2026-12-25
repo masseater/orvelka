@@ -1,6 +1,7 @@
 import { Vector3 } from "three/webgpu";
 import { mechOf } from "#/mech/index.ts";
 import { ST, spec, type Fighter, type World } from "#/sim/index.ts";
+import { auraOf, burning } from "./aura.ts";
 import type { Barrel, Tool } from "./melee-kit.ts";
 import { Motion } from "./motion.ts";
 import { createRig, type MechRig } from "./rig.ts";
@@ -98,8 +99,11 @@ export class Actor {
     this.jolt.multiplyScalar(-0.62);
     this.flash *= 0.3;
     const u = this.rig.uniforms;
-    u.damage.value += ((1 - f.hp / f.hpMax) * 0.9 - u.damage.value) * 0.08;
-    u.burst.value += ((f.burstLeft > 0 ? 1 : 0) - u.burst.value) * 0.14;
+    u.damage.value +=
+      (Math.min(1, (1 - f.hp / f.hpMax) * 0.9 + 0.7 * burning(f)) - u.damage.value) * 0.08;
+    const aura = auraOf(f);
+    if (aura) u.tint.value.setRGB(...aura.tone);
+    u.burst.value += ((aura?.k ?? 0) - u.burst.value) * (f.state === ST.stun ? 0.5 : 0.14);
     if (f.hitstop <= 0) for (const r of [...this.blade, ...this.pair]) r.age++;
     this.blade = this.blade.filter((r) => r.age < r.life);
     this.pair = this.pair.filter((r) => r.age < r.life);

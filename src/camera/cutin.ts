@@ -1,8 +1,7 @@
 import { Vector3, type BufferAttribute, type PerspectiveCamera } from "three/webgpu";
-import { BURST_TINT } from "#/effects/index.ts";
 import { BURST, CUT, SIDE, SLANT } from "#/lettering/index.ts";
 import { clamp } from "#/math.ts";
-import { Motion, ease, type Actor, type MechRig } from "#/motion/index.ts";
+import { BURST_TINT, Motion, ease, type Actor, type MechRig } from "#/motion/index.ts";
 import type { Insert } from "#/render/index.ts";
 import { ST, bySlot, type Fighter, type SimEvent, type World } from "#/sim/index.ts";
 import { SYSTEM, type Stage } from "#/tuning/index.ts";

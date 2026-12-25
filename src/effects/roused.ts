@@ -1,5 +1,5 @@
-import type { Actor } from "#/motion/index.ts";
-import { lin, type V } from "#/render/index.ts";
+import { BURST_TINT } from "#/motion/index.ts";
+import type { V } from "#/render/index.ts";
 import { limp, type Fighter, type SimEvent, type World } from "#/sim/index.ts";
 import { gain } from "#/vec.ts";
 import { under } from "./fighters.ts";
@@ -7,14 +7,7 @@ import { heave } from "./flung.ts";
 import { GLOW } from "./glows.ts";
 import type { Kit } from "./kit.ts";
 
-export const BURST_TINT: readonly V[] = [
-  lin(0xff5a26),
-  lin(0x5fd0a8),
-  lin(0xffb01e),
-  lin(0xf2e6ff),
-];
-
-export function rouse(kit: Kit, w: World, e: SimEvent, f?: Fighter, actor?: Actor): void {
+export function rouse(kit: Kit, w: World, e: SimEvent, f?: Fighter): void {
   const { stage } = w;
   const at: V = [e.x, e.y, e.z];
   const c = BURST_TINT[f?.burstType ?? 0]!;
@@ -35,7 +28,6 @@ export function rouse(kit: Kit, w: World, e: SimEvent, f?: Fighter, actor?: Acto
     if (f.y - g < 8)
       kit.skirt([f.x, g, f.z], 25, { stage, from: 5, tall: 4.4, alpha: 0.75, life: 46 });
   }
-  if (actor) actor.rig.uniforms.tint.value.setRGB(...c);
   if (f)
     for (const v of w.fighters)
       if (v.team !== f.team && v.lastHitBy === f.slot && limp(v)) heave(kit, w, v, c);

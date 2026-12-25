@@ -1,46 +1,59 @@
-import { ease, type Actor } from "#/motion/index.ts";
+import { burning, charged, throb, type Actor } from "#/motion/index.ts";
 import { ST, type Fighter, type World } from "#/sim/index.ts";
+import { xyz } from "#/vec.ts";
 import { LIMBS } from "./fighters.ts";
-import { scorched } from "./fire.ts";
+import { scorched, singe } from "./fire.ts";
 import type { Kit } from "./kit.ts";
+import { crackle, shock } from "./shock.ts";
 
-function zap(kit: Kit, w: World, a: Actor): void {
-  const step = Math.floor(w.frame / 2);
-  const dice = (k: number): number => {
-    const v = Math.sin(step * 12.9898 + k * 78.233 + a.slot * 3.7) * 43758.5453;
-    return v - Math.floor(v);
-  };
-  for (let i = 0; i < 4; i++) {
-    const p = a.point(LIMBS[Math.floor(dice(i) * LIMBS.length)]!);
-    const q = a.point(LIMBS[Math.floor(dice(i + 9) * LIMBS.length)]!);
-    if (p.distanceTo(q) < 2) continue;
-    const pts = Array.from({ length: 7 }, (_, k) => {
-      const u = k / 6;
-      const jut = Math.sin(u * Math.PI) * 2.2;
-      return {
-        x: p.x + (q.x - p.x) * u + (dice(i * 31 + k) - 0.5) * jut,
-        y: p.y + (q.y - p.y) * u + (dice(i * 37 + k) - 0.5) * jut,
-        z: p.z + (q.z - p.z) * u + (dice(i * 41 + k) - 0.5) * jut,
-      };
-    });
-    kit.trails.add(
-      pts,
-      () => 0.16,
-      [3.4, 7.5, 6.4],
-      () => 0.95,
-    );
-  }
-}
+const POLES = [
+  "@head",
+  "@chest",
+  "@elbowL",
+  "@elbowR",
+  "@wristL",
+  "@wristR",
+  "@waist",
+  "@kneeL",
+  "@kneeR",
+];
 
 export function ails(kit: Kit, w: World, f: Fighter, a: Actor): void {
   if (f.state !== ST.stun) return;
-  if (f.reaction === "burn")
+  const volt = charged(f);
+  if (burning(f) > 0)
     scorched(
       kit,
       LIMBS.map((name) => a.point(name)),
+      a.point("@chest", [0, 3, -2]),
       w.frame,
       a.slot * 3,
-      ease(f.stateFrame / 5) * (1 - 0.7 * (f.stateFrame / f.stateLength)),
+      burning(f),
     );
-  else if (f.reaction !== "kneel" && f.reaction !== "hold") zap(kit, w, a);
+  else if (volt && throb(f) > 0)
+    shock(
+      kit,
+      w.stage,
+      POLES.map((name) => a.point(name)),
+      a.point("@chest"),
+      a.slot,
+      { tone: volt, hard: f.reaction === "hardStun", k: throb(f), t: w.frame },
+    );
+}
+
+export function afflict(kit: Kit, w: World, f: Fighter, a: Actor, floor: number): void {
+  const volt = charged(f);
+  const fire = burning(f);
+  if (!volt && !fire) return;
+  a.place(w, f, 1);
+  const heart = xyz(a.point("@chest"));
+  if (fire) singe(kit, w.stage, heart, floor, f.stateFrame, fire);
+  else if (volt && throb(f) > 0)
+    crackle(
+      kit,
+      POLES.map((name) => a.point(name)),
+      heart,
+      floor,
+      { tone: volt, hard: f.reaction === "hardStun", k: throb(f), t: f.stateFrame },
+    );
 }
