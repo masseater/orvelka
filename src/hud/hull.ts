@@ -59,10 +59,10 @@ export class Hull {
     this.hp = me.hp;
   }
 
-  private tags(me: Fighter): Tag[] {
+  private tags(w: World, me: Fighter): Tag[] {
     const { damage, react, boost, stand } = SYSTEM;
     const list: Tag[] = [];
-    if (holdsOut(me)) list.push({ sign: "spare", color: SALT, left: 1 });
+    if (holdsOut(w, me)) list.push({ sign: "spare", color: SALT, left: 1 });
     if (me.standLeft > 0)
       list.push({ sign: "stand", color: SEA, left: me.standLeft / stand.frames, sum: me.shell });
     if (me.yellowLock > 0 || me.invincibleLeft > 0)
@@ -92,7 +92,7 @@ export class Hull {
     at += b.figure(String(cost), at, foot, 42, own, { bare: true }) + 12;
     at += b.say(kana, at, foot - 1, 28, SALT, { bare: true, room: 250 }) + 16;
     if (pays(w, me)) at += this.last(at, foot - 28);
-    for (const t of this.tags(me)) at += this.tag(t, at, foot - 34) + 5;
+    for (const t of this.tags(w, me)) at += this.tag(t, at, foot - 34) + 5;
     const { sum, age } = this.mended;
     if (age < MEND) {
       b.g.globalAlpha = Math.min(1, (MEND - age) / 12);
