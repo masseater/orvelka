@@ -81,7 +81,7 @@ export const WORD = {
 export const BLOW = { active: 4, total: 34, reach: 17.5, arc: 180, lunge: 1.3, corr: 0.2, down: 1.7, hit: "bounce", launch: [0.9, -1.2] } as const;
 export const LEAP_BLOW = { total: 40, reach: 15.5, arc: 85 } as const;
 export const MOVING_STAGE = { start: 7, corr: 0.04, down: 0.05, launch: [0.3, 0], stop: 3 } as const;
-export const RUN_IN = { early: 0.5, ramp: 22, speed: 2.9, bend: 3.2, hold: 13.5, green: "keep" } as const;
+export const RUN_IN = { early: 0.5, ramp: 22, bend: 3.2, around: [0, 1], hold: 13.5, green: "keep" } as const;
 export const STAGE_SPEED = { timesDash: 1.9, atLeast: 5 } as const;
 export const STANDING_STAGE = { active: 4, total: 34, reach: 14.5, arc: 70, lunge: 1.3, hit: "stagger", launch: [0.5, 0.1] } as const;
 
@@ -138,7 +138,7 @@ export const STAGES_OF = {
     only: { launch: [0.5, 1.6], pin: 60 },
   },
   circle: {
-    swing: { bend: 4.4, hold: 11.5 },
+    swing: { bend: 4.4, around: [36, 18], hold: 11.5 },
     first: { start: 14, arc: 120, corr: 0.2, down: 1.7 },
     mid: { start: 8, reach: 15.5, arc: 115, corr: 0.12, down: 0.3 },
     last: { start: 11, total: 46, arc: 120, corr: 0.18, down: 2, hit: "knock", launch: [1.2, 1.4], pin: 52 },
@@ -149,7 +149,7 @@ export const STAGES_OF = {
     last: { start: 15, total: 46, corr: 0.2, down: 2, hit: "bounce", launch: [0.4, -1] },
   },
   through: {
-    swing: { speed: 3.2 },
+    swing: {},
     first: { start: 13, arc: 85, corr: 0.2, down: 1.7 },
     last: { start: 15, active: 5, total: 40, arc: 85, corr: 0.2, down: 1.7, hit: "knock", launch: [1, 1.25], pin: 48 },
     only: { launch: [0.5, 1.5], pin: 60 },
@@ -175,7 +175,7 @@ export const STAGES_OF = {
     last: { start: 22, active: 5, total: 62, corr: 0.2, down: 5, hit: "hard", launch: [-2.6, 1] },
   },
   dive: {
-    swing: { speed: 3.9 },
+    swing: {},
     last: { start: 11, active: 5, total: 40, reach: 15, arc: 85, corr: 0.2, down: 1.7, hit: "knock", launch: [0.5, 1.5], pin: 60 },
   },
 } as const;

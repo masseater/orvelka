@@ -216,6 +216,7 @@ export interface MeleeDef {
   speed: number;
   pace: number;
   bend: number;
+  around: readonly [angle: number, over: number];
   strike: number;
   coast: number;
   hold: number;
@@ -334,10 +335,12 @@ export const windup = (d: MeleeDef, speed = d.speed): number => d.strike + speed
 export const stretchOf = (d: MeleeDef): number => Math.max(windup(d), d.stretch);
 export const charges = (d: MeleeDef): boolean => d.stretch > windup(d);
 export const gainOf = (d: MeleeDef): number => (d.speed - d.early) / d.ramp;
+export const swerve = ({ around: [angle, over], hold }: MeleeDef, far: number): number => angle * Math.min(1, Math.max(0, (far - hold) / over));
 function runFor(d: MeleeDef, far: number, rate: number, from: number): number {
   let n = 0;
   for (let left = far, v = from; left > windup(d, v); n++) {
-    left -= v * rate;
+    const aside = swerve(d, left);
+    left -= v * rate * (1 - (aside * aside) / 2);
     v = Math.min(d.speed, v + gainOf(d));
   }
   return n;

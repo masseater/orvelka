@@ -1,4 +1,4 @@
-import { BURSTS, CARDS, CMD, SYSTEM, arrival, charges, formAfter, gainOf, isMelee, leapFrames, leapShare, leapStep, leaveOf, stays, windup, type ActionDef, type Button, type Cmd, type Fork, type Green, type Leaping, type Legs, type MeleeDef, type MeleeKey, type MeleeStage, type MoveKey, type PathKind, type Weapon } from "../tuning.ts";
+import { BURSTS, CARDS, CMD, SYSTEM, arrival, charges, formAfter, gainOf, isMelee, leapFrames, leapShare, leapStep, leaveOf, stays, swerve, windup, type ActionDef, type Button, type Cmd, type Fork, type Green, type Leaping, type Legs, type MeleeDef, type MeleeKey, type MeleeStage, type MoveKey, type PathKind, type Weapon } from "../tuning.ts";
 import { DEG, atan2, clamp, cos, len2, len3, sin, turnTo, wrap } from "./math.ts";
 import { armOf } from "./arms.ts";
 import { callAssists, echo } from "./assist.ts";
@@ -396,14 +396,10 @@ function rushIn(w: World, f: Fighter, key: string, d: MeleeDef, link: Link): voi
   f.yaw = atan2(b.fx, b.fz);
   f.vy = 0;
   if (link) emit(w, "cancel", f, 0, d.id);
-  if (key === "s") {
-    const [fore, wide] = RUSH.sideways as [number, number];
-    f.dirX = b.fx * fore + b.rx * side * wide;
-    f.dirZ = b.fz * fore + b.rz * side * wide;
-  } else {
-    f.dirX = b.fx;
-    f.dirZ = b.fz;
-  }
+  const { x, z } = goalOf(w, f);
+  const way = f.yaw - side * swerve(d, len2(x - f.x, z - f.z));
+  f.dirX = sin(way);
+  f.dirZ = cos(way);
   setOff(w, f, d);
 }
 
@@ -427,7 +423,10 @@ function fork(w: World, f: Fighter, b: Fork, x: number, y: number): void {
   f.dirX = base.fx;
   f.dirZ = base.fz;
   setOff(w, f, to);
-  if (charges(to)) return;
+  if (charges(to)) {
+    f.yaw = atan2(base.fx, base.fz);
+    return;
+  }
   enter(w, f, to, 0, PATH.trackWithin);
   emit(w, "charge", f, 1, to.id);
 }
@@ -666,23 +665,27 @@ function slowly(f: Fighter, [vx, vz]: readonly [number, number], dx: number, dz:
   f.vz += z * lack;
 }
 
-function chase(w: World, f: Fighter, speed: number, bend: number, hold = 0, led = true): number {
+const straight = (): number => 0;
+
+function chase(w: World, f: Fighter, speed: number, bend: number, hold = 0, led = true, veer: (far: number) => number = straight): number {
   const t = bySlot(w, f.mark);
+  const homing = f.actTrack > 0 && led;
   let ty = led || !f.actTrack ? 0 : f.vy;
   let dist = 999;
   if (t && alive(t)) {
     const dx = t.x - f.x;
     const dz = t.z - f.z;
     dist = len2(dx, dz);
-    if (f.actTrack && led) {
-      const a = turnTo(atan2(f.dirX, f.dirZ), atan2(dx, dz), bend);
-      f.dirX = sin(a);
-      f.dirZ = cos(a);
+    if (homing) {
+      f.yaw = turnTo(f.yaw, atan2(dx, dz), bend);
+      const way = f.yaw + veer(dist);
+      f.dirX = sin(way);
+      f.dirZ = cos(way);
       ty = clamp(t.vy + (levelAhead(w, f, t, f.dirX, f.dirZ) - f.y) * RUSH.climb, -speed * RUSH.climbMax, speed * RUSH.climbMax);
     }
   }
-  f.yaw = atan2(f.dirX, f.dirZ);
-  const v = Math.min(speed, Math.max(0, (f.actTrack && led ? dist : roomBefore(f, t, f.dirX, f.dirZ, hold)) - hold));
+  if (!homing) f.yaw = turnTo(f.yaw, atan2(f.dirX, f.dirZ), Math.max(bend, SWING.turn));
+  const v = Math.min(speed, Math.max(0, (homing ? dist : roomBefore(f, t, f.dirX, f.dirZ, hold)) - hold));
   f.vx = f.dirX * v;
   f.vz = f.dirZ * v;
   f.vy = ty;
@@ -826,12 +829,13 @@ function updateMelee(w: World, f: Fighter, hits: Hit[]): void {
     if (f.af <= waits) return brace(w, f);
     const rate = rushRate(f);
     f.mAway += fleeing(w, f) / rate;
-    const led = f.mRan < runOf(f, d, d.track);
+    const left = runOf(f, d, d.track) - f.mRan;
+    const led = left > 0;
     if (f.boost > 0) spend(f, B.meleeRushDrain);
     const [t, was] = [bySlot(w, f.mark), [f.vx, f.vz] as const];
-    chase(w, f, f.mPace * rate, d.bend, d.hold * scale, led);
+    chase(w, f, f.mPace * rate, d.bend, d.hold * scale, led, (far) => -f.mSide * swerve(d, Math.min(far, d.hold + left)));
     if (t) slowly(f, was, t.x - f.x, t.z - f.z, G.foe.stop);
-    f.mRan += f.mPace;
+    f.mRan += f.mPace * (f.dirX * sin(f.yaw) + f.dirZ * cos(f.yaw));
     f.mPace = Math.min(d.speed, f.mPace + gainOf(d));
     const met = inReach(w, f, d, scale) && (led || ahead(w, f));
     if (f.af >= 2 && (met || (f.actTrack ? f.mRan >= runOf(f, d, d.stretch) : f.af - waits >= RUSH.noTargetFrames))) {
@@ -886,8 +890,9 @@ function lunge(w: World, f: Fighter, d: MeleeDef, s: MeleeStage, scale: number, 
   const most = foe && limp(foe) ? push + Math.max(0, flown) : Math.min(push, len2(f.vx, f.vz) + SWING.speedGain);
   const close = clamp(step + flown, foe ? -SWING.backSpeed : 0, most);
   const was = [f.vx, f.vz] as const;
-  f.vx = sin(f.yaw) * close;
-  f.vz = cos(f.yaw) * close;
+  const way = f.yaw - (foe && !f.mStage && f.af < at ? f.mSide * swerve(d, gap) : 0);
+  f.vx = sin(way) * close;
+  f.vz = cos(way) * close;
   if (f.af < at) slowly(f, was, dx, dz, G.foe.stop);
   f.vy = foe ? clamp(foe.vy + (levelAhead(w, f, foe, sin(f.yaw), cos(f.yaw)) - f.y) * SWING.climb, -SWING.climbMax, SWING.climbMax) : 0;
   if (f.vy > 0.02) f.grounded = 0;
@@ -1085,6 +1090,7 @@ function updateAction(w: World, f: Fighter, hits: Hit[]): void {
           const b = toGoal(w, f);
           f.dirX = b.fx;
           f.dirZ = b.fz;
+          f.yaw = atan2(b.fx, b.fz);
         }
         const rise = f.vy;
         const v = g.speed * speedRate(f);

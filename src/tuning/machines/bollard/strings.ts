@@ -2,7 +2,7 @@ import { chain, circle, flurry, smash, strings, through, thrust } from "../vocab
 
 export default strings({
   n: chain({
-    speed: 2.5, hold: 11.5,
+    hold: 11.5,
     stages: [
       { way: "back", start: 15, spot: [0, 8, 0], exit: [0, 38, 9], by: 18, total: 48, dmg: 90, reach: 15.5 },
     ],
@@ -13,19 +13,19 @@ export default strings({
     ],
   }),
   s: circle({
-    speed: 2.5, bend: 4.6,
+    bend: 4.6,
     stages: [
       { way: "around", start: 15, spot: [36, 8, 0], exit: [112, 31, 2], by: 16, total: 48, dmg: 84, reach: 16, arc: 130 },
     ],
   }),
   b: smash({
-    speed: 2.4,
+    speed: 2.2,
     stages: [
       { way: "drop", start: 17, via: [[-8, 0, 14, 17]], spot: [0, 8, 3], exit: [0, 22, -9], by: 12, total: 44, dmg: 86, reach: 15.5, stop: 10 },
     ],
   }),
   d: through({
-    speed: 3, hold: 11.5,
+    hold: 11.5,
     stages: [
       { way: "through", start: 15, spot: [0, 7, 0], exit: [0, -36, 0], by: 14, total: 44, dmg: 84, reach: 15.5 },
     ],

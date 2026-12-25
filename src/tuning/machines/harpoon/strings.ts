@@ -2,7 +2,7 @@ import { chain, circle, combo, flurry, launch, pounce, strings, through, thrust 
 
 export default strings({
   n: chain({
-    stretch: 98, track: 76, speed: 3.1, hold: 15,
+    stretch: 98, track: 76, hold: 15,
     stages: [
       { start: 12, dmg: 62, reach: 17, arc: 40, lunge: 1.8 },
       { way: "around", start: 14, via: [[-7, 48, 28, 9.5]], spot: [96, 11, 1], leave: 8, exit: [142, 30, 9.5], dmg: 54, reach: 18, arc: 95, launch: [0.2, 0.6], stop: 4 },
@@ -10,7 +10,7 @@ export default strings({
     ],
   }),
   f: thrust({
-    stretch: 134, track: 104, speed: 3.4, hold: 15,
+    stretch: 134, track: 104, early: 0.3, ramp: 34, speed: 4, hold: 15,
     stages: [
       { start: 11, dmg: 46, reach: 20, arc: 28, lunge: 2.6, hit: "stun", launch: [0, 0], grip: { how: "skewer", at: [0, 1, 10] } },
       { way: "carry", start: 17, spot: [0, -42, 0], exit: [0, 6, 0], by: 9, total: 48, dmg: 78, reach: 19, hit: "hard", launch: [2.8, 1.1], stop: 9 },
@@ -26,7 +26,6 @@ export default strings({
   }),
   b: pounce({ rise: 2.6, up: 15, hold: 1, fall: 12, gather: 4, along: [-2.6, 0, 7], gap: 11, blow: { reach: 17.5, dmg: 78, arc: 60 } }),
   d: through({
-    speed: 3.6,
     stages: [
       { way: "through", start: 15, spot: [0, 11, 0], exit: [0, -43, 2], by: 14, total: 42, dmg: 76, reach: 18, arc: 60 },
     ],

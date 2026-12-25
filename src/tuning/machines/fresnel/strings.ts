@@ -2,7 +2,7 @@ import { chain, circle, flurry, launch, strings, through, thrust } from "../voca
 
 export default strings({
   n: chain({
-    speed: 2.7, hold: 11.5,
+    hold: 11.5,
     stages: [
       { way: "back", start: 13, spot: [0, 8, 1], exit: [0, 41, 17], by: 17, total: 46, dmg: 88, reach: 15.5 },
     ],
@@ -13,7 +13,7 @@ export default strings({
     ],
   }),
   s: circle({
-    stretch: 62, speed: 2.6, bend: 4,
+    stretch: 62, bend: 4,
     stages: [
       { way: "around", start: 14, via: [[-6, 24, 20, 1]], spot: [58, 8, 1], exit: [148, 35, 11], by: 16, total: 46, dmg: 84, reach: 15.5, arc: 115 },
     ],

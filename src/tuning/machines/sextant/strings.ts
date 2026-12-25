@@ -8,7 +8,7 @@ export default strings({
     ],
   }),
   f: thrust({
-    speed: 3, hold: 13.5,
+    hold: 13.5,
     stages: [
       { way: "back", start: 11, spot: [0, 8, 1], exit: [0, 30, 31], by: 15, total: 46, dmg: 82, reach: 16.5 },
     ],
@@ -26,7 +26,7 @@ export default strings({
     ],
   }),
   d: through({
-    stretch: 124, speed: 3.4,
+    stretch: 124,
     stages: [
       { way: "through", start: 15, spot: [0, 8, 0], exit: [0, -42, 15], by: 14, dmg: 78, reach: 15.5 },
     ],

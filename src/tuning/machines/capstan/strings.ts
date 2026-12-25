@@ -8,14 +8,14 @@ export default strings({
     ],
   }),
   f: thrust({
-    stretch: 102, speed: 3.1, hold: 13.5,
+    stretch: 102, early: 0.3, ramp: 34, speed: 3.6, hold: 13.5,
     stages: [
       { start: 13, dmg: 36, lunge: 2.1, hit: "stun", launch: [0, 0], grip: { how: "drag", at: [0, 1, 9] } },
       { way: "carry", start: 17, via: [[-12, 16, 8.4, 0], [-8, 54, 9.6, 0], [-4, 61, 15.6, 0]], spot: [50, 21, 0], exit: [0, 3, 0], by: 8, total: 48, dmg: 68, reach: 17, hit: "hard", launch: [2.4, 1.6], stop: 9 },
     ],
   }),
   s: circle({
-    speed: 2.8, bend: 4, hold: 13.5,
+    bend: 4, hold: 13.5,
     stages: [
       { way: "around", start: 14, spot: [44, 8, 0], exit: [176, 23, 0], by: 16, total: 46, dmg: 90, reach: 16.5, arc: 130 },
     ],
@@ -27,7 +27,7 @@ export default strings({
     ],
   }),
   d: through({
-    stretch: 126, speed: 3.4,
+    stretch: 126,
     stages: [
       { way: "through", start: 15, spot: [0, 8, 0], exit: [0, -36, 2], by: 14, dmg: 94, reach: 16 },
     ],

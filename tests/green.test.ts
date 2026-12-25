@@ -1,11 +1,10 @@
 import { describe, expect, test } from "vitest";
 import { DEG, atan2, len2, wrap } from "../src/sim/math.ts";
 import { type Fighter, meleeOf } from "../src/sim/state.ts";
-import { CARDS, MACHINES, SYSTEM, derived, isMelee, machineIndex, type MoveCard } from "../src/tuning.ts";
+import { CARDS, MACHINES, derived, isMelee, machineIndex, type MoveCard } from "../src/tuning.ts";
 import { parse, ready, rig } from "./drive.ts";
 
 const ASIDE = 100 * DEG;
-const [fore, wide] = SYSTEM.melee.rush.sideways as [number, number];
 const [still] = parse("5") as [number];
 
 const lunging = ({ def }: MoveCard): boolean => isMelee(def) || def.dive !== undefined || def.glide?.toward === "enemy";
@@ -29,8 +28,8 @@ function leaving(c: MoveCard, dist: number): Exit {
     r.step([word, still, still, still]);
     if (running()) break;
   }
-  const way = atan2(me.vx, me.vz) + (c.key === "melee.s" ? atan2(wide, fore) : 0);
-  expect(len2(me.vx, me.vz)).toBeGreaterThan(0.4);
+  const way = atan2(me.vx, me.vz) + (isMelee(def) ? def.around[0] : 0);
+  expect(len2(me.vx, me.vz)).toBeGreaterThan(0.2);
   return { red: me.red, fromFoe: Math.abs(wrap(way - atan2(foe.x - me.x, foe.z - me.z))), fromNose: Math.abs(wrap(way - nose)) };
 }
 

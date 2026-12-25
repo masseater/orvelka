@@ -13,7 +13,7 @@ interface Told {
   gun: V3;
   said: Readonly<Record<string, Said>>;
   forms: readonly string[];
-  kind: Record<"stretch" | "track", Readonly<Record<string, number>>>;
+  kind: Record<"speed" | "stretch" | "track", Readonly<Record<string, number>>>;
   dash: (name: string) => number;
   keyOf: (name: string) => MoveKey;
 }
@@ -162,11 +162,11 @@ function stagesOf(m: Told, type: Bag, rows: readonly Bag[], auto: boolean, name:
 function swingOf(m: Told, { _tag, stages, ...own }: Bag, name: string): MeleeDef {
   const type = (STAGES_OF as Bag)[_tag], [label, help] = m.said[name]!;
   const rows = (stages as Bag[]).flatMap(({ times = 1, ...s }) => Array.from({ length: times }, () => s));
-  const { bend, stretch = m.kind.stretch[name] ?? 0, track = Math.min(stretch, m.kind.track[name] ?? stretch), ...o } = over(RUN_IN, type.swing, name === "super" ? { green: SLOT.super.green } : undefined, own);
+  const { bend, around: [aside, fade], stretch = m.kind.stretch[name] ?? 0, track = Math.min(stretch, m.kind.track[name] ?? stretch), ...o } = over(RUN_IN, { speed: m.kind.speed[name] ?? m.kind.speed["n"] }, type.swing, name === "super" ? { green: SLOT.super.green } : undefined, own);
   const made = stagesOf(m, type, rows, o["auto"] === true, name);
   const { start, path } = made[0]!, [at, , far] = path?.keys[0] ?? [];
   const [strike, coast] = path?.way === "through" && at === 0 ? [far, start + 0.5] : [o["hold"], start / 2 + 1];
-  return { id: idOf(m.id, name), label, ...(help ? { help } : {}), ...o, stretch, track, strike, coast, pace: Math.max(STAGE_SPEED.atLeast, STAGE_SPEED.timesDash * m.dash(name)), bend: bend * DEG, stages: made } as unknown as MeleeDef;
+  return { id: idOf(m.id, name), label, ...(help ? { help } : {}), ...o, stretch, track, strike, coast, pace: Math.max(STAGE_SPEED.atLeast, STAGE_SPEED.timesDash * m.dash(name)), bend: bend * DEG, around: [aside * DEG, fade], stages: made } as unknown as MeleeDef;
 }
 const moveOf = (m: Told, o: Bag, name: string, slot: string): ActionDef | MeleeDef => (o["stages"] ? swingOf(m, o, name) : actionOf(m, o, name, slot));
 

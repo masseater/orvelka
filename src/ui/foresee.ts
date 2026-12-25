@@ -1,4 +1,4 @@
-import { SYSTEM, gainOf, leapStep, leaveOf, windup, type ActionDef, type MeleeDef, type MeleeStage, type ShotSpec } from "../tuning.ts";
+import { SYSTEM, gainOf, leapStep, leaveOf, swerve, windup, type ActionDef, type MeleeDef, type MeleeStage, type ShotSpec } from "../tuning.ts";
 import { DUTY } from "../sim/assist.ts";
 import { beat, firesAt } from "../sim/cancel.ts";
 import { legOf, spotAt, trace } from "../sim/course.ts";
@@ -194,10 +194,10 @@ interface Runner {
 
 interface Stride {
   go: number;
-  led: boolean;
+  homesFor: number;
 }
 
-const evenly = (go: number, led: boolean, frames: number): Stride[] => Array.from({ length: Math.min(AHEAD, frames) }, () => ({ go, led }));
+const evenly = (go: number, led: boolean, frames: number): Stride[] => Array.from({ length: Math.min(AHEAD, frames) }, () => ({ go, homesFor: led ? Infinity : 0 }));
 
 function lunge(f: Fighter, d: MeleeDef): Stride[] {
   const [led, far] = [runOf(f, d, d.track), runOf(f, d, d.stretch)];
@@ -206,7 +206,7 @@ function lunge(f: Fighter, d: MeleeDef): Stride[] {
   let [ran, pace] = [f.mRan, f.mPace];
   for (let spare = 2; spare > 0 && out.length < AHEAD; ran += pace, pace = Math.min(d.speed, pace + gainOf(d))) {
     if (track ? ran >= far : f.af + out.length - brace >= SYSTEM.melee.rush.noTargetFrames) spare--;
-    out.push({ go: pace * rate, led: track && ran < led });
+    out.push({ go: pace * rate, homesFor: track ? led - ran : 0 });
   }
   return out;
 }
@@ -217,16 +217,22 @@ interface Run {
   way: readonly [number, number];
 }
 
-function run(f: Runner, road: Road, strides: readonly Stride[], near: number): Run {
+const straight = (): number => 0;
+
+function run(f: Runner, road: Road, strides: readonly Stride[], near: number, veer: (far: number, left: number) => number = straight): Run {
   let { x, z } = f;
   const v = len2(f.vx, f.vz);
   let way = v < 0.1 ? undefined : ([f.vx / v, f.vz / v] as const);
-  for (const [i, { go, led }] of strides.entries()) {
+  for (const [i, { go, homesFor }] of strides.entries()) {
     const at = road[i + 1]!;
     const [dx, dz] = [at.x - x, at.z - z];
     const d = len2(dx, dz);
     if (d <= near) return { met: i + 1, x, z, way: way ?? [0, 0] };
-    if (led || !way) way = [dx / d, dz / d];
+    if (homesFor > 0 || !way) {
+      const turn = veer(d, homesFor);
+      const [ahead, aside] = [Math.cos(turn) / d, Math.sin(turn) / d];
+      way = [dx * ahead + dz * aside, dz * ahead - dx * aside];
+    }
     x += way[0] * go;
     z += way[1] * go;
   }
@@ -239,7 +245,7 @@ const during = ({ active }: MeleeStage): number[] => [0, active / 2, active - 1]
 
 function rushes(f: Fighter, road: Road, d: MeleeDef, scale: number, blade: number): number {
   const [strides, leg, first] = [lunge(f, d), legOf(d, 0), d.stages[0]!];
-  const { met, x, z, way } = run({ x: f.x, y: f.y, z: f.z, vx: f.dirX, vz: f.dirZ }, road, strides, windup(d, f.mPace) * scale + 2);
+  const { met, x, z, way } = run({ x: f.x, y: f.y, z: f.z, vx: f.dirX, vz: f.dirZ }, road, strides, windup(d, f.mPace) * scale + 2, (far, left) => -f.mSide * swerve(d, Math.min(far, d.hold + left)));
   const due = Math.min(met, strides.length) + first.start;
   if (met < Infinity && f.actTrack) return due;
   const here = road[Math.min(AHEAD, due)]!;

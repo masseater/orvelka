@@ -202,7 +202,7 @@ export const SYSTEM = {
   },
   melee: {
     bladeTall: 12, linkAfter: 4, burstTempo: 0.9, brake: 0.84, sink: 0.7, liftsFrom: 0.5, swept: { push: 2.4, lift: 1.1 },
-    rush: { climb: 0.14, climbMax: 0.75, frontCone: 50, noTargetFrames: 6, chaseShare: 0.6, climbKeep: 0.3, brake: 0.9, sideways: [0.8, 0.6] },
+    rush: { climb: 0.14, climbMax: 0.75, frontCone: 50, noTargetFrames: 6, chaseShare: 0.6, climbKeep: 0.3, brake: 0.9 },
     swing: { turn: 0.16, climb: 0.2, climbMax: 2.6, backSpeed: 0.9, lunge: 1.6, speedGain: 0.4, missAhead: 0.9, drag: 0.86, sink: 0.6, warn: 20 },
     path: { trackWithin: 72, trackHeight: 52, overspeed: 1.25, climbMax: 8, keep: 0.75, turn: 0.42, faceFrom: 2, beside: 5, besideWidth: 14, eyeHeight: 8, wallGap: 4.2, minRoom: 9, sectors: 20, halvings: 5, swerveMax: 0.35, swerveCost: 0.5, pullMax: 2, hopMax: 2.5, dropMax: 1.5, releaseRoom: 26, tugMax: 2.4 },
   },
