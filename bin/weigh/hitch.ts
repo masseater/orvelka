@@ -6,6 +6,7 @@ import type { BrowserType, Page } from "playwright-core";
 import { tellBins } from "./bins.ts";
 import { tellFrames } from "./frames.ts";
 import { tellCosts } from "./costs.ts";
+import { tellStalls } from "./stalls.ts";
 
 const [root, out, mode = "plain", loads = "2", each = "150"] = process.argv.slice(2) as [
   string,
@@ -163,7 +164,24 @@ await page.addInitScript(() => {
   requestAnimationFrame(look);
 });
 
-const CATEGORIES = ["blink.user_timing", "devtools.timeline", "v8", "disabled-by-default-v8.gc"];
+const CATEGORIES: Record<string, string[]> = {
+  trace: ["blink.user_timing", "devtools.timeline", "v8", "disabled-by-default-v8.gc"],
+  stall: [
+    "blink.user_timing",
+    "toplevel",
+    "gpu",
+    "viz",
+    "skia",
+    "skia.gpu",
+    "skia.shaders",
+    "disabled-by-default-skia.gpu",
+    "disabled-by-default-skia.shaders",
+    "gpu.dawn",
+    "disabled-by-default-gpu.dawn",
+    "disabled-by-default-gpu.graphite.dawn",
+    "devtools.timeline",
+  ],
+};
 
 async function begin(p: Page, k: number): Promise<void> {
   const from = Date.now();
@@ -173,14 +191,17 @@ async function begin(p: Page, k: number): Promise<void> {
 }
 
 for (let k = 0; k < Number(loads); k++) {
-  if (mode === "trace") {
+  if (mode in CATEGORIES) {
     const starting = begin(page, k);
     await page.waitForFunction(() => document.querySelector(".load"), null, { polling: 50 });
     await starting;
-    await browser.startTracing(page, { path: `${out}/trace${k}.json`, categories: CATEGORIES });
+    await browser.startTracing(page, {
+      path: `${out}/trace${k}.json`,
+      categories: CATEGORIES[mode]!,
+    });
     await page.waitForTimeout(Number(each) * 1000);
     await browser.stopTracing();
-    tellCosts(`${out}/trace${k}.json`);
+    (mode === "trace" ? tellCosts : tellStalls)(`${out}/trace${k}.json`);
   } else {
     await begin(page, k);
     await page.waitForTimeout(Number(each) * 1000);
@@ -213,7 +234,7 @@ for (let k = 0; k < Number(loads); k++) {
     `== ${k + 1}回目 25ms 超え ${late.length}: ${late.map(([at, ms]) => `${since(at)} ${ms.toFixed(0)}ms`).join("、")}`,
   );
 }
-if (mode !== "trace") {
+if (!(mode in CATEGORIES)) {
   await page.keyboard.press("Escape");
   await page.waitForTimeout(2000);
   const pages = await page.evaluate(async () =>

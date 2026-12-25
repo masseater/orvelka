@@ -22,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        run: [plain 2 120, plain 2 120, trace 2 40]
+        run: [stall 2 30, stall 2 30]
     steps:
       - run: |
           git init -q .
