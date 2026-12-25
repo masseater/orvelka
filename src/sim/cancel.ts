@@ -17,7 +17,7 @@ import {
 } from "#/tuning/index.ts";
 import { fixed } from "./condition.ts";
 import { ST, burstOf, meleeOf, spec, type Fighter } from "./state.ts";
-import { firesAt, missed, onLastStage, reached } from "./timing.ts";
+import { closes, firesAt, missed, reached } from "./timing.ts";
 
 export function moveKey(f: Fighter): string {
   const def = f.action ?? meleeOf(f);
@@ -47,8 +47,7 @@ export const routeLive = (f: Fighter, to: MoveKey | Escape): boolean =>
   routeHolds(
     f,
     to,
-    (when) =>
-      (when !== "hit" && when !== "last") || (!missed(f) && (when === "hit" || onLastStage(f))),
+    (when) => (when !== "hit" && when !== "last") || (!missed(f) && (when === "hit" || closes(f))),
   );
 
 export function burstRouteOpen(f: Fighter, press: string): boolean {

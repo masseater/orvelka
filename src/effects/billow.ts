@@ -1,4 +1,5 @@
 import type { Air, V } from "#/render/index.ts";
+import { SPUME } from "./splash.ts";
 import { ARC, type Arcs } from "./trails.ts";
 
 export interface Curl {
@@ -20,6 +21,7 @@ export interface Crest {
   run: number;
   worn: number;
   alpha: number;
+  wet?: number;
 }
 
 const LANES = 7;
@@ -45,7 +47,7 @@ export function billow(
   if (j < 0) return;
   const [at, by, hue] = weave.rows;
   const [sx, sy, sz] = air.dir;
-  const { dim, sun } = air.tones(tint);
+  const [dry, foam] = [air.tones(tint), air.tones(SPUME)];
   const lanes = LANE.map(({ v, at: [b, c, d], slope: [p, q, r] }) => ({
     v,
     d,
@@ -63,6 +65,11 @@ export function billow(
       tall = m.tall,
       flop = m.flop;
     const toSun = wx * sx + wz * sz;
+    const wet = m.wet ?? 0;
+    const kind = wet > 0.5 ? ARC.foam : ARC.sand;
+    const [dim, sun] = (["dim", "sun"] as const).map((n) =>
+      dry[n].map((c, q) => c + (foam[n][q]! - c) * wet),
+    ) as [V, V];
     for (let k = 0; k < LANES; k++, j += 4) {
       const n = lanes[k]!;
       const o = m.out + tall * (n.x + n.d * flop);
@@ -79,7 +86,7 @@ export function billow(
       by[j] = m.worn;
       by[j + 1] = n.v;
       by[j + 2] = seed;
-      by[j + 3] = ARC.sand;
+      by[j + 3] = kind;
       hue[j] = (dim[0] + sun[0] * lit) * n.k;
       hue[j + 1] = (dim[1] + sun[1] * lit) * n.k;
       hue[j + 2] = (dim[2] + sun[2] * lit) * n.k;

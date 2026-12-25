@@ -1,7 +1,8 @@
 import type { Vector3 } from "three/webgpu";
 import { clamp } from "#/math.ts";
 import { GLOW } from "#/effects/glows.ts";
-import { SPUME, type Kit } from "#/effects/kit.ts";
+import type { Kit } from "#/effects/kit.ts";
+import { SPUME } from "#/effects/splash.ts";
 import { ARC } from "#/effects/trails.ts";
 import type { V } from "#/render/index.ts";
 import type { Stage } from "#/tuning/index.ts";
@@ -21,12 +22,11 @@ export interface Spout {
   r: number;
   life: number;
   lean?: readonly [x: number, z: number];
-  body?: V | null;
-  spray?: V;
+  dirt?: V;
   thick?: number;
 }
 
-interface Column extends Required<Omit<Spout, "body" | "spray" | "thick">> {
+interface Column extends Required<Omit<Spout, "dirt" | "thick">> {
   body: V;
   age: number;
   seed: number;
@@ -42,7 +42,9 @@ export class Spouts {
 
   add(stage: Stage, o: Spout): void {
     const { kit } = this;
-    const { at, tall, r, life, lean = [0, 0], body = BRINE, spray = SPUME, thick = 1 } = o;
+    const { at, tall, r, life, lean = [0, 0], thick = 1 } = o;
+    const sea = !o.dirt || kit.wet(at);
+    const [body, spray] = sea ? [BRINE, SPUME] : [null, o.dirt!];
     if (body) this.list.push({ at, tall, r, life, lean, body, age: 0, seed: kit.r(9, 0) });
     const n = Math.round((3 + tall * 0.12) * thick);
     const lit = kit.lit(stage, at[0], at[1], at[2]);

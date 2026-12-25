@@ -143,7 +143,7 @@ describe("ケイコ", () => {
     for (const [id, script] of [
       ["rush", "8B*2 5*20 8B*2"],
       ["muzzle", "8B*2 5*20 A*2"],
-      ["muzzle", "B*2 5*20 B*2 5*20 B*2 5*20 A*2"],
+      ["muzzle", "B*2 5*20 B*2 5*20 B*2 5*50 A*2"],
     ] as const) {
       const r = run(id, cycle(script, 300), 900);
       expect(r.d.count, script).toBe(0);

@@ -3,6 +3,7 @@ import {
   MeshBasicNodeMaterial,
   type Material,
   type Mesh,
+  type NodeMaterial,
   type Object3D,
 } from "three/webgpu";
 import { Cpu } from "#/ai/index.ts";
@@ -178,8 +179,9 @@ export async function sight(q: URLSearchParams): Promise<void> {
         continue;
       }
       if (!stuff.has(m)) {
-        const dull = void0.clone() as MeshBasicNodeMaterial;
-        dull.maskNode = (m as MeshBasicNodeMaterial).maskNode;
+        const [dull, own] = [void0.clone() as NodeMaterial, m as NodeMaterial];
+        dull.maskNode = own.maskNode;
+        dull.setupPosition = own.setupPosition.bind(own);
         stuff.set(m, dull);
       }
       (o as Mesh).material = stuff.get(m)!;

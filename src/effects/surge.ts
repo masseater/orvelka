@@ -31,6 +31,7 @@ export interface SurgeOptions {
   drag: number;
   tint: V;
   lit: number;
+  wet?: number;
 }
 
 interface Wave extends SurgeOptions {
@@ -51,7 +52,8 @@ export class Surge {
     const low: number[] = [];
     for (let i = 0; i < TURN; i++) {
       const u = (i / TURN) * Math.PI * 2;
-      lump.push(1 + 0.2 * Math.sin(u * 3 + a) + 0.14 * Math.sin(u * 5 + b) + (dice() - 0.5) * 0.16);
+      const jag = (dice() - 0.5) * (o.wet ? 0.62 : 0.16);
+      lump.push(1 + 0.2 * Math.sin(u * 3 + a) + 0.14 * Math.sin(u * 5 + b) + jag);
       const g = groundAt(
         o.stage,
         at[0] + Math.sin(u) * far * 0.8,
@@ -83,6 +85,7 @@ export class Surge {
       tint,
       seed,
       alpha,
+      wet = 0,
     } of this.waves) {
       const age = ticks + part;
       const t = clamp(age / life, 0, 1);
@@ -101,6 +104,7 @@ export class Surge {
           flop,
           lit,
           run: run * far,
+          wet,
           worn: 1 - t,
           alpha: alpha * clamp((1 - t) * 2.4, 0, 1),
         };

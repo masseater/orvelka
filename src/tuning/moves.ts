@@ -215,12 +215,15 @@ export interface MeleeStage {
   down: number;
   hit: HitKind;
   launch: readonly [forward: number, up: number];
-  stop?: number;
+  stop: number;
+  freeze?: number;
   grip?: Grip;
   hits?: number;
   every?: number;
   fells?: Fells;
-  end?: Partial<Pick<MeleeStage, "dmg" | "down" | "hit" | "launch" | "stop" | "grip" | "fells">>;
+  end?: Partial<
+    Pick<MeleeStage, "dmg" | "down" | "hit" | "launch" | "stop" | "freeze" | "grip" | "fells">
+  >;
   leave?: number;
   path?: Path;
   far?: true;
@@ -413,12 +416,12 @@ export interface MachineSpec {
   cost: 3000 | 2500 | 2000 | 1500;
   kind: Kind;
   role: string;
-  creed: string;
   character: Character;
   hp: number;
   dashes: number;
   lock: number;
   crawler: boolean;
+  treads: boolean;
   legs: Legs;
   morph?: Morph;
   skip?: Skip;

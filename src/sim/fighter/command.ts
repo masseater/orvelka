@@ -67,6 +67,9 @@ const slipped = (f: Fighter, a: ActionDef): boolean =>
   (f.meleeKey ? f.stateFrame : f.moveFrame) <= SYSTEM.input.chord &&
   joined(f.input, CARDS.get(a.id)!.weapon as Weapon);
 
+const stillLeaning = ({ meleeKey, input }: Fighter): boolean =>
+  meleeKey !== "" && input.cmdRootX !== 0;
+
 export function command(w: World, f: Fighter): void {
   const i = f.input;
   const cmd = i.cmd;
@@ -162,8 +165,9 @@ export function command(w: World, f: Fighter): void {
   }
   const busy = f.action !== null || f.meleeKey !== "";
   const press = busy ? PRESS[cmd] : undefined;
-  const b = press && forkFor(f, press, i.cmdX, i.cmdY);
-  if (b && forkLive(f, b)) return plan(f, cmd * 9 + (i.cmdX + 1) * 3 + i.cmdY + 1);
+  const x = cmd === CMD.melee && stillLeaning(f) ? 0 : i.cmdX;
+  const b = press && forkFor(f, press, x, i.cmdY);
+  if (b && forkLive(f, b)) return plan(f, cmd * 9 + (x + 1) * 3 + i.cmdY + 1);
   if (cmd === CMD.melee) {
     const key = bladeOf(f, false);
     const to: MoveKey = `melee.${key}`;

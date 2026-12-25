@@ -27,6 +27,7 @@ export class Cracks {
 
   add(stage: Stage, [x, y, z]: V, far: number, wide: number, life: number): void {
     const { kit } = this;
+    if (kit.wet([x, y, z])) return;
     const turn = kit.r(Math.PI);
     const rays = Array.from({ length: RAYS }, (_, n) => {
       let a = turn + ((n + kit.r(0.3)) / RAYS) * Math.PI * 2;
@@ -41,7 +42,11 @@ export class Cracks {
         return { x: at.x, y: groundAt(stage, at.x, at.z, y + 6) + 0.3, z: at.z };
       });
     });
-    this.list.push({ rays, wide, life, age: 0 });
+    const dry = rays.map((ray) => {
+      const shore = ray.findIndex((p) => kit.wet([p.x, p.y, p.z]));
+      return shore < 0 ? ray : ray.slice(0, shore);
+    });
+    this.list.push({ rays: dry.filter((ray) => ray.length > 1), wide, life, age: 0 });
   }
 
   tick(): void {

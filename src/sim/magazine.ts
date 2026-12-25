@@ -38,7 +38,9 @@ const onGround = (f: Fighter): boolean => f.state === ST.ground || f.state === S
 export function reloadAll(w: World, f: Fighter): void {
   const rate = burstOf(f)?.reload ?? 1;
   const using = f.action ? ammoSlot(f.action) : -1;
-  const away = w.assists.filter((q) => q.owner === f.slot).map((q) => CARDS.get(q.source)!.slot);
+  const away = [...w.assists, ...w.shots.filter((q) => q.bearer >= 0 && q.spec.cling !== "foe")]
+    .filter((q) => q.owner === f.slot)
+    .map((q) => CARDS.get(q.source)!.slot);
   if (
     f.loading &&
     (f.action ||

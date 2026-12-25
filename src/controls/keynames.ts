@@ -146,3 +146,24 @@ export function keyName(code: string): string {
     code.replace(/^(Key|Digit)(?=.$)/, "").replace(/^Numpad/, "テンキー ")
   );
 }
+
+const CAP: Record<string, string> = {
+  Space: "SPACE",
+  Escape: "ESC",
+  CapsLock: "CAPS",
+  PageUp: "PGUP",
+  PageDown: "PGDN",
+  NumpadEnter: "ENTER",
+  NumLock: "NUM",
+};
+
+export function capName(code: string, make: Make): string {
+  const n = /^b(\d+)$/.exec(code)?.[1];
+  if (n) return (make === "plain" ? undefined : FACE[make][Number(n)]) ?? String(Number(n) + 1);
+  return (
+    CAP[code] ??
+    keyName(code)
+      .replace(/^(テンキー|左|右) /, "")
+      .toUpperCase()
+  );
+}

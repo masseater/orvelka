@@ -48,6 +48,7 @@ export function startRush(w: World, f: Fighter, key: string, d: MeleeDef, link: 
   endAction(f);
   f.meleeKey = key;
   f.meleeSide = side;
+  f.input.rootX = f.input.x === side ? side : 0;
   f.meleePhase = 0;
   lockIn(w, f, link, was, d.green);
   if (link === LINK.route && caught) f.tracking = 1;

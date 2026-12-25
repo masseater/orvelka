@@ -241,20 +241,14 @@ export class Semaphore extends Showpiece {
       tall: PILLAR.tall * kit.r(1.25, 0.75),
       life: PILLAR.life * kit.r(1.15, 0.85),
       lean: [kit.r(0.12), kit.r(0.12)],
-      body: null,
-      spray: kit.dust,
+      dirt: kit.dust,
       thick: 1.7,
     });
     kit.skirt([at[0], floor, at[2]], 14, { stage, tall: 3, alpha: 0.6, life: 30 });
-    kit.debris([at[0], floor + 1, at[2]], 5, 1.5, floor, { paint: kit.dust, size: 0.6 });
-    kit.marks.add(GLOW.scar, {
-      at: [at[0], floor + 0.24, at[2]],
-      size: 8,
-      color: [0.03, 0.024, 0.022],
-      alpha: 0.8,
-      life: 420,
-      spin: 0,
-    });
+    kit.debris([at[0], floor + 1, at[2]], 5, 1.5, floor, { clod: 1, size: 0.6 });
+    const sod: V = [at[0], floor, at[2]];
+    if (!kit.wet(sod))
+      kit.marks.scar({ at: sod, size: 8, color: [0.03, 0.024, 0.022], alpha: 0.8, life: 420 });
   }
 
   private doom(s: Scene, at: V): void {
@@ -274,8 +268,7 @@ export class Semaphore extends Showpiece {
         tall: BLAST.tall * kit.r(1.1, 0.62) * (i % 2 ? 1 : 0.7),
         life: kit.r(56, 42),
         lean: [c * 0.42, e * 0.42],
-        body: null,
-        spray: i % 3 ? kit.dust : gain(ASH, 1.4),
+        dirt: i % 3 ? kit.dust : gain(ASH, 1.4),
         thick: 2.1,
       });
     }
@@ -291,14 +284,13 @@ export class Semaphore extends Showpiece {
       [10, 7, 2],
       [6, 4.4, 1.3],
     ] as const)
-      kit.marks.add(GLOW.disc, {
-        at: [x, y + 0.5, z],
+      kit.marks.ring({
+        at,
         size,
         grow,
         color: k > 1.5 ? kit.sides.tone(s.f.team, k, 0.4) : [2.6, 2, 1.3],
         alpha: 0.9,
         life: 15,
-        spin: 0,
         hold: 0.35,
       });
     kit.sparks([x, y + 8, z], 60, 5.2, { size: 0.34, life: 44, floor: y });

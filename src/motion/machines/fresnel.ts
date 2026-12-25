@@ -157,9 +157,30 @@ export const fresnel: MachineMotion = {
     },
   },
   strikes: {
-    n: [on(FIST.push, { trick: "backflip", hit: { ...twist(0.2, -0.5), pitch: -0.5 } })],
+    n: [
+      on(mirrored(FIST.push), { swing: 4, hit: { ...twist(-0.3, -0.3), pitch: -0.3 } }),
+      on(FIST.push, {
+        turns: 1,
+        swing: 5,
+        trick: "backflip",
+        wind: { ...twist(-1.1, 0.4), py: -2.8 },
+        hit: { ...twist(0.2, -0.5), pitch: -0.5 },
+      }),
+    ],
     f: [FIST.push],
-    s: [on(mirrored(FIST.round), {})],
+    s: [
+      on(mirrored(FIST.round), { swing: 4, hit: { py: -1.6 } }),
+      on(FIST.round, {
+        turns: 1,
+        swing: 5,
+        reap: true,
+        wind: {
+          ...twist(-1.1, 0.2),
+          py: -0.4,
+          ...legs([1.0, 1.7, 0.6, 0.12], [0.6, 1.95, 0.7, 0.6]),
+        },
+      }),
+    ],
     b: [FIST.high],
     d: [FIST.flying],
     lift: [

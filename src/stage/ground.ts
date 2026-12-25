@@ -30,6 +30,7 @@ import {
   varying,
   vec2,
   vec3,
+  vec4,
 } from "three/tsl";
 import { NodeMaterial, Vector3, Vector4, type Node } from "three/webgpu";
 import {
@@ -40,6 +41,7 @@ import {
   f4,
   grainTexture,
   lin,
+  pierce,
   silent,
   type F1,
   type F2,
@@ -47,8 +49,10 @@ import {
   type F4,
   type V,
 } from "#/render/index.ts";
+import { bone, boneness } from "./bone.ts";
+import { crystal, latticed, paintOf } from "./crystal.ts";
 import type { Daylight } from "./daylight.ts";
-import { PARTING } from "./glass.ts";
+import { KEEPS, PARTING } from "./glass.ts";
 import type { Poses } from "./poses.ts";
 
 const LUMA = [0.3, 0.55, 0.15] as const;
@@ -73,6 +77,7 @@ export type Opening = ReturnType<typeof opening>;
 
 const PANE = 0.2;
 const TRACE = 0.01;
+const FRAMED = { wide: 9, tall: 11.5, soft: 1.3 };
 
 export function opening(owners: number) {
   const hosts = Array.from({ length: owners + 1 }, () => new Vector4());
@@ -84,7 +89,21 @@ export function opening(owners: number) {
   };
 }
 
-function clearance(host: F1, { focus, melt, states }: Opening): { owned: F1; gone: F1; flash: F1 } {
+const LANDMARK_HAZE = 0.45;
+const kept = (keeps: F1): { vast: F1; landmark: F1 } => {
+  const landmark = f1(step(KEEPS.landmark - 0.5, keeps));
+  return { landmark, vast: f1(keeps.sub(landmark.mul(KEEPS.landmark))) };
+};
+
+interface Clearance {
+  owned: F1;
+  gone: F1;
+  bare: F1;
+  flash: F1;
+  haze: F1;
+}
+
+function clearance(host: F1, { focus, melt, states }: Opening): Clearance {
   const p = f3(positionWorld);
   const state = f4(varying(states.element(int(host)) as unknown as F4));
   const rel = f3(p.sub(cameraPosition));
@@ -99,19 +118,48 @@ function clearance(host: F1, { focus, melt, states }: Opening): { owned: F1; gon
     .mul(smoothstep(span.sub(3), span.sub(8), along))
     .mul(above);
   const close = smoothstep(PARTING.close, 10, length(rel));
+  const aside = f3(rel.mul(span.div(max(along, 0.01))).sub(to));
+  const upright = f3(normalize(vec3(0, 1, 0).sub(ray.mul(ray.y))));
+  const height = f1(dot(aside, upright));
+  const breadth = f1(length(aside.sub(upright.mul(height))));
+  const bare = smoothstep(
+    FRAMED.soft,
+    1,
+    length(vec2(breadth.div(FRAMED.wide), height.div(FRAMED.tall))),
+  )
+    .mul(smoothstep(span.sub(3), span.sub(8), along))
+    .mul(above)
+    .mul(melt);
   const hole = smoothstep(34, 20, off)
     .mul(smoothstep(span.add(8), span.sub(2), along))
     .mul(above);
-  const whole = state.x.mul(mix(float(1), hole, state.y));
+  const { vast, landmark } = kept(f1(state.y));
+  const whole = state.x.mul(mix(float(1), hole, vast));
   return {
     owned: f1(varying(host.mul(state.w.oneMinus()))),
     gone: f1(max(whole, max(cone, close)).mul(melt)),
+    bare: f1(bare),
     flash: state.z,
+    haze: f1(mix(float(1), float(LANDMARK_HAZE), landmark)),
   };
 }
 
-export const unmelted = (open: Opening): Node<"bool"> =>
-  clearance(f1(attribute("aHost", "float")), open).gone.lessThan(TRACE) as unknown as Node<"bool">;
+const dither = (): F1 => {
+  const grid = screenCoordinate.xy.floor();
+  return f1(fract(fract(grid.x.mul(0.06711056).add(grid.y.mul(0.00583715))).mul(52.9829189)));
+};
+const lasts = (gone: F1): Node<"bool"> => dither().greaterThan(gone.mul(1.02).sub(0.01));
+
+export const unmelted = (open: Opening): Node<"bool"> => {
+  const host = f1(attribute("aHost", "float"));
+  const { gone } = clearance(host, open);
+  const { vast } = kept(f1(varying((open.states.element(int(host)) as unknown as F4).y)));
+  return either(
+    vast.greaterThan(0.5),
+    gone.lessThan(TRACE),
+    lasts(gone),
+  ) as unknown as Node<"bool">;
+};
 
 export function propMaterial(
   dust: V,
@@ -120,25 +168,24 @@ export function propMaterial(
   open = opening(0),
   poses?: Poses,
 ): Prop {
-  const { owned, gone, flash } = clearance(
+  const { owned, gone, bare, flash, haze } = clearance(
     poses ? poses.host : f1(attribute("aHost", "float")),
     open,
   );
   const solid = propSurface(dust, shade, day, poses && { poses, flash });
-  const grid = screenCoordinate.xy.floor();
-  const dither = fract(fract(grid.x.mul(0.06711056).add(grid.y.mul(0.00583715))).mul(52.9829189));
   solid.maskNode = either(
     owned.lessThan(0.5),
-    dither.greaterThan(gone.mul(1.02).sub(0.01)),
+    lasts(gone),
     gone.lessThan(TRACE),
   ) as unknown as Node<"bool">;
   solid.maskShadowNode = bool(true) as unknown as Node<"bool">;
   const glass = propSurface(dust, shade, day, poses && { poses, flash });
   glass.maskNode = gone.greaterThanEqual(TRACE) as unknown as Node<"bool">;
-  glass.opacityNode = mix(float(1), float(PANE), gone);
+  glass.opacityNode = mix(float(1), float(PANE), gone).mul(bare.oneMinus());
   glass.transparent = glass.premultipliedAlpha = true;
   glass.depthWrite = false;
   glass.mrtNode = silent();
+  for (const m of [solid, glass]) pierce(m, haze);
   return { solid, glass };
 }
 
@@ -165,34 +212,6 @@ export function castMaterial(poses: Poses, loose: boolean): NodeMaterial {
   return m;
 }
 
-const DEPTHS = { clear: vec3(0.5, 0.74, 0.76), tinged: vec3(0.88, 0.74, 0.6) };
-
-function crystal(
-  base: F3,
-  normal: F3,
-  grooves: F1,
-  veils: F1,
-  edge: F1,
-  day: Daylight,
-): { color: F3; normal: F3; glow: F3 } {
-  const ridged = grooves.sub(0.5);
-  const side = normalize(vec3(normal.z, 0, normal.x.negate().add(1e-4)));
-  const lean = f3(normalize(normal.add(side.mul(ridged).mul(0.55))));
-  const veil = smoothstep(0.42, 0.62, veils);
-  const depth = mix(DEPTHS.clear, DEPTHS.tinged, smoothstep(0.05, 0.2, base.x.sub(base.z)));
-  const inner = f3(
-    mix(base.mul(depth), base, veil.mul(0.5).add(ridged.mul(0.8)).add(edge.mul(0.7)).add(0.3)),
-  );
-  const through = smoothstep(0.5, -0.7, dot(lean, day.way));
-  return {
-    color: inner,
-    normal: lean,
-    glow: f3(
-      inner.mul(through.mul(veil.mul(0.2).add(edge.mul(0.5)).add(0.26)).add(edge.mul(0.12))),
-    ),
-  };
-}
-
 function propSurface(
   dust: V,
   shade: V,
@@ -200,9 +219,15 @@ function propSurface(
   moving?: { poses: Poses; flash: F1 },
 ): NodeMaterial {
   const m = new Sewn(moving?.poses);
-  const base = attribute("aColor", "vec3") as unknown as F3;
-  const surf = attribute("aSurf", "vec4") as unknown as F4;
+  const paint = attribute("aColor", "vec3") as unknown as F3;
+  const seat = attribute("aSurf", "vec4") as unknown as F4;
   const wear = attribute("aWear", "vec4") as unknown as F4;
+  const bony = boneness(f1(wear.w));
+  const icy = latticed(f1(wear.w));
+  const base = moving ? f3(mix(paint, paintOf(paint), icy)) : paint;
+  const plain = f1(bony.add(icy).oneMinus());
+  const surf = f4(mix(vec4(0.86, 0, 0, 0.5), seat, plain));
+  const rust = f1(wear.z.mul(plain));
   const [p, faces] = moving
     ? [f3(varying(positionGeometry)), f3(varying(normalGeometry))]
     : [f3(positionWorld), f3(normalWorldGeometry)];
@@ -244,8 +269,8 @@ function propSurface(
     .add(near.x.mul(0.4))
     .add(wear.x.mul(0.06))
     .add(run.sub(0.5).mul(up.oneMinus()).mul(0.22))
-    .sub(wear.z.oneMinus().mul(0.12));
-  const rusts = step(0.01, wear.z);
+    .sub(rust.oneMinus().mul(0.12));
+  const rusts = step(0.01, rust);
   const bare = smoothstep(0.55, 0.585, eaten).mul(rusts);
   const pale = smoothstep(0.5, 0.55, eaten).mul(bare.oneMinus()).mul(rusts);
   c = f3(
@@ -268,31 +293,47 @@ function propSurface(
     0.9,
   );
   c = f3(mix(vec3(dot(c, vec3(...LUMA))), c, 0.88));
-  const body = f3(mix(c, vec3(...dust), settle.mul(0.94).add(0.06)));
-  const rims = f1(wear.x.mul(smoothstep(0.32, 0.12, length(lie.gx).add(length(lie.gy)))));
-  const ice = crystal(
+  const old = bone({
     base,
+    seat,
+    wear,
+    body: f3(mix(c, vec3(...dust), settle.mul(0.94).add(0.06))),
     normal,
-    f1(abs(fract(run.mul(6)).sub(0.5)).mul(2)),
-    f1(near.z),
-    rims,
-    day,
-  );
-  const clear = f1(wear.w.mul(settle.mul(0.8).oneMinus()));
-  const glow = f3(
-    base
-      .mul(clamp(surf.z, 0, 1).mul(2))
-      .add(body.mul(vec3(...shade)).mul(0.12))
-      .add(ice.glow.mul(clear)),
-  );
+    faces,
+    lie,
+    sun: day.way,
+    dust,
+  });
+  const body = old.color;
+  const matte = {
+    color: body,
+    normal: old.normal,
+    rough: f1(mix(clamp(surf.x.add(settle.mul(0.4)), 0.35, 1), old.rough, bony)),
+    glow: f3(base.mul(clamp(surf.z, 0, 1).mul(2)).add(body.mul(vec3(...shade)).mul(0.12))),
+  };
+  const iced = ({ poses, flash }: { poses: Poses; flash: F1 }): typeof matte => {
+    const ice = crystal({
+      stance: paint,
+      seat,
+      wear,
+      normal,
+      etched: f1(near.w),
+      day,
+      swing: (...ways) => poses.swing(...ways),
+    });
+    const clear = f1(icy.mul(settle.mul(0.8).oneMinus()));
+    return {
+      color: f3(mix(body, ice.color, clear)),
+      normal: old.normal,
+      rough: f1(mix(matte.rough, ice.rough, clear)),
+      glow: f3(matte.glow.add(ice.glow.mul(clear)).add(body.add(0.1).mul(flash))),
+    };
+  };
   return worn(
     m,
     day.on({
-      color: f3(mix(body, ice.color, clear)),
-      normal: f3(mix(normal, ice.normal, clear)),
-      rough: f1(mix(clamp(surf.x.add(settle.mul(0.4)), 0.35, 1), surf.x, clear)),
+      ...(moving ? iced(moving) : matte),
       metal: f1(surf.y.mul(float(1).sub(settle)).mul(0.7)),
-      glow: moving ? f3(glow.add(body.add(0.1).mul(moving.flash))) : glow,
     }),
     normal,
   );

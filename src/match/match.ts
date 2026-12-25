@@ -2,7 +2,7 @@ import { CanvasTarget, type WebGPURenderer } from "three/webgpu";
 import { Cpu } from "#/ai/index.ts";
 import type { Ear, Sound } from "#/audio/index.ts";
 import { BattleView } from "#/battle/index.ts";
-import { Rumble, type Action, type Devices } from "#/controls/index.ts";
+import { Rumble, type Action, type DeviceId, type Devices } from "#/controls/index.ts";
 import { FrameLog, type Fit, type Part } from "#/frames/index.ts";
 import { Hud } from "#/hud/index.ts";
 import { CPU_PLAYS, SEATS, framesDue, type Bout, type Timeline } from "#/net/index.ts";
@@ -160,10 +160,13 @@ export class Match {
       cfg.replay?.names ??
       (views.length > 1 ? Object.fromEntries(views.map((slot, i) => [slot, `${i + 1}P`])) : null);
     if (names) for (const h of this.huds) h.names = names;
+    this.huds.forEach((h, i) => {
+      const { caps } = h;
+      h.caps = (a) => this.capOf(i, a) || caps(a);
+    });
     if (cfg.kind === "watch") for (const h of this.huds) h.squads = SQUADS;
     if (cfg.title)
-      for (const h of this.huds)
-        h.heading = { mark: `ダイ${(cfg.course?.leg ?? 0) + 1}セン`, title: cfg.title };
+      for (const h of this.huds) h.heading = { leg: (cfg.course?.leg ?? 0) + 1, title: cfg.title };
     for (const v of this.view.viewers) v.follow.adopt(save.settings);
     if (this.aside) this.view.home = bySlot(this.world, views[0]!)!.team;
     this.boxes = new HitBoxes(this.view.arena.scene);
@@ -264,11 +267,20 @@ export class Match {
     });
   }
 
-  private keyName(i: number, a: Action): string {
+  private deviceOf(i: number): DeviceId | undefined {
     const own = this.cfg.mode === "bench" ? undefined : this.cfg.humans[i]?.devices;
     const last = this.devices.last();
-    const from = last && own?.includes(last) ? last : own?.[0];
+    return last && own?.includes(last) ? last : own?.[0];
+  }
+
+  private keyName(i: number, a: Action): string {
+    const from = this.deviceOf(i);
     return from ? this.devices.label(from, a) : "";
+  }
+
+  private capOf(i: number, a: Action): string {
+    const from = this.deviceOf(i);
+    return from ? this.devices.cap(from, a) : "";
   }
 
   private words(): number[] {

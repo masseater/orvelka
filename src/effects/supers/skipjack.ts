@@ -2,8 +2,8 @@ import { Quaternion, Vector3 } from "three/webgpu";
 import { clamp } from "#/math.ts";
 import { ease, mix } from "#/motion/index.ts";
 import { GLOW } from "#/effects/glows.ts";
-import { SPUME } from "#/effects/kit.ts";
 import { LUMP } from "#/effects/shards.ts";
+import { SPUME } from "#/effects/splash.ts";
 import { ARC } from "#/effects/trails.ts";
 import type { V } from "#/render/index.ts";
 import { groundAt, type SimEvent } from "#/sim/index.ts";
@@ -130,14 +130,13 @@ export class Skipjack extends Showpiece {
       lean: [way.x * 0.16, way.z * 0.16],
       thick: 1.4,
     });
-    kit.marks.add(GLOW.disc, {
-      at: [at[0], at[1] + 0.35, at[2]],
+    kit.marks.ring({
+      at,
       size: 2,
       grow: 0.75,
       color: [1.9, 1.95, 1.9],
       alpha: 0.7,
       life: 14,
-      spin: 0,
       hold: 0.8,
     });
     this.salt(at, 1, 0.8, 0.5);

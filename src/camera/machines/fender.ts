@@ -1,5 +1,5 @@
 import { beyond, lands, stance, under } from "#/camera/board-kit.ts";
-import { HEAVY, RAM, both, charge, cut, finish, wide } from "#/camera/cue-kit.ts";
+import { both, charge, crush, cut, finish, HEAVY, wide } from "#/camera/cue-kit.ts";
 import type { MachineCues } from "#/camera/machine-cues.ts";
 
 export const fender: MachineCues = {
@@ -29,15 +29,13 @@ export const fender: MachineCues = {
     }),
   },
   bouts: {
-    n: { each: cut({ dolly: 0.88 }), last: finish({ dolly: 0.74, rise: -9 }) },
-    f: { last: finish({ orbit: 46, dolly: 0.74 }) },
-    s: { last: finish({ orbit: 56, dolly: 0.84, fov: 0 }) },
+    n: { each: cut({ dolly: 0.88 }), last: crush({ orbit: 36, dolly: 0.62, rise: -12 }) },
+    s: { last: crush({ orbit: 56, dolly: 0.86, rise: -9 }) },
     b: HEAVY,
-    d: RAM,
     slam: HEAVY,
     throw: {
       each: cut({ orbit: 50, dolly: 0.8, rise: -8 }),
-      last: finish({ ease: 14, orbit: 70, dolly: 0.92, rise: -13, fov: 4 }),
+      last: crush({ orbit: 64, dolly: 0.86, rise: -14 }),
     },
   },
 };

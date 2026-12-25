@@ -23,6 +23,7 @@ export interface MechRig {
   ghost: Jointed;
   sight: Sight;
   veil(k: number): void;
+  whole(): () => void;
 }
 
 interface Watched {
@@ -140,6 +141,12 @@ export function createRig(model: MechModel): MechRig {
   ghost.renderOrder = 3;
   const sight = new Sight(mesh, thin, model.levels);
   mesh.add(sight);
+  const veiled = (k: number): void => {
+    veil.value = k;
+    thin.visible = k > 0;
+    if (k > 0) mesh.layers.disable(0);
+    else mesh.layers.enable(0);
+  };
   if (!import.meta.env.SSR) refine(model.id).catch((e: unknown) => console.warn(e));
   return {
     model,
@@ -149,11 +156,15 @@ export function createRig(model: MechModel): MechRig {
     code: code as unknown as { value: number },
     ghost,
     sight,
-    veil(k) {
-      veil.value = k;
-      thin.visible = k > 0;
-      if (k > 0) mesh.layers.disable(0);
-      else mesh.layers.enable(0);
+    veil: veiled,
+    whole() {
+      const [k, { visible }] = [veil.value, ghost];
+      veiled(0);
+      ghost.visible = false;
+      return () => {
+        veiled(k);
+        ghost.visible = visible;
+      };
     },
   };
 }

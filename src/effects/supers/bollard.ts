@@ -313,7 +313,7 @@ export class Bollard extends Showpiece {
         size,
         grow: 0.16,
         life: kit.r(84, 56),
-        tint: i % 2 ? POWDER : gain(kit.dust, 0.8),
+        tint: i % 2 ? POWDER : gain(kit.soil([x, y, z]), 0.8),
         alpha: 0.8,
         drag: 0.93,
         lift: 0.0012,
@@ -349,8 +349,7 @@ export class Bollard extends Showpiece {
         tall: kit.r(13, 7),
         life: kit.r(38, 26),
         lean: [way[0] * 0.9, way[2] * 0.9],
-        body: null,
-        spray: kit.dust,
+        dirt: kit.dust,
         thick: 1.5,
       });
     }
@@ -418,8 +417,7 @@ export class Bollard extends Showpiece {
         tall: kit.r(34, 18),
         life: kit.r(52, 38),
         lean: [c * 0.4 + dir.x * 0.5, e * 0.4 + dir.z * 0.5],
-        body: null,
-        spray: i % 3 ? kit.dust : gain(ASH, 1.4),
+        dirt: i % 3 ? kit.dust : gain(ASH, 1.4),
         thick: 2,
       });
     }
@@ -450,8 +448,7 @@ export class Bollard extends Showpiece {
         if (q.at === now) this.stamp(s, i);
       });
     const moved = Math.hypot(f.x - this.was.x, f.z - this.was.z);
-    if (now > STAKES.at(-1)!.at && now < DEPLOY.stow && this.firm && moved > 0.25)
-      this.plough(s, moved);
+    if (now > STAKES.at(-1)!.at && now < DEPLOY.stow && this.firm && moved > 0.25) this.plough(s);
     this.was.set(f.x, f.y, f.z);
     if (now >= 0) this.charge(s, now);
     for (const [r, left] of this.giants) this.smoke(r, left);
@@ -508,12 +505,11 @@ export class Bollard extends Showpiece {
         tall: kit.r(15, 9),
         life: kit.r(38, 26),
         lean: [way[0] * 0.5 + kit.r(0.4), way[2] * 0.5 + kit.r(0.4)],
-        body: null,
-        spray: kit.dust,
+        dirt: kit.dust,
         thick: 1.8,
       });
     kit.skirt(at, 13, { stage, tall: 3, alpha: 0.75, life: 32 });
-    kit.debris([at[0], at[1] + 1, at[2]], 8, 1.3, at[1], { paint: kit.dust, size: 0.6 });
+    kit.debris([at[0], at[1] + 1, at[2]], 8, 1.3, at[1], { clod: 1, size: 0.6 });
     const head: V = [at[0], at[1] + PILE.long - PILE.deep, at[2]];
     kit.glows.add(GLOW.star, { at: head, size: 13, color: [5, 4, 2.6], life: 4, hold: 0.5 });
     kit.sparks(head, 12, 1.8, { size: 0.16, life: 20, floor: at[1] });
@@ -521,7 +517,7 @@ export class Bollard extends Showpiece {
     kit.quake(...at, 1.7, f.slot);
   }
 
-  private plough(s: Scene, moved: number): void {
+  private plough(s: Scene): void {
     const { kit } = this;
     const { f, w } = s;
     this.slid = this.beat;
@@ -530,15 +526,14 @@ export class Bollard extends Showpiece {
     STAKES.forEach((_, i) => {
       const spot = this.spot(at, f.yaw, s, i);
       const groove = this.grooves[i]!;
-      if (!groove.length) groove.push(spot.clone().addScaledVector(go, -moved));
-      groove.push(spot);
+      if (!kit.wet(xyz(spot))) groove.push(spot);
       kit.clouds.add({
         at: [spot.x, spot.y + 1.4, spot.z],
         vel: [go.x * 0.4 + kit.r(0.3), kit.r(0.5, 0.25), go.z * 0.4 + kit.r(0.3)],
         size: kit.r(3.2, 2),
         grow: 0.16,
         life: kit.r(46, 30),
-        tint: kit.dust,
+        tint: kit.soil(xyz(spot)),
         alpha: 0.8,
         drag: 0.92,
         lift: -0.008,

@@ -1,7 +1,7 @@
 import { Group, type Vector3 } from "three/webgpu";
 import { clamp } from "#/math.ts";
 import { BURST_TINT, type Actor } from "#/motion/index.ts";
-import type { V } from "#/render/index.ts";
+import { hidden, type V } from "#/render/index.ts";
 import {
   ST,
   alive,
@@ -26,7 +26,7 @@ import { Gunfire } from "./gunfire.ts";
 import { clash, fizzle, hurt, parry, strikeWall } from "./hits.ts";
 import { recall, seek } from "./homing.ts";
 import { jets } from "./jets.ts";
-import { Kit, type Shake } from "./kit.ts";
+import { Kit, type Ground, type Shake } from "./kit.ts";
 import { Mantle } from "./mirage.ts";
 import { glint, shift, tow } from "./modes.ts";
 import { part } from "./parting.ts";
@@ -60,14 +60,17 @@ export class Effects {
   private readonly echoes: Echoes;
   private readonly mantles: ReadonlyMap<number, Mantle>;
   private readonly seams = new Seams();
+  private readonly field: Arena["field"];
 
   constructor(
-    { scene, lamps, field }: Pick<Arena, "scene" | "lamps" | "field">,
+    { scene, mirror, ...ground }: Ground & Pick<Arena, "scene" | "mirror">,
     look: StageLook,
     actors: readonly Actor[] = [],
   ) {
-    const kit = new Kit(this.group, look, lamps);
+    const { field } = ground;
+    const kit = new Kit(this.group, look, ground);
     this.kit = kit;
+    this.field = field;
     this.sand = new Sand(kit);
     this.rubble = new Rubble(kit, field);
     this.volleys = new Volleys(this.group, kit, actors);
@@ -79,6 +82,7 @@ export class Effects {
     this.wakes = new Wakes(kit);
     this.pillars = new Pillars(kit);
     this.mantles = new Map(actors.map((a) => [a.slot, new Mantle(a.rig)]));
+    mirror.asides.push(hidden(kit.marks.mesh), () => kit.peek.whole());
     scene.add(this.group);
   }
 
@@ -110,12 +114,13 @@ export class Effects {
   graze(at: V, way: V, speed: number): void {
     const k = clamp(speed / 3, 0, 1);
     if (k > 0.25)
-      this.kit.sparks(at, Math.round(8 + 18 * k), 0.5 + 0.8 * k, {
-        color: [2.7, 0.95, 0.35],
-        way,
-        spread: 1.6,
-        size: 0.17,
-        life: 22,
+      this.kit.spume(at, Math.round(5 + 9 * k), {
+        stage: this.field,
+        way: [way[0], 1, way[2]],
+        speed: 0.7 + 0.8 * k,
+        size: 1.5 + 1.3 * k,
+        spread: 0.9,
+        life: 30,
       });
   }
 

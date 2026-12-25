@@ -16,6 +16,7 @@ import {
   CARDS,
   MACHINES,
   REACTIONS,
+  SYSTEM,
   derived,
   isMelee,
   trunk,
@@ -183,6 +184,7 @@ export function struck(
     corr: 0,
     down: 0,
     hit,
+    stop: SYSTEM.react.stop.base,
     flinch: 1,
     slow: 0,
     fromX: me.x - dx * 20,
@@ -194,7 +196,6 @@ export function struck(
     lift,
     melee,
     rate: 1,
-    heavy: false,
     remote: false,
     source: "",
     shot: 0,
@@ -249,6 +250,11 @@ export function rig(
       }
     },
   };
+}
+
+export function until(r: Rig, done: () => boolean): void {
+  for (let i = 0; i < 300 && !done(); i++) r.play([], 1);
+  if (!done()) throw new Error("300コマ待っても起きない");
 }
 
 export function runway(c: MoveCard): number {

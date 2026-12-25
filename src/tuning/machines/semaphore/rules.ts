@@ -123,7 +123,7 @@ export default rules({
     seek: 40,
     every: 14,
     relay: ["sub", "sub.side", "sub.back", "again", "chargeShot"],
-    child: { shot: "flare", dmg: 28, speed: 3.8, home: 1.6 },
+    child: { shot: "flare", dmg: 28, speed: 1.8, home: 1.6 },
     use: { for: "setup", at: [40, 220], weight: 2.4 },
     back: shift({
       start: 16,

@@ -219,5 +219,5 @@ export function loose(kit: Kit, w: World, s: Shot): void {
   const g = groundAt(w.stage, s.x, s.z, s.y + 3);
   if (s.y - g > 6) return;
   kit.skirt([s.x, g, s.z], 5, { stage: w.stage, tall: 1.6, alpha: 0.7, life: 26 });
-  kit.debris([s.x, g + 0.5, s.z], 4, 0.6, g, { paint: kit.dust, size: 0.36 });
+  kit.debris([s.x, g + 0.5, s.z], 4, 0.6, g, { clod: 1, size: 0.36 });
 }

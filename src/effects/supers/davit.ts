@@ -214,13 +214,12 @@ export class Davit extends Showpiece {
         tall: kit.r(27, 15),
         life: kit.r(46, 34),
         lean: [c * 0.62, e * 0.62],
-        body: null,
-        spray: kit.dust,
+        dirt: kit.dust,
         thick: 2.4,
       });
     }
     kit.skirt(p, 40, { stage, tall: 7, alpha: 0.8, life: 54 });
-    kit.debris([p[0], p[1] + 2, p[2]], 34, 2.4, p[1], { paint: gain(kit.dust, 0.8), size: 1.1 });
+    kit.debris([p[0], p[1] + 2, p[2]], 34, 2.4, p[1], { clod: 0.8, size: 1.1 });
     kit.glows.add(GLOW.star, {
       at: [p[0], p[1] + 8, p[2]],
       size: 46,
@@ -228,14 +227,13 @@ export class Davit extends Showpiece {
       life: 5,
       hold: 0.5,
     });
-    kit.marks.add(GLOW.disc, {
-      at: [p[0], p[1] + 0.5, p[2]],
+    kit.marks.ring({
+      at: p,
       size: 12,
       grow: 7,
       color: kit.sides.tone(s.f.team, 1.8, 0.4),
       alpha: 0.8,
       life: 14,
-      spin: 0,
       hold: 0.3,
     });
     kit.lamps.flash([p[0], p[1] + 14, p[2]], [1, 0.8, 0.55], 5200, 14);
