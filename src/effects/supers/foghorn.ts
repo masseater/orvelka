@@ -209,7 +209,7 @@ export class Foghorn extends Showpiece {
   constructor(backstage: Backstage, tag: string) {
     super(backstage, tag);
     const { group, mirror } = backstage;
-    this.props = new Props(group, shapes());
+    this.props = new Props(backstage, shapes());
     group.add(this.ripples.mesh);
     mirror.asides.push(hidden(this.ripples.mesh));
   }

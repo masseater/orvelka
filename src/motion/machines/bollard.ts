@@ -188,13 +188,20 @@ export const bollard: MachineMotion = {
       legs: "kneel",
     },
     spmelee: {
-      ready: { ...lean(-0.45), ...arms([-2.5, 0.35, -0.7], [-2.5, 0.35, -0.7]), rg: 1.2, lg: 1.2 },
+      ready: {
+        ...lean(-0.45),
+        ...arms([-2.5, 0.35, -0.7], [-2.5, 0.35, -0.7]),
+        rg: 1.2,
+        lg: 1.2,
+        pack: 1,
+      },
       fire: {
         ...lean(0.85),
         headX: -0.5,
         ...arms([-0.95, 0.2, -0.1], [-0.95, 0.2, -0.1]),
         rg: 1.2,
         lg: 1.2,
+        pack: 1,
       },
       legs: "brace",
     },
@@ -206,6 +213,7 @@ export const bollard: MachineMotion = {
         rg: -0.1,
         lg: -0.1,
         py: -0.9,
+        pack: 1,
       },
       fire: {
         ...lean(-0.3),
@@ -214,6 +222,7 @@ export const bollard: MachineMotion = {
         rg: -0.1,
         lg: -0.1,
         py: 0.6,
+        pack: 1,
       },
       legs: "wide",
     },

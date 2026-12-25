@@ -4,7 +4,7 @@ import { GLOW } from "../glows.ts";
 import type { Kit } from "../kit.ts";
 import { FADES, HEAD, HOP, LINE, type Knot } from "../strokes.ts";
 import { frameOf } from "../torrent.ts";
-import { behind, left, type Sign } from "./flight.ts";
+import { behind, left, tail, type Sign } from "./flight.ts";
 import type { Track } from "./track.ts";
 
 function hoop(kit: Kit, t: Track, normal: V, size: number, grow: number, life: number): void {
@@ -31,11 +31,11 @@ export const sail: Sign = {
     const { kit, t, p, floor, path, fade } = f;
     const big = t.spec.radius / 1.2;
     const wide = Math.max(0.42 * big, floor * 0.62);
-    kit.strokes.line(
+    tail(
+      f,
       LINE.ray,
       0.2,
       path,
-      f.side,
       (u) => wide * (0.4 + 0.6 * u),
       (u) => left(f, u) ** 0.8,
       (u) => u ** 1.6,
@@ -64,11 +64,11 @@ export const code: Sign = {
     const big = t.spec.radius;
     const since = t.dying * t.spec.speed;
     const wide = Math.max(0.55 * big, floor * 0.66);
-    kit.strokes.line(
+    tail(
+      f,
       LINE.code,
       0.2,
       path,
-      f.side,
       () => wide,
       (_, k) => Math.max(0, 1 - (run - k.run + since) / FADES),
       () => 0.9,
@@ -84,14 +84,14 @@ export const skip: Sign = {
     const { kit, t, p, floor, path, fade } = f;
     const big = t.spec.radius;
     const wide = Math.max(3.4 * big, floor * 3.2);
-    kit.strokes.line(
+    tail(
+      f,
       LINE.skip,
       0.2,
       path,
-      f.side,
       (u) => wide * (0.1 + 0.9 * Math.min(1, ((1 - u) * path.length) / 2.5)),
       (u) => left(f, u),
-      (u) => 0.35 + 0.65 * u,
+      (u) => 0.7 * u ** 1.6,
     );
     const tone = kit.sides.tone(t.team, 1.3);
     kit.strokes.head(
@@ -118,11 +118,11 @@ export const rule: Sign = {
     const { kit, t, p, floor, path, fade } = f;
     const big = t.spec.radius;
     const wide = Math.max(1.7 * big, floor * 1.7);
-    kit.strokes.line(
+    tail(
+      f,
       LINE.rule,
       0.2,
       path,
-      f.side,
       () => wide,
       (u) => left(f, u),
       (u) => u,
@@ -147,11 +147,11 @@ export const lens: Sign = {
     const { kit, t, p, floor, path, fade } = f;
     const big = t.spec.radius;
     const wide = Math.max(0.4 * big, floor * 0.55);
-    kit.strokes.line(
+    tail(
+      f,
       LINE.ray,
       0.6,
       path,
-      f.side,
       () => wide,
       (u) => left(f, u) ** 1.2,
       (u) => u,
@@ -168,16 +168,16 @@ export const lens: Sign = {
 export const talon: Sign = {
   keep: 7,
   draw(f) {
-    const { kit, t, floor, path } = f;
+    const { t, floor, path } = f;
     const wide = Math.max(1.5 * t.spec.radius, floor * 1.8);
-    kit.strokes.line(
+    tail(
+      f,
       LINE.talon,
       0.2,
       path,
-      f.side,
       (u) => wide * (0.55 + 0.45 * u),
       (u) => left(f, u) ** 0.6,
-      (u) => 0.2 + u,
+      (u) => u,
     );
   },
 };
@@ -188,11 +188,11 @@ export const anchor: Sign = {
     const { kit, t, p, floor, path, fade } = f;
     const big = t.spec.radius;
     const wide = Math.max(0.5 * big, floor * 0.62);
-    kit.strokes.line(
+    tail(
+      f,
       LINE.bead,
       0.2,
       path,
-      f.side,
       () => wide,
       (u) => left(f, u),
       (u) => u,
@@ -227,11 +227,11 @@ export const coil: Sign = {
     const wound = 2.4 + (big - 1) * 3.4;
     const reach = Math.min(run - path[0]!.run, wound * COIL);
     const wide = Math.max(0.3 * big, floor * 0.46);
-    kit.strokes.line(
+    tail(
+      f,
       LINE.ray,
       0.4,
       path.slice(-6),
-      f.side,
       (u) => wide * (0.5 + 1.1 * u),
       (u) => left(f, u) * u,
       (u) => u,
@@ -257,11 +257,11 @@ export const coil: Sign = {
         });
       }
       list.reverse();
-      kit.strokes.line(
+      tail(
+        f,
         LINE.ray,
         0.7,
         list,
-        f.side,
         () => wide,
         (u) => Math.min(1, u * 1.8) * Math.max(0, 1 - t.dying / 9),
         (u) => 0.75 * u * u,

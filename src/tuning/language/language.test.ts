@@ -160,12 +160,12 @@ describe("つなぎの書き方", () => {
     ).routes.flatMap(([from, when, to]) => to.map((k) => `${from} ${when} ${k}`));
   const common = linked([]);
 
-  test("何も書かなければ、主射からと格闘の締めからのつなぎだけが付く", () => {
-    expect(common.filter((k) => / fire | start /.test(k))).toEqual([
-      "main fire sub",
-      "main fire spShot",
-      "main fire spMelee",
-    ]);
+  test("何も書かなければ、主射からと格闘の締めからのつなぎだけが付き、万能機にはサブから主射へのつなぎも付く", () => {
+    const shots = (kind: Kind): string[] =>
+      linked([], kind).filter((k) => / fire | start /.test(k) && !k.includes("melee"));
+    const all = ["main fire sub", "main fire spShot", "main fire spMelee"];
+    for (const kind of Object.keys(KIND) as Kind[])
+      expect(shots(kind), kind).toEqual(kind === "allround" ? [...all, "sub fire main"] : all);
     expect(common).toContain("melee last main");
   });
   test("格闘へのつなぎと、格闘からのつなぎは、種別で決まる", () => {

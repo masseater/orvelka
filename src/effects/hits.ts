@@ -85,7 +85,7 @@ export function hurt(kit: Kit, w: World, e: SimEvent, actors: readonly Actor[]):
   );
   kit.glows.add(GLOW.star, {
     at,
-    size: (melee ? 7.4 : 5.4) * Math.min(1, k) ** 0.7,
+    size: (melee ? 7.4 : 3) * Math.min(1, k) ** 0.7,
     color: [7, 5.7, 3.6],
     life: 3,
     hold: melee ? 0.3 : 0.7,

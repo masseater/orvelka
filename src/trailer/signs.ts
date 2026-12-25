@@ -12,7 +12,8 @@ import {
   nameplate,
 } from "#/film/index.ts";
 import { Brush, GOLD, INK, LEAN, SALT, SIDE, SPACE, alpha, entered } from "#/lettering/index.ts";
-import { MACHINES, machineIndex } from "#/tuning/index.ts";
+import { nameOf } from "#/names.ts";
+import { KIND, MACHINES, machineIndex } from "#/tuning/index.ts";
 import { words } from "#/words.ts";
 import type { Sign } from "./story.ts";
 
@@ -24,7 +25,13 @@ const TOLD = words(
   {
     game: "2対2の3D対戦アクション",
     where: "ブラウザだけで動く",
-    fleet: (n: number) => `全${n}機`,
+    role: {
+      melee: KIND.melee.name,
+      duelist: KIND.duelist.name,
+      allround: KIND.allround.name,
+      gunner: KIND.gunner.name,
+      artillery: KIND.artillery.name,
+    },
     left: "残り戦力",
     played: "キーボード、ゲームパッド",
     sound: "音源",
@@ -32,7 +39,13 @@ const TOLD = words(
   {
     game: "2 on 2 3D arena action",
     where: "Runs in your browser",
-    fleet: (n: number) => `${n} machines`,
+    role: {
+      melee: "Melee",
+      duelist: "Melee all-rounder",
+      allround: "All-rounder",
+      gunner: "Ranged all-rounder",
+      artillery: "Ranged",
+    },
     left: "Force left",
     played: "Keyboard, gamepad",
     sound: "Sound",
@@ -66,11 +79,12 @@ export class Signs {
     }
     if (sign.kind === "gauge" && gauge[1]) this.gauge(gauge, t);
     if (sign.kind === "machine") {
-      nameplate(b, MACHINES[machineIndex(sign.id)]!, Y.headline, t + 2);
-      if (!sign.order) chip(b, TOLD.fleet(MACHINES.length), Y.headline - OVER, t - 6);
+      const machine = MACHINES[machineIndex(sign.id)]!;
+      nameplate(b, machine, Y.headline, t + 2);
+      chip(b, TOLD.role[machine.kind], Y.headline - OVER, t - 6);
     }
     if (sign.kind === "trait") {
-      chip(b, MACHINES[machineIndex(sign.id)]!.kana, Y.caption - OVER, t);
+      chip(b, nameOf(machineIndex(sign.id)), Y.caption - OVER, t);
       band(b, sign.text, Y.caption, CAPTION, t - 3);
     }
     if (sign.kind === "card") this.card(t);

@@ -9,6 +9,7 @@ import {
   groundAt,
   segmentHit,
   spec,
+  stepWorld,
   surfaceAt,
   type Fighter,
   type World,
@@ -25,13 +26,14 @@ import {
 } from "#/stage/index.ts";
 import type { Take } from "./camera.ts";
 import type { CameraCue } from "./cue-kit.ts";
-import { corners, seatFor, type Mass } from "./duo.ts";
+import { GRAZE, corners, openness, roomy, seatFor, veiled, type Mass } from "./duo.ts";
 import { aim, fitted, shoot, widened, type Fit, type Lens, type Pane, type Path } from "./frame.ts";
 import { Doll } from "./outline.ts";
 import { Verdict, descent, type Outcome } from "./verdict.ts";
 import { ruinOf, sink, told, type Ruin } from "./wreck.ts";
 
-export const OPENING = { full: 360, brief: 150 };
+export const OPENING = { full: 360, brief: 150, solo: 120 };
+export type Opening = keyof typeof OPENING;
 export const CLOSING = 300;
 
 export type Phase = "open" | "play" | "blow" | "tableau";
@@ -43,6 +45,12 @@ export interface Cue {
   k: number;
 }
 
+interface Ahead {
+  t: number;
+  body: Mass;
+  others: Mass[];
+}
+
 interface Scene {
   cast: Cast;
   from: number;
@@ -50,19 +58,22 @@ interface Scene {
 }
 
 export const SIGN = 90;
-const FULL: readonly Scene[] = [
-  { cast: "title", from: 0, down: [0, 0] },
-  { cast: "rival", from: SIGN, down: [1, 8] },
-  { cast: "own", from: 158, down: [1, 8] },
-  { cast: "duel", from: 225, down: [0, 0] },
-  { cast: "front", from: 293, down: [0, 0] },
-];
-const HELD = 68;
+const PLANS: Record<Opening, readonly Scene[]> = {
+  full: [
+    { cast: "title", from: 0, down: [0, 0] },
+    { cast: "rival", from: SIGN, down: [1, 8] },
+    { cast: "own", from: 158, down: [1, 8] },
+    { cast: "duel", from: 225, down: [0, 0] },
+    { cast: "front", from: 293, down: [0, 0] },
+  ],
+  brief: [
+    { cast: "duel", from: 0, down: [0, 0] },
+    { cast: "front", from: 90, down: [0, 0] },
+  ],
+  solo: [{ cast: "own", from: 0, down: [1, 8] }],
+};
+const GLIDE: Record<Opening, number> = { full: 68, brief: 90, solo: 120 };
 const HELD_AT = [30, 42, 48, 54];
-const BRIEF: readonly Scene[] = [
-  { cast: "duel", from: 0, down: [0, 0] },
-  { cast: "front", from: 90, down: [0, 0] },
-];
 const FRONT: CameraCue = {
   from: 0,
   to: 1,
@@ -83,6 +94,8 @@ const SETTLED = 66;
 const HOLD = 70;
 const LOW = 0.32;
 const TRAIL = 0.24;
+const APART = 14;
+const GLIMPSE = 9;
 
 const smooth = (x: number): number => ease(clamp(x, 0, 1));
 const out = (x: number): number => 1 - (1 - clamp(x, 0, 1)) ** 3;
@@ -98,6 +111,7 @@ const POSTS = {
 const SKID = { from: 2.7, over: 15 };
 const FACING = 0.5;
 const PAIR: Pane = { left: 0.05, right: 0.95, top: 0.07, bottom: 0.8 };
+const ALONE: Pane = { left: 0.34, right: 0.97, top: 0.05, bottom: 0.93 };
 const FOUR: Pane = { left: 0.04, right: 0.96, top: 0.08, bottom: 0.77 };
 const BLOW: Pane = { left: 0.07, right: 0.93, top: 0.07, bottom: 0.8 };
 const BOOM: Pane = { left: 0.05, right: 0.95, top: 0.05, bottom: 0.92 };
@@ -123,7 +137,7 @@ export class Staging {
   thuds: { x: number; y: number; z: number }[] = [];
   wipe = false;
   readonly span: number;
-  private readonly plan: readonly Scene[];
+  private readonly opening: Opening;
   private readonly set: StageSet;
   private readonly cast: World;
   private readonly board: Mesh | null = null;
@@ -132,7 +146,7 @@ export class Staging {
   private steps = 0;
   private ruins: Ruin[] = [];
   private mixed: World | null = null;
-  private angle: { yaw: number; from: Vector3 }[] = [];
+  private angle: number[] = [];
   private readonly seats = new Map<string, Take | null>();
   private readonly tracks = new Map<number, { was: Vector3; now: Vector3 }>();
   private outcome: Outcome[] = [];
@@ -150,14 +164,14 @@ export class Staging {
     arena: Arena,
     real: World,
     slots: number[],
-    { opening, ends, fixed }: { opening: "full" | "brief" | null; ends: boolean; fixed?: boolean },
+    { opening, ends, fixed }: { opening: Opening | null; ends: boolean; fixed?: boolean },
   ) {
     this.arena = arena;
     this.real = real;
     this.slots = slots;
     this.ends = ends;
     this.fixed = !!fixed;
-    this.plan = opening === "full" ? FULL : BRIEF;
+    this.opening = opening ?? "brief";
     this.span = opening ? OPENING[opening] : 0;
     this.set = SETS[real.stage.id] ?? SETS["saltpan"]!;
     this.cast = cloneWorld(real);
@@ -182,9 +196,12 @@ export class Staging {
   }
 
   get pace(): number {
-    if (this.phase !== "blow") return 1;
-    if (!this.ruins.length) return mix(0.6, 0.02, out(this.t / 16));
-    return this.t >= REST ? 1 : this.t < 9 ? 0.06 : mix(0.16, 0.34, (this.t - 9) / (REST - 9));
+    return this.phase === "blow" ? this.paceAt(this.t) : 1;
+  }
+
+  private paceAt(t: number): number {
+    if (!this.ruins.length) return mix(0.6, 0.02, out(t / 16));
+    return t >= REST ? 1 : t < 9 ? 0.06 : mix(0.16, 0.34, (t - 9) / (REST - 9));
   }
 
   get done(): boolean {
@@ -200,6 +217,10 @@ export class Staging {
     return this.phase === "open"
       ? !this.fixed && this.t < this.span - LEAP - 10
       : this.t >= HOLD && this.t < CLOSING;
+  }
+
+  private get plan(): readonly Scene[] {
+    return PLANS[this.opening];
   }
 
   get scene(): Scene & { u: number } {
@@ -449,7 +470,8 @@ export class Staging {
     this.shown.clear();
     if (this.board) this.board.visible = s.cast === "title";
     if (this.t === 0 && s.cast === "title") this.cues.push({ name: "sweep", k: 1 });
-    if (this.t === this.span - 60) this.cues.push({ name: "ready", k: 1 });
+    if (this.t === this.span - 60 && this.opening !== "solo")
+      this.cues.push({ name: "ready", k: 1 });
     for (const f of this.cast.fighters) {
       const real = bySlot(this.real, f.slot)!;
       if (!this.wanted(f.team, s.cast)) f.state = ST.dead;
@@ -564,6 +586,32 @@ export class Staging {
     };
   }
 
+  private ahead(until: number, but: readonly number[]): Ahead[] {
+    const w = cloneWorld(this.real);
+    const r = { ...this.ruins[0]! };
+    const seen: Ahead[] = [];
+    let flow = 0;
+    for (let { t, steps } = this; t < until; t++) {
+      if ((flow += this.paceAt(t)) >= 1) {
+        flow--;
+        stepWorld(w, []);
+        sink(w, bySlot(w, r.slot)!, r, ++steps, false);
+      }
+      if ((until - t) % GLIMPSE !== 1) continue;
+      const others = w.fighters.filter((f) => !but.includes(f.slot) && f.state !== ST.dead);
+      seen.push({
+        t,
+        body: this.massAt(r, 8),
+        others: others.map((f) => this.massAt(f, 5)),
+      });
+    }
+    return seen;
+  }
+
+  private massAt({ slot, x, y, z }: Ruin | Fighter, half: number): Mass {
+    return { at: new Vector3(x, y, z), tall: this.tall(slot), half };
+  }
+
   private blow(): void {
     this.trail();
     if (this.t === REST && this.ruins.length)
@@ -648,7 +696,7 @@ export class Staging {
       fit = fitted(path, points, pane, { ...lens, most: widened(lens.most, aspect) }, aspect);
       this.fits.set(key, fit);
     }
-    return shoot(path, out(u / HELD), fit, points, pane, aspect);
+    return shoot(path, out(u / GLIDE[this.opening]), fit, points, pane, aspect);
   }
 
   private rival(i: number, u: number, aspect: number): Take {
@@ -670,7 +718,8 @@ export class Staging {
     const across = mate ? Math.sign((q.x - p.x) * oz - (q.z - p.z) * ox) || 1 : c.side;
     const path: Path = (k, away) =>
       this.around(p, c.yaw + across * mix(0.3, 0.14, k), mix(29, 25, k) * away, 2.2);
-    return this.film("own", team, { path, pane: PAIR, lens: CLOSEUP }, u, aspect);
+    const pane = this.opening === "solo" ? ALONE : PAIR;
+    return this.film("own", team, { path, pane, lens: CLOSEUP }, u, aspect);
   }
 
   private duel(u: number, aspect: number): Take {
@@ -701,6 +750,7 @@ export class Staging {
         stage,
         front,
         back,
+        others: this.ahead(crash ? VERDICT : REST, [slot, by]).flatMap((a) => a.others),
         pane,
         lens: { ...LONG, most: widened(LONG.most, aspect) },
         lit: this.lit,
@@ -719,15 +769,16 @@ export class Staging {
 
   private last(i: number, time: number, alpha: number, aspect: number): Take {
     const r = this.ruins[0]!;
-    const seat = (this.angle[i] ??= this.seat(r, i));
+    const yaw = (this.angle[i] ??= this.seat(r, i, aspect));
+    return this.over(this.mass(r.slot, alpha, 8), yaw, time, aspect);
+  }
+
+  private over(body: Mass, side: number, time: number, aspect: number): Take {
     const low = time >= REST;
     const k = low ? out((time - REST) / 70) : time / REST;
-    const body = this.mass(r.slot, alpha, 8);
-    const c = { x: body.at.x, z: body.at.z, yaw: 0 };
-    const yaw = seat.yaw + (low ? LOW : 0) + 0.12 * k;
-    const [dx, dz] = heading(yaw);
+    const [dx, dz] = heading(side + (low ? LOW : 0) + 0.12 * k);
     const far = low ? 30 - 3 * k : 38 - 6 * k;
-    const eye = new Vector3(c.x + dx * far, 0, c.z + dz * far);
+    const eye = new Vector3(body.at.x + dx * far, 0, body.at.z + dz * far);
     eye.y = Math.max(
       surfaceAt(this.real.stage, eye.x, eye.z) + 2,
       body.at.y + (low ? 2.4 : 6 - 2 * k),
@@ -750,9 +801,9 @@ export class Staging {
       ) ?? own;
     const foe = bySlot(w, f.target) ?? w.fighters.find((q) => q.team !== f.team)!;
     const back = Math.atan2(f.x - foe.x, f.z - foe.z);
-    const way = (this.angle[i] ??= this.round(f, back));
+    const turn = (this.angle[i] ??= this.round(f, back));
     const k = smooth(time / VERDICT);
-    const yaw = back + way.yaw * k;
+    const yaw = back + turn * k;
     const far = mix(46, 30, k);
     const [dx, dz] = heading(yaw);
     const eye = new Vector3(f.x + dx * far, 0, f.z + dz * far);
@@ -767,7 +818,7 @@ export class Staging {
     };
   }
 
-  private round(f: Fighter, back: number): { yaw: number; from: Vector3 } {
+  private round(f: Fighter, back: number): number {
     const open = (side: number): number =>
       [0.6, 1.2, 1.8, 2.4].reduce((sum, a) => {
         const [dx, dz] = heading(back + a * side);
@@ -782,37 +833,38 @@ export class Staging {
         );
         return sum + (hit < 0 ? 1 : hit);
       }, 0);
-    return { yaw: open(1) >= open(-1) ? 2.5 : -2.5, from: new Vector3(f.x, f.y, f.z) };
+    return open(1) >= open(-1) ? 2.5 : -2.5;
   }
 
-  private seat(r: Ruin, i: number): { yaw: number; from: Vector3 } {
-    const { stage } = this.real;
+  private seat(r: Ruin, i: number, aspect: number): number {
     const { lit } = this;
+    const { stage } = this.real;
     const own = bySlot(this.real, this.slots[i]!)!;
     const back = Math.atan2(own.x - r.x, own.z - r.z);
-    const by = bySlot(this.real, r.by) ?? own;
-    const [bx, bz] = [by.x - r.x, by.z - r.z];
-    const beside = by.slot === r.slot ? 0 : clamp(1.4 - Math.hypot(bx, bz) / 50, 0, 1);
-    let best = { yaw: lit, score: -99 };
-    for (let n = 0; n < 16; n++) {
-      const yaw = (n / 16) * Math.PI * 2;
+    const seen = this.ahead(this.t < CRASH ? CRASH : VERDICT, [r.slot]);
+    const flaw = (yaw: number, { t, body, others }: Ahead): number => {
+      const take = this.over(body, yaw, t, aspect);
+      const { eye } = take;
+      return (
+        (1 - openness(stage, eye, body)) * 6 +
+        (Math.max(Math.abs(eye.x), Math.abs(eye.z)) < stage.half ? 0 : 2) +
+        (roomy(stage, eye) ? 0 : 2) +
+        (others.some((o) => o.at.distanceTo(eye) < APART) ? 2 : 0) +
+        Math.max(0, veiled(take, body, others, aspect) - GRAZE) * 4
+      );
+    };
+    const worth = (yaw: number): number => {
       const [dx, dz] = heading(yaw);
-      const [ex, ez] = [r.x + dx * 38, r.z + dz * 38];
-      const y = Math.max(surfaceAt(stage, ex, ez) + 2, r.y + 5);
-      const hit = segmentHit(stage, r.x, r.y + 9, r.z, ex, y, ez);
-      const open = hit < 0 ? 1 : hit;
-      const inside = Math.max(Math.abs(ex), Math.abs(ez)) < stage.half ? 0 : 1;
-      const wide = 1 - Math.abs(dx * r.dx + dz * r.dz);
-      const score =
-        open * 4 -
-        inside * 2 +
+      return (
         Math.cos(yaw - lit) * 0.7 +
-        wide * 0.9 -
-        Math.max(0, Math.cos(yaw + LOW - Math.atan2(bx, bz))) * beside * 3 +
-        (own.slot === r.slot ? 0 : Math.cos(yaw - back) * 0.5);
-      if (score > best.score) best = { yaw, score };
-    }
-    return { yaw: best.yaw, from: new Vector3(r.x, r.y, r.z) };
+        (1 - Math.abs(dx * r.dx + dz * r.dz)) * 0.9 +
+        (own.slot === r.slot ? 0 : Math.cos(yaw - back) * 0.5) -
+        seen.reduce((sum, a) => sum + flaw(yaw, a), 0) / seen.length
+      );
+    };
+    return Array.from({ length: 24 }, (_, n) => (n / 24) * Math.PI * 2)
+      .map((yaw) => [worth(yaw), yaw] as const)
+      .reduce((a, b) => (b[0] > a[0] ? b : a))[1];
   }
 
   private verdict(i: number, u: number, aspect: number): Take {

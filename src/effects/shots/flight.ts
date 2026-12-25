@@ -1,12 +1,12 @@
 import type { Vector3 } from "three/webgpu";
 import { clamp } from "#/math.ts";
-import { lin, type V } from "#/render/index.ts";
+import type { V } from "#/render/index.ts";
 import type { Kit } from "../kit.ts";
-import type { Knot } from "../strokes.ts";
+import type { Along, Knot } from "../strokes.ts";
 import type { Spot } from "../weave.ts";
 import type { Track } from "./track.ts";
 
-const DULL: V = lin(0x8d857b);
+const SPENT = { tone: 0.5, wide: 0.6 };
 const LEAST = 0.0052;
 
 export interface Sign {
@@ -31,14 +31,28 @@ export interface Flight {
 
 export const leastAt = (p: Vector3, eye: Vector3): number => p.distanceTo(eye) * LEAST;
 
-export function sideOf({ sides }: Kit, { team, homing }: Pick<Track, "team" | "homing">): V {
-  if (homing > 0.95) return sides.tone(team);
-  const side = sides.rgb(team);
-  return [
-    DULL[0] + (side[0] - DULL[0]) * homing,
-    DULL[1] + (side[1] - DULL[1]) * homing,
-    DULL[2] + (side[2] - DULL[2]) * homing,
-  ];
+export const sideOf = ({ sides }: Kit, { team, homing }: Pick<Track, "team" | "homing">): V =>
+  sides.tone(team, SPENT.tone + (1 - SPENT.tone) * homing);
+
+export function tail(
+  { kit, side, t: { homing } }: Flight,
+  kind: number,
+  seed: number,
+  path: readonly Knot[],
+  wide: Along<number>,
+  alpha: Along<number>,
+  heat: Along<number>,
+): void {
+  const slim = SPENT.wide + (1 - SPENT.wide) * homing;
+  kit.strokes.line(
+    kind,
+    seed,
+    path,
+    side,
+    (u, k) => wide(u, k) * slim,
+    alpha,
+    (u, k) => heat(u, k) * homing,
+  );
 }
 
 export function flightOf(

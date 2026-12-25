@@ -14,10 +14,9 @@ export interface Showcase {
   proves?: (f: Footage, blow: Deed, since: number) => boolean;
 }
 
-export const LASTS = 75;
-export const PACE = { beats: 8, near: 4 } as const;
+export const LASTS = 85;
+export const PACE = { enters: 4, fights: 8, lands: 4 } as const;
 export const OPENER = { beats: 4, lands: 3 } as const;
-export const landsOn = (since: number, at: number): number => (at - since > 80 ? 6 : 5);
 const STRIKES = ["n", "f", "s", "b", "d"] as const;
 
 const count = (f: Footage, { b }: Deed, cue: Cue, from: number, to: number): number =>
@@ -164,3 +163,9 @@ export const SHOWCASES: readonly Showcase[] = [
     proves: (f, e) => blowsAfter(f, e) > 3,
   },
 ];
+
+export const showcaseOf = (id: string): Showcase => SHOWCASES.find((s) => s.id === id)!;
+export const campOf = (id: string): number => {
+  const { stage } = showcaseOf(id);
+  return SHOWCASES.filter((s) => s.stage === stage).findIndex((s) => s.id === id) % 2;
+};

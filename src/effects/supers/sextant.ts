@@ -97,9 +97,9 @@ export class Sextant extends Showpiece {
 
   constructor(backstage: Backstage, tag: string) {
     super(backstage, tag);
-    const { group, model } = backstage;
+    const { model } = backstage;
     const fan = limb(model, "fan", {});
-    this.props = new Props(group, {
+    this.props = new Props(backstage, {
       leaf: [between(fan, LEAF.lean, LEAF.wide, LEAF.root), LEAVES * 2],
       needle: [between(limb(model, "index", {}), 0, 0.5, LEAF.root), 2],
       link: [link(false), LINKS.side * 2 + 1],

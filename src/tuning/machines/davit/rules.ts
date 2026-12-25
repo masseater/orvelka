@@ -184,7 +184,7 @@ export default rules({
   routes: [
     ["sub", "fire", ["melee", "spShot", "spMelee"]],
     ["spShot", "fire", ["main", "melee", "spMelee"]],
-    ["chargeShot", "fire", ["melee", "sub", "spMelee"]],
+    ["chargeShot", "fire", ["main", "melee", "sub", "spShot", "spMelee"]],
   ],
   branches: {
     shot: {

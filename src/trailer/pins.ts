@@ -16,9 +16,7 @@ function holds(role: string, take: Take | undefined): boolean {
   const film = new Footage(setupOf(take));
   return (
     film.hash === take.hash &&
-    (JUDGES[role] ?? debut)(film, take.seat).some(
-      ({ at, since }) => at === take.at && since === take.since,
-    )
+    (JUDGES[role] ?? debut)(film, take.seat).some(({ at }) => at === take.at)
   );
 }
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import { DEG } from "#/math.ts";
 import { COST, HANDS, KIND, type Hand } from "./kinds.ts";
-import type { ActionDef, ShotSpec } from "./moves.ts";
+import { trunk, type ActionDef, type ShotSpec } from "./moves.ts";
 import { REACTIONS, launches } from "./reactions.ts";
 import { CARDS, MACHINES, fallsOf, isMelee, type MoveCard } from "./roster.ts";
 
@@ -77,6 +77,27 @@ describe("種別とコストの基準", () => {
         .map((h) => HANDS[h]),
     ).toEqual([]);
   });
+  it.each(CREW.filter(([, i]) => MACHINES[i]!.kind === "allround"))(
+    "%s: 万能機なので、どの姿のどのサブからも、撃ってすぐ主射を出せる",
+    (_, i) => {
+      const { modes, routes } = MACHINES[i]!;
+      const subs = ownOf(i).filter((c) => c.weapon === "sub");
+      expect(subs.length).toBeGreaterThan(0);
+      for (const c of subs)
+        for (const [k, mode] of modes.entries())
+          if (c.mode < 0 || c.mode === k)
+            expect(
+              routes.some(
+                ([from, when, to, only]) =>
+                  (from === c.key || from === trunk(c.key)) &&
+                  when === "fire" &&
+                  to.includes("main") &&
+                  (only === undefined || only === k),
+              ),
+              `${c.id} ${mode.name}`,
+            ).toBe(true);
+    },
+  );
   it.each(CREW)(
     "%s: ダッシュの回数、耐久、撃ちながら落ちる技の数が、コストの基準に収まる",
     (_, i) => {

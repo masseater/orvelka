@@ -136,9 +136,8 @@ export class Semaphore extends Showpiece {
 
   constructor(backstage: Backstage, tag: string) {
     super(backstage, tag);
-    const { group } = backstage;
-    this.ships = new Props(group, { ship: [ship(), FLEET.ships] }, FLEET.haze);
-    this.props = new Props(group, { shell: [shell(STEEL, COPPER, NAVY), 24] });
+    this.ships = new Props(backstage, { ship: [ship(), FLEET.ships] }, FLEET.haze);
+    this.props = new Props(backstage, { shell: [shell(STEEL, COPPER, NAVY), 24] });
   }
 
   override open(s: Scene): void {

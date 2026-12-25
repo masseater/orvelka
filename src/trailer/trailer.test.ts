@@ -4,10 +4,9 @@ import { VERDICT } from "#/camera/index.ts";
 import { CARDS, MACHINES, machineIndex } from "#/tuning/index.ts";
 import { CAMPAIGNS, ROLES, TOGETHER } from "./campaigns.ts";
 import { Footage } from "./footage.ts";
-import { veil } from "./portrait.ts";
 import { survey } from "./scout.ts";
-import { SHOWCASES } from "./showcase.ts";
-import { beatOf, musicFrom, storyboard } from "./story.ts";
+import { SHOWCASES, campOf } from "./showcase.ts";
+import { arrange, beatOf, musicFrom, storyboard, type Score } from "./story.ts";
 import { setupOf, type Take } from "./take.ts";
 
 const TEMPO = { bar: 1.538462, chord: 3.636364 };
@@ -23,6 +22,12 @@ const takes = Object.fromEntries(
 );
 const cuts = storyboard(takes, TEMPO);
 const beat = beatOf(TEMPO);
+const tune = (
+  JSON.parse(
+    readFileSync(`${import.meta.dirname}/../../public/audio/music.json`, "utf8"),
+  ) as Record<string, Score>
+)["saltpan"]!;
+const LAST_CHORUS = { from: 52, until: 68 } as const;
 
 describe("曲と場面の合わせ方", () => {
   it("場面の変わり目は、曲の拍か、拍の真ん中にそろう", () => {
@@ -45,6 +50,23 @@ describe("曲と場面の合わせ方", () => {
     expect(Math.abs(finale.at + blow + VERDICT - verdict)).toBeLessThan(1);
   });
 
+  it("大差からの逆転は、曲の最後のサビで始まり、サビの終わりで勝ちが決まる", () => {
+    const finale = cuts.find((c) => c.act === "finale")!;
+    const [begin, verdict] = [musicFrom(TEMPO), finale.at + finale.frames - TEMPO.chord * 60];
+    const passages = arrange(tune, begin / 60, verdict / 60);
+    const barAt = (frame: number): number => {
+      const { from, at } = passages.findLast((p) => p.at <= frame / 60)!;
+      return (from + frame / 60 - at - tune.start) / tune.bar;
+    };
+    expect(barAt(finale.at)).toBeCloseTo(LAST_CHORUS.from, 1);
+    expect(barAt(verdict)).toBeCloseTo(LAST_CHORUS.until, 1);
+    passages.slice(1).forEach(({ at, from }, i) => {
+      expect(at).toBe(passages[i]!.until);
+      const bars = (from - tune.start) / tune.bar;
+      expect(bars).toBeCloseTo(Math.round(bars), 3);
+    });
+  });
+
   it("決め手が当たるコマは、場面の途中にある", () => {
     for (const c of cuts.filter((q) => q.act === "clip")) {
       const hit = takes[c.role]!.at - c.from;
@@ -55,14 +77,29 @@ describe("曲と場面の合わせ方", () => {
 });
 
 describe("機体の紹介", () => {
-  const debuts = cuts.filter((c) => c.signs.some((s) => s.kind === "machine"));
+  const entrances = cuts.filter((c) => c.act === "debut");
 
-  it("前半は機体を近くから映し、後半は売りの技が当たる実戦の画面を見せる", () => {
-    for (const { role, near, frames, from } of debuts) {
+  it("名前とともに1機で降り立ち、続く実戦の画面で、売りの技が小節の頭に当たる", () => {
+    expect(entrances.map((c) => c.role)).toEqual(SHOWCASES.map((s) => s.id));
+    for (const entrance of entrances) {
+      const { role, at, frames, from, act, signs } = cuts[cuts.indexOf(entrance) + 1]!;
+      expect(entrance.signs[0], role).toMatchObject({ kind: "machine", id: role });
+      expect({ role, act, sign: signs[0]!.kind }).toEqual({
+        role: entrance.role,
+        act: "clip",
+        sign: "trait",
+      });
       const hit = takes[role]!.at - from;
-      expect(near, role).toBeGreaterThan(80);
-      expect(hit, role).toBeGreaterThan(near + 10);
-      expect(hit, role).toBeLessThan(frames - 40);
+      const bars = (at + hit - musicFrom(TEMPO)) / (beat * 4);
+      expect(Math.abs(bars - Math.round(bars)), role).toBeLessThan(0.02);
+      expect(hit, role).toBeLessThan(frames - 80);
+    }
+  });
+
+  it("同じステージに続けて降り立つ機体は、左右の別の側から映す", () => {
+    for (const { stage } of SHOWCASES) {
+      const camps = SHOWCASES.filter((s) => s.stage === stage).map((s) => campOf(s.id));
+      camps.slice(1).forEach((camp, i) => expect(camp, stage).not.toBe(camps[i]));
     }
   });
 
@@ -80,17 +117,6 @@ describe("機体の紹介", () => {
   it("コストの高い機体から順に出る", () => {
     const costs = SHOWCASES.map(({ id }) => MACHINES[machineIndex(id)]!.cost);
     expect(costs).toEqual(costs.toSorted((a, b) => b - a));
-  });
-
-  it("大写しの手前を横切る機体だけを、画面を覆う広さで数える", () => {
-    const view = { eye: [0, 9, 60], look: [0, 9, 0], fov: 40 } as const;
-    const hero = { x: 0, y: 0, z: 0 };
-    const covered = (x: number, z: number): number => veil(view, hero, [{ x, y: 0, z }]);
-    expect(covered(0, 40)).toBeGreaterThan(covered(0, 20));
-    expect(covered(0, 40)).toBeGreaterThan(0.5);
-    expect(covered(0, -20)).toBe(0);
-    expect(covered(90, 20)).toBe(0);
-    expect(veil(view, hero, [])).toBe(0);
   });
 });
 
@@ -112,10 +138,13 @@ describe("冒頭", () => {
 
 describe("録る場面", () => {
   it("全機体を、一度ずつ紹介する", () => {
-    const shown = cuts.flatMap(({ signs }) =>
-      signs.flatMap((s) => (s.kind === "machine" ? [s.id] : [])),
-    );
+    const shown = cuts.flatMap((c) => (c.act === "debut" ? [c.role] : []));
     expect(shown.sort()).toEqual(MACHINES.map((m) => m.id).sort());
+  });
+
+  it("全部で140秒に収まる", () => {
+    const { at, frames } = cuts.at(-1)!;
+    expect((at + frames) / 60).toBeLessThan(140);
   });
 
   it("機体の紹介に選んだ試合は、その機体の視点で映す", () => {
