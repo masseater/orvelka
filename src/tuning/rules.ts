@@ -342,6 +342,7 @@ export const SYSTEM = {
       spin: 0.008,
       height: 14,
       layer: 2.6,
+      dial: { ahead: 12, height: 12, rate: 0.26, grip: 0.42 },
     },
     skim: {
       gravity: 0.09,

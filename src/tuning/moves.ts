@@ -141,6 +141,7 @@ export interface ShotSpec {
   hp?: number;
   relay?: string[];
   seek?: number;
+  dial?: number;
   around?: "target" | "owner";
   park?: number;
   crawl?: number;

@@ -1,4 +1,4 @@
-import { Matrix4, Quaternion, Vector3 } from "three/webgpu";
+import { Quaternion, Vector3 } from "three/webgpu";
 import { clamp } from "#/math.ts";
 import { ease, mix } from "#/motion/index.ts";
 import { GLOW } from "#/effects/glows.ts";
@@ -7,7 +7,7 @@ import { lin, type V } from "#/render/index.ts";
 import { groundAt, type SimEvent } from "#/sim/index.ts";
 import { gain, xyz } from "#/vec.ts";
 import { Cracks } from "./cracks.ts";
-import { Props } from "./props.ts";
+import { Props, poised } from "./props.ts";
 import { POLISHED, limb, solid } from "./shapes.ts";
 import { Showpiece, type Backstage, type Round, type Scene } from "./showpiece.ts";
 import { Spouts } from "./spouts.ts";
@@ -41,6 +41,8 @@ interface Plate {
   size: V;
 }
 
+const FRONT = new Vector3(0, 0, 1);
+const pointing = (dir: Vector3): Quaternion => poised(dir.clone().negate(), FRONT);
 const rung = (y: number, wide: number): V[] => [
   [-wide, y, -wide],
   [wide, y, -wide],
@@ -104,9 +106,6 @@ export class Davit extends Showpiece {
   private struckAt = -999;
   private readonly crater = new Vector3();
   private readonly v = new Vector3();
-  private readonly side = new Vector3();
-  private readonly fore = new Vector3();
-  private readonly m = new Matrix4();
   private readonly q = new Quaternion();
 
   constructor(backstage: Backstage, tag: string) {
@@ -135,7 +134,7 @@ export class Davit extends Showpiece {
   override fired(s: Scene, round: Round): void {
     const { last, from, flight } = round;
     const pose = last
-      ? { at: from.clone(), q: this.along(flight.dir, new Quaternion()) }
+      ? { at: from.clone(), q: pointing(flight.dir) }
       : this.seated(s, round.n, this.since(s));
     this.arms.push({
       round,
@@ -266,16 +265,6 @@ export class Davit extends Showpiece {
     }
   }
 
-  private along(dir: Vector3, out: Quaternion): Quaternion {
-    const { side, fore, v } = this;
-    v.copy(dir).negate();
-    fore.set(0, 0, 1);
-    if (Math.abs(v.z) > 0.9) fore.set(0, 1, 0);
-    side.crossVectors(v, fore).normalize();
-    fore.crossVectors(side, v);
-    return out.setFromRotationMatrix(this.m.makeBasis(side, v, fore));
-  }
-
   private root({ actor }: Scene): Vector3 {
     const { at, yaw } = actor;
     return new Vector3(
@@ -289,14 +278,14 @@ export class Davit extends Showpiece {
     const { yaw } = s.actor;
     const [x = 0, y = 0] = s.f.action?.spawns?.[n]?.from ?? [];
     const k = this.grown(n, t);
-    const way = new Vector3(Math.cos(yaw) * x, y - HALO.up, -Math.sin(yaw) * x);
+    const way = new Vector3(-Math.cos(yaw) * x, y - HALO.up, Math.sin(yaw) * x);
     const far = way.length() * (0.25 + 0.75 * k);
     way.normalize();
     const sway = Math.sin(t * 0.16 + n * 1.3) * 0.05;
     way.applyAxisAngle(this.v.set(Math.sin(yaw), 0, Math.cos(yaw)), sway);
     return {
       at: this.root(s).addScaledVector(way, far),
-      q: this.along(way, new Quaternion()),
+      q: pointing(way),
     };
   }
 
@@ -357,7 +346,7 @@ export class Davit extends Showpiece {
     const at = done
       ? last.at.clone()
       : this.v.lerpVectors(flight.prev, flight.now, alpha).add(flight.off).clone();
-    const q = pose.q.clone().slerp(this.along(last.dir, new Quaternion()), k);
+    const q = pose.q.clone().slerp(pointing(last.dir), k);
     const gone = done ? ease((done + alpha - 1 - ARM.held) / ARM.gone) : 0;
     const size = ARM.size * (1 - gone);
     if (size < 0.05) return;
@@ -369,7 +358,7 @@ export class Davit extends Showpiece {
     const { kit } = this;
     const { flight } = round;
     const { stage } = s.w;
-    const q = this.along(last.dir, new Quaternion());
+    const q = pointing(last.dir);
     if (done) {
       const t = done + alpha - 1;
       const at = last.at.clone().lerp(this.crater, ease(t / 3));

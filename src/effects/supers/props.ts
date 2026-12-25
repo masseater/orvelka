@@ -1,14 +1,27 @@
 import {
   InstancedMesh,
   Matrix4,
+  Quaternion,
   Vector3,
   type BufferGeometry,
   type Group,
-  type Quaternion,
 } from "three/webgpu";
 import { mechMaterial } from "#/motion/index.ts";
 import { HAZY, pierce } from "#/render/index.ts";
 import { MOVES } from "#/stage/index.ts";
+
+const basis = new Matrix4();
+const [across, front] = [new Vector3(), new Vector3()];
+
+export function poised(up: Vector3, toward: Vector3): Quaternion {
+  front.copy(toward);
+  if (Math.abs(up.dot(front)) > 0.9 * up.length() * front.length()) front.set(0, 1, 0);
+  across.crossVectors(up, front).normalize();
+  front.crossVectors(across, up).normalize();
+  return new Quaternion().setFromRotationMatrix(
+    basis.makeBasis(across, up.clone().normalize(), front),
+  );
+}
 
 export class Props<Name extends string> {
   private readonly meshes = new Map<string, InstancedMesh>();

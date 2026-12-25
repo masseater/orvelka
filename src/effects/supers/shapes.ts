@@ -100,6 +100,23 @@ export function solid(
   return g;
 }
 
+export function box([a, b, c]: V, [d, e, f]: V): V[][] {
+  const at = (x: number, z: number): V[] => [
+    [x, b, z],
+    [x, e, z],
+  ];
+  const [p, q, r, s] = [at(a, c), at(d, c), at(d, f), at(a, f)];
+  const wall = ([k, l]: V[], [m, n]: V[]): V[] => [k!, l!, n!, m!];
+  return [
+    wall(p, q),
+    wall(q, r),
+    wall(r, s),
+    wall(s, p),
+    [p[1]!, s[1]!, r[1]!, q[1]!],
+    [p[0]!, q[0]!, r[0]!, s[0]!],
+  ];
+}
+
 export function joined(all: readonly BufferGeometry[]): BufferGeometry {
   const list = all.map(loose);
   const g = new BufferGeometry();
