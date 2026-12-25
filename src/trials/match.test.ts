@@ -273,15 +273,17 @@ describe("CPU", () => {
     { timeout: 60000 },
     () => {
       const [shot] = parse("5A");
+      const many = [0, 100, 200];
       const duels = (
         level: number,
         dists: number[],
+        deals = [0],
       ): { hits: number; early: number; left: number[] } => {
         const got = { hits: 0, early: 0, left: [] as number[] };
-        for (const dist of dists)
+        for (const [dist, deal] of dists.flatMap((d) => deals.map((k) => [d, k] as const)))
           for (const machine of MACHINES.keys()) {
             const r = rig([machineIndex("halyard"), null, machine, null], { dist });
-            const mind = new Cpu(2, level, machine);
+            const mind = new Cpu(2, level, machine + deal);
             const [shooter, me] = [bySlot(r.w, 0)!, bySlot(r.w, 2)!];
             let [calm, out] = [true, false];
             for (let k = 0; k < 90; k++) {
@@ -303,10 +305,11 @@ describe("CPU", () => {
         return got;
       };
       const top = CPU.levels.length - 1;
-      const [near, far] = [duels(top, [30, 40, 50]), duels(top, [120, 140, 160, 180])];
-      expect(near.hits).toBeLessThan(4);
-      expect(duels(top - 1, [30, 40, 50]).hits).toBeGreaterThan(near.hits + 4);
-      expect(near.early).toBeGreaterThan(5);
+      const near = duels(top, [30, 40, 50], many);
+      const far = duels(top, [120, 140, 160, 180]);
+      expect(near.hits).toBeLessThan(12);
+      expect(duels(top - 1, [30, 40, 50], many).hits).toBeGreaterThan(near.hits + 18);
+      expect(near.early).toBeGreaterThan(15);
       expect(far.left.length).toBeGreaterThan(8);
       expect(Math.max(...far.left)).toBeLessThan(CPU.levels[top]!.dodgesFramesBeforeHit! + 1);
     },

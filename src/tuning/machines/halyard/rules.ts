@@ -160,6 +160,7 @@ export default rules({
     sail: slide({
       start: 4,
       total: 27,
+      ammo: { max: 3, reload: 150, mode: "each" },
       cost: 700,
       use: { for: "enter", at: [20, 200], weight: 2.4 },
       evade: { from: 1, to: 9 },

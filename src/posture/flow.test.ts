@@ -2,7 +2,7 @@ import { expect, test } from "vite-plus/test";
 import { Actor } from "#/motion/index.ts";
 import { NEUTRAL, ST, endAction, meleeOf, setState } from "#/sim/index.ts";
 import { parse, rig } from "#/trials/index.ts";
-import { MACHINES } from "#/tuning/index.ts";
+import { MACHINES, machineIndex } from "#/tuning/index.ts";
 import { Watch, scripted } from "./flow.ts";
 
 test.each(MACHINES.flatMap((m, i) => (m.draft ? [] : [[m.id, i] as const])))(
@@ -15,8 +15,10 @@ test.each(MACHINES.flatMap((m, i) => (m.draft ? [] : [[m.id, i] as const])))(
 );
 
 test("相手がどの間合いにいても、殴る手を伸ばしかけた所で技を止められたら、腕は跳ばずに構えへ戻る", () => {
+  const boxer = machineIndex("bollard");
+  const reaching = `5*4 5B 5*${MACHINES[boxer]!.melee.n!.stages[0]!.start - 3}`;
   for (let far = 16; far < 21; far += 0.1) {
-    const { w, step } = rig([MACHINES.findIndex((m) => m.id === "bollard"), null, 0], {
+    const { w, step } = rig([boxer, null, 0], {
       dist: far,
     });
     const [me, foe] = w.fighters;
@@ -33,7 +35,7 @@ test("相手がどの間合いにいても、殴る手を伸ばしかけた所�
       watch.actor.place(w, me!, 1);
       watch.take("", false);
     };
-    for (const word of parse("5*4 5B 5*14")) beat(word);
+    for (const word of parse(reaching)) beat(word);
     endAction(me!);
     setState(me!, ST.ground);
     for (const word of parse("5*12")) beat(word);

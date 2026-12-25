@@ -24,6 +24,7 @@ import { TAU } from "#/math.ts";
 import { f1, f2, f3, type F1, type F2, type F3 } from "#/render/index.ts";
 import { BERTH } from "./berth.ts";
 import {
+  SPARKLE,
   base,
   beat,
   bell,
@@ -45,6 +46,7 @@ interface Blown {
 }
 
 const DUNES = [0.86, -0.5] as const;
+const SHADED = [0.7, 0.75, 0.8] as const;
 
 function blown(
   o: Slab,
@@ -115,7 +117,7 @@ export function docks(o: Slab, g: Field): Lay {
   const thick = exp(min(rim, 0).div(5.2)).mul(wide.w.mul(0.9).add(0.5)).add(grit.mul(0.8));
   const spray = f1(smoothstep(0.1, 0.72, thick).mul(under.oneMinus()));
   const mist = f1(smoothstep(0.35, 0.75, wide.z.add(grit.mul(0.7))).mul(under));
-  const [red, blue] = [tint(o.hull), tint(o.older)];
+  const [primer, undercoat] = [tint(o.hull), tint(o.older)];
 
   const rows = f1(min(beam, abs(beam.sub(BERTH.keel.side))));
   const { pitch, wide: half, long } = BERTH.keel;
@@ -131,10 +133,10 @@ export function docks(o: Slab, g: Field): Lay {
       .mul(smoothstep(0.38, 0.62, wide.w.add(grit.mul(0.6))))
       .mul(under),
   );
-  col = f3(col.mul(under.mul(0.1).add(0.97)));
-  col = f3(mix(col, red, spray.mul(0.8)));
-  col = f3(mix(col, red, mist.mul(0.2)));
-  col = f3(mix(col, blue, elder.mul(0.55)));
+  col = f3(col.mul(mix(vec3(1, 1, 1), vec3(...SHADED), under)));
+  col = f3(mix(col, primer, spray.mul(0.92)));
+  col = f3(mix(col, primer, mist.mul(0.1)));
+  col = f3(mix(col, undercoat, elder.mul(0.55)));
   col = f3(mix(col, col.mul(vec3(0.62, 0.58, 0.56)), drip));
   col = f3(mix(col, tint(o.high).mul(1.06), foot.mul(0.55)));
 
@@ -195,13 +197,15 @@ export function docks(o: Slab, g: Field): Lay {
   col = f3(mix(col, sand.color, sand.cover.mul(pool.oneMinus())));
 
   const facing = normalize(cameraPosition.xz.sub(at));
-  const ripples = facing.mul(0.05).add(fine.xy.mul(2).sub(1).mul(0.1));
+  const ripple = g.ripples(pool, f1(float(0)));
+  const ripples = facing.mul(0.05).add(ripple.mul(SPARKLE));
   return {
     color: col,
     rough: f1(mix(mix(float(0.94), float(0.6), wet), float(0.06), pool)),
     plates: f1(pool.oneMinus().mul(bareness)),
     mirror: f1(pool.mul(0.46)),
     sway: f1(fine.x.sub(0.5).mul(0.4).add(1)),
+    ripple,
     lean: f2(sand.lean.add(ripples.mul(pool))),
   };
 }

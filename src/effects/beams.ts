@@ -298,7 +298,7 @@ export class Beams {
       color,
       SHAFT.flame,
       1,
-      (slot + 1.1 + 0.8 * (Math.abs(seed * 0.37) % 1)) / CREW,
+      (Math.min(slot + 1, CREW - 1) + 0.3 + 0.4 * (Math.abs(seed * 0.37) % 1)) / CREW,
     );
   }
 

@@ -44,7 +44,6 @@ function struck(
     melee: false,
     stop: 0,
     rate: 1,
-    heavy: false,
     remote: false,
     source: "",
     shot: 0,

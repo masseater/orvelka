@@ -107,8 +107,8 @@ export class Gunfire {
           });
       const g = groundAt(w.stage, e.x, e.z, (bySlot(w, aimedAt(f))?.y ?? 0) + 6);
       for (let i = 0; i < 2; i++)
-        kit.marks.add(GLOW.disc, {
-          at: [e.x, g + 0.5, e.z],
+        kit.marks.ring({
+          at: [e.x, g, e.z],
           size: 9 - i * 4,
           grow: -0.12,
           color: kit.sides.tone(team, 1.2),

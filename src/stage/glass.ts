@@ -40,6 +40,8 @@ const SPOTS = [
 ] as const;
 const SWELL = 1.2;
 const VAST = /^(quay|ship)/;
+const LANDMARK = /^(ship|gantry|beam|rib)/;
+export const KEEPS = { vast: 1, landmark: 2 };
 
 export const hostsOf = (stage: Stage): number[] => {
   const first = (tag: string): number => stage.solids.findIndex((s) => s.tag === tag) + 1;
@@ -118,7 +120,8 @@ export class Glass {
           const solid = s.t === "cyl" ? { ...s, r: s.r * SWELL } : s;
           return [{ solid: s, alone: { ...stage, solids: [solid] } }];
         });
-        state[span.host]!.set(0, bodies.some((b) => VAST.test(b.solid.tag)) ? 1 : 0, 0, 0);
+        const any = (tags: RegExp): number => (bodies.some((b) => tags.test(b.solid.tag)) ? 1 : 0);
+        state[span.host]!.set(0, any(VAST) * KEEPS.vast + any(LANDMARK) * KEEPS.landmark, 0, 0);
         return { ...patchOf(span), host: span.host, pane, away: 0, bodies };
       }),
     );

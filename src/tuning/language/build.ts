@@ -3,6 +3,7 @@ import { KIND, type Kind } from "#/tuning/kinds.ts";
 import {
   LEVERS,
   SHAPED,
+  leaveOf,
   shapesOf,
   trunk,
   type ActionDef,
@@ -14,6 +15,7 @@ import {
   type MeleeStage,
   type MoveKey,
   type Path,
+  type PathKind,
   type Phase,
   type Route,
   type ShotSpec,
@@ -21,6 +23,7 @@ import {
 } from "#/tuning/moves.ts";
 import { REACTIONS, type HitKind } from "#/tuning/reactions.ts";
 import { SYSTEM } from "#/tuning/rules.ts";
+import { stopFor, type Beat } from "#/tuning/stops.ts";
 import { movesOf } from "./check.ts";
 import {
   BLOW,
@@ -28,7 +31,9 @@ import {
   EXTRA_BULLET,
   FORK_BULLET,
   LEAP_BLOW,
+  LINKS_FOR,
   MOVING_STAGE,
+  PARTS_AFTER,
   RAM_BLOW,
   ROUTES_BY_KIND,
   ROUTES_FOR_ALL,
@@ -53,6 +58,7 @@ interface Told {
   gun: V3;
   said: Readonly<Record<string, Said>>;
   forms: readonly string[];
+  heft: number;
   kind: Record<"speed" | "stretch" | "track", Readonly<Record<string, number>>>;
   dash: (name: string) => number;
   keyOf: (name: string) => MoveKey;
@@ -71,6 +77,7 @@ const FROM = ["n", "s"];
 const SWINGS = ["n", "f", "s", "b"],
   STRINGS = new Set([...SWINGS, "d", "fly"]);
 const NEAR = 8;
+const ONWARD: ReadonlySet<PathKind> = new Set<PathKind>(["through", "over"]);
 const idOf = (machine: string, name: string): string =>
   [machine, ...(name === "fly" ? ["fly", "melee"] : name.split(".").map((k) => IDS[k] ?? k))].join(
     ".",
@@ -212,15 +219,27 @@ const dealt = (b: Bag | undefined): Bag | undefined => {
   const hit: HitKind | undefined = b?.["grip"] ? "hold" : b?.["hit"];
   return hit ? { launch: REACTIONS[hit].launch, ...b, hit } : b;
 };
-const blowOf = (b: Bag, base: Bag, fells: Fells = "always"): MeleeStage => {
-  const { arc, end, ...rest } = over(dealt(base), dealt(b)),
-    many = rest["hits"] > 1 && fells !== "never" && fells !== "late";
+const blowOf = (
+  m: Told,
+  b: Bag,
+  base: Bag,
+  fells: Fells = "always",
+  beat: Beat = "last",
+): MeleeStage => {
+  const { arc, end: told, ...rest } = over(dealt(base), dealt(b)),
+    several = rest["hits"] > 1,
+    many = several && fells !== "never" && fells !== "late",
+    end = told && {
+      ...(told.dmg ? { stop: stopFor(told.dmg, beat, m.heft) } : {}),
+      ...dealt(told),
+    };
   return {
+    stop: stopFor(rest["dmg"], several ? "many" : beat, m.heft),
     ...rest,
     arc: arc * DEG,
     ...(many
-      ? { fells: "never", end: { ...dealt(end), fells } }
-      : { ...(end ? { end: dealt(end) } : {}), ...(fells === "always" ? {} : { fells }) }),
+      ? { fells: "never", end: { ...end, fells } }
+      : { ...(end ? { end } : {}), ...(fells === "always" ? {} : { fells }) }),
   } as MeleeStage;
 };
 const FIELD: readonly string[] = ["mine", "fog", "pool"];
@@ -253,7 +272,7 @@ const assistOf = (
         ...(led ? { with: led.map((k: string) => idOf(m.id, k)) } : {}),
         ...(fire ? { spawns } : {}),
         ...(shot ? { shot: roundOf(m, shot) } : {}),
-        ...(blow ? { blow: blowOf(blow, BLOW) } : {}),
+        ...(blow ? { blow: blowOf(m, blow, BLOW, "always", "first") } : {}),
       }) as AssistSpec,
   );
 };
@@ -381,8 +400,8 @@ export function actionOf(
     ...(blow
       ? {
           blow: crown
-            ? blowOf({ ...blow, ...SUPER_HIT }, { ...struck, start }, "must")
-            : blowOf(blow, { ...struck, start }),
+            ? blowOf(m, { ...blow, ...SUPER_HIT }, { ...struck, start }, "must")
+            : blowOf(m, blow, { ...struck, start }),
         }
       : {}),
     ...(join ? { join: true } : {}),
@@ -422,9 +441,10 @@ const stageOf = (
   m: Told,
   { way, spot, exit, by, speed, via, spin, fire, ...s }: Bag,
   base: Bag,
+  beat: Beat,
   fells?: Fells,
 ): MeleeStage => {
-  const blow = blowOf(s, base, fells);
+  const blow = blowOf(m, s, base, fells, beat);
   return {
     ...blow,
     ...(way
@@ -435,6 +455,12 @@ const stageOf = (
     ...(fire ? { spawns: roundsOf(m, fire, 0) } : {}),
   };
 };
+const linking = (s: MeleeStage): MeleeStage => ({
+  ...s,
+  total: Math.max(s.total, s.start + leaveOf(s) + LINKS_FOR),
+});
+const parting = (s: MeleeStage): MeleeStage =>
+  s.path && ONWARD.has(s.path.way) ? { ...s, leave: Math.max(leaveOf(s), PARTS_AFTER) } : s;
 const per = (total: number, hits = 1): number => Math.ceil((total / hits) * 100 - 1e-6) / 100;
 function stagesOf(
   m: Told,
@@ -451,8 +477,10 @@ function stagesOf(
     const last = i === end,
       mid = i > 0 && !last,
       part = (last ? undefined : mid ? type["mid"] : type["first"]) ?? close,
+      beat = last ? "last" : auto ? "rapid" : mid ? "middle" : "first",
       base = over(dealt(STANDING_STAGE), s["way"] && !last ? MOVING_STAGE : dealt(part));
-    if (name === "super") return stageOf(m, s, { ...base, ...SUPER_HIT }, last ? "must" : "never");
+    if (name === "super")
+      return stageOf(m, s, { ...base, ...SUPER_HIT }, beat, last ? "must" : "never");
     const down = mid
         ? Math.min(part.down, STRING_TOTAL.middle.down / mids)
         : last && i
@@ -464,10 +492,11 @@ function stagesOf(
         m,
         s,
         auto ? base : { ...base, down: per(down, hits), corr: per(corr, hits) },
+        beat,
         last ? undefined : STRINGS.has(name) && !i ? "late" : "never",
       );
     left -= made.down * ((made.hits ?? 1) - 1) + (made.end?.down ?? made.down);
-    return made;
+    return last ? parting(made) : linking(made);
   });
 }
 function swingOf(m: Told, { _tag, stages, ...own }: Bag, name: string): MeleeDef {
@@ -608,6 +637,7 @@ export function machine(
       gun: [...gun],
       said,
       forms: Object.keys(modes),
+      heft: s.heft ?? 1,
       kind: KIND[kind],
       keyOf,
       callOf,
@@ -695,7 +725,7 @@ export function machine(
     return to.length ? [[key, ROUTE_AFTER_ONE_HIT[0], to]] : [];
   });
   const { range, ...style } = cpu,
-    { crawler = false, ...feet } = legs;
+    { crawler = false, treads = false, ...feet } = legs;
   const shapes = Object.entries(modes).map(([k, { legs: own, ...q }]) => ({
     name: called[k]!,
     ...q,
@@ -712,6 +742,7 @@ export function machine(
     modes: shapes,
     legs: paced(feet),
     crawler,
+    treads,
     routes: [...table, ...lone],
     branches: Object.entries(forks).flatMap(branch),
     actions: {

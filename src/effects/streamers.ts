@@ -2,7 +2,8 @@ import type { V } from "#/render/index.ts";
 import type { JetForm, Stage } from "#/tuning/index.ts";
 import { cross, gain, unit, type V3 } from "#/vec.ts";
 import { GLOW } from "./glows.ts";
-import { SOOT, SPUME, type Kit } from "./kit.ts";
+import { SOOT, type Kit } from "./kit.ts";
+import { SPUME } from "./splash.ts";
 
 export interface Point {
   x: number;

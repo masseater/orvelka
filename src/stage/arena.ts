@@ -9,8 +9,9 @@ import {
   type Vector3,
 } from "three/webgpu";
 import { isStock } from "#/mech/index.ts";
-import { Air } from "#/render/index.ts";
+import { Air, held, hidden, type Mirror } from "#/render/index.ts";
 import type { Stage } from "#/tuning/index.ts";
+import { Chart } from "./chart.ts";
 import { Daylight } from "./daylight.ts";
 import { Glass, HEART, share } from "./glass.ts";
 import { castMaterial, opening, propMaterial, unmelted, type Prop } from "./ground.ts";
@@ -24,10 +25,12 @@ import { Quilt, patchOf } from "./quilt.ts";
 import { release } from "./release.ts";
 import { Ruins } from "./ruins.ts";
 import { buildDecks } from "./scenery.ts";
+import { wetness, type Wet } from "./shore.ts";
 import { raze } from "./site.ts";
 import { environment, fill, skyDome } from "./sky.ts";
-import { Chart, soilMaterial } from "./soil.ts";
+import { soilMaterial } from "./soil.ts";
 import { MOVES, STANDS, Sun } from "./sun.ts";
+import { Water, raisedFirst } from "./water.ts";
 import { weatherOf } from "./weather.ts";
 
 export async function createRenderer(
@@ -66,7 +69,9 @@ const GLIMPSE = 3;
 export interface Arena {
   field: Stage;
   scene: Scene;
+  mirror: Mirror;
   lamps: Lamps;
+  wet: Wet;
   stand(shape: BufferGeometry): Mesh;
   glass: Glass;
   ruins: Ruins;
@@ -142,11 +147,18 @@ export function createArena(renderer: WebGPURenderer, stage: Stage, shadow = 409
       raze(site, rock.site, stage.solids[host - 1]!, fallen.includes(host));
     maps.chart.resend();
   });
+  const water = new Water(maps, soil.kind, site);
+  const { mirror } = water;
   const decks = buildDecks(stage);
   const floors = [
-    new Mesh(rock.ground, soilMaterial(maps, soil, day)),
-    ...(decks ? [new Mesh(decks, soilMaterial(maps, soil, day, unmelted(open)))] : []),
+    new Mesh(rock.ground, soilMaterial(maps, soil, day, water)),
+    ...(decks ? [new Mesh(decks, soilMaterial(maps, soil, day, water, unmelted(open)))] : []),
   ];
+  mirror.asides.push(
+    ...[...floors.slice(1), ...glass.meshes].map(hidden),
+    held(open.melt, "value", 0),
+    held(rock.ground, "drawRange", { start: 0, count: raisedFirst(rock.ground) }),
+  );
   for (const floor of floors) {
     floor.receiveShadow = true;
     floor.renderOrder = 0.5;
@@ -157,7 +169,9 @@ export function createArena(renderer: WebGPURenderer, stage: Stage, shadow = 409
   return {
     field: stage,
     scene,
+    mirror,
     lamps,
+    wet: wetness(rock.site, soil.kind),
     stand(shape) {
       const m = new Mesh(lean(shape), fixed.solid);
       m.castShadow = m.receiveShadow = true;
@@ -173,7 +187,10 @@ export function createArena(renderer: WebGPURenderer, stage: Stage, shadow = 409
       glass.show(i, eye, at);
     },
     shade: (size) => sun.size(size),
-    drift: (seconds) => sky.drift(seconds),
+    drift(seconds) {
+      sky.drift(seconds);
+      water.drift(seconds);
+    },
     tighten: (x, z, r) => sun.aim(x, 8, z, r),
     aim: (x, y, z, r) => sun.aim(x, y, z, r),
     dispose() {
@@ -182,6 +199,7 @@ export function createArena(renderer: WebGPURenderer, stage: Stage, shadow = 409
       poses.map.dispose();
       sun.dispose();
       env.dispose();
+      mirror.dispose();
     },
   };
 }

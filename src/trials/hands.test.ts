@@ -691,7 +691,7 @@ describe("動けない敵への狙い", () => {
         const [me, mate, foe] = r.w.fighters as [Fighter, Fighter, Fighter];
         me.target = foe.slot;
         for (let t = 0; t < 100; t++) {
-          if (t === slashedAt) struck(r.w, foe, mate, hit, side, 0, true, 6, { heavy: true });
+          if (t === slashedAt) struck(r.w, foe, mate, hit, side, 0, true, 6, { stop: 9 });
           r.step([keys[t] ?? NEUTRAL, NEUTRAL, NEUTRAL, NEUTRAL]);
         }
         return {

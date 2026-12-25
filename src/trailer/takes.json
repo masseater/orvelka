@@ -1,0 +1,369 @@
+{
+  "strike": {
+    "slots": [
+      ["fid", 3],
+      ["outrigger", 3],
+      ["harpoon", 1],
+      ["bollard", 3]
+    ],
+    "stage": "drydock",
+    "seed": 189815,
+    "hash": 4096466937,
+    "frames": 5160,
+    "seat": 0,
+    "at": 2691
+  },
+  "hook": {
+    "slots": [
+      ["halyard", 1],
+      ["sextant", 3],
+      ["fid", 3],
+      ["harpoon", 1]
+    ],
+    "stage": "saltpan",
+    "seed": 94962,
+    "hash": 11424718,
+    "frames": 3403,
+    "seat": 0,
+    "at": 3083
+  },
+  "landing": {
+    "slots": [
+      ["halyard", 3],
+      ["cutwater", 1],
+      ["foghorn", 2],
+      ["sextant", 0]
+    ],
+    "stage": "saltpan",
+    "seed": 982280,
+    "hash": 4113818604,
+    "frames": 5457,
+    "seat": 0,
+    "at": 2644
+  },
+  "dodge": {
+    "slots": [
+      ["halyard", 1],
+      ["fid", 3],
+      ["kedge", 2],
+      ["foghorn", 0]
+    ],
+    "stage": "saltpan",
+    "seed": 575075,
+    "hash": 1526957260,
+    "frames": 5410,
+    "seat": 0,
+    "at": 694
+  },
+  "chain": {
+    "slots": [
+      ["halyard", 3],
+      ["fender", 0],
+      ["semaphore", 2],
+      ["cutwater", 0]
+    ],
+    "stage": "saltpan",
+    "seed": 532028,
+    "hash": 2009626809,
+    "frames": 5523,
+    "seat": 0,
+    "at": 1133
+  },
+  "comeback": {
+    "slots": [
+      ["halyard", 0],
+      ["skipjack", 2],
+      ["fid", 1],
+      ["capstan", 0]
+    ],
+    "stage": "saltpan",
+    "seed": 605766,
+    "hash": 4140160531,
+    "frames": 4909,
+    "seat": 0,
+    "at": 4909
+  },
+  "fresnel": {
+    "slots": [
+      ["limpet", 0],
+      ["capstan", 0],
+      ["kedge", 1],
+      ["fresnel", 2]
+    ],
+    "stage": "drydock",
+    "seed": 384981,
+    "hash": 2547831066,
+    "frames": 4417,
+    "seat": 3,
+    "at": 2665,
+    "since": 2629
+  },
+  "capstan": {
+    "slots": [
+      ["kedge", 1],
+      ["limpet", 0],
+      ["sextant", 3],
+      ["capstan", 0]
+    ],
+    "stage": "drydock",
+    "seed": 909069,
+    "hash": 3897361220,
+    "frames": 5038,
+    "seat": 3,
+    "at": 1788,
+    "since": 1695
+  },
+  "sextant": {
+    "slots": [
+      ["capstan", 0],
+      ["kedge", 2],
+      ["limpet", 1],
+      ["sextant", 3]
+    ],
+    "stage": "drydock",
+    "seed": 406423,
+    "hash": 3432975995,
+    "frames": 7129,
+    "seat": 3,
+    "at": 2025,
+    "since": 2002
+  },
+  "outrigger": {
+    "slots": [
+      ["kedge", 3],
+      ["outrigger", 1],
+      ["capstan", 0],
+      ["fresnel", 1]
+    ],
+    "stage": "drydock",
+    "seed": 218984,
+    "hash": 2301442771,
+    "frames": 4902,
+    "seat": 1,
+    "at": 1162,
+    "since": 1091
+  },
+  "kedge": {
+    "slots": [
+      ["sextant", 0],
+      ["capstan", 0],
+      ["kedge", 1],
+      ["outrigger", 3]
+    ],
+    "stage": "drydock",
+    "seed": 577306,
+    "hash": 1822034838,
+    "frames": 4925,
+    "seat": 2,
+    "at": 1173,
+    "since": 1091
+  },
+  "limpet": {
+    "slots": [
+      ["outrigger", 0],
+      ["limpet", 0],
+      ["fresnel", 0],
+      ["sextant", 1]
+    ],
+    "stage": "drydock",
+    "seed": 585954,
+    "hash": 2399954572,
+    "frames": 6050,
+    "seat": 1,
+    "at": 5446,
+    "since": 5390
+  },
+  "rescue": {
+    "slots": [
+      ["fresnel", 0],
+      ["sextant", 2],
+      ["kedge", 0],
+      ["limpet", 0]
+    ],
+    "stage": "drydock",
+    "seed": 918514,
+    "hash": 3564695297,
+    "frames": 3931,
+    "seat": 0,
+    "at": 1379
+  },
+  "halyard": {
+    "slots": [
+      ["halyard", 3],
+      ["cutwater", 2],
+      ["harpoon", 1],
+      ["foghorn", 1]
+    ],
+    "stage": "whalefall",
+    "seed": 534478,
+    "hash": 718342660,
+    "frames": 3848,
+    "seat": 0,
+    "at": 1377,
+    "since": 1300
+  },
+  "cutwater": {
+    "slots": [
+      ["harpoon", 1],
+      ["halyard", 3],
+      ["ballast", 1],
+      ["cutwater", 3]
+    ],
+    "stage": "whalefall",
+    "seed": 365402,
+    "hash": 871464509,
+    "frames": 4501,
+    "seat": 3,
+    "at": 1815,
+    "since": 1759
+  },
+  "harpoon": {
+    "slots": [
+      ["ballast", 0],
+      ["foghorn", 0],
+      ["cutwater", 1],
+      ["harpoon", 3]
+    ],
+    "stage": "whalefall",
+    "seed": 454680,
+    "hash": 3492015456,
+    "frames": 5676,
+    "seat": 3,
+    "at": 351,
+    "since": 280
+  },
+  "bollard": {
+    "slots": [
+      ["halyard", 2],
+      ["bollard", 1],
+      ["foghorn", 1],
+      ["cutwater", 3]
+    ],
+    "stage": "whalefall",
+    "seed": 776166,
+    "hash": 2532504831,
+    "frames": 5701,
+    "seat": 1,
+    "at": 2388,
+    "since": 2332
+  },
+  "foghorn": {
+    "slots": [
+      ["halyard", 0],
+      ["harpoon", 0],
+      ["foghorn", 0],
+      ["cutwater", 3]
+    ],
+    "stage": "whalefall",
+    "seed": 999962,
+    "hash": 4266208630,
+    "frames": 5136,
+    "seat": 2,
+    "at": 4718,
+    "since": 4670
+  },
+  "ballast": {
+    "slots": [
+      ["harpoon", 0],
+      ["cutwater", 1],
+      ["ballast", 3],
+      ["halyard", 0]
+    ],
+    "stage": "whalefall",
+    "seed": 91042,
+    "hash": 2325145506,
+    "frames": 5150,
+    "seat": 2,
+    "at": 4204,
+    "since": 4130
+  },
+  "fid": {
+    "slots": [
+      ["fender", 3],
+      ["davit", 1],
+      ["fid", 0],
+      ["skipjack", 2]
+    ],
+    "stage": "saltpan",
+    "seed": 849614,
+    "hash": 2342748396,
+    "frames": 4335,
+    "seat": 2,
+    "at": 688,
+    "since": 641
+  },
+  "skipjack": {
+    "slots": [
+      ["fender", 3],
+      ["davit", 1],
+      ["fid", 3],
+      ["skipjack", 2]
+    ],
+    "stage": "saltpan",
+    "seed": 679271,
+    "hash": 556314804,
+    "frames": 3980,
+    "seat": 3,
+    "at": 320,
+    "since": 272
+  },
+  "davit": {
+    "slots": [
+      ["davit", 3],
+      ["semaphore", 2],
+      ["skipjack", 2],
+      ["fender", 1]
+    ],
+    "stage": "saltpan",
+    "seed": 746878,
+    "hash": 719955583,
+    "frames": 4984,
+    "seat": 0,
+    "at": 4457,
+    "since": 4407
+  },
+  "fender": {
+    "slots": [
+      ["skipjack", 0],
+      ["fender", 1],
+      ["davit", 0],
+      ["fid", 2]
+    ],
+    "stage": "saltpan",
+    "seed": 658130,
+    "hash": 518134698,
+    "frames": 5003,
+    "seat": 1,
+    "at": 740,
+    "since": 702
+  },
+  "semaphore": {
+    "slots": [
+      ["semaphore", 1],
+      ["fid", 0],
+      ["fender", 3],
+      ["skipjack", 2]
+    ],
+    "stage": "saltpan",
+    "seed": 281575,
+    "hash": 1802479156,
+    "frames": 4536,
+    "seat": 0,
+    "at": 198,
+    "since": 142
+  },
+  "pair": {
+    "slots": [
+      ["fid", 3],
+      ["davit", 2],
+      ["skipjack", 0],
+      ["semaphore", 3]
+    ],
+    "stage": "saltpan",
+    "seed": 291705,
+    "hash": 235999004,
+    "frames": 3543,
+    "seat": 0,
+    "at": 2777
+  }
+}

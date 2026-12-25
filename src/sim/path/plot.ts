@@ -80,6 +80,8 @@ export function legOf(d: MeleeDef, stage: number): Leg | undefined {
   return legs[stage];
 }
 
+export const replot = (d: MeleeDef): void => void LEGS.delete(d);
+
 export function trace(
   { rows, bends, hit }: Leg,
   at: number,

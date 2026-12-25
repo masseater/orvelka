@@ -115,7 +115,7 @@ export function updateBody(w: World, f: Fighter): void {
     case ST.slide: {
       drag(f, halting(g, f.stateFrame, f.stateLength));
       if (f.stateFrame >= f.stateLength) {
-        if (f.boost <= 0) land(w, f);
+        if (f.boost <= 0 || !m.treads) land(w, f);
         else toNeutral(f);
       }
       break;

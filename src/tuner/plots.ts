@@ -1,7 +1,7 @@
 import { ST, climbOf, glideSpeed } from "#/sim/index.ts";
 import { SYSTEM } from "#/tuning/index.ts";
-import type { Grip, Plot } from "./curve.ts";
-import { MARKS, knobOf, shown, stopOf, type Values } from "./knobs.ts";
+import type { Grip } from "./curve.ts";
+import { MARKS, knobOf, shown, stopOf } from "./knobs.ts";
 import {
   DASH,
   HIGH,
@@ -16,14 +16,9 @@ import {
   type Slip,
   type Still,
 } from "./measure.ts";
+import type { Study } from "./panel.ts";
 import { RIDERS, bodyOf, legs, rate } from "./riders.ts";
-
-export type Row = readonly [name: string, value: number, unit: string, digits?: number];
-export interface Study {
-  rows: Row[];
-  plot: (was: Study) => Plot;
-  lines: Record<string, readonly (readonly [number, number])[]>;
-}
+import type { Values } from "./sheet.ts";
 
 const shoot = (r: number, script: string, hold: string, scene: Scene = {}): Still[] =>
   film(RIDERS[r]!.machine, script, hold, { ...scene, mode: RIDERS[r]!.mode });

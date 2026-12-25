@@ -18,6 +18,7 @@ export function endAction(f: Fighter): void {
   f.meleeStage = 0;
   f.meleePhase = 0;
   f.hitsLanded = 0;
+  f.foeFell = 0;
   f.plannedPress = 0;
   f.tracking = 0;
   f.moveTarget = -1;

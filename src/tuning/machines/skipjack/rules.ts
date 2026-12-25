@@ -3,7 +3,7 @@ import { beam, lamp, laser, pool, rules, skim, slide } from "#/tuning/language/i
 export default rules({
   cost: 2500,
   kind: "allround",
-  hp: 560,
+  hp: 590,
   rally: 100,
   lock: 176,
   gun: [3, 6, 6],
@@ -88,7 +88,7 @@ export default rules({
     back: pool({
       start: 8,
       total: 26,
-      ammo: { max: 1, reload: 840 },
+      ammo: { max: 1, reload: 660 },
       radius: 14,
       life: 330,
       cling: "owner",

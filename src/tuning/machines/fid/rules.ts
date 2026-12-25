@@ -3,7 +3,7 @@ import { fin, flurry, needle, ram, rules, shift, slide, spear } from "#/tuning/l
 export default rules({
   cost: 3000,
   kind: "melee",
-  hp: 690,
+  hp: 710,
   rally: 100,
   lock: 152,
   gun: [-3, 13, 6],

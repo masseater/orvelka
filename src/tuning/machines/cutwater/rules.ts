@@ -7,6 +7,7 @@ import {
   ram,
   rules,
   shell,
+  slide,
   wall,
 } from "#/tuning/language/index.ts";
 
@@ -136,18 +137,16 @@ export default rules({
     ammo: { max: 2, reload: 420, mode: "each" },
     use: { for: "enter", at: [34, 105], weight: 1.9 },
     face: "snap",
-    barrier: { from: 6, to: 34, split: { shot: "surf", dmg: 44 } },
+    barrier: { from: 6, to: 34, split: { shot: "surf", dmg: 44, home: 2.2 } },
     glide: { from: 4, to: 34, speed: 3.5, toward: "enemy", lift: 0, bend: 2.4 },
     without: ["slip"],
-    side: guard({
-      start: 6,
-      total: 34,
+    side: slide({
+      start: 4,
+      total: 52,
       cost: 800,
-      use: { for: "ward", at: [20, 90], weight: 4.7 },
+      use: { for: "enter", at: [20, 110], weight: 4.7 },
       face: "follow",
-      barrier: { from: 4, to: 24, split: { shot: "surf", dmg: 44 } },
-      glide: { from: 3, to: 24, speed: 3.4, toward: "lever", lift: 0 },
-      without: ["slip"],
+      glide: { from: 3, to: 42, speed: 3.5, toward: "lever", lift: 0 },
     }),
   }),
   chargeShot: shell({

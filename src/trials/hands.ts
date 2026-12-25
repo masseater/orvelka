@@ -49,14 +49,14 @@ const BEAT = 9;
 const PATIENCE = 140;
 const SPRAY = 100;
 const FLIGHT = 260;
-const FRENZY = 240;
+const FRENZY = 420;
 const CHASE = 60;
 const BESIDE = 45;
 const ROUNDS = 60;
 const TANK = 5;
 const UNANSWERED = 24;
 export const SEEN = 60;
-const BLAZE = 900;
+const BLAZE = 1200;
 
 export interface Field {
   walks?: Way;

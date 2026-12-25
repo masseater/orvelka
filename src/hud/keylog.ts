@@ -1,8 +1,7 @@
 import {
-  BODY,
+  ALERT,
   GOLD,
   INK,
-  ROSE,
   SALT,
   SEA,
   alpha,
@@ -133,66 +132,66 @@ export class KeyLog {
   }
 
   draw(b: Brush): void {
-    const { g } = b;
     const end = TOP + ROWS * STEP;
-    b.part(0, TOP - 2, 520, end - TOP + 2, () => {
-      this.rungs.forEach((r, i) => rung(b, r, TOP + i * STEP));
-      const feats = this.rungs.flatMap((r, i) =>
-        r.feats.map((f, k) => ({ f, k, y: TOP + i * STEP + (STEP - GAP) / 2 })).reverse(),
-      );
-      feats.forEach(({ f, y }, i) => {
-        const older = feats[i + 1];
-        if (!f.tie || older?.y === y) return;
-        for (const [wide, color] of [
-          [9, alpha(INK, 0.8)],
-          [5, TIE[f.tie]],
-        ] as const) {
-          g.fillStyle = color;
-          g.fillRect(MAST - wide / 2, y, wide, (older?.y ?? end) - y);
-        }
-      });
-      this.rungs.forEach((r, i) => this.flags(b, r.feats, TOP + i * STEP));
+    const { g } = b;
+    g.save();
+    g.beginPath();
+    g.rect(0, TOP - 2, 560, end - TOP + 2);
+    g.clip();
+    this.rungs.forEach((r, i) => rung(b, r, TOP + i * STEP));
+    const feats = this.rungs.flatMap((r, i) =>
+      r.feats.map((f, k) => ({ f, k, y: TOP + i * STEP + HIGH / 2 })).reverse(),
+    );
+    feats.forEach(({ f, y }, i) => {
+      const older = feats[i + 1];
+      if (!f.tie || older?.y === y) return;
+      for (const [wide, color] of [
+        [10, alpha(INK, 0.86)],
+        [5, TIE[f.tie]],
+      ] as const) {
+        g.fillStyle = color;
+        g.fillRect(MAST - wide / 2, y, wide, (older?.y ?? end) - y);
+      }
     });
+    this.rungs.forEach((r, i) => this.flags(b, r.feats, TOP + i * STEP));
+    g.restore();
   }
 
   private flags(b: Brush, feats: readonly Feat[], y: number): void {
-    const { g } = b;
-    let x = MAST + 14;
-    const high = STEP - GAP;
-    const mid = y + high / 2;
+    const mid = y + HIGH / 2;
+    let x = MAST + 12;
     for (const { text, card, tie, born } of feats) {
       const fresh = this.clock - born < 8;
-      const size = card ? 18 : 16;
-      const lead = card ? (derived(card) ? 44 : 32) : 10;
-      const long = Math.min(b.wide(text, size, BODY), 208);
-      const ink = fresh ? INK : card ? SALT : alpha(SALT, 0.86);
-      g.fillStyle = fresh ? SALT : alpha(INK, card ? 0.84 : 0.56);
-      g.fillRect(x, y, lead + long + 10, high);
-      if (card) trace(g, strokesFor(card.def), x + lead - 15, mid, 0.58, ink);
+      const lead = card ? (derived(card) ? 48 : 36) : 14;
+      const long = Math.min(b.sayLong(text, 18), 208);
+      const ink = fresh ? INK : SALT;
+      b.slab(x, y, lead + long + 12, HIGH, fresh ? SALT : alpha(INK, card ? 0.88 : 0.66));
+      if (card) trace(b.g, strokesFor(card.def), x + lead - 15, mid, 0.58, ink);
       if (card && derived(card))
         b.area(
           [
-            [x + 6, mid - 6],
-            [x + 15, mid],
-            [x + 6, mid + 6],
+            [x + 9, mid - 6],
+            [x + 18, mid],
+            [x + 9, mid + 6],
           ],
           ink,
         );
-      b.fit(text, x + lead, mid + size * 0.36, size, long + 1, ink);
-      b.bolts([[MAST, mid]], alpha(INK, 0.8), 8);
-      b.bolts([[MAST, mid]], tie ? TIE[tie] : SALT, 5.5);
-      x += lead + long + 14;
+      b.say(text, x + lead + 2, mid + 6.5, 18, ink, { room: long + 1 });
+      b.slab(MAST - 8, mid - 8, 13, 16, alpha(INK, 0.86));
+      b.slab(MAST - 5, mid - 5, 9, 10, tie ? TIE[tie] : SALT);
+      x += lead + long + 18;
     }
   }
 }
 
-const [TOP, STEP, GAP, ROWS, MAST] = [112, 28, 2, 15, 226];
-const TIE: Record<Tie, string> = { leave: SEA, enter: ROSE, fall: GOLD, on: SALT };
-const DISCS: readonly [string, string, number][] = [
-  ["A", GOLD, BTN.shot | BTN.sub | BTN.spShot | BTN.burst],
-  ["B", ROSE, BTN.melee | BTN.sub | BTN.spMelee | BTN.burst],
+const [TOP, STEP, ROWS, MAST] = [140, 28, 14, 222];
+const HIGH = STEP - 2;
+const TIE: Record<Tie, string> = { leave: SEA, enter: ALERT, fall: GOLD, on: SALT };
+const CHIPS: readonly [string, string, number][] = [
+  ["A", SALT, BTN.shot | BTN.sub | BTN.spShot | BTN.burst],
+  ["B", ALERT, BTN.melee | BTN.sub | BTN.spMelee | BTN.burst],
   ["C", SEA, BTN.jump | BTN.spShot | BTN.spMelee | BTN.burst],
-  ["D", SALT, BTN.search],
+  ["D", GOLD, BTN.search],
 ];
 const ARROW: readonly (readonly [number, number])[] = [
   [-9.5, -3.4],
@@ -205,29 +204,24 @@ const ARROW: readonly (readonly [number, number])[] = [
 ];
 
 function rung(b: Brush, { x, y, btn, held }: Rung, top: number): void {
-  const { g } = b;
-  const mid = top + (STEP - GAP) / 2;
-  g.fillStyle = alpha(INK, btn ? 0.8 : 0.52);
-  g.fillRect(22, top, 190, STEP - GAP);
-  b.text(String(Math.min(99, held)), 60, mid + 7.5, 21, SALT, "right");
+  const mid = top + HIGH / 2;
+  b.slab(18, top, 186, HIGH, alpha(INK, btn ? 0.88 : 0.66));
+  b.figure(String(Math.min(99, held)), 58, mid + 9, 26, SALT, { align: "right" });
   if (x || y) {
     const a = Math.atan2(-y, x);
     b.area(
       ARROW.map(
         ([u, v]) =>
           [
-            84 + u * Math.cos(a) - v * Math.sin(a),
+            82 + u * Math.cos(a) - v * Math.sin(a),
             mid + u * Math.sin(a) + v * Math.cos(a),
           ] as const,
       ),
       SALT,
     );
-  } else {
-    b.bolts([[84, mid]], alpha(SALT, 0.22), 10);
-    b.text("N", 84, mid + 5.5, 15, SALT, "center");
-  }
-  DISCS.filter(([, , bits]) => btn & bits).forEach(([name, color], i) => {
-    b.bolts([[116 + i * 26, mid]], color, 11);
-    b.text(name, 116 + i * 26, mid + 6.3, 17, name === "B" ? SALT : INK, "center");
+  } else b.slab(77, mid - 3, 9, 6, alpha(SALT, 0.4));
+  CHIPS.filter(([, , bits]) => btn & bits).forEach(([name, color], i) => {
+    b.slab(102 + i * 25, top + 3, 21, HIGH - 6, color);
+    b.figure(name, 114.5 + i * 25, mid + 9, 26, INK, { align: "center" });
   });
 }

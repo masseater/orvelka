@@ -106,12 +106,28 @@ export const SIGNS: Record<Sign, readonly Stroke[]> = {
   leap: [line("M-12 4L0 -8L12 4M-12 13L0 1L12 13", 4)],
 };
 
-export type State = "safe" | "mired" | "might" | "guard" | "worn" | "decoy" | "hidden";
+export const JET: readonly Stroke[] = [
+  solid("M-7 -17H7L13 -3H-13Z"),
+  solid("M-11 3H11L5 9L7 14L0 21L-7 14L-5 9Z"),
+];
+
+export type State =
+  | "safe"
+  | "mired"
+  | "might"
+  | "stand"
+  | "spare"
+  | "guard"
+  | "worn"
+  | "decoy"
+  | "hidden";
 
 export const STATES: Record<State, readonly Stroke[]> = {
+  spare: [solid("M-5 -15H5V-5H15V5H5V15H-5V5H-15V-5H-5Z")],
   safe: SIGNS.star,
   mired: SIGNS.hook,
   might: SIGNS.blade,
+  stand: SIGNS.leap,
   guard: SIGNS.shield,
   worn: [...SIGNS.shield, line("M-15 -13L15 13", 3.8)],
   decoy: [
@@ -155,16 +171,29 @@ export function trace(
   k: number,
   color: string,
   turn = 0,
+  bare = false,
 ): void {
   g.save();
   g.translate(x, y);
   g.rotate(turn);
   g.scale(k, k);
+  const paths = list.map((s) => {
+    let path = PATHS.get(s.d);
+    if (!path) PATHS.set(s.d, (path = new Path2D(s.d)));
+    return { ...s, path };
+  });
+  if (bare) {
+    g.lineJoin = "round";
+    g.strokeStyle = alpha(INK, 0.86);
+    for (const { path, line: w } of paths) {
+      g.lineWidth = w + 7;
+      g.stroke(path);
+    }
+    g.lineJoin = "miter";
+  }
   g.fillStyle = color;
   g.strokeStyle = color;
-  for (const { d, line: w, fill } of list) {
-    let path = PATHS.get(d);
-    if (!path) PATHS.set(d, (path = new Path2D(d)));
+  for (const { path, line: w, fill } of paths) {
     if (fill) g.fill(path);
     g.lineWidth = w;
     if (w) g.stroke(path);

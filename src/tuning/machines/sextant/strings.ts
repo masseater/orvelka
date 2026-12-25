@@ -1,18 +1,23 @@
 import { chain, circle, launch, strings, through, thrust } from "#/tuning/language/index.ts";
 
 export default strings({
+  heft: 0.9,
   n: chain({
     stretch: 86,
     stages: [
+      { start: 11, dmg: 52, reach: 15.5 },
       {
         way: "rise",
-        start: 12,
+        start: 23,
+        via: [
+          [-12, -16, 16, 0],
+          [6, 62, 12, 14],
+        ],
         spot: [18, 8, 2],
-        via: [[6, 62, 12, 14]],
         exit: [150, 22, 35],
         by: 15,
-        total: 46,
-        dmg: 84,
+        total: 50,
+        dmg: 98,
         reach: 15.5,
       },
     ],
@@ -20,14 +25,15 @@ export default strings({
   f: thrust({
     hold: 13.5,
     stages: [
+      { start: 10, dmg: 44, reach: 17.5, lunge: 2.4, grip: { how: "skewer", at: [0, 1, 8] } },
       {
         way: "back",
-        start: 11,
+        start: 21,
         spot: [0, 8, 1],
         exit: [0, 30, 31],
         by: 15,
-        total: 46,
-        dmg: 82,
+        total: 50,
+        dmg: 92,
         reach: 16.5,
       },
     ],
@@ -37,15 +43,20 @@ export default strings({
     bend: 4.8,
     hold: 13.5,
     stages: [
+      { start: 12, dmg: 50, reach: 15.5, arc: 95 },
       {
-        way: "around",
-        start: 12,
-        via: [[-5, 26, 20, 1]],
-        spot: [58, 8, 1],
-        exit: [200, 30, 25],
+        way: "through",
+        start: 25,
+        via: [
+          [-14, 58, 34, 17],
+          [-6, 74, 26, 14],
+        ],
+        spot: [84, 8, 2],
+        exit: [84, -42, 18],
         by: 16,
-        total: 46,
-        dmg: 80,
+        total: 52,
+        dmg: 102,
+        freeze: 8,
         reach: 15.5,
         arc: 95,
       },
@@ -73,11 +84,13 @@ export default strings({
     stages: [
       {
         way: "through",
-        start: 15,
+        start: 17,
         spot: [0, 8, 0],
-        exit: [0, -42, 15],
-        by: 14,
-        dmg: 78,
+        exit: [0, -48, 14],
+        by: 16,
+        total: 44,
+        dmg: 84,
+        freeze: 8,
         reach: 15.5,
       },
     ],

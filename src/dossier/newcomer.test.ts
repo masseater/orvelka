@@ -155,7 +155,6 @@ function newcomer(): ReturnType<typeof machine> {
       name: "LONGSHOREMAN",
       kana: "ロングショアマン",
       role: "架空・全部入り",
-      creed: "積めるだけ積む",
       modes: { base: "構え", b: "解き", c: "鞘" },
       morph: "荷馬車",
       character: {

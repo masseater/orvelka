@@ -27,6 +27,7 @@ import {
   Insert,
   Marks,
   createPipeline,
+  hidden,
   type Pen,
   type Quality,
   type ViewPipeline,
@@ -123,7 +124,7 @@ export class BattleView {
   private facing = -1;
   home: number | null = null;
   private graded = 0;
-  private spots: { mesh: Mesh; k: { value: number } }[];
+  private spots: { slot: number; mesh: Mesh; k: { value: number } }[];
 
   constructor(
     renderer: WebGPURenderer,
@@ -147,7 +148,7 @@ export class BattleView {
       a.rig.code.value = Marks.code(a.slot);
       this.arena.scene.add(a.rig.mesh);
     }
-    this.spots = this.actors.map(() => {
+    this.spots = [...this.actors, ...this.helpers.all].map(({ slot }) => {
       const k = uniform(0.5);
       const m = new MeshBasicNodeMaterial({
         color: 0x0b0708,
@@ -160,10 +161,15 @@ export class BattleView {
       const mesh = new Mesh(new CircleGeometry(1, 40).rotateX(-Math.PI / 2), m);
       mesh.renderOrder = 1;
       this.arena.scene.add(mesh);
-      return { mesh, k };
+      return { slot, mesh, k };
     });
     this.effects = new Effects(this.arena, LOOKS[world.stage.id]!, this.actors);
+    const { asides } = this.arena.mirror;
+    asides.push(...this.spots.map((s) => hidden(s.mesh)));
+    for (const { rig } of this.actors) asides.push(() => rig.whole());
+    this.helpers.each(({ rig }) => asides.push(() => rig.whole()));
     this.verge = new Verge(world.stage, this.effects.kit.air);
+    asides.push(hidden(this.verge.margin));
     this.arena.scene.add(this.verge.group);
     this.viewers = slots.map(({ slot, target }) => {
       const follow = new Follow();
@@ -175,7 +181,7 @@ export class BattleView {
         follow,
         marks,
         insert,
-        pipe: createPipeline(renderer, this.arena.scene, follow.camera, quality, marks, insert),
+        pipe: createPipeline(renderer, this.arena, follow.camera, quality, marks, insert),
         hurt: 0,
         held: 0,
         into: new Matrix4(),
@@ -251,6 +257,7 @@ export class BattleView {
     const { staging, cutin } = this;
     const w = staging.world;
     if (cutin.tick(w)) return;
+    const all = this.helpers.follow(w);
     const heed = (a: Actor): Heed => (last ? this.heed(a) : "none");
     const other = (slot: number): Actor["motion"] | undefined =>
       this.actors.find((q) => q.slot === slot)?.motion;
@@ -258,17 +265,18 @@ export class BattleView {
       const a = this.actors.find((q) => q.slot === f.slot)!;
       a.motion.show = staging.show(f.slot);
       a.motion.heed = heed(a);
-      a.tick(w, f, other);
+      a.tick(all, f, other);
     }
-    this.helpers.tick(w, other, heed);
+    this.helpers.tick(all, other, heed);
     if (staging.wipe) {
       this.effects.clear();
       this.verge.clear();
+      this.helpers.clear();
     }
-    const told = cutin.told(w);
+    const told = cutin.told(all);
     const { ruins } = this.arena;
     ruins.tick(told);
-    this.effects.tick(told, this.actors, ruins.thuds);
+    this.effects.tick(told, [...this.actors, ...this.helpers.out], ruins.thuds);
     this.verge.tick(w, new Set(this.viewers.map((v) => v.slot)));
     for (const g of this.verge.grazes) this.effects.graze(g.at, g.way, g.speed);
     for (const t of staging.thuds) this.effects.thud(w, t);
@@ -323,15 +331,17 @@ export class BattleView {
     }
     for (const a of this.actors) a.place(w, bySlot(w, a.slot)!, alpha);
     this.helpers.frame(w, alpha);
+    const all = this.helpers.join(w);
+    const crew = [...this.actors, ...this.helpers.out];
     this.arena.ruins.frame(alpha);
     this.arena.drift((w.frame + alpha) / 60);
     this.verge.frame(alpha);
-    this.actors.forEach((a, i) => {
-      const f = bySlot(w, a.slot)!;
-      const { mesh, k } = this.spots[i]!;
+    for (const { slot, mesh, k } of this.spots) {
+      const a = crew.find((q) => q.slot === slot);
+      mesh.visible = !!a && bySlot(all, slot)!.state !== ST.dead;
+      if (!a) continue;
       const g = groundAt(w.stage, a.at.x, a.at.z, a.at.y + 2);
       const up = Math.max(0, a.at.y - g);
-      mesh.visible = f.state !== ST.dead;
       mesh.position.set(a.at.x, g + 0.22, a.at.z);
       const e = 1.5;
       this.p
@@ -345,8 +355,8 @@ export class BattleView {
         .normalize();
       mesh.quaternion.setFromUnitVectors(mesh.up, this.p);
       mesh.scale.setScalar(5.6 + Math.min(5, up * 0.05));
-      k.value = 0.62 * Math.max(0.35, 1 - up / 90);
-    });
+      k.value = 0.62 * Math.max(0.35, 1 - up / 90) * (1 - this.helpers.faded(slot));
+    }
     const first = this.viewers.findIndex((_, i) => open(i));
     this.viewers.forEach((v, i) => {
       if (!open(i)) return;
@@ -355,7 +365,7 @@ export class BattleView {
       v.follow.frame(real, a.at, w.stage, aspect(i), take);
       const own = this.home ?? bySlot(w, v.slot)!.team;
       this.face(own);
-      if (i === first) this.effects.frame(w, this.actors, alpha, v.follow.camera.position);
+      if (i === first) this.effects.frame(all, crew, alpha, v.follow.camera.position);
       else this.effects.eye(alpha, v.follow.camera.position);
       const staged = !!take || staging.holds;
       const mark = bySlot(w, bySlot(w, v.slot)!.target);
@@ -379,8 +389,9 @@ export class BattleView {
       }
       const veil = (q: Actor): number => {
         const k = staged || q === a ? 0 : veilOf(camera, figureOf(a), figureOf(q));
-        q.rig.veil(k);
-        return k;
+        const thin = Math.max(k, this.helpers.faded(q.slot));
+        q.rig.veil(thin);
+        return thin;
       };
       for (const q of this.actors) {
         const f = bySlot(w, q.slot)!;
@@ -407,15 +418,15 @@ export class BattleView {
           camera,
           k,
         );
-      if (staged) this.helpers.each((q) => q.rig.veil(0));
-      else {
-        this.helpers.present((q, side) => {
-          this.p.copy(q.at);
-          this.p.y += 9;
-          guest(this.p, BULK, side, veil(q));
-        });
-        this.effects.present(guest);
-      }
+      this.helpers.present((q, side) => {
+        const k = veil(q);
+        this.effects.veil(q.slot, k);
+        if (staged) return;
+        this.p.copy(q.at);
+        this.p.y += 9;
+        guest(this.p, BULK, side, k);
+      });
+      if (!staged) this.effects.present(guest);
       this.arena.focus(i, camera.position, staged ? null : a.at);
       if (staged)
         this.arena.tighten(
@@ -471,14 +482,7 @@ export class BattleView {
     const turn = ++this.graded;
     const fresh = this.viewers.map((v) =>
       Object.assign(
-        createPipeline(
-          this.renderer,
-          this.arena.scene,
-          v.follow.camera,
-          quality,
-          v.marks,
-          v.insert,
-        ),
+        createPipeline(this.renderer, this.arena, v.follow.camera, quality, v.marks, v.insert),
         { scale: v.pipe.scale },
       ),
     );

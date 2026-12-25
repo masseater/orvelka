@@ -123,6 +123,7 @@ export interface Fighter {
   meleeStage: number;
   meleePhase: number;
   hitsLanded: number;
+  foeFell: number;
   plannedPress: number;
   meleeSide: number;
   pathHeading: number;

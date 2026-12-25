@@ -1,4 +1,4 @@
-import { beam, burst, finish, reveal, wide } from "#/camera/cue-kit.ts";
+import { beam, burst, crush, finish, reveal, wide } from "#/camera/cue-kit.ts";
 import type { MachineCues } from "#/camera/machine-cues.ts";
 
 export const outrigger: MachineCues = {
@@ -11,7 +11,9 @@ export const outrigger: MachineCues = {
     super: reveal({ dolly: 1.3 }),
   },
   bouts: {
+    n: { last: crush({ dolly: 0.82 }) },
     f: { last: finish({ orbit: 48 }) },
+    s: { last: crush({ orbit: 48, dolly: 0.84 }) },
     b: { last: finish({ orbit: 36, dolly: 0.9, rise: -10 }) },
   },
 };

@@ -1024,11 +1024,16 @@ const scenes: Scenes<Opened> = {
     await hands(90, "KeyD", "Space");
     await t.press("KeyM");
     must(
-      await t.page.evaluate(() => window.orvelka.match!.huds[0]!.hint.includes("印")),
+      await t.page.evaluate(() =>
+        window.orvelka.match!.huds[0]!.hints.some((h) => h.text.includes("印")),
+      ),
       "印を付けたことが見えない",
     );
     await t.drive(60);
-    must(await t.page.evaluate(() => !window.orvelka.match!.huds[0]!.hint), "印の知らせが消えない");
+    must(
+      await t.page.evaluate(() => !window.orvelka.match!.huds[0]!.hints.length),
+      "印の知らせが消えない",
+    );
     await t.page.evaluate(() => window.padOn(0));
     await t.tap(0, 11);
     await hands(60, "KeyJ");

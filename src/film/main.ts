@@ -1,4 +1,3 @@
-import "@fontsource-variable/noto-sans-jp/index.css";
 import { SIDES, Sound, decode, grab, slip } from "#/audio/index.ts";
 import { fileOf } from "#/files.ts";
 import { fatal } from "#/lettering/index.ts";
@@ -16,16 +15,16 @@ import { roll, tapeOf } from "./tape.ts";
 
 const LOOK = 30;
 
-const q = new URLSearchParams(location.search);
+const asked = (): URLSearchParams => new URLSearchParams(location.search);
 const pick = <T extends { id: string }>(key: string, list: readonly T[], spare: number): number => {
-  const id = q.get(key);
+  const id = asked().get(key);
   const i = id ? list.findIndex((x) => x.id === id) : spare;
   if (!list[i])
     throw new RangeError(`${key}=${id} は無い。使えるのは ${list.map((x) => x.id).join("、")}`);
   return i;
 };
 
-function hand(blob: Blob, name: string): string {
+export function hand(blob: Blob, name: string): string {
   const href = URL.createObjectURL(blob);
   Object.assign(document.createElement("a"), { href, download: name }).click();
   return href;
@@ -37,7 +36,7 @@ async function record(
   scores: Record<string, Score & { mark: number }>,
   each: (i: number) => void,
 ): Promise<Blob> {
-  const every = FPS / Number(q.get("fps") ?? FPS);
+  const every = FPS / Number(asked().get("fps") ?? FPS);
   const film = await openMp4(reel.picture, FPS / every);
   const sound = new Sound();
   const tape = tapeOf(sound, reel.length, { sfx: 0.8, music: 0 });
@@ -58,6 +57,7 @@ async function record(
 
 async function shoot(): Promise<void> {
   Math.random = dice(5).rnd;
+  const q = asked();
   const hero = pick("film", MACHINES, 0);
   const { id, character } = MACHINES[hero]!;
   const foe = pick("foe", MACHINES, machineIndex(character.beats[0]!));

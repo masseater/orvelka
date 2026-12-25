@@ -113,7 +113,7 @@ export default rules({
   spMelee: wall({
     start: 10,
     total: 30,
-    ammo: { max: 1, reload: 1200 },
+    ammo: { max: 1, reload: 960 },
     look: "lens",
     hp: 160,
     life: 420,
