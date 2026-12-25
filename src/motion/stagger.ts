@@ -202,10 +202,10 @@ const TUGGED: Part = {
   ...legs([0.3, 0.5, 0.6, 0.5], [0.15, 0.6, 0.7, -0.1]),
 };
 const HAUL = { slow: 0.3, full: 1.7 } as const;
-const onOneKnee = ({ s: { poses }, size }: Ctx): Part => {
+const onOneKnee = ({ s: { poses, astride: [fore, aft] = [0, 0] }, size }: Ctx): Part => {
   const knelt: Part = {
     py: -4.7 * size - 0.3,
-    ...feet(1.1, 1.7 * size, 0.9, -3.6 * size - 1.1, 0.25, 0.3, 1.2),
+    ...feet(1.1, 1.7 * size + fore, 0.9, -3.6 * size - 1.1 - aft, 0.25, 0.3, 1.2),
   };
   const { Lz = 0, Rz = 0 } = poses.kneel;
   return { ...poses.kneel, headX: 0.45, ...(Lz < Rz ? flipped(knelt) : knelt) };

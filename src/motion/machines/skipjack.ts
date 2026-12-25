@@ -51,6 +51,7 @@ export const skipjack: MachineMotion = {
     hover: false,
     gunBody: false,
     aimWrist: 0,
+    astride: [1.2, 0.6],
     swap: true,
     bounce: 0.8,
     prop: 0.3,
