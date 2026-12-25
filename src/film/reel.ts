@@ -81,7 +81,8 @@ export class Reel {
     renderer.setPixelRatio(1);
     renderer.setSize(WIDE * size, TALL * size, false);
     const { sunDir } = LOOKS[STAGES[stage]!.id]!.sky;
-    const solid = obstaclesOf(STAGES[stage]!, rockOf(STAGES[stage]!).near);
+    const { near, brittle } = rockOf(STAGES[stage]!);
+    const solid = obstaclesOf(STAGES[stage]!, [near, brittle.shape]);
     const [here, there] = placesOf(STAGES[stage]!, solid, sunDir, 2);
     const reel = new Reel(order, cast, setting(cast, here!, 60), renderer.domElement, (w) => new BattleView(renderer, w, [{ slot: HERO, target: null }], quality), [here!, there ?? here!], solid, sunDir);
     await reel.view.rehearse();

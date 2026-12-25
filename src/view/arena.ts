@@ -1,18 +1,21 @@
-import { type BufferGeometry, NeutralToneMapping, Mesh, PCFShadowMap, Scene, type Vector3, WebGPURenderer } from "three/webgpu";
+import { type BufferGeometry, type Material, NeutralToneMapping, Mesh, PCFShadowMap, Scene, type Vector3, WebGPURenderer } from "three/webgpu";
 import { isStock } from "../mech/munition.ts";
 import { type Stage } from "../sim/stage.ts";
 import { Air } from "./air.ts";
 import { Daylight } from "./daylight.ts";
-import { Glass, HEART } from "./glass.ts";
-import { propMaterial } from "./ground.ts";
+import { Glass, HEART, share } from "./glass.ts";
+import { type Prop, castMaterial, opening, propMaterial } from "./ground.ts";
 import { Lamps } from "./lamps.ts";
 import { loam } from "./loam.ts";
 import { environment, fill, skyDome } from "./sky.ts";
 import { lean, nearby } from "./plots.ts";
-import { Quilt } from "./quilt.ts";
+import { Poses } from "./poses.ts";
+import { Quilt, patchOf } from "./quilt.ts";
 import { release } from "./release.ts";
 import { rockOf } from "./quarry.ts";
-import { chart, soilMaterial } from "./soil.ts";
+import { Ruins } from "./ruins.ts";
+import { raze } from "./site.ts";
+import { Chart, soilMaterial } from "./soil.ts";
 import { LOOKS, linear } from "./stagebuild.ts";
 import { MOVES, STANDS, Sun } from "./sun.ts";
 
@@ -36,12 +39,16 @@ export function isEmulated({ backend }: WebGPURenderer): boolean {
 }
 
 const AMBIENCE = 0.62;
+const FLUNG = 2.2;
+const GLIMPSE = 3;
 
 export interface Arena {
+  field: Stage;
   scene: Scene;
   lamps: Lamps;
   stand(shape: BufferGeometry): Mesh;
   glass: Glass;
+  ruins: Ruins;
   focus(i: number, eye: Vector3, at: Vector3 | null): void;
   shade(size: number): void;
   tighten(x: number, z: number, r: number): void;
@@ -62,34 +69,57 @@ export function createArena(renderer: WebGPURenderer, stage: Stage, shadow = 409
   const sun = new Sun(look.sky, stage.half * 1.12, shadow);
   const { shade } = look;
   const day = new Daylight(look.sky, env.texture, AMBIENCE, sun, lamps.flashes, shade);
-  const { solid, glass: pane, focus, melt, hosts } = propMaterial(linear(look.dust), shade, day, stage.solids.length);
-  const props = new Quilt(rock.shape, solid, rock.plots.near.length + rock.plots.far.length, nearby(rock.plots));
-  const cast = new Mesh(rock.near, solid);
-  cast.castShadow = true;
-  cast.layers.set(STANDS);
-  const glass = new Glass(stage, rock.shape, rock.hosts, pane, hosts);
+  const { brittle } = rock;
+  const poses = new Poses(brittle.chunks.map((c) => c.host));
+  const open = opening(stage.solids.length);
+  const [fixed, posed] = [undefined, poses].map((p) => propMaterial(linear(look.dust), shade, day, open, p)) as [Prop, Prop];
+  const props = new Quilt(rock.shape, fixed.solid, rock.plots.near.length + rock.plots.far.length, nearby(rock.plots));
+  const ranges = brittle.plots.map((p) => patchOf({ ...p, r: p.r * FLUNG }));
+  const walls = new Quilt(brittle.shape, posed.solid, ranges.length, () => ranges);
+  const caster = (shape: BufferGeometry, material: Material, layer: number): Mesh => {
+    const m = new Mesh(shape, material);
+    m.castShadow = true;
+    m.layers.set(layer);
+    return m;
+  };
+  const falling = caster(share(brittle.shape, 0, GLIMPSE), castMaterial(poses, true), MOVES);
+  falling.visible = falling.frustumCulled = false;
+  const casts = [caster(rock.near, fixed.solid, STANDS), caster(brittle.shape, castMaterial(poses, false), STANDS), falling];
+  const glass = new Glass(stage, [{ shape: rock.shape, hosts: rock.hosts, material: fixed.glass }, { shape: brittle.shape, hosts: brittle.hosts, material: posed.glass }], open.hosts);
   const { soil } = look;
-  const maps = { loam: loam(renderer, soil.kind), chart: chart(rock.site) };
+  const site = rock.site.slice();
+  const maps = { loam: loam(renderer, soil.kind), chart: new Chart(site) };
+  const ruins = new Ruins(stage, brittle.chunks, poses, open.hosts, (loose, fallen) => {
+    const spans = brittle.plots.filter((p) => loose.includes(p.host));
+    const from = Math.min(...spans.map((p) => p.start));
+    falling.visible = spans.length > 0;
+    if (spans.length) falling.geometry.setDrawRange(from, Math.max(...spans.map((p) => p.start + p.count)) - from);
+    sun.renew();
+    for (const { host } of brittle.plots) raze(site, rock.site, stage.solids[host - 1]!, fallen.includes(host));
+    maps.chart.resend();
+  });
   const ground = new Mesh(rock.ground, soilMaterial(maps, soil, day));
   ground.receiveShadow = true;
   ground.renderOrder = 0.5;
-  scene.add(props, cast, glass.mesh, ground);
-  const kept = new Set([rock.shape, rock.near, rock.ground]);
+  scene.add(props, walls, ...casts, ...glass.meshes, ground);
+  const kept = new Set([rock.shape, rock.near, rock.ground, brittle.shape, falling.geometry]);
   scene.add(...sun.parts, ...lamps.flashes, fill(look.sky));
   return {
+    field: stage,
     scene,
     lamps,
     stand(shape) {
-      const m = new Mesh(lean(shape), solid);
+      const m = new Mesh(lean(shape), fixed.solid);
       m.castShadow = m.receiveShadow = true;
       m.layers.enable(MOVES);
       scene.add(m);
       return m;
     },
     glass,
+    ruins,
     focus(i, eye, at) {
-      if (at) focus.value.set(at.x, at.y + HEART, at.z);
-      melt.value = at ? 1 : 0;
+      if (at) open.focus.value.set(at.x, at.y + HEART, at.z);
+      open.melt.value = at ? 1 : 0;
       glass.show(i, eye, at);
     },
     shade: (size) => sun.size(size),
@@ -98,6 +128,7 @@ export function createArena(renderer: WebGPURenderer, stage: Stage, shadow = 409
     dispose() {
       release(scene, (x) => kept.has(x) || isStock(x) || x.hasAttribute("skinIndex"));
       maps.chart.dispose();
+      poses.map.dispose();
       sun.dispose();
       env.dispose();
     },

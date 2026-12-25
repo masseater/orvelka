@@ -110,9 +110,13 @@ export class Sun {
     return [this.light, this.still, this.live];
   }
 
+  renew(): void {
+    this.still.shadow.needsUpdate = true;
+  }
+
   size(size: number): void {
     this.still.size(size);
-    this.still.shadow.needsUpdate = true;
+    this.renew();
     this.live.size(size);
     this.reach = 0;
   }

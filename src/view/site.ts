@@ -101,6 +101,14 @@ function pressSolid(s: Standing, mark: (i: number, d: number) => void): void {
   }, mark);
 }
 
+export function raze(site: Uint8Array, was: Uint8Array, s: Solid, gone: boolean): void {
+  if (s.t === "hill" || !grounded(s)) return;
+  const heights = cells * cells * 4 * 2;
+  pressSolid(s, (i, d) => {
+    if (d <= 0) site[heights + i * 4] = gone ? 0 : was[heights + i * 4]!;
+  });
+}
+
 export const PANS = { turn: 0.21, across: [-600, -470, -352, -246, -128, -12, 96, 208, 330, 446, 600], shortest: 112, longest: 178, bank: 3.6, wet: 0.5, bed: [27, 43], wall: 1.5 };
 const haul: V2[][] = [
   [[460, -236], [300, -214], [168, -178], [72, -96], [-38, -44], [-150, -44], [-262, -8], [-352, -34], [-460, -84]],

@@ -1,5 +1,5 @@
 import { BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, Euler, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshStandardNodeMaterial, Quaternion, Vector3 } from "three/webgpu";
-import { attribute, float, floor, fract, mix, positionGeometry, smoothstep, texture, vec2, vec3 } from "three/tsl";
+import { attribute, float, floor, fract, mix, positionGeometry, smoothstep, step, texture, vec2, vec3 } from "three/tsl";
 import type { V } from "./air.ts";
 import { elapse } from "./batch.ts";
 import { grainTexture } from "./grain.ts";
@@ -34,6 +34,13 @@ type P2 = readonly [number, number];
 type P3 = readonly [number, number, number];
 type Skin = (face: readonly P3[], paint: number) => void;
 
+function belts(rings: readonly (readonly P3[])[], lay: (a: P3, b: P3, c: P3, d: P3) => void): void {
+  rings.slice(1).forEach((top, k) => top.forEach((d, i) => {
+    const [low, j] = [rings[k]!, (i + 1) % top.length];
+    lay(low[i]!, low[j]!, top[j]!, d);
+  }));
+}
+
 function plate(put: Skin, rim: readonly P2[], deep: number, bow: number, ribs = 0): void {
   const lift = (x: number, y: number): number => bow * (0.5 - x * x) + 0.1 * bow * y;
   const ring = (k: number, h: number): P3[] => rim.map(([x, y]) => [x * k, y * k, lift(x * k, y * k) + h]);
@@ -41,10 +48,7 @@ function plate(put: Skin, rim: readonly P2[], deep: number, bow: number, ribs = 
     const mid: P3 = [0, 0, r.reduce((m, p) => m + p[2] - lift(p[0], p[1]), 0) / r.length + lift(0, 0)];
     r.forEach((p, i) => put([mid, p, r[(i + 1) % r.length]!], paint));
   };
-  const wall = (low: readonly P3[], top: readonly P3[], paint: number): void => low.forEach((p, i) => {
-    const j = (i + 1) % low.length;
-    put([p, low[j]!, top[j]!, top[i]!], paint);
-  });
+  const wall = (low: readonly P3[], top: readonly P3[], paint: number): void => belts([low, top], (...face) => put(face, paint));
   const [low, edge, top] = [ring(0.95, -deep), ring(1, deep * 0.45), ring(0.9, deep)];
   cap(top, 1);
   wall(edge, top, 0.55);
@@ -68,12 +72,25 @@ function tube(put: Skin, path: readonly (readonly [x: number, y: number, r: numb
     const a = (i / sides) * Math.PI * 2;
     return [x, y + Math.cos(a) * r, Math.sin(a) * r];
   }));
-  for (let k = 1; k < ring.length; k++) for (let i = 0; i < sides; i++) {
-    const j = (i + 1) % sides;
-    put([ring[k - 1]![i]!, ring[k - 1]![j]!, ring[k]![j]!, ring[k]![i]!], paint);
-  }
+  belts(ring, (...face) => put(face, paint));
   put(ring[0]!.slice().reverse(), paint);
   put(ring[ring.length - 1]!, 0);
+}
+
+const RAW = 2;
+
+function lump(put: Skin, rings: readonly (readonly [y: number, r: number, turn: number])[], sides: number): void {
+  const ring = rings.map(([y, r, turn], k) => Array.from({ length: sides }, (_, i): P3 => {
+    const a = ((i + turn) / sides) * Math.PI * 2;
+    const wide = r * (1 + 0.22 * Math.sin(i * 2.3 + k * 1.7));
+    return [Math.cos(a) * wide, y + 0.12 * Math.sin(i * 1.9 + k), Math.sin(a) * wide * 0.8];
+  }));
+  belts(ring, (a, b, c, d) => {
+    put([a, d, c], RAW);
+    put([a, c, b], RAW);
+  });
+  put(ring[0]!, RAW);
+  put(ring[ring.length - 1]!.slice().reverse(), RAW);
 }
 
 const SHAPES: readonly ((put: Skin) => void)[] = [
@@ -87,8 +104,14 @@ const SHAPES: readonly ((put: Skin) => void)[] = [
   },
   (put) => tube(put, [[-0.3, 0, 0.34], [-0.26, 0, 0.6], [-0.08, 0, 0.62], [-0.06, 0, 0.46], [0.08, 0, 0.46], [0.1, 0, 0.58], [0.26, 0, 0.56], [0.3, 0, 0.3]], 11),
   (put) => tube(put, [[-1, 0, 0.33], [-0.9, 0, 0.33], [-0.86, 0, 0.27], [-0.78, 0, 0.27], [-0.74, 0, 0.32], [0.9, 0, 0.3]], 9, 1),
+  (put) => lump(put, [[-0.7, 0.42, 0], [-0.2, 0.92, 0.3], [0.35, 0.8, 0.1], [0.75, 0.3, 0.4]], 6),
+  (put) => lump(put, [[-1.7, 0.1, 0], [-1, 0.36, 0.1], [0.8, 0.42, 0.2], [1.5, 0.14, 0.1]], 5),
+  (put) => block((face) => put(face, RAW), [0, 0, 0], [1.9, 0.28, 0.07], 0),
 ];
 export const CASE = 5;
+export const LUMP = 6;
+export const SPLINTER = 7;
+export const BOARD = 8;
 const PICK = [0, 0, 1, 1, 1, 2, 2, 3, 3, 4];
 
 function shape(build: (put: Skin) => void): BufferGeometry {
@@ -108,6 +131,7 @@ function shape(build: (put: Skin) => void): BufferGeometry {
 }
 
 const LIMIT = 80;
+const COLD = 0.01;
 
 export class Shards {
   readonly meshes: InstancedMesh[];
@@ -130,7 +154,8 @@ export class Shards {
     const grain = f4(texture(grainTexture(), vec2(p.x.add(p.z.mul(0.7)).mul(0.21).add(seed.mul(0.137)), p.y.sub(p.z.mul(0.7)).mul(0.21).add(seed.mul(0.271)))));
     const char = f1(smoothstep(0.46, 0.64, grain.x.mul(0.65).add(grain.w.mul(0.35))));
     const bare = f1(smoothstep(0.5, 0.6, grain.w));
-    const coat = f1(paint.mul(float(1).sub(char.mul(0.86))));
+    const raw = f1(step(1.5, paint));
+    const coat = f1(mix(paint.mul(float(1).sub(char.mul(0.86))), float(1), raw));
     const metal = f3(mix(vec3(0.05, 0.042, 0.04), vec3(0.2, 0.18, 0.165), bare));
     material.colorNode = mix(metal, own.xyz, coat) as unknown as typeof material.colorNode;
     material.roughnessNode = mix(float(0.48), float(0.62), coat) as unknown as typeof material.roughnessNode;
@@ -207,7 +232,7 @@ export class Shards {
       this.m.compose(this.p.set(s.x - s.vx * move, s.y - s.vy * move, s.z - s.vz * move), this.q.setFromEuler(s.turn), this.s.set(s.scale[0] * k, s.scale[1] * k, s.scale[2] * k));
       this.meshes[s.kind]!.setMatrixAt(i, this.m);
       this.c.setRGB(...s.color);
-      this.glow[s.kind]!.setXYZW(i, this.c.r, this.c.g, this.c.b, s.seed + Math.min(0.99, s.hot));
+      this.glow[s.kind]!.setXYZW(i, this.c.r, this.c.g, this.c.b, s.seed + COLD + Math.min(0.98, s.hot));
     }
     this.meshes.forEach((mesh, i) => {
       mesh.count = count[i]!;

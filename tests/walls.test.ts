@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import { restart } from "../src/app/rerun.ts";
 import { type Brittle, STAGES, type Solid, segmentHit } from "../src/sim/stage.ts";
 import { type World, createWorld } from "../src/sim/state.ts";
@@ -57,9 +57,9 @@ describe("壊れる障害物", () => {
     expect(r.log.filter((e) => e.t === "chip" || e.t === "crumble").map((e) => [e.t, e.a, e.b, e.s])).toEqual([...Array.from({ length: shots - 1 }, () => ["chip", i, 0, "halyard.main"]), ["crumble", i, 0, "halyard.main"]]);
     expect(spot.stage.solids).toContain(s);
   });
-  test("照射は1本を1秒以内に抜き、太い照射は、真ん中が外れても幅が触れた柱を削る", () => {
+  test("足を止めて撃つ照射は1本を1秒以内に抜き、太い照射は、真ん中が外れても幅が触れた柱を削る", () => {
     const beams = [...CARDS.values()].flatMap((c) => {
-      const q = isMelee(c.def) || c.weapon !== "spShot" ? undefined : (c.def as ActionDef).spawns?.find((sp) => sp.shot.kind === "laser");
+      const q = isMelee(c.def) || c.def.glide || c.weapon !== "spShot" ? undefined : c.def.spawns?.find((sp) => sp.shot.kind === "laser");
       return q ? [{ c, radius: q.shot.radius }] : [];
     });
     expect(beams.filter((q) => q.radius > 6).length).toBeGreaterThan(0);

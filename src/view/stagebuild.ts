@@ -1,10 +1,10 @@
 import { BufferAttribute, BufferGeometry, Color } from "three/webgpu";
-import { LIVERIES, coatsOf, shipOf } from "./coats.ts";
+import { COATS, REEF, coatsOf, shipOf } from "./coats.ts";
 import { hulk, shed, vertebra } from "./hulk.ts";
 import { dice } from "./dice.ts";
 import { dress } from "./dressing.ts";
-import { gypsum } from "./growth.ts";
 import { type Span, hostsOf, spanOf } from "./glass.ts";
+import { rib } from "./growth.ts";
 import { type AddOptions, Builder, MAT, type Palette, type PartInfo } from "../mech/build.ts";
 import { bolts, merge, rod } from "../mech/kit.ts";
 import { type Poly, type V2, type V3, hull, lathe, loft, slab, tube } from "../mech/poly.ts";
@@ -22,8 +22,8 @@ export interface StageLook {
 }
 
 const paint = (c: Record<string, number>): Palette => ({
-  ...LIVERIES,
-  [main]: { color: c["main"]!, rough: 0.86, metal: 0, rust: 1 }, [second]: { color: c["second"]!, rough: 0.84, metal: 0, rust: 1 }, [accent]: { color: c["accent"]!, rough: 0.7, metal: 0, rust: 0.8 },
+  ...COATS,
+  [main]: { color: c["main"]!, rough: 0.86, metal: 0, rust: c["rust"]! }, [second]: { color: c["second"]!, rough: 0.84, metal: 0, rust: c["rust"]! }, [accent]: { color: c["accent"]!, rough: 0.7, metal: 0, rust: c["rust"]! * 0.8 },
   [frame]: { color: c["frame"]!, rough: 0.8, metal: 0.2 }, [steel]: { color: 0x7c756c, rough: 0.55, metal: 0.6 }, [rubber]: { color: 0x25211f, rough: 0.9, metal: 0 },
   [trim]: { color: c["trim"]!, rough: 0.8, metal: 0 }, [brass]: { color: 0xa9864a, rough: 0.5, metal: 0.6 }, [mark]: { color: 0xe6dfcd, rough: 0.8, metal: 0 },
   [deep]: { color: 0x5b4c45, rough: 0.95, metal: 0 }, [MAT.gun]: { color: 0x4a4642, rough: 0.7, metal: 0.4 }, [MAT.edge]: { color: 0xbab2a4, rough: 0.6, metal: 0.4 },
@@ -34,21 +34,21 @@ export const LOOKS: Record<string, StageLook> = {
   saltpan: {
     sky: { zenith: 0x2f7f9c, mid: 0x86c0c6, haze: 0xf4e6d0, ground: 0xc9bcad, sun: 0xfff1da, sunPower: 4.6, sunDir: [-0.62, 0.55, 0.5], ambient: 0.4, half: 480, cloud: 0.55 },
     soil: { kind: "crust", low: 0xa59c93, high: 0xc9c2b8, patch: 0xb39a8a, relief: 0.75, brine: [0x1f949c, 0xcc9a52, 0xd97a90], salt: 0xe4dcd0, road: 0x8f8274, rust: 0xb0664a }, shade: [0.34, 0.4, 0.5], dust: 0xe5dfd4,
-    palette: { ...paint({ main: 0xb0664a, second: 0x5c8f92, accent: 0xd9a648, frame: 0x6d5a50, trim: 0xe8ddd0 }), [trim]: { color: 0xd3d2cc, rough: 0.2, metal: 0, clear: 1 }, [MAT.heat]: { color: 0xd8c6a8, rough: 0.16, metal: 0, clear: 1 } },
+    palette: { ...paint({ main: 0xb0664a, second: 0x5c8f92, accent: 0xd9a648, frame: 0x6d5a50, trim: 0xe8ddd0, rust: 1 }), [trim]: { color: 0xd3d2cc, rough: 0.2, metal: 0, clear: 1 }, [MAT.heat]: { color: 0xd8c6a8, rough: 0.16, metal: 0, clear: 1 } },
   },
   drydock: {
     sky: { zenith: 0x5b7fae, mid: 0xb7b3c4, haze: 0xf4dcc2, ground: 0x9a9490, sun: 0xffe6c6, sunPower: 5.2, sunDir: [0.72, 0.5, 0.38], ambient: 0.6, half: 480, cloud: 0.7 },
     soil: { kind: "slab", low: 0xa3a5a4, high: 0xc3c4c0, patch: 0xa99e90, pool: 0x68777a, relief: 0.6, plots: 0.06 }, shade: [0.36, 0.4, 0.5], dust: 0xc9bfb0,
-    palette: paint({ main: 0xbdb9b0, second: 0x55898a, accent: 0xb0735a, frame: 0x6e6a6b, trim: 0xe0b95a }),
+    palette: paint({ main: 0xbdb9b0, second: 0x55898a, accent: 0xb0735a, frame: 0x6e6a6b, trim: 0xe0b95a, rust: 1 }),
   },
   whalefall: {
     sky: { zenith: 0x3f7480, mid: 0x9cc6c4, haze: 0xf0e7d3, ground: 0x8a8272, sun: 0xfff0d8, sunPower: 5.4, sunDir: [-0.55, 0.48, -0.5], ambient: 0.42, half: 480, cloud: 0.9 },
     soil: { kind: "silt", low: 0x7f8c84, high: 0xa9b0a3, patch: 0x9c8873, pool: 0x4f6f6a, relief: 0.75 }, shade: [0.34, 0.42, 0.46], dust: 0xdcd3bd,
-    palette: { ...paint({ main: 0xf6efdf, second: 0xdfd3bd, accent: 0xc08a72, frame: 0x9c8d76, trim: 0xb0826e }), [MAT.heat]: { color: 0xa66048, rough: 0.8, metal: 0.1 } },
+    palette: { ...paint({ main: 0xf6efdf, second: 0xdfd3bd, accent: 0xc08a72, frame: 0x9c8d76, trim: 0xb0826e, rust: 0 }), [MAT.heat]: { color: 0xa66048, rough: 0.8, metal: 0.1 } },
   },
 };
 
-const BODY = 0.05;
+export const BODY = 0.05;
 
 export class StageBuilder extends Builder {
   readonly spans: Span[] = [];
@@ -129,54 +129,6 @@ function rail(b: StageBuilder, a: V3, c: V3, at: V3, yaw: number): void {
   }
   parts.push(tube([[a[0], a[1] + 1.15, a[2]], [c[0], c[1] + 1.15, c[2]]], 0.05, steel, 5), tube([[a[0], a[1] + 0.6, a[2]], [c[0], c[1] + 0.6, c[2]]], 0.035, steel, 5));
   b.place(merge(...parts), at, yaw, { bevel: 0.005 });
-}
-
-function rock(b: StageBuilder, s: Extract<Solid, { t: "cyl" }>, a: number, c: number): void {
-  const n = 30;
-  const rows = 26;
-  const phase = span(0, 9);
-  const ledge = Array.from({ length: rows + 1 }, () => span(-0.05, 0.05));
-  const rings: V3[][] = [];
-  for (let k = 0; k <= rows; k++) {
-    const t = k / rows;
-    const waist = 1.06 - 0.36 * Math.exp(-(((t - 0.4) / 0.24) ** 2)) + 0.1 * Math.exp(-(((t - 0.8) / 0.12) ** 2)) - (t > 0.86 ? ((t - 0.86) / 0.14) ** 2 * 0.55 : 0);
-    rings.push(Array.from({ length: n }, (_, i): V3 => {
-      const u = (i / n) * Math.PI * 2;
-      const lobes = 0.07 * Math.sin(u * 2 + phase + t * 1.6) + 0.045 * Math.sin(u * 5 + phase * 2 - t * 3) + 0.03 * Math.sin(u * 11 + k * 0.7);
-      const r = s.r * (waist + ledge[k]! + lobes);
-      return [Math.cos(u) * r + Math.sin(phase + t * 2) * s.r * 0.06, t * s.y1 + Math.sin(u * 2 + phase) * 0.5 * Math.sin(t * Math.PI), Math.sin(u) * r + Math.cos(phase + t * 2) * s.r * 0.06];
-    }));
-  }
-  const p = loft(rings, a);
-  for (const f of p.faces) {
-    if (f.tag[0] !== "r") continue;
-    f.soft = true;
-    const k = Number(f.tag.slice(1));
-    if (Math.sin(k * 1.9 + phase) > 0.55) f.mat = c;
-  }
-  b.place(p, [s.x, 0, s.z], 0, { bevel: 0.12 });
-  const crust: Poly[] = [];
-  for (let i = 0; i < 9; i++) {
-    const u = span(0, 6.28);
-    const r = s.r * span(0.98, 1.16);
-    const k = span(0.6, 1.8);
-    crust.push(lathe([[k, -0.4], [k * 0.85, k * 0.35], [k * 0.3, k * 0.75]], 7, a, "y").move(Math.cos(u) * r, 0, Math.sin(u) * r));
-  }
-  b.place(merge(...crust), [s.x, 0, s.z], 0, { bevel: 0.08 });
-}
-
-function crate(b: StageBuilder, s: Extract<Solid, { t: "box" }>, mat: number): void {
-  const p = hull([{ y: s.y0, w: s.hx * 2, d: s.hz * 2, c: 0.3 }, { y: s.y1, w: s.hx * 2, d: s.hz * 2, c: 0.3 }], mat);
-  for (const [d, n] of [[[0, 0, 1], 12], [[0, 0, -1], 12], [[1, 0, 0], 5], [[-1, 0, 0], 5]] as [V3, number][]) {
-    const f = p.pick(d);
-    p.inset(f, 0.5);
-    p.strips(f, d[2] ? [1, 0, 0] : [0, 0, 1], n).forEach((q, i) => i % 2 && p.recess(q, 0.12, 0.28));
-  }
-  p.panel(p.pick([0, 1, 0]), 0.6, 0.1);
-  b.place(p, [s.x, 0, s.z], s.yaw, { bevel: 0.07 });
-  const f: Poly[] = [];
-  for (const x of [-1, 1]) for (const z of [-1, 1]) for (const y of [s.y0, s.y1]) f.push(hull([{ y: y === s.y0 ? y : y - 1, w: 1, d: 1, x: x * (s.hx - 0.4), z: z * (s.hz - 0.4), c: 0.1 }, { y: y === s.y0 ? y + 1 : y + 0.05, w: 1, d: 1, x: x * (s.hx - 0.4), z: z * (s.hz - 0.4), c: 0.1 }], frame));
-  b.place(merge(...f), [s.x, 0, s.z], s.yaw, { bevel: 0.05 });
 }
 
 function crib(b: StageBuilder, s: Extract<Solid, { t: "box" }>): void {
@@ -278,44 +230,11 @@ function wedge(b: StageBuilder, s: Extract<Solid, { t: "ramp" }>): void {
   b.place(p, [s.x, 0, s.z], s.yaw, { bevel: 0.08 });
 }
 
-function rib(b: StageBuilder, s: Extract<Solid, { t: "cyl" }>, side: number, yaw = 0): void {
-  const n = 18;
-  const h = s.y1;
-  const own = Math.abs(Math.sin(s.x * 12.7 + s.z * 4.31));
-  const top = h + 4 + own * 13;
-  const rows = 26;
-  const rings: V3[][] = [];
-  for (let k = 0; k <= rows; k++) {
-    const t = k / rows;
-    const y = t * top - (k === 0 ? 1.5 : 0);
-    const over = Math.max(0, y - h * 0.5) / (h * 0.5 + 14);
-    const cx = side * (over ** 1.8 * 27 - 1.4 * Math.sin(t * 3)) + Math.sin(t * 5 + own * 6) * 0.35;
-    const cz = Math.sin(t * 2.2 + own * 4) * 1.5 * t;
-    const knob = 0.42 * Math.exp(-(((t - 0.03) / 0.05) ** 2));
-    const r = s.r * (1 - 0.68 * t ** 1.35 + knob - 0.1 * Math.exp(-(((t - 0.16) / 0.07) ** 2)));
-    const tip = Math.max(0, (t - 0.9) / 0.1);
-    rings.push(Array.from({ length: n }, (_, i): V3 => {
-      const u = (i / n) * Math.PI * 2;
-      const c = Math.cos(u);
-      const groove = 1 - 0.3 * Math.exp(-(((c * side + 1) / 0.22) ** 2)) * Math.min(1, t * 5);
-      const rough = 1 + 0.05 * Math.sin(u * 3 + k * 0.9 + own * 9) + 0.03 * Math.sin(u * 7 - k * 1.7);
-      const split = tip * (Math.sin(u * 2.5 + own * 20) * 0.8 + Math.sin(u * 5 + own * 7) * 0.5);
-      return [cx + c * r * 0.62 * groove * rough, y - c * r * over * side + split, cz + Math.sin(u) * r * rough];
-    }));
-  }
-  const p = loft(rings, main);
-  for (const f of p.faces) {
-    f.soft = true;
-    const k = Number(f.tag.slice(1));
-    if (k < 2 || k > rows - 2) f.mat = second;
-  }
-  b.place(p, [s.x, 0, s.z], yaw, { bevel: 0.1 });
-}
-
 function drift(b: StageBuilder, stage: Stage, s: Solid, tall: number): void {
   if (s.t === "hill" || s.t === "ramp") return;
   const n = 44;
   const own = s.x * 0.37 + s.z * 0.71;
+  const narrow = s.t === "cyl" ? s.r : Math.min(s.hx, s.hz);
   const edge = (u: number, grow: number): V2 => {
     const c = Math.cos(u);
     const q = Math.sin(u);
@@ -331,16 +250,18 @@ function drift(b: StageBuilder, stage: Stage, s: Solid, tall: number): void {
     const wz = s.z - x * Math.sin(yaw) + z * Math.cos(yaw);
     return [x, surfaceAt(stage, wx, wz) + lift(i), z];
   });
+  const rough = Math.min(1, narrow / 9);
   const heap = (i: number): number => {
     const u = (i / n) * Math.PI * 2;
-    return Math.max(0.12, 0.42 + 0.4 * Math.sin(u * 2 + own) + 0.28 * Math.sin(u * 5 + own * 2.3) + 0.12 * Math.sin(u * 11 + own));
+    return Math.max(0.12, 0.42 + 0.4 * Math.sin(u * 2 + own) + rough * (0.28 * Math.sin(u * 5 + own * 2.3) + 0.12 * Math.sin(u * 11 + own)));
   };
   const p = loft([
     ring((i) => 1.6 + heap(i) * tall * 2.6, () => -0.35),
     ring((i) => 0.8 + heap(i) * tall * 1.2, (i) => heap(i) * tall * 0.34),
     ring((i) => 0.2 + heap(i) * tall * 0.4, (i) => heap(i) * tall * 0.78),
     ring(() => -0.7, (i) => heap(i) * tall),
-  ], stage.id === "saltpan" ? mark : stage.id === "drydock" ? main : second, [false, false]);
+    ...(s.hp ? [ring((i) => -Math.min(0.7 + heap(i) * tall * 1.3, narrow * 0.85), (i) => heap(i) * tall * 0.3)] : []),
+  ], stage.id === "saltpan" ? mark : stage.id === "drydock" ? main : REEF.silt, [false, !!s.hp]);
   for (const f of p.faces) f.soft = true;
   b.place(p, [s.x, 0, s.z], yaw, { bevel: 0.02 });
 }
@@ -443,7 +364,8 @@ function horizon(b: StageBuilder, stage: Stage): void {
     for (let i = 0; i < 11; i++) {
       const t = i / 10;
       for (const e of [-1, 1]) {
-        rib(b, { t: "cyl", x: far + 130 + e * (30 + 16 * Math.sin(t * 3.1)), z: -260 + t * 330, r: 6, y0: 0, y1: 62 + 34 * Math.sin(t * 3.1), tag: "rib" }, -e);
+        const [x, z] = [far + 130 + e * (30 + 16 * Math.sin(t * 3.1)), -260 + t * 330];
+        b.place(rib({ t: "cyl", x, z, r: 6, y0: 0, y1: 62 + 34 * Math.sin(t * 3.1), tag: "rib" }, -e).poly, [x, 0, z], 0, { bevel: 0.1 });
       }
     }
   }
@@ -465,20 +387,15 @@ export function buildStage(stage: Stage): { near: BufferGeometry; far: BufferGeo
   const gantries = stage.solids.filter((s): s is Extract<Solid, { t: "box" }> => s.tag === "gantry" && s.t === "box");
   const [host, coats] = [hostsOf(stage), coatsOf(stage)];
   stage.solids.forEach((s, i) => b.under(host[i]!, () => {
+    if ("hp" in s) return;
     if (s.t === "ramp") wedge(b, s);
-    if (s.t === "cyl") {
-      if (s.tag === "rib") rib(b, s, 1, s.z < 0 ? -Math.PI / 2 : Math.PI / 2);
-      else if (s.tag === "bollard") b.place(lathe([[s.r * 1.1, s.y0], [s.r * 1.1, s.y0 + 0.8], [s.r * 0.74, s.y0 + 1.2], [s.r * 0.66, s.y0 + 3.4], [s.r, s.y0 + 4.2], [s.r, s.y1 - 0.5], [s.r * 0.86, s.y1]], 24, second, "y"), [s.x, 0, s.z], 0, { bevel: 0.1 });
-      else if (s.tag === "saltstack") gypsum(b, s);
-      else rock(b, s, trim, mark);
-    }
+    if (s.t === "cyl") b.place(lathe([[s.r * 1.1, s.y0], [s.r * 1.1, s.y0 + 0.8], [s.r * 0.74, s.y0 + 1.2], [s.r * 0.66, s.y0 + 3.4], [s.r, s.y0 + 4.2], [s.r, s.y1 - 0.5], [s.r * 0.86, s.y1]], 24, second, "y"), [s.x, 0, s.z], 0, { bevel: 0.1 });
     if (s.t === "box") {
       if (s.tag === "beam" || (s.tag.startsWith("ship") && s.tag !== "ship.stern")) return;
       if (s.tag === "ship.stern") hulk(b, [s.x, -1, s.z + 84], s.yaw, 0, 9, main, true);
       else if (s.tag === "hull") wreck(b, s, shipOf(coats[i]!));
       else if (s.tag === "quay") quay(b, s);
       else if (s.tag === "gantry") gantry(b, s, gantries.find((g) => g !== s)!);
-      else if (s.tag === "container") crate(b, s, coats[i]!);
       else if (s.tag === "block") crib(b, s);
       else if (s.tag === "skull") skull(b, s);
       else if (s.tag === "vertebra") vertebra(b, [s.x, 0, s.z], s.yaw, s.hx, s.hz, s.y1);
@@ -491,7 +408,7 @@ export function buildStage(stage: Stage): { near: BufferGeometry; far: BufferGeo
       }
     }
   }));
-  for (const s of stage.solids) if (s.tag !== "beam" && s.tag !== "ship.house") drift(b, stage, s, s.tag === "hull" ? 3.4 : s.tag === "quay" || s.tag === "container" || s.tag === "gantry" ? 1.3 : 2.4);
+  for (const s of stage.solids) if (s.tag !== "beam" && s.tag !== "ship.house") drift(b, stage, s, s.tag === "hull" ? 3.4 : s.tag === "quay" || s.tag === "container" || s.tag === "gantry" ? 1.3 : "r" in s && s.r < 4 ? 1.1 : 2.4);
   dress(b, stage);
   litter(b, stage);
   const distant = new StageBuilder(`${stage.id}-far`, look.palette, 6);

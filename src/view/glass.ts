@@ -14,8 +14,15 @@ type Body = Extract<Solid, { y1: number }> | Extract<Solid, { t: "ramp" }>;
 
 interface Host extends Patch {
   host: number;
+  pane: number;
   away: number;
   bodies: { solid: Body; alone: Stage }[];
+}
+
+export interface Pane {
+  shape: BufferGeometry;
+  hosts: readonly Span[];
+  material: Material;
 }
 
 interface Sight {
@@ -74,33 +81,36 @@ const within = (s: Body, p: Vector3): boolean => {
 };
 
 export class Glass {
-  readonly mesh: Quilt;
+  readonly meshes: Quilt[];
   private readonly hosts: Host[];
-  private readonly shown: Host[] = [];
+  private readonly shown: Host[][];
   private readonly sights: Sight[] = [];
   private readonly side = new Vector3();
   private readonly p = new Vector3();
   private readonly line = new Line3();
 
-  constructor(stage: Stage, shape: BufferGeometry, spans: readonly Span[], material: Material, private readonly state: Vector4[]) {
+  constructor(stage: Stage, panes: readonly Pane[], private readonly state: Vector4[]) {
     const owner = hostsOf(stage);
-    this.hosts = spans.map((span) => {
+    this.shown = panes.map(() => []);
+    this.hosts = panes.flatMap(({ hosts }, pane) => hosts.map((span) => {
       const bodies = stage.solids.flatMap((s, i) => {
         if (owner[i] !== span.host || s.t === "hill") return [];
         const solid = s.t === "cyl" ? { ...s, r: s.r * SWELL } : s;
         return [{ solid: s, alone: { ...stage, solids: [solid] } }];
       });
       state[span.host]!.set(0, bodies.some((b) => VAST.test(b.solid.tag)) ? 1 : 0, 0, 0);
-      return { ...patchOf(span), host: span.host, away: 0, bodies };
-    });
-    this.mesh = new Quilt(shape, material, spans.length, () => this.shown);
-    this.mesh.renderOrder = -1;
-    this.mesh.visible = false;
+      return { ...patchOf(span), host: span.host, pane, away: 0, bodies };
+    }));
+    this.meshes = panes.map(({ shape, hosts, material }, pane) => Object.assign(new Quilt(shape, material, hosts.length, () => this.shown[pane]!), { renderOrder: -1, visible: false }));
+  }
+
+  private lies(h: Host): boolean {
+    return this.state[h.host]!.w > 0;
   }
 
   private hides(h: Host, eye: Vector3, at: Vector3): boolean {
     const { side, p } = this;
-    return h.bodies.some(({ solid, alone }) => within(solid, eye) || SPOTS.some(([x, y]) => {
+    return !this.lies(h) && h.bodies.some(({ solid, alone }) => within(solid, eye) || SPOTS.some(([x, y]) => {
       p.copy(at).addScaledVector(side, x);
       return segmentHit(alone, eye.x, eye.y, eye.z, p.x, at.y + y, p.z) >= 0;
     }));
@@ -126,17 +136,19 @@ export class Glass {
   show(i: number, eye: Vector3, at: Vector3 | null): void {
     const { shown, line, p } = this;
     const s = this.sights[i];
-    shown.length = 0;
+    for (const list of shown) list.length = 0;
     if (at) line.set(eye, line.end.copy(at).setY(at.y + HEART));
     this.hosts.forEach((h, k) => {
       const fade = (at && s?.fade[k]) || 0;
       this.state[h.host]!.x = fade * fade * (3 - 2 * fade);
-      if (!at) return;
+      if (!at || this.lies(h)) return;
       const { center, radius } = h.ball;
       h.away = center.distanceTo(eye);
-      if (fade > 0 || h.away < radius + PARTING.close || line.closestPointToPoint(center, true, p).distanceTo(center) < radius + CONE) shown.push(h);
+      if (fade > 0 || h.away < radius + PARTING.close || line.closestPointToPoint(center, true, p).distanceTo(center) < radius + CONE) shown[h.pane]!.push(h);
     });
-    shown.sort((a, b) => b.away - a.away);
-    this.mesh.visible = shown.length > 0;
+    shown.forEach((list, k) => {
+      list.sort((a, b) => b.away - a.away);
+      this.meshes[k]!.visible = list.length > 0;
+    });
   }
 }

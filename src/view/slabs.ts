@@ -1,6 +1,7 @@
 import type { BufferGeometry } from "three/webgpu";
 import { type Slab, block, buffersOf, slab } from "../mech/slab.ts";
 import type { Stage } from "../sim/stage.ts";
+import { type Mosaic, buildBrittle } from "./brittle.ts";
 import { type Span, share } from "./glass.ts";
 import { GRAIN, type Lots, divide, join, lean, thin } from "./plots.ts";
 import { survey } from "./site.ts";
@@ -9,6 +10,7 @@ import { buildGround, buildStage, huesOf } from "./stagebuild.ts";
 interface Of<T> {
   shape: T;
   ground: T;
+  brittle: Mosaic<T>;
 }
 interface Plain {
   hosts: Span[];
@@ -30,11 +32,12 @@ export function cut(stage: Stage): Rock {
   const { shape, starts } = join([near, low.shape, horizon.shape].map(lean));
   const [, second, third] = starts as [number, number, number];
   const after = (plots: Span[], n: number): Span[] => plots.map((p) => ({ ...p, start: p.start + n }));
-  return stand({ shape, ground: buildGround(stage), hosts: inner.hosts, plots: { near: inner.plots, low: after(low.plots, second), far: after(horizon.plots, third) }, site: survey(stage, huesOf(stage)) });
+  const brittle = buildBrittle(stage);
+  return stand({ shape, ground: buildGround(stage), brittle: { ...brittle, shape: lean(brittle.shape) }, hosts: inner.hosts, plots: { near: inner.plots, low: after(low.plots, second), far: after(horizon.plots, third) }, site: survey(stage, huesOf(stage)) });
 }
 
-export const slabsOf = ({ shape, ground, hosts, plots, site }: Rock): Slabs => ({ shape: slab(shape), ground: slab(ground), hosts, plots, site });
+export const slabsOf = ({ shape, ground, brittle, hosts, plots, site }: Rock): Slabs => ({ shape: slab(shape), ground: slab(ground), brittle: { ...brittle, shape: slab(brittle.shape) }, hosts, plots, site });
 
-export const rockFrom = ({ shape, ground, hosts, plots, site }: Slabs): Rock => stand({ shape: block(shape), ground: block(ground), hosts, plots, site });
+export const rockFrom = ({ shape, ground, brittle, hosts, plots, site }: Slabs): Rock => stand({ shape: block(shape), ground: block(ground), brittle: { ...brittle, shape: block(brittle.shape) }, hosts, plots, site });
 
-export const buffers = (s: Slabs): ArrayBuffer[] => [...buffersOf([s.shape, s.ground]), s.site.buffer as ArrayBuffer];
+export const buffers = (s: Slabs): ArrayBuffer[] => [...buffersOf([s.shape, s.ground, s.brittle.shape]), s.site.buffer as ArrayBuffer];

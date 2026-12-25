@@ -12,6 +12,7 @@ import { board } from "./board.ts";
 import { bouts } from "./bouts.ts";
 import { weigh } from "./load.ts";
 import { plant } from "./plant.ts";
+import { fall } from "./fall.ts";
 
 declare global {
   interface Window {
@@ -39,6 +40,7 @@ const run = async (): Promise<void> => {
   if (mode === "board") await board(q);
   if (mode === "load") await weigh(q);
   if (mode === "plant") await plant(q);
+  if (mode === "fall") await fall(q);
   window.benchReady = true;
 };
 run().catch((e: unknown) => {

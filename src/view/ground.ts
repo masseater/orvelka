@@ -1,6 +1,6 @@
 import { type Node, NodeMaterial, Vector3, Vector4 } from "three/webgpu";
 import {
-  abs, attribute, bool, cameraPosition, cameraViewMatrix, clamp, dFdx, dFdy, dot, float, fract, int, length, max, mix, normalize, normalWorldGeometry, positionLocal, positionWorld, screenCoordinate, smoothstep, step, texture, uniform, uniformArray, varying, vec2, vec3,
+  abs, attribute, bool, cameraPosition, cameraViewMatrix, clamp, dFdx, dFdy, dot, float, fract, int, length, max, mix, normalize, normalGeometry, normalLocal, normalWorldGeometry, positionGeometry, positionLocal, positionWorld, screenCoordinate, smoothstep, step, texture, uniform, uniformArray, varying, vec2, vec3,
 } from "three/tsl";
 import { type V, lin } from "./air.ts";
 import { silent } from "./batch.ts";
@@ -8,6 +8,7 @@ import type { Daylight } from "./daylight.ts";
 import { PARTING } from "./glass.ts";
 import { grainTexture } from "./grain.ts";
 import { type F1, type F2, type F3, type F4, either, f1, f2, f3, f4 } from "./node.ts";
+import type { Poses } from "./poses.ts";
 
 const LUMA = [0.3, 0.55, 0.15] as const;
 const RUST = { deep: lin(0x5b3424), fresh: lin(0x9c5a38) };
@@ -25,19 +26,20 @@ export const worn = (m: NodeMaterial, light: F3, normal: F3): NodeMaterial => Ob
 export interface Prop {
   solid: NodeMaterial;
   glass: NodeMaterial;
-  focus: { value: Vector3 };
-  melt: { value: number };
-  hosts: Vector4[];
 }
+export type Opening = ReturnType<typeof opening>;
 
 const PANE = 0.2;
 const TRACE = 0.01;
 
-function clearance(p: F3, hosts: Vector4[]): { focus: { value: Vector3 }; melt: { value: number }; owned: F1; gone: F1 } {
-  const focus = uniform(new Vector3());
-  const melt = uniform(0);
-  const host = attribute("aHost", "float") as unknown as F1;
-  const state = f4(varying(uniformArray(hosts, "vec4").element(int(host)) as unknown as F4));
+export function opening(owners: number) {
+  const hosts = Array.from({ length: owners + 1 }, () => new Vector4());
+  return { focus: uniform(new Vector3()), melt: uniform(0), hosts, states: uniformArray(hosts, "vec4") };
+}
+
+function clearance(host: F1, { focus, melt, states }: Opening): { owned: F1; gone: F1; flash: F1 } {
+  const p = f3(positionWorld);
+  const state = f4(varying(states.element(int(host)) as unknown as F4));
   const rel = f3(p.sub(cameraPosition));
   const to = f3(focus.sub(cameraPosition));
   const span = f1(max(length(to), 0.01));
@@ -50,30 +52,44 @@ function clearance(p: F3, hosts: Vector4[]): { focus: { value: Vector3 }; melt: 
   const close = smoothstep(PARTING.close, 10, length(rel));
   const hole = smoothstep(34, 20, off).mul(smoothstep(span.add(8), span.sub(2), along)).mul(above);
   const whole = state.x.mul(mix(float(1), hole, state.y));
-  return { focus: focus as unknown as { value: Vector3 }, melt: melt as unknown as { value: number }, owned: f1(varying(host)), gone: f1(max(whole, max(cone, close)).mul(melt)) };
+  return { owned: f1(varying(host.mul(state.w.oneMinus()))), gone: f1(max(whole, max(cone, close)).mul(melt)), flash: state.z };
 }
 
-export function propMaterial(dust: V, shade: V, day: Daylight, owners = 0): Prop {
-  const hosts = Array.from({ length: owners + 1 }, () => new Vector4());
-  const { owned, gone, focus, melt } = clearance(f3(positionWorld), hosts);
-  const solid = propSurface(dust, shade, day);
+export function propMaterial(dust: V, shade: V, day: Daylight, open = opening(0), poses?: Poses): Prop {
+  const { owned, gone, flash } = clearance(poses ? poses.host : f1(attribute("aHost", "float")), open);
+  const solid = propSurface(dust, shade, day, poses && { poses, flash });
   const grid = screenCoordinate.xy.floor();
   const dither = fract(fract(grid.x.mul(0.06711056).add(grid.y.mul(0.00583715))).mul(52.9829189));
   solid.maskNode = either(owned.lessThan(0.5), dither.greaterThan(gone.mul(1.02).sub(0.01)), gone.lessThan(TRACE)) as unknown as Node<"bool">;
   solid.maskShadowNode = bool(true) as unknown as Node<"bool">;
-  const glass = propSurface(dust, shade, day);
+  const glass = propSurface(dust, shade, day, poses && { poses, flash });
   glass.maskNode = gone.greaterThanEqual(TRACE) as unknown as Node<"bool">;
   glass.opacityNode = mix(float(1), float(PANE), gone);
   glass.transparent = glass.premultipliedAlpha = true;
   glass.depthWrite = false;
   glass.mrtNode = silent();
-  return { solid, glass, focus, melt, hosts };
+  return { solid, glass };
 }
 
 class Sewn extends NodeMaterial {
+  constructor(private readonly poses?: Poses) {
+    super();
+  }
+
   override setupPosition(): Node {
+    if (this.poses) {
+      const { at, normal } = this.poses.place();
+      positionLocal.assign(at);
+      normalLocal.assign(normal);
+    }
     return positionLocal;
   }
+}
+
+export function castMaterial(poses: Poses, loose: boolean): NodeMaterial {
+  const m = new Sewn(poses);
+  m.castShadowPositionNode = poses.place().at.mul(loose ? poses.loose : poses.loose.oneMinus());
+  return m;
 }
 
 const DEPTHS = { clear: vec3(0.5, 0.74, 0.76), tinged: vec3(0.88, 0.74, 0.6) };
@@ -89,14 +105,14 @@ function crystal(base: F3, normal: F3, grooves: F1, veils: F1, edge: F1, day: Da
   return { color: inner, normal: lean, glow: f3(inner.mul(through.mul(veil.mul(0.2).add(edge.mul(0.5)).add(0.26)).add(edge.mul(0.12)))) };
 }
 
-function propSurface(dust: V, shade: V, day: Daylight): NodeMaterial {
-  const m = new Sewn();
+function propSurface(dust: V, shade: V, day: Daylight, moving?: { poses: Poses; flash: F1 }): NodeMaterial {
+  const m = new Sewn(moving?.poses);
   const base = attribute("aColor", "vec3") as unknown as F3;
   const surf = attribute("aSurf", "vec4") as unknown as F4;
   const wear = attribute("aWear", "vec4") as unknown as F4;
-  const p = positionWorld;
+  const [p, faces] = moving ? [f3(varying(positionGeometry)), f3(varying(normalGeometry))] : [f3(positionWorld), f3(normalWorldGeometry)];
   const normal = f3(normalize(normalWorldGeometry));
-  const lie = faced(f3(p), f3(normalWorldGeometry));
+  const lie = faced(p, faces);
   const grain = grainTexture();
   const read = (kx: number, ky: number): F4 => {
     const k = vec2(kx, ky);
@@ -105,15 +121,16 @@ function propSurface(dust: V, shade: V, day: Daylight): NodeMaterial {
   const wide = read(0.013, 0.013);
   const near = read(0.09, 0.09);
   const run = read(0.071, 0.0052).x;
-  const up = clamp(normal.y, 0, 1);
+  const up = clamp(moving ? normalize(faces).y : normal.y, 0, 1);
   const broad = smoothstep(0.25, 0.75, wide.x);
   const chip = smoothstep(0.6, 0.66, near.w).mul(wear.x);
   let c = f3(base.mul(mix(float(0.93), float(1.05), surf.w)).mul(mix(float(0.9), float(1.08), broad)));
   c = f3(c.mul(mix(vec3(1, 1, 1), vec3(0.62, 0.55, 0.5), clamp(wear.y.mul(0.8).add(smoothstep(0.56, 0.8, run).mul(float(1).sub(up)).mul(0.45)), 0, 0.85))));
   c = f3(mix(c, c.mul(1.3).add(0.03), chip));
-  const eaten = wide.x.mul(0.6).add(near.x.mul(0.4)).add(wear.x.mul(0.06)).add(run.sub(0.5).mul(up.oneMinus()).mul(0.22));
-  const bare = smoothstep(0.55, 0.585, eaten).mul(wear.z);
-  const pale = smoothstep(0.5, 0.55, eaten).mul(bare.oneMinus()).mul(wear.z);
+  const eaten = wide.x.mul(0.6).add(near.x.mul(0.4)).add(wear.x.mul(0.06)).add(run.sub(0.5).mul(up.oneMinus()).mul(0.22)).sub(wear.z.oneMinus().mul(0.12));
+  const rusts = step(0.01, wear.z);
+  const bare = smoothstep(0.55, 0.585, eaten).mul(rusts);
+  const pale = smoothstep(0.5, 0.55, eaten).mul(bare.oneMinus()).mul(rusts);
   c = f3(mix(c.mul(pale.mul(0.22).add(1)).add(pale.mul(0.02)), mix(vec3(...RUST.deep), vec3(...RUST.fresh), smoothstep(0.35, 0.7, near.x)), bare.mul(0.92)));
   const drifted = smoothstep(0.44, 0.56, wide.x.mul(0.75).add(near.x.mul(0.25)));
   const settle = clamp(smoothstep(0.35, 0.95, up).mul(mix(float(0.16), float(0.92), drifted)).add(smoothstep(5, 0, p.y).mul(0.5).mul(mix(float(0.6), float(1), near.x))), 0, 0.9);
@@ -122,11 +139,12 @@ function propSurface(dust: V, shade: V, day: Daylight): NodeMaterial {
   const rims = f1(wear.x.mul(smoothstep(0.32, 0.12, length(lie.gx).add(length(lie.gy)))));
   const ice = crystal(base, normal, f1(abs(fract(run.mul(6)).sub(0.5)).mul(2)), f1(near.z), rims, day);
   const clear = f1(wear.w.mul(settle.mul(0.8).oneMinus()));
+  const glow = f3(base.mul(clamp(surf.z, 0, 1).mul(2)).add(body.mul(vec3(...shade)).mul(0.12)).add(ice.glow.mul(clear)));
   return worn(m, day.on({
     color: f3(mix(body, ice.color, clear)),
     normal: f3(mix(normal, ice.normal, clear)),
     rough: f1(mix(clamp(surf.x.add(settle.mul(0.4)), 0.35, 1), surf.x, clear)),
     metal: f1(surf.y.mul(float(1).sub(settle)).mul(0.7)),
-    glow: f3(base.mul(clamp(surf.z, 0, 1).mul(2)).add(body.mul(vec3(...shade)).mul(0.12)).add(ice.glow.mul(clear))),
+    glow: moving ? f3(glow.add(body.add(0.1).mul(moving.flash))) : glow,
   }), normal);
 }

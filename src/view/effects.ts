@@ -24,6 +24,8 @@ import { brew, foretell, massive, omenOf } from "./omen.ts";
 import { BOOK } from "./plume.ts";
 import { pound } from "./pulse.ts";
 import { type Keel, Sand } from "./sand.ts";
+import { Rubble } from "./rubble.ts";
+import type { Thud } from "./ruins.ts";
 import { HUES, Seams, mark } from "./seams.ts";
 import { CASE } from "./shards.ts";
 import type { StageLook } from "./stagebuild.ts";
@@ -146,10 +148,12 @@ export class Effects {
   private readonly echoes: Map<number, { actor: Actor; image: Afterimage }>;
   private readonly mantles: Map<number, Mantle>;
   private readonly seams = new Seams();
+  private readonly rubble: Rubble;
 
-  constructor({ scene, lamps }: Pick<Arena, "scene" | "lamps">, look: StageLook, actors: readonly Actor[] = []) {
+  constructor({ scene, lamps, field }: Pick<Arena, "scene" | "lamps" | "field">, look: StageLook, actors: readonly Actor[] = []) {
     this.kit = new Kit(this.group, look, lamps);
     this.sand = new Sand(this.kit);
+    this.rubble = new Rubble(this.kit, field);
     this.volleys = new Volleys(this.group, this.kit, actors);
     this.echoes = new Map(actors.map((actor) => [actor.slot, { actor, image: new Afterimage(actor.rig, this.kit.sides) }]));
     for (const { image } of this.echoes.values()) this.group.add(image.mesh);
@@ -185,6 +189,7 @@ export class Effects {
     for (const { image } of this.echoes.values()) image.clear();
     for (const m of this.mantles.values()) m.clear();
     this.seams.clear();
+    this.rubble.clear();
   }
 
   thud(w: World, { x, y, z }: { x: number; y: number; z: number }): void {
@@ -861,12 +866,17 @@ export class Effects {
     mark(this.kit, w, f, tie);
   }
 
-  tick(w: World, actors: readonly Actor[]): void {
+  tick(w: World, actors: readonly Actor[], thuds: readonly Thud[] = []): void {
     this.kit.tick();
     for (const e of w.events) {
+      if (e.t === "chip" || e.t === "crumble") {
+        this.rubble.struck(w, e);
+        continue;
+      }
       this.onEvent(w, e, actors);
       this.join(w, e);
     }
+    this.rubble.landed(w, thuds);
     this.seams.tick(w);
     this.volleys.tick(w);
     for (const { image } of this.echoes.values()) image.tick();

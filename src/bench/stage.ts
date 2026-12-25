@@ -49,6 +49,16 @@ export async function stage(q: URLSearchParams): Promise<void> {
     m.position.set(Number(x), Number(y), Number(z));
     m.rotation.y = (Number(yaw) * Math.PI) / 180;
   }
+  for (const hit of q.getAll("hit")) {
+    const [i, share, ticks, turn = 0, high = 0.4, power = 120] = hit.split(",").map(Number) as [number, number, number, number?, number?, number?];
+    const { x, z, y0 = 0, y1 = 0 } = s.solids[i] as { x: number; z: number; y0?: number; y1?: number };
+    const at = { x: x + Math.sin(turn) * 8, y: y0 + (y1 - y0) * high, z: z + Math.cos(turn) * 8 };
+    const walls = s.solids.map((_, k) => (k === i ? share : 1));
+    arena.ruins.tick({ walls: s.solids.map(() => 1), stage: s, events: [] });
+    const broken = share ? s : { ...s, solids: s.solids.filter((_, k) => k !== i) };
+    for (let t = 0; t < ticks; t++) arena.ruins.tick({ walls, stage: broken, events: t ? [] : [{ t: share ? "chip" : "crumble", a: i, b: 0, ...at, v: power, s: "" }] });
+    arena.ruins.frame(1);
+  }
   if (q.has("none")) for (const e of list) e.m.rig.mesh.visible = false;
   const p = createPipeline(renderer, arena.scene, cam, (q.get("quality") ?? "mid") as Quality);
   p.render();

@@ -16,16 +16,41 @@ const FIRST = 20;
 
 export const coat = (ship: number, band: Band): number => FIRST + ship * BANDS.length + BANDS.indexOf(band);
 
-export const LIVERIES: Palette = Object.fromEntries(SHIPS.flatMap((c, ship) => BANDS.map((band) => [coat(ship, band), { color: c[band], rough: 0.8, metal: 0, rust: 1 }])));
+const LIVERIES: Palette = Object.fromEntries(SHIPS.flatMap((c, ship) => BANDS.map((band) => [coat(ship, band), { color: c[band], rough: 0.8, metal: 0, rust: 1 }])));
+
+const CRATES = [0x465968, 0xc6bca8, 0x9a6450, 0x628c86, 0xbda674, 0x8a9598, 0x74705a, 0x6d4f45];
+const STOWED = 60;
+export const CRATE_COATS = CRATES.length;
+export const crateCoat = (k: number): number => STOWED + (k % CRATES.length);
+const STOWAGE: Palette = Object.fromEntries(CRATES.map((color, k) => [crateCoat(k), { color, rough: 0.78, metal: 0, rust: 0.4 }]));
+
+export const REEF = { tube: 50, pale: 51, lip: 52, brain: 53, gloom: 54, stalk: 55, bud: 56, silt: 57 } as const;
+
+const CORALS: Palette = Object.fromEntries(([["tube", 0xb49a70], ["pale", 0xa4b09c], ["lip", 0xd8ccb2], ["brain", 0x83988e], ["gloom", 0x5a5347], ["stalk", 0xb39c7c], ["bud", 0xe2d8c4], ["silt", 0xa0a899]] as const).map(([name, color]) => [REEF[name], { color, rough: 0.86, metal: 0 }]));
 
 export const shipOf = (coat: number): number => Math.floor((coat - FIRST) / BANDS.length);
 
-const BY_TAG: Record<string, number> = { saltstack: MAT.trim, reef: MAT.trim, gantry: MAT.accent, bollard: MAT.second };
+const PALE = 0x90;
+export const isPale = (coat: number): boolean => ((STOWAGE[coat]!.color >> 8) & 255) > PALE;
+
+export const YARD = { timber: 80, weathered: 81, tin: 82, net: 83, canvas: 84, warning: 85, glass: 86 } as const;
+
+const WORKS: Palette = {
+  [YARD.timber]: { color: 0x9a8570, rough: 0.92, metal: 0 }, [YARD.weathered]: { color: 0x75675a, rough: 0.94, metal: 0 }, [YARD.tin]: { color: 0x6f9391, rough: 0.7, metal: 0.1, rust: 0.7 },
+  [YARD.net]: { color: 0x6c8a80, rough: 0.95, metal: 0 }, [YARD.canvas]: { color: 0xc2b69e, rough: 0.95, metal: 0 }, [YARD.warning]: { color: 0xac6f56, rough: 0.7, metal: 0, rust: 0.5 }, [YARD.glass]: { color: 0xf2ead2, rough: 0.2, metal: 0, glow: 0.25 },
+};
+
+export const COATS: Palette = { ...LIVERIES, ...STOWAGE, ...CORALS, ...WORKS };
+
+const BY_TAG: Record<string, number> = {
+  saltstack: MAT.trim, windpump: YARD.timber, salthouse: YARD.weathered, scaffold: YARD.net, floodlight: YARD.canvas, reef: REEF.tube, coral: REEF.stalk,
+  gantry: MAT.accent, bollard: MAT.second,
+};
 
 export function coatsOf(stage: Stage): number[] {
   const ships = stage.solids.filter((s) => s.tag === "hull");
   return stage.solids.map((s, i) => {
-    const ship = s.tag === "hull" ? ships.indexOf(s) : s.tag === "container" ? i * 5 + (i >> 1) : -1;
-    return ship < 0 ? BY_TAG[s.tag] ?? MAT.main : coat(ship % SHIPS.length, "side");
+    if (s.tag === "container") return crateCoat(i * 5 + (i >> 1));
+    return s.tag === "hull" ? coat(ships.indexOf(s) % SHIPS.length, "side") : BY_TAG[s.tag] ?? MAT.main;
   });
 }

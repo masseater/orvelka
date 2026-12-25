@@ -1,6 +1,6 @@
 import { CircleGeometry, type CanvasTarget, type Light, Matrix4, Mesh, MeshBasicNodeMaterial, Vector3, type WebGPURenderer } from "three/webgpu";
 import { float, length, smoothstep, uniform, uv } from "three/tsl";
-import { groundAt } from "../sim/stage.ts";
+import { STAGES, groundAt } from "../sim/stage.ts";
 import { ST, type World, bySlot, isStray } from "../sim/state.ts";
 import { Actor } from "./actor.ts";
 import { type Arena, createArena } from "./arena.ts";
@@ -89,7 +89,7 @@ export class BattleView {
   private spots: { mesh: Mesh; k: { value: number } }[];
 
   constructor(readonly renderer: WebGPURenderer, readonly world: World, slots: { slot: number; target: CanvasTarget | null }[], quality: Quality, craft: Stagecraft = { opening: null, ends: false }) {
-    this.arena = createArena(renderer, world.stage, SHADOW[quality]);
+    this.arena = createArena(renderer, STAGES[world.setup.stage]!, SHADOW[quality]);
     this.staging = new Staging(this.arena, world, slots.map((s) => s.slot), craft);
     this.actors = world.fighters.map((f) => new Actor(f.slot, f));
     this.helpers = new Helpers(this.arena.scene, world);
@@ -179,7 +179,10 @@ export class BattleView {
       this.effects.clear();
       this.verge.clear();
     }
-    this.effects.tick(cutin.told(w), this.actors);
+    const told = cutin.told(w);
+    const { ruins } = this.arena;
+    ruins.tick(told);
+    this.effects.tick(told, this.actors, ruins.thuds);
     this.verge.tick(w, new Set(this.viewers.map((v) => v.slot)));
     for (const g of this.verge.grazes) this.effects.graze(g.at, g.way, g.speed);
     for (const t of staging.thuds) this.effects.thud(w, t);
@@ -211,6 +214,7 @@ export class BattleView {
     }
     for (const a of this.actors) a.place(w, bySlot(w, a.slot)!, alpha);
     this.helpers.frame(w, alpha);
+    this.arena.ruins.frame(alpha);
     this.verge.frame(alpha);
     this.actors.forEach((a, i) => {
       const f = bySlot(w, a.slot)!;

@@ -57,14 +57,25 @@ const TAU = Math.PI * 2;
 const tint = (hex: number): F3 => f3(vec3(...lin(hex)));
 const bell = (d: unknown, wide: number): F1 => f1(exp(f1(d).div(wide).mul(f1(d).div(wide)).negate()));
 
-export function chart(site: Uint8Array): DataArrayTexture {
-  const t = new DataArrayTexture(site as Uint8Array<ArrayBuffer>, SITE.cells, SITE.cells, SITE.layers);
-  t.minFilter = LinearMipmapNearestFilter;
-  t.magFilter = LinearFilter;
-  t.generateMipmaps = true;
-  t.anisotropy = 4;
-  t.needsUpdate = true;
-  return t;
+const HEIGHTS = 2;
+
+export class Chart extends DataArrayTexture {
+  private sent = false;
+
+  constructor(site: Uint8Array) {
+    super(site as Uint8Array<ArrayBuffer>, SITE.cells, SITE.cells, SITE.layers);
+    this.minFilter = LinearMipmapNearestFilter;
+    this.magFilter = LinearFilter;
+    this.generateMipmaps = true;
+    this.anisotropy = 4;
+    this.needsUpdate = true;
+    this.onUpdate = () => void (this.sent = true);
+  }
+
+  resend(): void {
+    if (this.sent) this.addLayerUpdate(HEIGHTS);
+    this.needsUpdate = true;
+  }
 }
 
 const PACES = 11;
