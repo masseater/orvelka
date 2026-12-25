@@ -1,13 +1,18 @@
 import { Matrix4, Quaternion, Vector3, type Bone } from "three/webgpu";
-import { clamp } from "#/math.ts";
+import { clamp, wrap } from "#/math.ts";
 import { share, type MechModel } from "#/mech/index.ts";
 import {
   ST,
   aimedAt,
-  alive,
+  bearing,
+  bySlot,
   detachedAt,
+  goalAt,
+  goalOf,
+  muzzle,
   surfaceAt,
   type Fighter,
+  type Goal,
   type World,
 } from "#/sim/index.ts";
 import type { Base, Body } from "./body.ts";
@@ -40,6 +45,15 @@ interface Wing {
   hull: Quaternion;
   slung: boolean;
   aside: number;
+  prey: Vector3 | null;
+  room: number;
+  lift: number;
+}
+
+interface Duty {
+  firing: boolean;
+  still: boolean;
+  jumped: boolean;
 }
 
 const BOTH = ["L", "R"] as const;
@@ -51,6 +65,9 @@ const SNAP = 0.34;
 const INWARD = 0.17;
 const OUTWARD = 0.34;
 const STATION = { wide: 30, high: 11, fore: 4 };
+const SWING = 0.34;
+const ROOM = { shy: 0.05, free: 0.025, firing: 0.2 };
+const LIFT = { up: 2.4, down: 1.2 };
 const OUT = 1 / 14;
 const HOME = 1 / 12;
 const SLUNG = { out: 1 / 6, home: 1 / 8, short: 2.4, pinch: 1.35 };
@@ -60,7 +77,7 @@ const SLIDE = 1.5;
 const THROW = 4;
 const HULL = 3.5;
 
-const struck = (f: Fighter, foe: Fighter, aside: number): Vector3 => {
+const struck = (f: Fighter, foe: Goal, aside: number): Vector3 => {
   const at = new Vector3(foe.x, foe.y + 9, foe.z);
   return at.addScaledVector(
     new Vector3(f.x, f.y + 10, f.z).sub(at).normalize().applyAxisAngle(UP, aside),
@@ -94,6 +111,7 @@ export class Floats implements Reacher {
   private t = 0;
   private spin = 0;
   private wide = STATION.wide;
+  private yaw = 0;
 
   constructor(body: Body) {
     this.body = body;
@@ -120,6 +138,9 @@ export class Floats implements Reacher {
       held: new Quaternion(),
       slung: false,
       aside: 0,
+      prey: null,
+      room: 1,
+      lift: 0,
       hull: hulled(model, `float${side}`),
     }));
   }
@@ -202,6 +223,13 @@ export class Floats implements Reacher {
       this.t += 1 / 60;
       this.wide = jumped ? STATION.wide : mix(this.wide, this.reach(f), 0.24);
     }
+    const mark = f.action?.spawns?.some((s) => s.away)
+      ? goalOf(w, f)
+      : goalAt(aimedAt(f), bySlot(w, aimedAt(f)), true);
+    if (jumped || !still) {
+      const turn = wrap((mark.live ? bearing(f, mark) : f.yaw) - this.yaw);
+      this.yaw = wrap(this.yaw + (jumped || !this.away ? turn : clamp(turn, -SWING, SWING)));
+    }
     const [da, dy] = [ahead - this.pace.ahead, f.vy - this.pace.vy];
     this.pace = { ahead, vy: f.vy };
     for (const x of this.list) {
@@ -209,12 +237,13 @@ export class Floats implements Reacher {
       const out = sling.includes(x.side);
       if (jumped)
         Object.assign(x, { rock: 0, rockV: 0, kick: 0, kickV: 0, k: +sent, slung: false });
+      if (!x.slung) x.prey = null;
       if (out)
         Object.assign(x, {
           slung: true,
           aside: sling.length > 1 ? -SIDE[x.side] * SLUNG.pinch : 0,
         });
-      this.station(w, f, x, firing || x.slung, still, jumped);
+      this.station(w, f, x, mark, { firing: firing || x.slung, still, jumped });
       if (still) continue;
       x.rockV += clamp(da, -2.4, 2.4) * 0.85 * lag - clamp(dy, -2.4, 2.4) * 0.7 * lag;
       [x.rock, x.rockV] = settle(x.rock, x.rockV, 6.4 * lag, 0.24);
@@ -256,35 +285,35 @@ export class Floats implements Reacher {
     return x.k > 0.5 ? x.goal : new Vector3().setFromMatrixPosition(x.bone.matrixWorld);
   }
 
-  private station(
-    w: World,
-    f: Fighter,
-    x: Wing,
-    firing: boolean,
-    still: boolean,
-    jumped: boolean,
-  ): void {
+  private berth(w: World, f: Fighter, x: Wing, mark: Goal, o: Duty): Vector3 {
+    const away = [-SIDE[x.side] * this.wide, STATION.high, STATION.fore] as const;
+    const core = new Vector3(f.x, f.y + STATION.high, f.z);
+    const far = new Vector3(...detachedAt(w, f, away, mark));
+    const room = far.distanceTo(core) / Math.hypot(away[0], away[2]);
+    const [shy, free] = o.firing ? [ROOM.firing, ROOM.firing] : [ROOM.shy, ROOM.free];
+    x.room = o.jumped || !x.k ? room : x.room + clamp(room - x.room, -shy, free);
+    return new Vector3(...muzzle({ x: f.x, y: f.y, z: f.z, yaw: this.yaw }, away)).lerp(
+      core,
+      1 - x.room,
+    );
+  }
+
+  private station(w: World, f: Fighter, x: Wing, mark: Goal, o: Duty): void {
+    const { firing, still, jumped } = o;
     if (still && !jumped) return;
-    const foe = w.fighters.find((o) => o.slot === aimedAt(f) && alive(o));
-    const yaw = foe ? Math.atan2(foe.x - f.x, foe.z - f.z) : f.yaw;
-    const [s, c] = [Math.sin(yaw), Math.cos(yaw)];
-    const mouth =
-      x.slung && foe
-        ? struck(f, foe, x.aside)
-        : new Vector3(
-            ...detachedAt(w, f, [-SIDE[x.side] * this.wide, STATION.high, STATION.fore], {
-              live: !!foe,
-              x: foe?.x ?? 0,
-              z: foe?.z ?? 0,
-            }),
-          );
-    if (!firing)
-      mouth.y = Math.max(
-        mouth.y + 0.5 * Math.sin(this.t * 1.9 + SIDE[x.side]),
-        surfaceAt(w.stage, mouth.x, mouth.z) + 4,
-      );
-    const way = foe
-      ? new Vector3(foe.x, foe.y + 9.5, foe.z).sub(mouth).normalize()
+    const [s, c] = [Math.sin(this.yaw), Math.cos(this.yaw)];
+    if (x.slung && mark.live) x.prey = struck(f, mark, x.aside);
+    const mouth = x.prey?.clone() ?? this.berth(w, f, x, mark, o);
+    const lift = firing
+      ? 0
+      : Math.max(
+          0.5 * Math.sin(this.t * 1.9 + SIDE[x.side]),
+          surfaceAt(w.stage, mouth.x, mouth.z) + 4 - mouth.y,
+        );
+    x.lift = jumped || !x.k ? lift : x.lift + clamp(lift - x.lift, -LIFT.down, LIFT.up);
+    mouth.y += x.lift;
+    const way = mark.live
+      ? new Vector3(mark.x, mark.y + 9.5, mark.z).sub(mouth).normalize()
       : new Vector3(s, 0, c);
     const beam = w.shots.find(
       (q) =>

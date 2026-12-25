@@ -122,6 +122,7 @@ export interface Setting {
   curl: number;
   flow: Vector3 | null;
   swoop: number;
+  tack: 1 | -1;
   mark: Vector3 | null;
   live: Vector3 | null;
   linked: Strike | null;
@@ -748,13 +749,12 @@ function travel(
   const { from, to } = glide;
   const v = Math.hypot(o.ahead, o.across);
   const [along, across] = v > 0.05 ? [o.ahead / v, o.across / v] : [0, 0];
-  const k = within(t, glide) * clamp(v / 1.8, 0, 1);
-  drift(p, across, along, k * (A.slip ?? 0.8), g);
+  drift(p, across, along, within(t, glide) * clamp(v / 1.8, 0, 1) * (A.slip ?? 0.8), g);
   const u = ease((t - from) / (to - from + 1));
   if (A.flip) p.tumble -= TAU * A.flip * u;
-  if (A.roll) p.cart -= TAU * A.roll * (Math.sign(across) || 1) * u;
-  if (A.spin) p.spin += TAU * A.spin * (Math.sign(across) || 1) * u;
-  if (A.cant) p.cart -= A.cant * (Math.sign(across) || 1) * k;
+  if (A.roll) p.cart -= TAU * A.roll * o.tack * u;
+  if (A.spin) p.spin += TAU * A.spin * o.tack * u;
+  if (A.cant) p.cart -= A.cant * o.tack * within(t, { from: from + 2.5, to });
   if (A.flip || A.roll) p.py += 1.6 * Math.sin(u * Math.PI);
 }
 

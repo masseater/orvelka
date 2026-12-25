@@ -23,9 +23,11 @@ export {
   LASER_TICK,
   accelerate,
   armourOf,
+  bearing,
   bounceOn,
   detachedAt,
   goalAt,
+  goalOf,
   hiddenByFog,
   homeIn,
   homingRate,
@@ -38,6 +40,7 @@ export {
   wallHeight,
   type Body,
   type Flight,
+  type Goal,
 } from "#/sim/shots/index.ts";
 export { DUTY } from "./assist.ts";
 export {

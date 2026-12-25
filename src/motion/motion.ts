@@ -50,6 +50,7 @@ import { Stand, WALK } from "./stand.ts";
 import { stance } from "./state-poses.ts";
 import { styleOf } from "./styles.ts";
 import { Swoop } from "./swoop.ts";
+import { Tack } from "./tack.ts";
 import { Winch } from "./winch.ts";
 
 const BOTH = ["L", "R"] as const;
@@ -88,6 +89,7 @@ export class Motion extends Frames {
   private readonly drape: Drape;
   private readonly heading = new Heading();
   private readonly swoop = new Swoop();
+  private readonly tack = new Tack();
   private readonly springs: Springs;
   private readonly felt: Felt;
   private readonly gaze: Gaze;
@@ -292,6 +294,7 @@ export class Motion extends Frames {
             curl: heading.curl,
             flow: flight.riding ? flight.seen(yaw) : null,
             swoop: this.swoop.tick(f, living, floor),
+            tack: this.tack.tick(f, living),
             linked: this.linked,
             ...seen,
           });
