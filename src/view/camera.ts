@@ -87,6 +87,7 @@ interface State {
   oz: number;
 }
 type Plain = Exclude<keyof State, "yaw">;
+const SETTLED: Omit<State, "yaw" | "rise"> = { reach: CAMERA.distance, fov: CAMERA.fov, lift: 0, hang: 0, sail: 0, lay: 0, near: 0, tx: 0, ty: 0, tz: 0, gx: 0, gz: 0, slack: 0, pull: 1, far: 0, vx: 0, vz: 0, wx: 0, wz: 0, flank: 0, ox: 0, oy: 0, oz: 0 };
 
 const TOPS = new Map<string, number>();
 export function crestOf({ id, solid }: MechModel): number {
@@ -132,7 +133,7 @@ function clear(f: Fighter, t: Fighter, yaw: number, far: number): number {
 
 export class Follow {
   readonly camera = new PerspectiveCamera(CAMERA.fov, 1, 0.6, 5200);
-  private cur: State = { yaw: 0, rise: CAMERA.low, reach: CAMERA.distance, fov: CAMERA.fov, lift: 0, hang: 0, sail: 0, lay: 0, near: 0, tx: 0, ty: 0, tz: 0, gx: 0, gz: 0, slack: 0, pull: 1, far: 0, vx: 0, vz: 0, wx: 0, wz: 0, flank: 0, ox: 0, oy: 0, oz: 0 };
+  private cur: State = { yaw: 0, rise: CAMERA.low, ...SETTLED };
   private prev: State = { ...this.cur };
   private dial: Dials = { ...REST };
   private past: Dials = { ...REST };
@@ -276,7 +277,7 @@ export class Follow {
     this.trauma = 0;
     this.room = 0;
     this.push.set(0, 0, 0);
-    Object.assign(this.cur, { reach: CAMERA.distance, fov: CAMERA.fov, lift: 0, hang: 0, sail: 0, lay: 0, near: 0, tx: 0, ty: 0, tz: 0, gx: 0, gz: 0, slack: 0, pull: 1, far: 0, vx: 0, vz: 0, wx: 0, wz: 0, flank: 0, ox: 0, oy: 0, oz: 0 });
+    Object.assign(this.cur, SETTLED);
     this.was = null;
     this.duet.drop();
     this.cut(null);
