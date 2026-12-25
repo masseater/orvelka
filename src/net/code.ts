@@ -12,7 +12,7 @@ export function newCode(): string {
   return code;
 }
 
-export const isCode = (v: string): boolean => v.length === CODE_LENGTH && [...v].every((c) => CODE_LETTERS.includes(c));
+export const isCode = (v: string): boolean => v.length === CODE_LENGTH && Array.from(v).every((c) => CODE_LETTERS.includes(c));
 
 export function codeFromHash(hash: string): string | null {
   const code = new URLSearchParams(hash.replace(/^#/, "")).get("room")?.toUpperCase() ?? "";

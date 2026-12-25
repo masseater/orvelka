@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { type Action, type DeviceId, Devices, type KeyPress, type PadLike, type Port, type Refusal, assign, defaultBindings } from "../src/app/devices.ts";
 import { BTN, unpackPad } from "../src/sim/input.ts";
 

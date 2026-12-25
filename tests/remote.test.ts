@@ -1,5 +1,5 @@
 import { Matrix4, Vector3 } from "three/webgpu";
-import { expect, test } from "vitest";
+import { expect, test } from "vite-plus/test";
 import { Cpu } from "../src/ai/cpu.ts";
 import { ST, createWorld } from "../src/sim/state.ts";
 import { stepWorld } from "../src/sim/world.ts";

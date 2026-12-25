@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { playMatch } from "../src/ai/league.ts";
 import { Endless, fixture } from "../src/app/endless.ts";
 import { ANY, SQUADS, formOf } from "../src/app/form.ts";

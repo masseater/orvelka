@@ -1,7 +1,7 @@
 import { cpSync, mkdtempSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
-import { type ViteDevServer, build, createServer, preview } from "vite";
+import { type ViteDevServer, build, createServer, preview } from "vite-plus";
 
 const root = `${import.meta.dirname}/..`;
 

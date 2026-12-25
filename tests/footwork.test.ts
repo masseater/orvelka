@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { ST, bySlot } from "../src/sim/state.ts";
 import { MACHINES } from "../src/tuning.ts";
 import { LEAP, REACH, type Spot, TURN, aheadOf, footworkOf } from "../src/ui/footwork.ts";

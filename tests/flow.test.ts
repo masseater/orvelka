@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test } from "vite-plus/test";
 import { endAction, setState } from "../src/sim/hit.ts";
 import { NEUTRAL } from "../src/sim/input.ts";
 import { ST, meleeOf } from "../src/sim/state.ts";

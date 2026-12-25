@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test, vi } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vite-plus/test";
 import { codeFromHash, inviteLink, keysOf } from "../../src/net/code.ts";
 import { ticketOfThisTab } from "../../src/net/mesh.ts";
 import { Room } from "../../src/net/room.ts";

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import { PLAYS } from "../src/ai/book.ts";
 import { Cpu } from "../src/ai/cpu.ts";
 import { look, closestPass } from "../src/ai/eye.ts";

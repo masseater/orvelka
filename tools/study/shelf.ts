@@ -1,11 +1,12 @@
 import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { loadConfigFromFile } from "vite";
+import { loadConfigFromFile } from "vite-plus";
 
 export const ROOT = new URL("../..", import.meta.url).pathname;
 const SHELF = `${ROOT}/.cache/study`;
 const REVS = `${SHELF}/revs.json`;
 const PUBLISHED = "元のコミット: ";
+const BEFORE_VITE_PLUS = '"vitest/config"';
 const RULES = ["src/ai", "src/sim", "src/tuning"];
 const TAKEN = ["src", "tools", "vite.config.ts"];
 const TOOLS = ["bend", "sheet"].map((f) => `tools/study/${f}.ts`);
@@ -13,7 +14,11 @@ const LENT = ["words", "rerun", "ledger"].map((f) => `src/app/${f}.ts`);
 
 const git = (...list: string[]): Buffer => execFileSync("git", ["-C", ROOT, ...list], { maxBuffer: 1 << 28 });
 const lines = (...list: string[]): string[] => git(...list).toString().split("\n").filter(Boolean);
-const unfold = (commit: string, root: string): Buffer => execFileSync("tar", ["-x", "-C", root], { input: git("archive", commit, ...TAKEN) });
+function unfold(commit: string, root: string): void {
+  execFileSync("tar", ["-x", "-C", root], { input: git("archive", commit, ...TAKEN) });
+  const config = `${root}/vite.config.ts`;
+  writeFileSync(config, readFileSync(config, "utf8").replace(BEFORE_VITE_PLUS, '"vite-plus"'));
+}
 
 export const revOf = async (root: string): Promise<number> => Number((await loadConfigFromFile({ command: "build", mode: "production" }, `${root}/vite.config.ts`, root))!.config.define?.__REV__);
 

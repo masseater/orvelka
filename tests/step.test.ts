@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import { wrap } from "../src/sim/math.ts";
 import { ST, type Fighter } from "../src/sim/state.ts";
 import { CARDS, MACHINES, SYSTEM } from "../src/tuning.ts";

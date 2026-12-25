@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import { climbOf } from "../src/sim/legs.ts";
 import { ST, bySlot } from "../src/sim/state.ts";
 import { type Legs, MACHINES, SYSTEM } from "../src/tuning.ts";

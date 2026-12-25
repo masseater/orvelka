@@ -8,11 +8,7 @@
   },
   "packageManager": "pnpm@12.30.1",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc --noEmit && vite build",
-    "check": "tsc --noEmit && oxlint --deny-warnings src tools tests && node --run fallow",
-    "fallow": "fallow --only-analyses dead-code,architecture,duplication --quiet --fail-on-findings",
-    "test": "vitest run"
+    "prepare": "vp config --no-agent"
   },
   "dependencies": {
     "@trystero-p2p/nostr": "0.27.0",
@@ -29,12 +25,10 @@
     "fallow": "3.59.1",
     "fallow-type-aware": "3.59.1",
     "mediabunny": "1.66.8",
-    "oxlint": "^1.98.0",
     "oxlint-plugin-eslint": "^1.99.0",
     "playwright-core": "1.63.0",
     "typescript": "^7.1.2",
-    "vite": "^8.4.4",
-    "vitest": "^5.1.2",
+    "vite-plus": "1.12.0",
     "ws": "8.23.4"
   }
 }

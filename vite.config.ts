@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
-import { defineConfig } from "vitest/config";
+import { defineConfig } from "vite-plus";
 import { bakeFollows, bakeRocks } from "./tools/bake.ts";
 
 function markOf(...dirs: string[]): number {
@@ -51,4 +51,29 @@ export default defineConfig({
   optimizeDeps: { include: ["@trystero-p2p/nostr"] },
   define: { __REV__: markOf(...FIGHT), [ROOM]: markOf(...FIGHT, "net") },
   test: { include: ["tests/**/*.test.ts"], testTimeout: 60000 },
+  check: { fmt: false },
+  lint: {
+    options: { typeAware: true, typeCheck: true, denyWarnings: true },
+    rules: { "typescript/restrict-template-expressions": ["error", { allowArray: true }] },
+    overrides: [{
+      files: ["src/{sim,ai,tuning}/**", "src/tuning.ts"],
+      jsPlugins: [{ name: "eslint-js", specifier: "oxlint-plugin-eslint" }],
+      rules: {
+        "no-restricted-globals": ["error", "Date", "performance"],
+        "no-restricted-properties": ["error", {
+          object: "Math",
+          allowProperties: ["PI", "abs", "ceil", "floor", "imul", "max", "min", "round", "sqrt"],
+          message: "答えがブラウザごとに変わるので、通信対戦の結果が食い違う。src/sim/math.ts を使う",
+        }],
+        "eslint-js/no-restricted-syntax": ["error", { selector: "[operator=/^\\*\\*=?$/]", message: "べき乗の答えはブラウザごとに変わるので、通信対戦の結果が食い違う。掛け算で書く" }],
+      },
+    }],
+  },
+  run: {
+    tasks: {
+      verify: { command: "vp check", dependsOn: ["fallow"] },
+      fallow: "fallow --only-analyses dead-code,architecture,duplication --quiet --fail-on-findings",
+      ci: "vp test run",
+    },
+  },
 });

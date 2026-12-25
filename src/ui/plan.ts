@@ -78,7 +78,7 @@ export interface Plan {
   blocks: readonly Block[];
 }
 
-export const wide = (s: string): number => [...s.replace(/<[^>]+>/g, "")].reduce((n, c) => n + (c === " " ? 0.36 : c < "\u2000" ? 0.64 : 1), 0);
+export const wide = (s: string): number => Array.from(s.replace(/<[^>]+>/g, "")).reduce((n, c) => n + (c === " " ? 0.36 : c < "\u2000" ? 0.64 : 1), 0);
 const DUE = wide("00F") * SIZE.note + GAP * 2;
 export const strong = (text: string): string => `<tspan class="how">${text}</tspan>`;
 const seconds = (frames: number): string => String(Math.round(frames / 6) / 10);

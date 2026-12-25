@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vite-plus/test";
 import { Cpu } from "../src/ai/cpu.ts";
 import { COURSES } from "../src/app/course.ts";
 import { type Cue, Devices, type Intent, type KeyPress, type PadLike } from "../src/app/devices.ts";
@@ -237,7 +237,7 @@ describe("全ての画面", () => {
     let n = 7;
     const random = (): number => ((n = Math.imul(n ^ (n >>> 15), 0x2c1b3c6d) + 0x297a2d39) >>> 0) / 2 ** 32;
     const s = new Stage(shows, random);
-    void new Player(s.network, "someone", { opensRoom: true, loadingMs: 0 });
+    new Player(s.network, "someone", { opensRoom: true, loadingMs: 0 });
     const pick = <T>(list: readonly T[]): T => list[Math.floor(random() * list.length)]!;
     const went: Intent[] = ["down", "down", "down", "up", "left", "right", "right", "ok", "ok", "ok", "back", "start", "more"];
     const pages = new Set<string>();

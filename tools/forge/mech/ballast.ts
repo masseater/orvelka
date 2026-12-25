@@ -39,7 +39,7 @@ export default function ballast(): Blueprint {
   }
   b.joint("gun", "wristR", [0.448, -0.555, 0]);
   b.joint("gunL", "wristL", [-0.448, -0.555, 0]);
-  b.lone = new Set([...("ABCD")].flatMap((n) => [`weight${n}`, `bob${n}`]));
+  b.lone = new Set(["A", "B", "C", "D"].flatMap((n) => [`weight${n}`, `bob${n}`]));
   skeleton(b, 0.92);
   hips(b);
   turret(b);
@@ -72,7 +72,7 @@ function craft(b: Blueprint): void {
   b.fold("skirtF", [-90, 0, 0]);
   b.fold("skirtB", [90, 0, 0], [0, -0.502, 0.403]);
   b.fold("pump", [45, 0, 0]);
-  [...("ABCD")].forEach((n, i) => {
+  ["A", "B", "C", "D"].forEach((n, i) => {
     b.fold(`weight${n}`, [0, 180, 0], [0, 0, 0], [0, 0.5]);
     b.fold(`bob${n}`, [90, 0, 0], [0, -1.72, -0.985 - 2.06 * i], [0.4, 1], true);
   });
@@ -167,7 +167,7 @@ const INGOT = ((): Solid => {
 export const castLead = (b: Blueprint): void => b.frame("weight", turn(move(INGOT, 0, 1.18, 0), -Math.PI / 2, 0, 0), { h: 0.03, name: "cast lead" });
 
 function weights(b: Blueprint): void {
-  [...("ABCD")].forEach((n, i) => {
+  ["A", "B", "C", "D"].forEach((n, i) => {
     const boom = chamfered(carve({ side: [[1.3, 0.24], [1.7, 0.26], [2.34, 0.08], [2.46, -0.06], [2.4, -0.34], [2, -0.34], [1.3, -0.2]], top: twin([[0.2, 1.3], [0.34, 1.9], [0.3, 2.46]]) }, coal), 0.035);
     b.frame(`weight${n}`, plated(facing(boom, [0, 1, 0.2], 0.07, 0.03), 0.02), { mat: coal, h: 0.018, name: "boom" });
     b.armor(`bob${n}`, INGOT, { mat: lead, h: 0.022, name: "ingot", marks: [{ key: `num/k/${i + 1}`, at: [0.3, -0.96, 0.32], n: [0.62, 0.1, 0.78], w: 0.26 }] });

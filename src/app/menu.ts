@@ -367,7 +367,7 @@ export class Menu {
   private spell(go: Way): void {
     const { at, set, size, letters } = this.row!.entry!;
     const t = this.typing!;
-    const text = [...at()];
+    const text = Array.from(at());
     if (go === "left" || go === "right") {
       const to = t.caret + (go === "right" ? 1 : -1);
       if (to < 0 || to > Math.min(text.length, size - 1)) return;
@@ -384,7 +384,7 @@ export class Menu {
   private get filled(): boolean {
     const { at, size } = this.row!.entry!;
     const { caret } = this.typing!;
-    return caret < Math.min([...at()].length, size - 1);
+    return caret < Math.min(Array.from(at()).length, size - 1);
   }
 
   private advance(off: string): void {
@@ -416,7 +416,7 @@ export class Menu {
     const e = this.row?.entry;
     const t = this.typing;
     if (!e || !t) return;
-    const all = [...plain(text)];
+    const all = Array.from(plain(text));
     e.set(all.slice(0, e.size).join(""));
     t.caret = Math.min(e.size - 1, all.length);
     this.wrote();
@@ -427,7 +427,7 @@ export class Menu {
     const i = this.row?.entry ? this.at : rows.findIndex((r) => r.entry);
     const e = rows[i]?.entry;
     if (!e) return;
-    const fit = [...(e.free ? plain(text).trim() : fitting(e.read?.(text) ?? text, e.letters))].slice(0, e.size);
+    const fit = Array.from(e.free ? plain(text).trim() : fitting(e.read?.(text) ?? text, e.letters)).slice(0, e.size);
     if (!fit.length) return this.blip("no");
     this.go(i, false);
     this.typing = { caret: Math.min(e.size - 1, fit.length), was: this.typing?.was ?? e.at() };
@@ -459,7 +459,7 @@ export class Menu {
     }
     if (r.entry) {
       const text = r.entry.at();
-      this.typing = { caret: Math.min([...text].length, r.entry.size - 1), was: text };
+      this.typing = { caret: Math.min(Array.from(text).length, r.entry.size - 1), was: text };
       this.word = "";
       this.blip("ok");
       this.version++;

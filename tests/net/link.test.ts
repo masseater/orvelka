@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test } from "vite-plus/test";
 import { Reader, Writer } from "../../src/net/bytes.ts";
 import { Link } from "../../src/net/link.ts";
 

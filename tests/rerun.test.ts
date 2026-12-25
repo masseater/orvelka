@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import { DRILLS, Drill } from "../src/app/drill.ts";
 import type { TrainingOptions } from "../src/app/dummy.ts";
 import type { Turn } from "../src/app/logbook.ts";

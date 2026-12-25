@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import { MACHINES } from "../src/tuning.ts";
 import { type Gait, gaitOf } from "../tools/tuner/gait.ts";
 

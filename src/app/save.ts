@@ -146,7 +146,7 @@ function onlineOf(raw: unknown): Online {
 
 function namesOf(raw: unknown): Pick<SavedReplay, "names"> {
   const d = loose(raw);
-  const names = Object.fromEntries(SEATS.flatMap((n) => (typeof d[n] === "string" ? [[n, [...d[n]].slice(0, TAG).join("")]] : [])));
+  const names = Object.fromEntries(SEATS.flatMap((n) => (typeof d[n] === "string" ? [[n, Array.from(d[n]).slice(0, TAG).join("")]] : [])));
   return Object.keys(names).length ? { names } : {};
 }
 

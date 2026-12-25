@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { MACHINES } from "../src/tuning.ts";
 import { COST, HANDS, KIND } from "../src/tuning/language/kinds.ts";
 import { handsFor, holdersOf } from "../tools/line.ts";

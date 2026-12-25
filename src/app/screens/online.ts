@@ -252,7 +252,7 @@ function rules(app: App): Page {
             app.stand(v);
           }), lockOf(party)),
           levelRow(pick("level", "強さ", cpuLevel, (v) => set({ cpuLevel: v }), { head: "CPU" })),
-          ...vacantSeats(t).sort().map((n) => machineRow(app, pick(`crew${n}`, `${SQUADS[n >> 1]}の機体`, cpuMachines[n]!, (v) => set({ cpuMachines: cpuMachines.map((c, i) => (i === n ? v : c)) })))),
+          ...vacantSeats(t).sort((a, b) => a - b).map((n) => machineRow(app, pick(`crew${n}`, `${SQUADS[n >> 1]}の機体`, cpuMachines[n]!, (v) => set({ cpuMachines: cpuMachines.map((c, i) => (i === n ? v : c)) })))),
         ],
       };
     },

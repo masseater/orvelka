@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import { hasMech } from "../src/mech/index.ts";
 import { CARDS, MACHINES, SYSTEM, actionsOf, derived, fallsOf, finishes, forksOf, isMelee, machineIndex, trunk, unitsOf, variantsOf, type ActionDef, type Branch, type MoveCard, type MoveKey } from "../src/tuning.ts";
 import { crashes } from "../src/sim/cancel.ts";

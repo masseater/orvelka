@@ -7,7 +7,7 @@ git diff --quiet HEAD || { echo "コミットしていない変更がある"; ex
 commit=$(git rev-parse HEAD)
 passed=$(gh api "repos/$repo/actions/workflows/check.yml/runs?head_sha=$commit" --jq '[.workflow_runs[] | select(.conclusion == "success")] | length')
 [ "$passed" -gt 0 ] || { echo "Actions の check に合格していない: $commit"; exit 1; }
-node_modules/.bin/vite build
+node_modules/.bin/vp build
 built=$PWD/dist
 site=$(mktemp -d)
 old=$(mktemp -d)

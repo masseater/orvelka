@@ -47,7 +47,7 @@ export class LocalRelays {
       const port = String(portOf(server));
       server.on("connection", (ws) => this.#accept({
         url: () => port, send: (text) => ws.send(text), close: () => ws.close(),
-        onMessage: (hear) => ws.on("message", (data) => hear(String(data))), onClose: (end) => ws.on("close", end),
+        onMessage: (hear) => ws.on("message", (data: Buffer) => hear(data.toString())), onClose: (end) => ws.on("close", end),
       }));
     }
     return { urls: servers.map((s) => `ws://localhost:${portOf(s)}`), close: () => servers.forEach((s) => s.close()) };

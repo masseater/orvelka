@@ -25,7 +25,7 @@ interface Wreck {
   s: Hull;
   ship: number;
   high: number;
-  rag(k: number): number;
+  rag: (k: number) => number;
   open: Set<string>;
 }
 

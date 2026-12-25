@@ -38,7 +38,7 @@ await page.addInitScript(() => {
       this.tap.fftSize = 2048;
     }
   };
-  const link = AudioNode.prototype.connect as (this: AudioNode, to: AudioNode | AudioParam, ...rest: number[]) => AudioNode;
+  const link: (this: AudioNode, to: AudioNode | AudioParam, ...rest: number[]) => AudioNode = Object.getOwnPropertyDescriptor(AudioNode.prototype, "connect")!.value;
   AudioNode.prototype.connect = function (this: AudioNode, to: AudioNode | AudioParam, ...rest: number[]) {
     if (window.live && to === window.live.destination) link.call(this, window.live.tap);
     return link.call(this, to, ...rest);

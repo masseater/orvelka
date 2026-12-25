@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { Cpu } from "../src/ai/cpu.ts";
 import { Autopilot } from "../src/app/autopilot.ts";
 import { Ledger } from "../src/app/ledger.ts";

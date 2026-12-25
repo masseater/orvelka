@@ -40,7 +40,9 @@ export function quarry(stage: Stage): Promise<void> {
   if (ready.has(stage.id) || typeof Worker === "undefined") return Promise.resolve();
   let p = coming.get(stage.id);
   if (!p) {
-    p = send(stage).then((rock) => void (ready.has(stage.id) || ready.set(stage.id, rock))).finally(() => coming.delete(stage.id));
+    p = send(stage).then((rock) => {
+      if (!ready.has(stage.id)) ready.set(stage.id, rock);
+    }).finally(() => coming.delete(stage.id));
     coming.set(stage.id, p);
   }
   return p;

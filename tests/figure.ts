@@ -1,4 +1,4 @@
-import { expect } from "vitest";
+import { expect } from "vite-plus/test";
 import { armOf } from "../src/sim/arms.ts";
 import { beat, cutOpen, forkOpen, forksNow, moveKey, routeOpen } from "../src/sim/cancel.ts";
 import { type Fighter, bySlot, createWorld, fixed } from "../src/sim/state.ts";

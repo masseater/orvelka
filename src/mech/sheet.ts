@@ -7,7 +7,7 @@ const INK: Record<string, string> = { k: "#1b1d22", w: "#f2ecde", r: "#b3271c", 
 const TRACK = 1.7;
 const EM = 5;
 
-const wide = (text: string): number => [...text].reduce((a, c) => a + (c === " " ? 3 : (STROKES[c]?.[0] ?? 4)) + TRACK, -TRACK);
+const wide = (text: string): number => Array.from(text).reduce((a, c) => a + (c === " " ? 3 : (STROKES[c]?.[0] ?? 4)) + TRACK, -TRACK);
 
 function write(g: Pen, text: string, x: number, y: number, k: number, weight: number, ink: string): void {
   g.strokeStyle = ink;

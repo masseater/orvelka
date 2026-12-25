@@ -1,5 +1,5 @@
 import { parentPort } from "node:worker_threads";
-import { runnerImport } from "vite";
+import { runnerImport } from "vite-plus";
 import type { playMatch } from "../../src/ai/league.ts";
 import type { Log } from "../../src/app/rerun.ts";
 import { packWords } from "../../src/app/words.ts";

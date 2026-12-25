@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vite-plus/test";
 import { isOutdated } from "../src/app/edition.ts";
 
 const page = (name: string): string => `<script type="module" src="./assets/${name}"></script>`;

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { ScreenWakeLock } from "../src/app/wakelock.ts";
 
 afterEach(() => vi.unstubAllGlobals());

@@ -1,6 +1,6 @@
 export type Box = readonly [x: number, y: number, w: number, h: number];
 
-export const wide = (text: string, size: number): number => [...text].reduce((n, c) => n + (c.charCodeAt(0) > 255 ? size : size * 0.74), 0);
+export const wide = (text: string, size: number): number => Array.from(text).reduce((n, c) => n + (c.charCodeAt(0) > 255 ? size : size * 0.74), 0);
 
 const shared = ([ax, ay, aw, ah]: Box, [bx, by, bw, bh]: Box): number =>
   Math.max(0, Math.min(ax + aw, bx + bw) - Math.max(ax, bx)) * Math.max(0, Math.min(ay + ah, by + bh) - Math.max(ay, by));

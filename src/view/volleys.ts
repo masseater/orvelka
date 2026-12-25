@@ -371,7 +371,10 @@ export class Volleys {
     kit.lamps.flash(xyz(from), face, 560 * power, 2);
     if (s.length >= 425) return;
     const e: V = [s.x + s.vx * s.length, s.y + s.vy * s.length, s.z + s.vz * s.length];
-    if (s.length > s.spec.speed * s.age - 1) return void kit.glows.add(GLOW.star, { at: e, size: 3 + r * 1.4, color: kit.sides.tone(s.team, 3.4, 0.6), life: 2, hold: 0.45, front: r });
+    if (s.length > s.spec.speed * s.age - 1) {
+      kit.glows.add(GLOW.star, { at: e, size: 3 + r * 1.4, color: kit.sides.tone(s.team, 3.4, 0.6), life: 2, hold: 0.45, front: r });
+      return;
+    }
     const back: V = [-t.dir.x, -t.dir.y + 0.35, -t.dir.z];
     kit.lamps.flash([e[0] + back[0] * 5, e[1] + back[1] * 5, e[2] + back[2] * 5], [1, 0.6, 0.3], 1300 * power, 2);
     kit.glows.add(GLOW.star, { at: e, size: 5 + r * 2.6, color: [6, 4.6, 2.8], life: 3, hold: 0.4 });
@@ -550,7 +553,9 @@ export class Volleys {
     const { look, spec, dir, age } = t;
     const now = w.frame + alpha;
     const left = spec.life - age;
-    const blink = (at: V, size: number): void => void (this.fresh && glows.add(GLOW.orb, { at, size, color: sides.tone(t.team, 4, 0.4), life: 2 }));
+    const blink = (at: V, size: number): void => {
+      if (this.fresh) glows.add(GLOW.orb, { at, size, color: sides.tone(t.team, 4, 0.4), life: 2 });
+    };
     switch (look) {
       case "wall": {
         this.upright(t.length);

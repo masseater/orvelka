@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test } from "vite-plus/test";
 import { CARDS, isMelee } from "../src/tuning.ts";
 import { STRIKES } from "../src/view/strike.ts";
 

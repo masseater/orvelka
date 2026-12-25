@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test } from "vite-plus/test";
 import { Bout, type BoutPlan, FRAME_MS } from "../../src/net/bout.ts";
 import { Reader, Writer } from "../../src/net/bytes.ts";
 import { CPU_PLAYS, SEATS } from "../../src/net/timeline.ts";

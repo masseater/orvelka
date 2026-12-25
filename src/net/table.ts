@@ -89,7 +89,7 @@ const isCpuMachines = (v: unknown): v is number[] => isFour(v) && v.every((m) =>
 const isResult = (v: BoutResult): boolean => !!v && isCount(v.bout, UINT32) && isCount(v.winner, 4) && isCount(v.hash, UINT32);
 
 export const sameResult = (a: BoutResult, b: BoutResult): boolean => a.hash === b.hash && a.winner === b.winner;
-export const cleanName = (v: unknown): string => (typeof v === "string" ? [...v.trim()].slice(0, NAME_LENGTH).join("") : "");
+export const cleanName = (v: unknown): string => (typeof v === "string" ? Array.from(v.trim()).slice(0, NAME_LENGTH).join("") : "");
 
 export const isInUse = (t: Table, seat: number): boolean => !(t.rule.duel && seat % 2);
 export const vacantSeats = (t: Table): number[] => ONE_PER_SIDE_THEN_THE_REST.filter((n) => isInUse(t, n) && t.seats[n]!.no === null);

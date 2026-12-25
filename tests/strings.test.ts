@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { moveKey } from "../src/sim/cancel.ts";
 import { legOf, planned } from "../src/sim/course.ts";
 import { courseOf, type Course } from "../src/sim/forecast.ts";

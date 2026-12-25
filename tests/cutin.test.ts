@@ -1,4 +1,4 @@
-import { beforeAll, expect, test } from "vitest";
+import { beforeAll, expect, test } from "vite-plus/test";
 import { load } from "../src/mech/index.ts";
 import { type SimEvent, type World, createWorld } from "../src/sim/state.ts";
 import { MACHINES, SYSTEM } from "../src/tuning.ts";

@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test } from "vite-plus/test";
 import { Reader, Writer } from "../../src/net/bytes.ts";
 import { type Beat, Pulses } from "../../src/net/pulses.ts";
 import type { Member } from "../../src/net/table.ts";

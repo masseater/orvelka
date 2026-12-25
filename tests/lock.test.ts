@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import type { Shot, World } from "../src/sim/state.ts";
 import { CARDS, MACHINES, machineIndex, type ActionDef } from "../src/tuning.ts";
 import { type Rig, ST, press, ready, rig } from "./drive.ts";

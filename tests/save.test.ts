@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { COURSES } from "../src/app/course.ts";
 import { ACTIONS, DEVICES, defaultBindings } from "../src/app/devices.ts";
 import { ANY, type Form, ROSTER, formOf, hand, sortie } from "../src/app/form.ts";

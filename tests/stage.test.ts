@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "vite-plus/test";
 import { MACHINES, SYSTEM } from "../src/tuning.ts";
 import { nextRandom } from "../src/sim/math.ts";
 import { STAGES, type Solid, type Stage, groundAt, pushOut, segmentHit, surfaceAt } from "../src/sim/stage.ts";

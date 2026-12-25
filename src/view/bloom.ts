@@ -82,7 +82,7 @@ export class Bloom extends Node<"vec4"> {
       this.size.copy(this.now);
       this.fit();
     }
-    renderer.compute(this.runs);
+    void renderer.compute(this.runs);
   }
 
   override setup(): TextureNode {

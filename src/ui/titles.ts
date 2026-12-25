@@ -158,7 +158,7 @@ function go(pen: Pen, n: number, vw: number): void {
 
 function halt(pen: Pen, t: number, word: string, until: number, vw: number, vh: number): void {
   const { g } = pen;
-  const list = [...word];
+  const list = Array.from(word);
   const step = Math.min(WORD + 12, (vw - 120) / list.length);
   const size = step - 12;
   const x0 = vw - 70 - step * list.length;
