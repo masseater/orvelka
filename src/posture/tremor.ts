@@ -35,25 +35,26 @@ const WHOLE = ["root.turn", "root.move"];
 const LEVER = 8;
 const WHEEL = /^(screw[LR]|barrel|bars)$/;
 
-type Step = readonly [part: "motion" | "body" | "dress" | "clear" | "drape", method: string];
+type Part = "contact" | "jab" | "grasp" | "body" | "dress" | "clear" | "drape";
+type Step = readonly [part: Part, method: string];
 const POSE = "pose";
-const SPRING = "motion.join";
+const SPRING = "springs.join";
 const FINAL = "final";
 const STEPS: readonly Step[] = [
-  ["motion", "close"],
-  ["motion", "poke"],
+  ["contact", "close"],
+  ["jab", "poke"],
   ["body", "legs"],
   ["body", "arms"],
   ["body", "level"],
   ["dress", "wear"],
   ["body", "wield"],
-  ["motion", "clasp"],
+  ["grasp", "clasp"],
   ["body", "steady"],
   ["body", "pads"],
   ["dress", "trail"],
   ["clear", "solve"],
   ["drape", "lay"],
-  ["motion", "clasp"],
+  ["grasp", "clasp"],
 ];
 const nameOf = ([part, method]: Step): string => `${part}.${method}`;
 const again = (name: string): string => `${name} 2`;
@@ -171,11 +172,11 @@ export class Seismograph {
 
   private listen(): void {
     const { motion } = this.actor as unknown as {
-      motion: Record<string, Host> & { aimed: unknown; p: unknown; build: Call };
+      motion: Record<Part, Host> & { springs: { aimed: unknown }; p: unknown; build: Call };
     };
     const past = new Set<string>();
     for (const [part, method] of new Map(STEPS.map((s) => [nameOf(s), s])).values()) {
-      const host = part === "motion" ? (motion as unknown as Host) : motion[part]!;
+      const host = motion[part];
       const run = host[method]!;
       host[method] = (...a) => {
         const out = run.apply(host, a);
@@ -186,19 +187,19 @@ export class Seismograph {
       };
     }
     const { build } = motion;
-    const bare = Object.getPrototypeOf(motion["body"]) as Host;
+    const bare = Object.getPrototypeOf(motion.body) as Host;
     motion.build = (...a: unknown[]) => {
       past.clear();
       const { bones } = this.actor.rig;
       this.started = this.names.map((n) => bones[n]!.quaternion.clone());
       this.early.clear();
-      motion["body"]!["settle"]!();
+      motion.body["settle"]!();
       for (const [layer, pose] of [
-        [POSE, motion.aimed],
+        [POSE, motion.springs.aimed],
         [SPRING, motion.p],
       ] as const) {
-        bare["torso"]!.call(motion["body"], pose, 0);
-        bare["arms"]!.call(motion["body"], pose);
+        bare["torso"]!.call(motion.body, pose, 0);
+        bare["arms"]!.call(motion.body, pose);
         this.note(layer);
       }
       build.apply(motion, a);
