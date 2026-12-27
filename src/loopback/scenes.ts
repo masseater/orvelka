@@ -145,3 +145,21 @@ export function hostFailsWhileHeirReturns({
   match.runTo(hostFailsAt + 10000);
   return { hostsAtOnce, ...damageToOthers(match, [host, struck]) };
 }
+
+export const sides = [
+  ["参加した側", 1],
+  ["部屋を作った側", 0],
+] as const;
+
+export const byRoomNumber = (a: Player, b: Player): number => a.room.no - b.room.no;
+
+export const UNHARMED = { rewound: 0, lostInputs: 0, united: true };
+
+export function cutHomeFromOutside(match: OnlineMatch, inside: Player[], last: number): void {
+  const until = match.network.now + last;
+  for (const p of inside) {
+    match.network.cutFromSite(p.id, until);
+    for (const other of match.players)
+      if (!inside.includes(other)) match.network.cut(p.id, other.id, until);
+  }
+}

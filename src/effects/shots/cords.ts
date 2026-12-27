@@ -1,7 +1,7 @@
 import type { V } from "#/render/index.ts";
 import { HEAD, LINE, type Knot } from "../strokes.ts";
 import { frameOf } from "../torrent.ts";
-import { apart, beads, left, tail, type Flight, type Sign } from "./flight.ts";
+import { beads, left, tail, type Flight, type Sign } from "./flight.ts";
 
 const THREAD: V = [1.5, 1.42, 1.3];
 const NTH = 3;
@@ -26,7 +26,7 @@ function swayed(
 export const thread: Sign = {
   keep: 34,
   draw(f) {
-    const { kit, t, p, floor, eye, path } = f;
+    const { kit, t, p, floor, eye, path, side } = f;
     const big = t.spec.radius / 0.8;
     const most = path.at(-1)!.run;
     const old = (k: Knot): number => (most - k.run) / t.spec.speed + t.dying;
@@ -46,7 +46,7 @@ export const thread: Sign = {
       0.8,
       loose,
       THREAD,
-      (_, k) => Math.max(0.16, apart(k, eye) * 0.0021),
+      (_, k) => Math.max(0.16, Math.hypot(k.x - eye.x, k.y - eye.y, k.z - eye.z) * 0.0021),
       (_, k) => Math.max(0, 1 - old(k) / f.keep) ** 0.7,
     );
     kit.strokes.head(
@@ -55,7 +55,7 @@ export const thread: Sign = {
       t.dir,
       Math.max(0.5 * big, floor * 0.75),
       Math.max(2.9 * big, floor * 3.6),
-      kit.sides.tone(t.team, 1.4),
+      side,
       f.fade,
       0.9,
       { lag: 0.35 },
@@ -66,7 +66,7 @@ export const thread: Sign = {
 export const rope: Sign = {
   keep: 9,
   draw(f) {
-    const { kit, t, floor, run } = f;
+    const { t, floor, run, side, kit } = f;
     const big = t.spec.radius / 1.1;
     const beat = (t.age + t.dying) * 0.9 + t.id;
     const cord = swayed(f, (k, u) => {
@@ -80,49 +80,18 @@ export const rope: Sign = {
       LINE.rope,
       0.2,
       cord,
-      kit.sides.tone(t.team, 1.3),
+      side,
       (u) => Math.max(0.42 * big, floor * 0.62) * (0.6 + 0.4 * u),
       (u) => Math.min(1, u * 5) * Math.max(0, 1 - t.dying / 8),
     );
   },
 };
 
-const shine = ({ t }: Flight): number => (t.nth % NTH ? 0 : 1);
-
-export const tow: Sign = {
-  keep: 6,
-  draw(f) {
-    const { kit, t, p, floor, path, fade } = f;
-    const bright = shine(f);
-    const big = t.spec.radius / 0.8;
-    tail(
-      f,
-      LINE.bead,
-      0.2,
-      path,
-      () => Math.max(0.6 * big, floor * 1.05) * (1 + 0.35 * bright),
-      (u) => left(f, u) ** 0.5 * (0.72 + 0.28 * bright),
-      (u) => -(0.3 + 0.7 * bright) * u,
-    );
-    const size = Math.max(0.8 * big, floor * 1.45) * (1 + 0.3 * bright);
-    kit.strokes.head(
-      HEAD.stone,
-      p,
-      t.dir,
-      size,
-      size,
-      kit.sides.tone(t.team, 1.3),
-      fade,
-      -(0.5 + 0.7 * bright),
-    );
-  },
-};
-
-export const lead: Sign = {
+export const tracer: Sign = {
   keep: 7,
   draw(f) {
-    const { kit, t, p, floor, path, fade } = f;
-    const bright = shine(f);
+    const { kit, t, p, floor, path, fade, side } = f;
+    const bright = t.nth % NTH ? 0 : 1;
     const big = t.spec.radius / 0.8;
     const wide = Math.max(0.5 * big, floor * 0.9) * (1 + 0.45 * bright);
     tail(
@@ -141,7 +110,7 @@ export const lead: Sign = {
       t.dir,
       size * 0.9,
       size * 1.9,
-      kit.sides.tone(t.team, 1.3),
+      side,
       fade,
       0.45 + 0.75 * bright,
     );

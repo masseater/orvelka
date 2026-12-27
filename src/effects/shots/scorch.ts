@@ -8,6 +8,7 @@ import { GLOW } from "../glows.ts";
 import type { Kit } from "../kit.ts";
 import { massive } from "../omen.ts";
 import { BOOK } from "../plume.ts";
+import { sideOf } from "./flight.ts";
 import { pour } from "./pour.ts";
 import { furrow, ploughs, rigOf, smoulders } from "./rigs.ts";
 import type { Track } from "./track.ts";
@@ -126,18 +127,19 @@ export function shaft(
   if (!t.live) return;
   const age = t.age + alpha;
   const k = Math.min(1, age / 4) * clamp((spec.life - age) / 8 + 0.12, 0, 1);
-  const rig = rigOf(t.source);
+  const rig = rigOf();
+  const tone = sideOf(kit, { team: t.team, homing: 1, source: t.source });
   const cast = (from: V, way: V, long: number): void => {
     kit.columns.put(
       from,
       [from[0] + way[0] * long, from[1] + way[1] * long, from[2] + way[2] * long],
       (spec.radius * 1.12 + 0.25) * (0.3 + 0.7 * k),
-      kit.sides.tone(t.team, 1.2),
+      tone,
       0.2 + 0.8 * k,
       rig.weave,
       t.id * 0.137,
     );
-    rig.draw?.({ kit, stage, t, from, dir: way, long, age, power: k, eye });
+    rig.draw({ kit, stage, t, from, dir: way, long, age, power: k, eye });
   };
   cast(xyz(p), xyz(dir), t.length);
   if (t.after > 0) cast(xyz(t.turn), [dir.x, -dir.y, dir.z], t.after);

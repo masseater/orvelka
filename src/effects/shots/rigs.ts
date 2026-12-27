@@ -5,7 +5,7 @@ import type { Stage } from "#/tuning/index.ts";
 import { WEAVE } from "../columns.ts";
 import type { Kit } from "../kit.ts";
 import { massive } from "../omen.ts";
-import { machineOf, outlined, ring, sail, type Outline } from "../outline.ts";
+import { machineOf, outlined, ring, type Outline } from "../outline.ts";
 import { LINE, type Knot } from "../strokes.ts";
 import type { Spot } from "../weave.ts";
 import type { Track } from "./track.ts";
@@ -30,7 +30,7 @@ export interface Cast {
 
 interface Rig {
   readonly weave: number;
-  readonly draw?: (c: Cast) => void;
+  readonly draw: (c: Cast) => void;
 }
 
 const along = ([x, y, z]: V, [dx, dy, dz]: V, far: number): V => [
@@ -76,26 +76,13 @@ function flying(c: Cast, count: number, gap: number, draw: (far: number, u: numb
   }
 }
 
-const sails: Rig = {
+const CANONICAL: Rig = {
   weave: WEAVE.straight,
-  draw(c) {
-    const r = Math.max(LEAST, c.t.spec.radius);
-    flying(c, 7, 24 + r * 3, (far, u) =>
-      band(c, sail, far, r * (1.1 + 0.24 * u), (1 - u) ** 1.2 * c.power * Math.min(1, far / 24)),
-    );
-    const beat = 1 + 0.06 * Math.sin(c.age * 1.9);
-    band(c, sail, 0.5 * r, r * 0.72 * beat * (0.4 + 0.6 * c.power), c.power, 0.7);
-  },
-};
-
-const lenses: Rig = {
-  weave: WEAVE.ringed,
   draw(c) {
     const r = Math.max(LEAST, c.t.spec.radius);
     flying(c, 5, 34 + r * 4, (far, u) => {
       const k = (1 - u) ** 1.2 * c.power * Math.min(1, far / 24);
       band(c, ring, far, r * 1.14, k);
-      band(c, ring, far - r * 0.3, r * 1.34, k * 0.7, 0.1);
     });
     const spread = 0.4 + 0.6 * c.power;
     for (const [i, size] of [0.42, 0.72, 1.02].entries())
@@ -103,42 +90,7 @@ const lenses: Rig = {
   },
 };
 
-const rope: Rig = { weave: WEAVE.laid };
-
-function overlay(kind: number, wide: number, heat: number): Rig {
-  return {
-    weave: WEAVE.straight,
-    draw({ kit, t, from, dir, long, age, power, eye }) {
-      const n = 14;
-      const pts = Array.from({ length: n + 1 }, (_, i): Knot => {
-        const run = long * (i / n) ** 1.6;
-        const [x, y, z] = along(from, dir, run);
-        return { x, y, z, run: run - age * 1.4 };
-      });
-      const reach = (k: Knot): number => Math.hypot(k.x - eye.x, k.y - eye.y, k.z - eye.z);
-      kit.strokes.line(
-        kind,
-        0.2,
-        pts,
-        kit.sides.tone(t.team, 1.3),
-        (_, k) => Math.max(wide * t.spec.radius, reach(k) * 0.009),
-        () => power,
-        () => heat,
-      );
-    },
-  };
-}
-
-const PLAIN: Rig = { weave: WEAVE.straight };
-const RIGS: Record<string, Rig> = {
-  halyard: sails,
-  bollard: rope,
-  fresnel: lenses,
-  sextant: overlay(LINE.rule, 1.9, 0.8),
-  skipjack: overlay(LINE.skip, 2.6, 0.9),
-  outrigger: overlay(LINE.twin, 2.4, 0.7),
-};
-export const rigOf = (source: string): Rig => RIGS[machineOf(source)] ?? PLAIN;
+export const rigOf = (): Rig => CANONICAL;
 
 export const ploughs = ({ source, spec }: Pick<Track, "source" | "spec">): boolean =>
   massive(spec) && machineOf(source) === "bollard";

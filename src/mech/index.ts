@@ -22,7 +22,6 @@ export {
   shipOf,
 } from "./coats.ts";
 export { fold, share } from "./craft.ts";
-export { BLUEPRINTS } from "./design.ts";
 export { Foundry, crew } from "./foundry.ts";
 export { bolts, grille, merge, rod } from "./kit.ts";
 export { hasMech, load, mechOf, refine } from "./library.ts";

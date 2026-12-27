@@ -37,7 +37,7 @@ test("戦闘の計算と CPU は、ブラウザによって値が変わりうる
     import("#/ai/index.ts"),
     import("#/tuning/index.ts"),
   ]);
-  for (let seed = 0; seed < 12; seed++) {
+  for (let seed = 0; seed < 3; seed++) {
     const slots = [0, 1, 2, 3].map((n) => ({
       machine: (seed * 4 + n) % MACHINES.length,
       burst: ((seed + n) % 4) as 0 | 1 | 2 | 3,

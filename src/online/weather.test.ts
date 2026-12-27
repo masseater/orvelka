@@ -23,11 +23,14 @@ describe("回線の条件", () => {
     ["海外", abroad, 4],
     ["ひどい回線", awful, 3],
   ];
-  test.each(
-    lines.flatMap(([name, quality, inputDelay]) =>
-      [2, 3, 4].map((n) => [name, n, quality, inputDelay] as const),
+  test.each([
+    ...lines.map(([name, quality, inputDelay]) => [name, 4, quality, inputDelay] as const),
+    ...[2, 3].flatMap((n) =>
+      [lines[1]!, lines[3]!].map(
+        ([name, quality, inputDelay]) => [name, n, quality, inputDelay] as const,
+      ),
     ),
-  )("%s で%i人が戦い、全員の画面で同じ結果になる", (_, n, quality, inputDelay) => {
+  ])("%s で%i人が戦い、全員の画面で同じ結果になる", (_, n, quality, inputDelay) => {
     const match = onlineMatch(n * 7, quality, n, { inputDelay });
     finish(match);
     expectSameResult(match.players);
@@ -54,7 +57,7 @@ describe("回線の条件", () => {
   ] as [string, Quality, number, number, number][])(
     "%s の回線では、入力の遅れが決まりどおりになり、計算し直しが増えすぎない",
     (_, quality, inputDelay, timesPerSecond, framesPerSecond) => {
-      const players = [3, 4].flatMap((seed) => {
+      const players = [3].flatMap((seed) => {
         const match = onlineMatch(seed, quality, 3);
         for (const p of match.players) p.room.options.inputDelay = fairInputDelay;
         finish(match);

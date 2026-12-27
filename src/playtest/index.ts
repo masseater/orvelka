@@ -1,3 +1,4 @@
+export { drawCatalog } from "./catalog.ts";
 export { recordBout } from "./bout.ts";
 export { launch } from "./browser.ts";
 export { measureCost } from "./cost.ts";
@@ -25,4 +26,3 @@ export { serve, site } from "./serve.ts";
 export { drawShareCard } from "./share-card.ts";
 export { shootBench } from "./shoot.ts";
 export { soak } from "./soak.ts";
-export { drawViews } from "./views.ts";

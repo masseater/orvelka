@@ -2,6 +2,7 @@ import {
   BTN,
   ST,
   applyHit,
+  cloneWorld,
   createWorld,
   packPad,
   setState,
@@ -213,25 +214,7 @@ export interface Rig {
   play: (scripts: (string | undefined)[], extra?: number, watch?: (w: World) => void) => void;
 }
 
-export function rig(
-  machines: (number | null)[],
-  o: { stage?: number; dist?: number; burst?: BurstId; training?: boolean } = {},
-): Rig {
-  const w = createWorld({
-    stage: o.stage ?? 0,
-    seed: 1,
-    training: o.training ?? false,
-    slots: machines.map((m) => (m === null ? null : { machine: m, burst: o.burst ?? 0 })),
-  });
-  w.stage = { ...w.stage, solids: [], half: 900 };
-  const d = o.dist ?? 100;
-  for (const f of w.fighters) {
-    f.x = f.slot % 2 ? 60 : 0;
-    f.z = f.team === 0 ? d / 2 : -d / 2;
-    f.y = 0;
-    f.yaw = f.team === 0 ? Math.PI : 0;
-  }
-  const log: Rig["log"] = [];
+function wrapRig(w: World, log: Rig["log"] = []): Rig {
   const step = (words: readonly number[]): void => {
     if (w.over) throw new Error("試合が終わったあとも動かし続けている");
     stepWorld(w, words);
@@ -250,6 +233,31 @@ export function rig(
       }
     },
   };
+}
+
+export function cloneRig(r: Rig): Rig {
+  return wrapRig(cloneWorld(r.w), r.log.slice());
+}
+
+export function rig(
+  machines: (number | null)[],
+  o: { stage?: number; dist?: number; burst?: BurstId; training?: boolean } = {},
+): Rig {
+  const w = createWorld({
+    stage: o.stage ?? 0,
+    seed: 1,
+    training: o.training ?? false,
+    slots: machines.map((m) => (m === null ? null : { machine: m, burst: o.burst ?? 0 })),
+  });
+  w.stage = { ...w.stage, solids: [], half: 900 };
+  const d = o.dist ?? 100;
+  for (const f of w.fighters) {
+    f.x = f.slot % 2 ? 60 : 0;
+    f.z = f.team === 0 ? d / 2 : -d / 2;
+    f.y = 0;
+    f.yaw = f.team === 0 ? Math.PI : 0;
+  }
+  return wrapRig(w);
 }
 
 export function until(r: Rig, done: () => boolean): void {

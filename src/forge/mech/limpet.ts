@@ -27,11 +27,10 @@ import {
   toward,
   type Cage,
 } from "#/forge/cage.ts";
-import { tracer } from "#/forge/joinery.ts";
-import { HARD, M, aim, hand, hose, hub, piston } from "#/forge/kit.ts";
+import { HARD, M, hand, hose, hub, piston } from "#/forge/kit.ts";
 import { add, around, cyl, move, paint, sym, turn, type Solid } from "#/forge/sdf.ts";
 import { abdomen, flanks, hinge, skeleton } from "#/forge/skeleton.ts";
-import { alongZ, step, turnZ, turned } from "#/forge/turnery.ts";
+import { alongZ, step, turned } from "#/forge/turnery.ts";
 import { TAU } from "#/math.ts";
 import { cross, unit, type V2, type V3 } from "#/vec.ts";
 
@@ -2102,115 +2101,3 @@ export function limpetRound(b: Blueprint): void {
     { h: 0.03, name: "crawler legs" },
   );
 }
-
-export function whelk(b: Blueprint): void {
-  b.frame(
-    "whelk",
-    turnZ(
-      add(
-        turned(
-          [
-            [0, 1.62],
-            [0.1, 1.5],
-            [0.42, 0.7, 0.04],
-            [0.54, 0.16, 0.03],
-            [0.54, -0.3],
-            [0, -0.3],
-          ],
-          main,
-        ),
-        turned(
-          [
-            [0.5, -0.3],
-            [0.6, -0.3, 0.02],
-            [0.6, -0.12, 0.02],
-            [0.5, -0.1],
-          ],
-          pink,
-        ),
-        turned(
-          [
-            [0, -0.3],
-            [0.5, -0.3],
-            [0.44, -0.8, 0.03],
-            [0.5, -1.06, 0.02],
-            [0.5, -1.16, 0.02],
-            [0, -1.16],
-          ],
-          coal,
-        ),
-        turned(
-          [
-            [0, 1.72, 0.02],
-            [0.08, 1.62],
-            [0.16, 1.36],
-            [0, 1.36],
-          ],
-          steel,
-        ),
-        tracer(0.16, -1.16),
-      ),
-    ),
-    { h: 0.03, name: "whelk" },
-  );
-}
-
-export function urchin(b: Blueprint): void {
-  const n = 12,
-    horn = add(
-      turned(
-        [
-          [0, 0.7],
-          [0.24, 0.7],
-          [0.24, 0.96, 0.02],
-          [0.14, 1.02],
-          [0.12, 1.36, 0.03],
-          [0, 1.4],
-        ],
-        pink,
-      ),
-      turned(
-        [
-          [0.2, 0.8],
-          [0.3, 0.8, 0.01],
-          [0.3, 0.88, 0.01],
-          [0.2, 0.88],
-        ],
-        steel,
-      ),
-    );
-  b.frame(
-    "urchin",
-    add(
-      plated(
-        dent(
-          ribbed3(
-            [
-              { at: -0.86, p: ring8(0.46) },
-              { at: -0.36, p: ring8(0.94) },
-              { at: 0.36, p: ring8(0.94) },
-              { at: 0.86, p: ring8(0.46) },
-            ],
-            "y",
-            main,
-          ),
-          toward([0, 0, 1], -2, 0.1),
-          inset(0.07, 0.035),
-        ),
-        0.04,
-      ),
-      ...Array.from({ length: n }, (_, i): Solid => {
-        const y = 1 - (2 * (i + 0.5)) / n,
-          q = Math.sqrt(1 - y * y),
-          a = i * 2.39996;
-        return aim(horn, [Math.sin(a) * q, y, Math.cos(a) * q], [0, 0, 0]);
-      }),
-    ),
-    { h: 0.03, name: "urchin" },
-  );
-}
-const ring8 = (r: number): V2[] =>
-  Array.from({ length: 8 }, (_, i): V2 => [
-    Math.sin(((i + 0.5) * TAU) / 8) * r,
-    Math.cos(((i + 0.5) * TAU) / 8) * r,
-  ]);

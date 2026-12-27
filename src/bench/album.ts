@@ -1,10 +1,11 @@
 import { ACESFilmicToneMapping, Color, PCFShadowMap, Scene, WebGPURenderer } from "three/webgpu";
 import { BattleView } from "#/battle/index.ts";
 import { plumes } from "#/effects/index.ts";
+import type { Hud } from "#/hud/index.ts";
 import { loadTypeface } from "#/lettering/index.ts";
 import { crew, refine, stock } from "#/mech/index.ts";
 import { finishDraws, type Quality } from "#/render/index.ts";
-import type { World } from "#/sim/index.ts";
+import { NEUTRAL, stepWorld, type World } from "#/sim/index.ts";
 import { STUDIO, createRenderer, environment, quarry } from "#/stage/index.ts";
 import { rig } from "#/trials/index.ts";
 import { MACHINES, STAGES, type BurstId } from "#/tuning/index.ts";
@@ -69,6 +70,30 @@ export async function loadBattle(renderer: WebGPURenderer, w: World): Promise<vo
     quarry(w.stage),
     ...crew(w.fighters.map((f) => f.machine)).map((i) => refine(MACHINES[i]!.id)),
   ]);
+}
+
+export function advanceStaging(
+  s: BattleView["staging"],
+  view: BattleView,
+  hud: Hud,
+  w: World,
+  flow: number,
+  skip = false,
+): number {
+  s.beat(skip);
+  if (s.holds) {
+    view.tick();
+    return flow;
+  }
+  let next = flow + s.pace;
+  if (next >= 1) {
+    next -= 1;
+    stepWorld(w, [NEUTRAL, NEUTRAL, NEUTRAL, NEUTRAL]);
+    s.watch(w);
+    view.tick();
+    hud.tick(w);
+  }
+  return next;
 }
 
 export function battleView(

@@ -1,4 +1,14 @@
 import { describe, expect, it } from "vite-plus/test";
+import { ROUNDS } from "#/mech/index.server.ts";
+import { BURSTS, CARDS, MACHINES, STAGES, isMelee, type Look } from "#/tuning/index.ts";
+import {
+  discoverEffects,
+  discoverMechs,
+  discoverScenes,
+  discoverShots,
+  discoverStages,
+  discoverSupers,
+} from "./catalog-discovery.ts";
 import { guideLines, layoutViews, type Bounds, type SheetSize } from "./views-layout.ts";
 
 const SHEET: SheetSize = {
@@ -69,5 +79,46 @@ describe("guideLines", () => {
       { y: 400, dashed: true },
       { y: 800, dashed: true },
     ]);
+  });
+});
+
+describe("catalog discovery", () => {
+  it("covers every mech, stage, burst, super, round, and shot Look automatically", () => {
+    expect(
+      discoverMechs()
+        .map((m) => m.id)
+        .sort(),
+    ).toEqual(MACHINES.map((m) => m.id).sort());
+    expect(
+      discoverSupers()
+        .map((s) => s.id)
+        .sort(),
+    ).toEqual(MACHINES.map((m) => m.id).sort());
+    expect(discoverStages().map((s) => s.id)).toEqual(STAGES.map((s) => s.id));
+    expect(ROUNDS.length).toBeGreaterThan(20);
+    expect(ROUNDS).not.toContain("fluke");
+    expect(ROUNDS).not.toContain("rocket");
+
+    const usedLooks = new Set<Look>();
+    for (const card of CARDS.values()) {
+      const spawns = isMelee(card.def)
+        ? card.def.stages.flatMap((s) => s.spawns ?? [])
+        : [...(card.def.spawns ?? []), ...(card.def.assist ?? []).flatMap((a) => a.spawns ?? [])];
+      for (const sp of spawns) {
+        usedLooks.add(sp.shot.look);
+        if (sp.shot.child) usedLooks.add(sp.shot.child.look);
+        if (sp.shot.leave) usedLooks.add(sp.shot.leave.look);
+      }
+    }
+    const foundLooks = new Set(discoverShots().map((s) => s.look));
+    for (const look of usedLooks) expect(foundLooks.has(look), look).toBe(true);
+
+    const sceneIds = new Set(discoverScenes().map((s) => s.id));
+    for (const b of BURSTS) {
+      expect(sceneIds.has(`burst-${b.id}`), `scene burst-${b.id}`).toBe(true);
+      expect(discoverEffects().some((e) => e.id === `burst-${b.id}`)).toBe(true);
+    }
+    for (const s of STAGES)
+      expect(sceneIds.has(`battle-${s.id}`), `scene battle-${s.id}`).toBe(true);
   });
 });
