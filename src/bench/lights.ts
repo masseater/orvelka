@@ -10,9 +10,11 @@ import {
   Scene,
   SphereGeometry,
   Vector3,
+  type Camera,
   type Texture,
   type WebGPURenderer,
 } from "three/webgpu";
+import { createCutout, type Cutout } from "#/render/index.ts";
 import { spread } from "./darkroom.ts";
 
 const RAD = Math.PI / 180;
@@ -54,7 +56,7 @@ function mirrored(renderer: WebGPURenderer): Texture {
   return new PMREMGenerator(renderer).fromScene(booth, 0.02).texture;
 }
 
-export function light(renderer: WebGPURenderer, scene: Scene): (i: number) => void {
+function light(renderer: WebGPURenderer, scene: Scene): (i: number) => void {
   scene.environment = mirrored(renderer);
   scene.environmentIntensity = BOOTH.share;
   scene.add(new HemisphereLight(AIR.above, AIR.below, AIR.power));
@@ -81,4 +83,16 @@ export function light(renderer: WebGPURenderer, scene: Scene): (i: number) => vo
         .add(lamp.target.position);
     }
   };
+}
+
+export interface Booth {
+  scene: Scene;
+  cutout: Cutout;
+  glimmer: (i: number) => void;
+}
+
+export function openBooth(renderer: WebGPURenderer, camera: Camera): Booth {
+  const scene = new Scene();
+  const glimmer = light(renderer, scene);
+  return { scene, glimmer, cutout: createCutout(renderer, scene, camera) };
 }

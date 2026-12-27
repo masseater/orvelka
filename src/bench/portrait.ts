@@ -1,11 +1,11 @@
-import { Matrix4, Scene, Vector3, type WebGPURenderer } from "three/webgpu";
+import { Matrix4, Vector3, type WebGPURenderer } from "three/webgpu";
 import { mechOf, refine } from "#/mech/index.ts";
 import { outlineOf, turnLetters, type Actor } from "#/motion/index.ts";
-import { Marks, createCutout, type Cutout } from "#/render/index.ts";
+import { Marks } from "#/render/index.ts";
 import { createRenderer, release } from "#/stage/index.ts";
 import { MACHINES, STAGES } from "#/tuning/index.ts";
 import { expose, print, spread, trim, whet, type Plate } from "./darkroom.ts";
-import { light } from "./lights.ts";
+import { openBooth, type Booth } from "./lights.ts";
 import { posed, stanceOf, type Stance } from "./stances.ts";
 import { Viewfinder, type Box, type Crop } from "./viewfinder.ts";
 import { vista } from "./vista.ts";
@@ -43,15 +43,12 @@ function headOf({ rig: { mesh } }: Actor): { tall: number; high: number; yaw: nu
 
 class Sitting {
   private readonly renderer: WebGPURenderer;
-  private readonly scene = new Scene();
   private readonly finder = new Viewfinder();
-  private readonly cutout: Cutout;
-  private readonly glimmer: (i: number) => void;
+  private readonly booth: Booth;
 
   constructor(renderer: WebGPURenderer) {
     this.renderer = renderer;
-    this.glimmer = light(renderer, this.scene);
-    this.cutout = createCutout(renderer, this.scene, this.finder.camera);
+    this.booth = openBooth(renderer, this.finder.camera);
   }
 
   async whole(machine: number, turned: boolean): Promise<{ plate: Plate; brow: Brow }> {
@@ -129,13 +126,13 @@ class Sitting {
   }
 
   private async take({ rig: { mesh } }: Actor, crop: Crop): Promise<Plate> {
-    this.scene.add(mesh);
+    this.booth.scene.add(mesh);
     const plate = await expose(this.renderer, crop.wide, crop.tall, LOOK.times, (i) => {
       this.finder.crop(crop, spread(i, 2) - 0.5, spread(i, 3) - 0.5);
-      this.glimmer(i);
-      this.cutout.render();
+      this.booth.glimmer(i);
+      this.booth.cutout.render();
     });
-    this.scene.remove(mesh);
+    this.booth.scene.remove(mesh);
     release(mesh, () => true);
     return whet(plate, LOOK.whet);
   }

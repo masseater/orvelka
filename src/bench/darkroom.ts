@@ -107,7 +107,7 @@ export function trim(from: Plate, margin: number): Plate & { left: number; top: 
   return { ...to, left: left - margin, top: top - margin };
 }
 
-export async function print({ wide, tall, paint, cover }: Plate, bytes: number): Promise<string> {
+export function canvasOf({ wide, tall, paint, cover }: Plate): OffscreenCanvas {
   const sheet = new OffscreenCanvas(wide, tall);
   const image = new ImageData(wide, tall);
   for (let k = 0; k < cover.length; k++) {
@@ -115,9 +115,19 @@ export async function print({ wide, tall, paint, cover }: Plate, bytes: number):
     image.data[k * 4 + 3] = cover[k]! * 255;
   }
   sheet.getContext("2d")!.putImageData(image, 0, 0);
+  return sheet;
+}
+
+export async function encodeWebp(canvas: OffscreenCanvas, quality: number): Promise<string> {
+  const file = await canvas.convertToBlob({ type: "image/webp", quality });
+  return textOf(new Uint8Array(await file.arrayBuffer()));
+}
+
+export async function print(plate: Plate, bytes: number): Promise<string> {
+  const sheet = canvasOf(plate);
   for (let quality = 0.9; quality > 0; quality -= FINER) {
     const file = await sheet.convertToBlob({ type: "image/webp", quality });
     if (file.size <= bytes) return textOf(new Uint8Array(await file.arrayBuffer()));
   }
-  throw new Error(`${wide}x${tall} が ${bytes} バイトに収まらない`);
+  throw new Error(`${plate.wide}x${plate.tall} が ${bytes} バイトに収まらない`);
 }
