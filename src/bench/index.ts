@@ -16,6 +16,7 @@ import { sight } from "./sight.ts";
 import { stage } from "./stage.ts";
 import { strip } from "./strip.ts";
 import { type } from "./type.ts";
+import { views, type SheetItem } from "./views.ts";
 
 declare global {
   interface Window {
@@ -24,6 +25,7 @@ declare global {
     benchViews?: number;
     benchView?: (i: number) => void;
     benchPicture?: (name: string) => Promise<{ file: string; brow?: Brow }>;
+    benchMerge?: (items: readonly SheetItem[]) => Promise<string>;
   }
 }
 
@@ -48,6 +50,7 @@ const run = async (): Promise<void> => {
   if (mode === "fall") await fall(q);
   if (mode === "portrait") await portrait();
   if (mode === "faces") await faces();
+  if (mode === "views") await views(q);
   window.benchReady = true;
 };
 run().catch((e: unknown) => {
