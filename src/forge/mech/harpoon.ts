@@ -31,12 +31,11 @@ import {
 } from "#/forge/cage.ts";
 import { HARD, M, hand, hub, piston } from "#/forge/kit.ts";
 import { booster, hamstring, ridgedRump, skirtPin, visor } from "#/forge/limbs.ts";
-import { add, box, cyl, fine, move, paint, sym, turn, type Solid } from "#/forge/sdf.ts";
+import { add, box, cyl, move, paint, sym, turn, type Solid } from "#/forge/sdf.ts";
 import { abdomen, flanks, hinge, skeleton } from "#/forge/skeleton.ts";
-import { turnZ, turned } from "#/forge/turnery.ts";
 import type { V3 } from "#/vec.ts";
 
-const { main, second: bone, accent: coal, frame, rubber, eye, heat, trim, gun } = M;
+const { main, second: bone, accent: coal, frame, rubber, eye, trim, gun } = M;
 
 export const HARPOON = {
   ...HARD,
@@ -1617,89 +1616,5 @@ export function dartHead(b: Blueprint): void {
       -4,
     ),
     { h: 0.03, name: "spear" },
-  );
-}
-
-export function skyIron(b: Blueprint): void {
-  b.frame(
-    "rocket",
-    turnZ(
-      add(
-        move(irons(1.7, 0.32), 0, 0.5, 0),
-        plated(
-          chamfered(
-            rod(
-              [
-                [-1.3, 0.28],
-                [-1.2, 0.36],
-                [0.2, 0.36],
-                [0.62, 0.16],
-              ],
-              main,
-            ),
-            0.03,
-          ),
-          0.016,
-        ),
-        plated(
-          rod(
-            [
-              [-1.5, 0.2],
-              [0.7, 0.14],
-            ],
-            coal,
-          ),
-          0.01,
-        ),
-        turned(
-          [
-            [0.2, -1.66],
-            [0.31, -1.68, 0.01],
-            [0.25, -1.44],
-            [0.33, -1.28],
-            [0.2, -1.28],
-          ],
-          gun,
-        ),
-        turned(
-          [
-            [0, -1.5],
-            [0.23, -1.5],
-            [0.23, -1.38],
-            [0, -1.38],
-          ],
-          heat,
-        ),
-        fine(
-          sym(
-            plated(
-              chamfered(
-                carve(
-                  {
-                    front: [
-                      [0.3, -0.5],
-                      [0.72, -1.3],
-                      [0.72, -1.7],
-                      [0.3, -1.24],
-                    ],
-                    side: [
-                      [-0.03, 9],
-                      [0.03, 9],
-                      [0.03, -9],
-                      [-0.03, -9],
-                    ],
-                  },
-                  coal,
-                ),
-                0.01,
-              ),
-              0.008,
-            ),
-          ),
-          1,
-        ),
-      ),
-    ),
-    { h: 0.03, name: "sky iron" },
   );
 }

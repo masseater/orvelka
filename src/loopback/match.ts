@@ -73,12 +73,24 @@ export function finish({ network, players }: OnlineMatch, who = players): void {
 
 export function expectSameResult(players: Player[], mayRepair = false): void {
   const [first] = players;
+  const firstBout = first!.bouts.at(-1)!;
   const ends = players.map((p) => p.endings.at(-1));
   const { hash, winner } = ends[0]!;
   expect(ends.map((e) => [e?.hash, e?.winner])).toEqual(players.map(() => [hash, winner]));
+  expect(recomputedHash(firstBout)).toBe(hash);
   for (const { bouts, room } of players) {
-    expect(recomputedHash(bouts.at(-1)!)).toBe(hash);
-    if (!mayRepair) expect(bouts.at(-1)!.repairs).toBe(0);
+    const bout = bouts.at(-1)!;
+    if (bout !== firstBout) {
+      expect(bout.decidedUntil).toBe(firstBout.decidedUntil);
+      for (let slot = 0; slot < bout.decided.length; slot++) {
+        const a = bout.decided[slot]!;
+        const b = firstBout.decided[slot]!;
+        for (let f = 0; f < bout.decidedUntil; f++) {
+          if (a.at(f) !== b.at(f)) expect(a.at(f), `slot ${slot} frame ${f}`).toBe(b.at(f));
+        }
+      }
+    }
+    if (!mayRepair) expect(bout.repairs).toBe(0);
     expect(room.table!.lastResult).toMatchObject({ winner, hash, disputed: false });
     expect(room.table!.bout).toBeNull();
     expect([room.host, room.table!.revision, room.table!.members]).toEqual([

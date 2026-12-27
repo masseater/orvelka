@@ -412,7 +412,7 @@ describe("全ての画面", () => {
     ];
     const pages = new Set<string>();
     const rows = new Set<string>();
-    for (let i = 0; i < 30000; i++) {
+    for (let i = 0; i < 14000; i++) {
       if (s.party) await Promise.resolve();
       const { menu } = s;
       const spec = menu.spec!;

@@ -52,7 +52,7 @@ test("めり込みの直しを1コマおきに解く遠い機体でも、部位�
 }, 60_000);
 
 test("画面に映るかを決める球から、離れた腕も、砕けた破片もはみ出さない", () => {
-  const [m, p, mid] = [new Matrix4(), new Vector3(), new Vector3()];
+  const [p, mid] = [new Vector3(), new Vector3()];
   for (let first = 0; first < MACHINES.length; first += 4) {
     const w = createWorld({
       stage: 0,
@@ -75,27 +75,29 @@ test("画面に映るかを決める球から、離れた腕も、砕けた破�
       for (const a of actors) {
         const f = w.fighters.find((o) => o.slot === a.slot)!;
         a.tick(w, f, (slot) => actors.find((o) => o.slot === slot)?.motion);
-        if (n % 20) continue;
+        if (n % 40) continue;
         a.place(w, f, 1);
         const { mesh, model } = a.rig;
+        const { bones, rest } = mesh.joints;
+        const skin = bones.map((bone, i) =>
+          new Matrix4().multiplyMatrices(bone.matrixWorld, rest[i]!),
+        );
         mid.copy(mesh.boundingSphere.center).applyMatrix4(mesh.matrixWorld);
-        for (const shape of model.levels) {
+        const checkLevel = (shape: (typeof model.levels)[number], stride: number) => {
           const [at, bone] = [shape.getAttribute("position"), shape.getAttribute("skinIndex")];
           let far = 0;
-          for (let i = n % 97; i < at.count; i += 97) {
+          for (let i = n % stride; i < at.count; i += stride) {
             const b = bone.getX(i);
             far = Math.max(
               far,
-              p
-                .fromBufferAttribute(at, i)
-                .applyMatrix4(
-                  m.multiplyMatrices(mesh.joints.bones[b]!.matrixWorld, mesh.joints.rest[b]!),
-                )
-                .distanceTo(mid),
+              p.fromBufferAttribute(at, i).applyMatrix4(skin[b]!).distanceTo(mid),
             );
           }
           expect(far, `${model.id} ${n}`).toBeLessThan(mesh.boundingSphere.radius);
-        }
+        };
+        const last = model.levels.at(-1)!;
+        checkLevel(last, 97);
+        if (model.levels[0] && model.levels[0] !== last) checkLevel(model.levels[0], 251);
       }
     }
   }

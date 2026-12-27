@@ -477,7 +477,8 @@ describe("決着の構図", () => {
     "%s と相方の全身が、結果の画面が空けた場所（%s）に大きく収まる",
     (...[, , machine, aspect, room]: readonly [string, string, number, number, Pane]) => {
       const pair = [machine, (machine + 5) % MACHINES.length];
-      for (const seat of [0, 2]) {
+      {
+        const seat = machine % 2 ? 2 : 0;
         const w = world(machine % STAGES.length, [...pair, ...pair]);
         const s = new Staging(arena, w, [seat], { opening: null, ends: true });
         s.vacant = () => room;

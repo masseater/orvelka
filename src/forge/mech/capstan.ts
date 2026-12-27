@@ -25,12 +25,10 @@ import {
   through,
   type Cage,
 } from "#/forge/cage.ts";
-import { tracer } from "#/forge/joinery.ts";
 import { HARD, M, aim, bell, hand, hose } from "#/forge/kit.ts";
 import { sternPlates } from "#/forge/limbs.ts";
 import { add, around, cyl, move, paint, scale, sym, type Solid } from "#/forge/sdf.ts";
 import { hinge, skeleton } from "#/forge/skeleton.ts";
-import { turnZ } from "#/forge/turnery.ts";
 import { unit, type V3 } from "#/vec.ts";
 
 const { main: black, second: copper, accent: spark, frame, eye, gun, dark, iron } = M;
@@ -1661,9 +1659,3 @@ const grapnel = (k: number, open: number): Solid => {
     k,
   );
 };
-export function throwGrapnel(b: Blueprint): void {
-  b.frame("grapnel", turnZ(add(grapnel(1, 0.3), tracer(0.12, -1))), {
-    h: 0.03,
-    name: "thrown grapnel",
-  });
-}

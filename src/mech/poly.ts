@@ -396,16 +396,6 @@ export function octagon(r: Ring): V3[] {
 
 export const hull = (rings: Ring[], mat: number): Poly => loft(rings.map(octagon), mat);
 
-export function sym(y: number, half: readonly V2[], tilt = 0): V3[] {
-  const at = (x: number, z: number): V3 => [x, y + tilt * z, z];
-  const right = half.map(([x, z]) => at(x, z));
-  const left = half
-    .filter(([x]) => x > 1e-6)
-    .map(([x, z]) => at(-x, z))
-    .reverse();
-  return [...right, ...left];
-}
-
 export function offset2(poly: readonly V2[], amount: number): V2[] {
   let a = 0;
   poly.forEach((p, i) => {

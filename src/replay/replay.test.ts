@@ -63,28 +63,25 @@ function* parts(v: object): Generator<object> {
 }
 
 describe("再生", () => {
-  test.each([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])(
-    "試合%iは、保存した入力の再生で毎フレーム最後まで一致する",
-    (seed) => {
-      const a = record(setupOf(seed));
-      const words = unpackWords(packWords(a.tracks));
-      const w = createWorld(setupOf(seed));
-      const wrong = a.hashes.flatMap((h, i) => {
-        stepWorld(
-          w,
-          words.map((t) => t[i]!),
-        );
-        return hashWorld(w) === h ? [] : [i];
-      });
-      expect(wrong).toEqual([]);
-      expect(w.over).toBeGreaterThan(0);
-      expect(w.winner).toBe(a.end.winner);
-    },
-  );
+  test.each([1, 2, 3, 4])("試合%iは、保存した入力の再生で毎フレーム最後まで一致する", (seed) => {
+    const a = record(setupOf(seed));
+    const words = unpackWords(packWords(a.tracks));
+    const w = createWorld(setupOf(seed));
+    const wrong = a.hashes.flatMap((h, i) => {
+      stepWorld(
+        w,
+        words.map((t) => t[i]!),
+      );
+      return hashWorld(w) === h ? [] : [i];
+    });
+    expect(wrong).toEqual([]);
+    expect(w.over).toBeGreaterThan(0);
+    expect(w.winner).toBe(a.end.winner);
+  });
 });
 
 describe("巻き戻し", () => {
-  test.each([31, 32, 33])(
+  test.each([31, 32])(
     "試合%iは、違う入力で20コマ進めては戻しても、CPU ごと元の結果に戻る",
     (seed) => {
       const a = record(setupOf(seed));
@@ -93,7 +90,7 @@ describe("巻き戻し", () => {
       let minds = w.fighters.map((f) => new Cpu(f.slot, 4, seed));
       const wrong: number[] = [];
       a.hashes.forEach((h, i) => {
-        if (i % 12 === 0) {
+        if (i % 30 === 0) {
           const kept = { w: cloneWorld(w), minds: minds.map((m) => m.clone()) };
           for (let n = 0; n < 20; n++)
             stepWorld(

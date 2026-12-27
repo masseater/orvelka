@@ -207,19 +207,29 @@ describe("当てた敵がよろけているうちに発動した覚醒", () => {
     ["格闘の連打", (h) => h.mash(BTN.melee)],
     ["射撃の連打", (h) => h.mash(BTN.shot)],
   ] as const satisfies readonly (readonly [string, (h: Hand) => void])[];
-  it.each(CREW.flatMap(([name, i]) => BURSTS.map((b) => [name, b.name, i, b.id] as const)))(
-    "%s、%s: 主射か格闘のどの段を当ててからでも、カットインのあとの攻撃が、敵の倒れる前に届く",
-    (_, __, i, burst) => {
-      const opened = (late: number, high: number) => [
+  const cache = new Map<string, readonly (readonly [string, Hand | null])[]>();
+  const opened = (i: number, late: number, high: number) => {
+    const key = `${i}:${late}:${high}`;
+    let list = cache.get(key);
+    if (!list) {
+      list = [
         ["主射", grazed(i, late, high)] as const,
         ...strings(i).map(
           (cut) => [`${cut[0]} の${cut[1] + 1}段目`, slashed(i, cut, late, high)] as const,
         ),
       ];
+      cache.set(key, list);
+    }
+    return list;
+  };
+  it.each(CREW.flatMap(([name, i]) => BURSTS.map((b) => [name, b.name, i, b.id] as const)))(
+    "%s、%s: 主射か格闘のどの段を当ててからでも、カットインのあとの攻撃が、敵の倒れる前に届く",
+    (_, __, i, burst) => {
       const short = NEXT.flatMap(([next, go]) =>
         [0, ALOFT.high].flatMap((high) =>
           [0, SIGHT].flatMap((late) =>
-            opened(late, high).map(([open, h]) => {
+            opened(i, late, high).map(([open, base]) => {
+              const h = base?.clone() ?? null;
               h?.ignite(burst);
               const lit = (h?.me.burstLeft ?? 0) > 0;
               if (h) go(h);

@@ -1,5 +1,25 @@
 import { NoColorSpace, RenderTarget, type WebGPURenderer } from "three/webgpu";
-import { textOf } from "#/base64.ts";
+import { bytesOf, textOf } from "#/base64.ts";
+import { loadTypeface } from "#/lettering/index.ts";
+import { finishDraws } from "#/render/index.ts";
+
+export interface GridItem {
+  label: string;
+  file: string;
+}
+
+export interface GridOptions {
+  cols: number;
+  cellW: number;
+  cellH: number;
+  paper: string;
+  ink: string;
+  rule: string;
+  pad?: number;
+  font?: string;
+  quality?: number;
+  chip?: string;
+}
 
 export interface Plate {
   wide: number;
@@ -130,4 +150,85 @@ export async function print(plate: Plate, bytes: number): Promise<string> {
     if (file.size <= bytes) return textOf(new Uint8Array(await file.arrayBuffer()));
   }
   throw new Error(`${plate.wide}x${plate.tall} が ${bytes} バイトに収まらない`);
+}
+
+export async function mergeGrid(
+  items: readonly GridItem[],
+  {
+    cols,
+    cellW,
+    cellH,
+    paper,
+    ink,
+    rule,
+    pad = 12,
+    font = '700 20px "Orvelka", sans-serif',
+    quality = 0.92,
+    chip,
+  }: GridOptions,
+): Promise<string> {
+  await loadTypeface();
+  const rows = Math.ceil(items.length / cols);
+  const wide = cols * cellW;
+  const tall = rows * cellH;
+  const board = new OffscreenCanvas(wide, tall);
+  const ctx = board.getContext("2d")!;
+  ctx.fillStyle = paper;
+  ctx.fillRect(0, 0, wide, tall);
+  ctx.font = font;
+  ctx.textBaseline = "top";
+  for (let i = 0; i < items.length; i++) {
+    const item = items[i]!;
+    const x = (i % cols) * cellW;
+    const y = Math.floor(i / cols) * cellH;
+    const copy = bytesOf(item.file);
+    const bitmap = await createImageBitmap(new Blob([copy as BlobPart], { type: "image/webp" }));
+    ctx.drawImage(bitmap, x, y, cellW, cellH);
+    bitmap.close();
+    if (item.label) {
+      if (chip) {
+        const w = ctx.measureText(item.label).width;
+        ctx.fillStyle = chip;
+        ctx.fillRect(x + pad - 6, y + pad - 4, w + 12, 28);
+      }
+      ctx.fillStyle = ink;
+      ctx.fillText(item.label, x + pad, y + pad);
+    }
+  }
+  ctx.strokeStyle = rule;
+  ctx.lineWidth = 1;
+  for (let col = 1; col < cols; col++) {
+    const x = col * cellW + 0.5;
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, tall);
+    ctx.stroke();
+  }
+  for (let row = 1; row < rows; row++) {
+    const y = row * cellH + 0.5;
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(wide, y);
+    ctx.stroke();
+  }
+  return encodeWebp(board, quality);
+}
+
+export async function grabFrame(
+  renderer: WebGPURenderer,
+  width: number,
+  height: number,
+  draw: () => void,
+  { overlay, quality = 0.9 }: { overlay?: () => HTMLCanvasElement; quality?: number } = {},
+): Promise<string> {
+  await finishDraws(renderer);
+  renderer.setSize(width, height, false);
+  renderer.updateFrame();
+  draw();
+  const plate = await expose(renderer, width, height, 1, () => draw());
+  const out = new OffscreenCanvas(width, height);
+  const ctx = out.getContext("2d")!;
+  ctx.drawImage(canvasOf(plate), 0, 0, width, height);
+  if (overlay) ctx.drawImage(overlay(), 0, 0, width, height);
+  return encodeWebp(out, quality);
 }

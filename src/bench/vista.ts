@@ -22,7 +22,12 @@ const POSTS: Record<string, Post> = {
 
 export async function vista(renderer: WebGPURenderer, stage: number): Promise<Plate> {
   const set = STAGES[stage]!;
-  const { from, to, open } = POSTS[set.id]!;
+  const edge = set.half * 0.72;
+  const { from, to, open } = POSTS[set.id] ?? {
+    from: [edge, 32, edge] as const,
+    to: [0, 22, 0] as const,
+    open: 46,
+  };
   await quarry(set);
   const arena = createArena(renderer, set);
   await finishDraws(renderer);

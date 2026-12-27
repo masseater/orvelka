@@ -4,9 +4,6 @@ import type { Knot } from "./strokes.ts";
 import { frameOf } from "./torrent.ts";
 
 const SIDES = 36;
-const TRI = TAU / 3;
-const CORNER = 0.75;
-const SWEEP = 1.35;
 
 export type Outline = (
   turn: number,
@@ -15,16 +12,8 @@ export type Outline = (
 ) => readonly [out: number, back: number];
 
 export const ring: Outline = (_, r) => [r, 0];
-export const sail: Outline = (turn, r) => {
-  const off = Math.abs(((((turn - TAU / 4) % TRI) + TRI) % TRI) / (TRI / 2) - 1);
-  const flare = CORNER * off ** 2.2;
-  return [r * (1 + flare), r * flare * SWEEP];
-};
-const helix: Outline = (turn, r, pitch) => [r, (turn / TAU) * pitch];
-
-const OUTLINES: Record<string, Outline> = { halyard: sail, bollard: helix };
 export const machineOf = (source: string): string => source.split(".", 1)[0]!;
-export const outlineOf = (source: string): Outline => OUTLINES[machineOf(source)] ?? ring;
+export const outlineOf = (): Outline => ring;
 
 export function outlined(outline: Outline, at: V, dir: V, r: number, pitch = 0): Knot[] {
   const [side, up] = frameOf(dir);

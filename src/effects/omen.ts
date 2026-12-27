@@ -191,7 +191,7 @@ function rails(
   stage: Stage,
   from: V,
   way: V,
-  { id, sp, k }: Omen,
+  { sp, k }: Omen,
   team: number,
   eye: Vector3,
 ): void {
@@ -200,7 +200,7 @@ function rails(
   const hit = segmentHit(stage, ...from, ...tip);
   const long = SYSTEM.shot.laserLength * (hit < 0 ? 1 : hit);
   const on = clamp(k * 4, 0, 1);
-  const outline = outlineOf(id);
+  const outline = outlineOf();
   const gone = (p: V): number => Math.hypot(eye.x - p[0], eye.y - p[1], eye.z - p[2]);
   const line = (s: number, thick: number, tone: V, bright: number): void => {
     const pts = Array.from({ length: RAIL }, (_, i) => {
