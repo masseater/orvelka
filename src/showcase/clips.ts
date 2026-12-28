@@ -5,9 +5,11 @@ import { close, parse } from "#/trials/index.ts";
 import {
   CARDS,
   MACHINES,
+  FALLS,
   REACTIONS,
   derived,
   isMelee,
+  type Fall,
   type MoveCard,
   type ReactionKind,
 } from "#/tuning/index.ts";
@@ -22,6 +24,7 @@ export interface ClipItem {
   show?: ShowName;
   script?: string;
   strikeSpec?: ReactionKind;
+  fall?: Fall;
   strikeAt?: number;
   card?: MoveCard;
   dist: number;
@@ -114,6 +117,14 @@ const SHOW_CLIPS: readonly ClipItem[] = [
   },
 ];
 
+const LEVER: Record<string, string> = {
+  "5": "レバーなし",
+  "8": "前",
+  "2": "後ろ",
+  "6": "右",
+  "4": "左",
+};
+
 const BASIC_CLIPS: readonly ClipItem[] = [
   {
     id: "basic.idle",
@@ -195,7 +206,7 @@ const BASIC_CLIPS: readonly ClipItem[] = [
   {
     id: "basic.down",
     group: "基本動作",
-    label: "ダウン・受身",
+    label: "ダウン",
     tag: "DOWN",
     total: 110,
     kind: "strike",
@@ -203,6 +214,30 @@ const BASIC_CLIPS: readonly ClipItem[] = [
     dist: 65,
     supportsAir: true,
   },
+  ...["5", "8", "2", "6", "4"].map((way): ClipItem => ({
+    id: `basic.ukemi.${way}`,
+    group: "基本動作",
+    label: `受け身 ${LEVER[way]}`,
+    tag: "TECH",
+    total: 125,
+    kind: "strike",
+    strikeSpec: "knock",
+    script: `5*45 ${way}C*6 ${way}*30 5*44`,
+    dist: 65,
+    supportsAir: false,
+  })),
+  ...(Object.keys(FALLS) as Fall[]).map((fall): ClipItem => ({
+    id: `basic.fall.${fall}`,
+    group: "基本動作",
+    label: `強制ダウン ${FALLS[fall].name}`,
+    tag: "DOWN",
+    total: 125,
+    kind: "strike",
+    strikeSpec: "knock",
+    fall,
+    dist: 65,
+    supportsAir: true,
+  })),
 ];
 
 function zunda(machine: number): ClipItem {
@@ -307,7 +342,7 @@ export function applyClipStrike(
 ): void {
   const fireAt = clip.strikeAt ?? (air && clip.supportsAir ? 26 : 10);
   if (clip.kind === "strike" && clip.strikeSpec && frame === fireAt) {
-    strike(w, me, clip.strikeSpec, 2);
+    strike(w, me, clip.strikeSpec, 2, clip.fall);
   }
 }
 

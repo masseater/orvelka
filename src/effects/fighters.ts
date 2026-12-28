@@ -1,5 +1,5 @@
 import type { V } from "#/render/index.ts";
-import { ST, UKEMI, groundAt, meleeOf, type Fighter, type World } from "#/sim/index.ts";
+import { ST, groundAt, meleeOf, type Fighter, type World } from "#/sim/index.ts";
 import { gain } from "#/vec.ts";
 
 export const LIMBS = [
@@ -36,6 +36,3 @@ export const soaring = (f: Fighter): boolean =>
 
 export const plunging = (f: Fighter): boolean =>
   (f.state === ST.rise && f.vy > 1.2) || (f.state === ST.fall && f.vy < -1.6);
-
-export const caught = (f: Fighter): boolean =>
-  (f.state === ST.ukemi || f.state === ST.land) && f.ukemi >= UKEMI.slide && f.grounded === 1;

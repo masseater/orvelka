@@ -4,7 +4,15 @@ import { hurtAssist, hurtShot, type Hit } from "#/sim/hit/index.ts";
 import { groundAt } from "#/sim/stage.ts";
 import { bySlot, emit, serial, type Fighter, type Shot, type World } from "#/sim/state.ts";
 import { erode } from "#/sim/walls.ts";
-import { REACTIONS, SYSTEM, launches, type Fells } from "#/tuning/index.ts";
+import {
+  FALLS,
+  REACTIONS,
+  SYSTEM,
+  launches,
+  type Fall,
+  type Fells,
+  type ShotSpec,
+} from "#/tuning/index.ts";
 import type { Block } from "./collide.ts";
 import { homingRate, radiusOf } from "./flight.ts";
 import { addShot } from "./launch.ts";
@@ -55,6 +63,15 @@ export const spared = (s: Shot, v: Fighter): boolean =>
   v.invincibleLeft > 0 ||
   !!v.yellowLock;
 
+const HARD = 8;
+const RAPID = 1;
+const fallBy = ({ kind, blast, flinch = RAPID, speed }: ShotSpec): Fall => {
+  if (kind === "laser") return "sweep";
+  if (blast) return "hurl";
+  if (speed >= HARD) return "pierce";
+  return flinch < RAPID || STATIONARY.includes(kind) ? "slump" : "drill";
+};
+
 export function hitBy(
   w: World,
   s: Shot,
@@ -71,7 +88,9 @@ export function hitBy(
   const dx = plumb ? v.x - from.x : s.vx;
   const dz = plumb ? v.z - from.z : s.vz;
   const l = Math.max(0.001, len2(dx, dz));
-  const [push, lift] = REACTIONS[s.spec.hit].launch;
+  const { hit } = s.spec;
+  const fall = fallBy(s.spec);
+  const [push, lift] = (hit === "knock" || hit === "float" ? FALLS[fall] : REACTIONS[hit]).launch;
   const fells = fellsNow(w, s, v);
   return {
     victim: v,
@@ -79,7 +98,8 @@ export function hitBy(
     dmg: s.spec.dmg * scale * (v.team === s.team ? SYSTEM.damage.onAlly : 1),
     corr: s.spec.corr,
     down: s.spec.down,
-    hit: s.spec.hit,
+    hit,
+    fall,
     freeze: fells === "never" ? 0 : s.spec.freeze,
     fells,
     flinch: s.spec.flinch ?? 1,

@@ -3,12 +3,12 @@ import { noCmd, setState } from "#/sim/condition.ts";
 import { slipOut, toss } from "#/sim/hit/index.ts";
 import { BTN } from "#/sim/input.ts";
 import { climbOf, dashSpeed, halting, stepSpeed } from "#/sim/legs.ts";
-import { ST, UKEMI, emit, spec, type Fighter, type World } from "#/sim/state.ts";
+import { ST, emit, spec, type Fighter, type World } from "#/sim/state.ts";
 import { flail, rouseIn } from "#/sim/thrown.ts";
 import { SYSTEM, collapses } from "#/tuning/index.ts";
 import { basis, lever, turnToTarget } from "./bearing.ts";
 import { HOP, driftInAir, underCeiling } from "./jump.ts";
-import { land, landingFrames, toNeutral } from "./landing.ts";
+import { land, toNeutral } from "./landing.ts";
 import { doUkemi, lie, stand } from "./recovery.ts";
 import { coast, drag, legs, speedRate, spend } from "./speed.ts";
 import { cutHoming, stepLeft, stride } from "./step.ts";
@@ -216,12 +216,11 @@ export function updateBody(w: World, f: Fighter): void {
       break;
     }
     case ST.ukemi: {
-      const q = f.ukemi >= UKEMI.slide ? SYSTEM.react.ukemi.slide : SYSTEM.react.ukemi.leap;
+      const q = SYSTEM.react.ukemi;
       drag(f, q.drag);
-      f.vy = f.grounded ? 0 : f.vy - q.gravity;
+      f.vy -= q.gravity;
       turnToTarget(w, f);
-      if (f.stateFrame >= f.stateLength)
-        setState(f, f.grounded ? ST.land : ST.fall, f.grounded ? landingFrames(f) : 0);
+      if (f.stateFrame >= f.stateLength) setState(f, ST.fall);
       break;
     }
     case ST.down: {
