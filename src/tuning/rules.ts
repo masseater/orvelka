@@ -150,7 +150,7 @@ export const SYSTEM = {
     knockGravity: 0.048,
     knockSink: 1.72,
     push: { soft: 0.35, softLift: 0.72, beam: 0.12, hover: 0.07 },
-    launched: { spare: 6, sink: 0.5, held: 8 },
+    launched: { spare: 6, sink: 0.5, held: 8, slip: 4 },
     superHold: 30,
     pull: { stop: 13, speed: 0.061, lift: 0.05, liftMax: 1 },
     slow: 0.68,

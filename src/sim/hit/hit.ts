@@ -1,5 +1,5 @@
 import { atan2, clamp, len2 } from "#/math.ts";
-import { endAction, isReacting, limp, setState } from "#/sim/condition.ts";
+import { endAction, helpless, isReacting, limp, setState } from "#/sim/condition.ts";
 import { groundAt } from "#/sim/stage.ts";
 import { ST, burstOf, emit, spec, type Fighter, type World } from "#/sim/state.ts";
 import {
@@ -90,6 +90,13 @@ export function toss(
     v.stateLength ? Math.max(lift, loft(w, v, v.stateLength + SYSTEM.react.launched.spare)) : lift,
     vz,
   ];
+}
+
+export function slipOut(w: World, v: Fighter): void {
+  if (v.stateLength || v.stateFrame !== SYSTEM.react.launched.slip || helpless(v)) return;
+  const { reaction, stateFrame, vx, vy, vz } = v;
+  toss(w, v, reaction as ReactionKind, vx, vy, vz);
+  v.stateFrame = stateFrame;
 }
 
 export function hoist(w: World, by: Fighter, v: Fighter, frames: number): void {
@@ -213,16 +220,17 @@ export function applyHit(w: World, h: Hit): "miss" | "hit" | "guard" | "deflect"
   const own = launches(h.hit);
   const falling = v.state === ST.knock && (!h.melee || h.remote);
   if (forced || own || falling) {
-    const [push, lift] = own
-      ? [h.push, h.lift]
-      : forced
-        ? REACTIONS.forced.launch
-        : h.held
-          ? [
-              SYSTEM.react.push.beam,
-              Math.max(SYSTEM.react.push.hover, loft(w, v, SYSTEM.react.launched.held)),
-            ]
-          : [SYSTEM.react.push.soft, SYSTEM.react.push.softLift];
+    const [push, lift] =
+      own && !h.held
+        ? [h.push, h.lift]
+        : forced
+          ? REACTIONS.forced.launch
+          : h.held
+            ? [
+                SYSTEM.react.push.beam,
+                Math.max(SYSTEM.react.push.hover, loft(w, v, SYSTEM.react.launched.held)),
+              ]
+            : [SYSTEM.react.push.soft, SYSTEM.react.push.softLift];
     toss(
       w,
       v,
@@ -230,7 +238,7 @@ export function applyHit(w: World, h: Hit): "miss" | "hit" | "guard" | "deflect"
       h.dirX * push,
       lift,
       h.dirZ * push,
-      own || !h.held,
+      !h.held,
     );
     return "hit";
   }
