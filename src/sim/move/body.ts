@@ -1,5 +1,6 @@
 import { atan2, clamp, cos, len2, sin, turnTo } from "#/math.ts";
-import { noCmd, setState } from "#/sim/condition.ts";
+import { keepOnlyWhileHeld } from "#/sim/ask.ts";
+import { setState } from "#/sim/condition.ts";
 import { slipOut, toss } from "#/sim/hit/index.ts";
 import { BTN } from "#/sim/input.ts";
 import { climbOf, dashSpeed, halting, stepSpeed } from "#/sim/legs.ts";
@@ -235,7 +236,7 @@ export function updateBody(w: World, f: Fighter): void {
         f.dirZ = lz;
         f.invincibleLeft = f.stateLength + SYSTEM.react.wakeInvincible;
         f.yellowLock = 0;
-        noCmd(f);
+        keepOnlyWhileHeld(i);
       }
       break;
     }

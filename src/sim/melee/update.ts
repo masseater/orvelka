@@ -1,4 +1,5 @@
 import { atan2, clamp, cos, len2, sin, turnTo } from "#/math.ts";
+import { NOTHING } from "#/sim/ask.ts";
 import { alive, endAction, limp } from "#/sim/condition.ts";
 import { swingHit, type Hit } from "#/sim/hit/index.ts";
 import {
@@ -34,7 +35,8 @@ import {
 } from "./approach.ts";
 import { followPath, startSwing } from "./ride.ts";
 
-export const CHAIN = CMD.melee * 9 + 4;
+const chains = ({ planned: { cmd, x, y } }: Fighter): boolean =>
+  cmd === CMD.melee && x === 0 && y === 0;
 
 export function updateMelee(w: World, f: Fighter, hits: Hit[]): void {
   const d = meleeOf(f)!;
@@ -102,13 +104,13 @@ export function updateMelee(w: World, f: Fighter, hits: Hit[]): void {
   f.foeFell = f.hitsLanded > 0 && targetIsFloored(w, f) ? 1 : 0;
   if (
     f.moveFrame >= past &&
-    (d.auto || f.plannedPress === CHAIN) &&
+    (d.auto || chains(f)) &&
     f.hitsLanded > 0 &&
     f.meleeStage + 1 < d.stages.length &&
     !f.foeFell
   ) {
     f.tracking = 1;
-    f.plannedPress = 0;
+    f.planned = NOTHING;
     startSwing(w, f, d, f.meleeStage + 1, SYSTEM.melee.path.trackWithin);
   } else if (f.moveFrame >= end) {
     endAction(f);
