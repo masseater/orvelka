@@ -16,6 +16,7 @@ import {
   type ShotSpec,
   type Stage,
 } from "#/tuning/index.ts";
+import type { Ask } from "./ask.ts";
 import type { InputState } from "./input.ts";
 
 export interface Spot {
@@ -124,7 +125,7 @@ export interface Fighter {
   meleePhase: number;
   hitsLanded: number;
   foeFell: number;
-  plannedPress: number;
+  planned: Ask;
   meleeSide: number;
   pathHeading: number;
   pathSwerve: number;

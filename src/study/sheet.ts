@@ -3,9 +3,12 @@ import { unpackWords } from "#/replay/index.ts";
 import {
   BTN,
   NEUTRAL,
+  NOTHING,
+  SPENT,
   ST,
   alive,
   bySlot,
+  chargesOf,
   cloneWorld,
   createInput,
   hashWorld,
@@ -452,29 +455,33 @@ class Eye {
     const m = MACHINES[f.machine]!;
     const moved = shadow.x !== i.x || shadow.y !== i.y || shadow.btn !== i.btn;
     if (moved) this.seat.press++;
-    readInput(
-      shadow,
-      packPad({ x: i.x as 0, y: i.y as 0, btn: i.btn }),
-      m.charge.shot,
-      m.charge.melee,
-      was.st === ST.guard || was.st === ST.guardHit,
-      m.morph !== undefined,
-      false,
-      was.burstReady,
-    );
-    const paired = shadow.next;
-    shadow.next = CMD.none;
+    readInput(shadow, packPad({ x: i.x as 0, y: i.y as 0, btn: i.btn }), {
+      charges: chargesOf(m),
+      morphs: m.morph !== undefined,
+      burstReady: was.burstReady,
+      frozen: was.st === ST.guard || was.st === ST.guardHit,
+      pinned: false,
+      stopped: false,
+      halted: false,
+      hurt: false,
+      lifting: false,
+    });
+    const paired = shadow.next.cmd;
+    shadow.next = NOTHING;
     if (f.state !== was.st || doing(f) !== was.what) this.flush();
-    if (shadow.cmdAge === 0 && !was.hurt && was.st !== ST.dead && was.st !== ST.enter) {
-      const queued = !paired && i.next ? i.next : CMD.none;
-      const cmd = ORDERS[queued || shadow.cmd]!;
+    if (shadow.askAge === 0 && !was.hurt && was.st !== ST.dead && was.st !== ST.enter) {
+      const queued = paired ? CMD.none : i.next.cmd;
+      const cmd = ORDERS[queued || shadow.ask.cmd]!;
       const dry = was.dry && (cmd === "dash" || cmd === "step" || cmd === "jump");
       const ask = { key: `${dry ? "dry" : was.what || NAMES[was.st]!}>${cmd}`, at: t };
       this.asks = queued ? [...this.asks.slice(0, 1), ask] : [ask];
     }
-    if (this.asks.length > 1 && !i.next) this.close("lost", t);
-    if (i.cmd !== CMD.none) return;
-    this.close(own.some((e) => e.t === "empty") ? "empty" : i.cmdAge === 99 ? "done" : "lost", t);
+    if (this.asks.length > 1 && !i.next.cmd) this.close("lost", t);
+    if (i.ask.cmd !== CMD.none) return;
+    this.close(
+      own.some((e) => e.t === "empty") ? "empty" : i.askAge === SPENT ? "done" : "lost",
+      t,
+    );
   }
 
   private close(out: "done" | "lost" | "empty", t: number): void {
@@ -489,7 +496,7 @@ class Eye {
     const { was, shadow } = this;
     const land = this.seat.lands.at(-1);
     if (f.state === ST.land && land) {
-      land.held ||= shadow.cmdAge === 0;
+      land.held ||= shadow.askAge === 0;
       return;
     }
     if (was.st === ST.land) this.woke = t;
@@ -514,7 +521,7 @@ class Eye {
     )
       return;
     ex.tried++;
-    if (shadow.cmd !== CMD.burst) ex.missed++;
+    if (shadow.ask.cmd !== CMD.burst) ex.missed++;
   }
 
   private row(key: string): Seat["asks"][string] {

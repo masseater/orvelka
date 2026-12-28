@@ -6,8 +6,8 @@ import { spinOf } from "#/sim/path/index.ts";
 import { muzzle, stepShots } from "#/sim/shots/index.ts";
 import { MACHINES, SYSTEM, type PathKind } from "#/tuning/index.ts";
 import { clearAssists, stepAssists } from "./assist.ts";
-import { alive, burstReady, endAction } from "./condition.ts";
-import { NEUTRAL, readInput } from "./input.ts";
+import { alive, burstReady, endAction, isReacting, recovering } from "./condition.ts";
+import { NEUTRAL, chargesOf, readInput } from "./input.ts";
 import { resolveHits } from "./resolve.ts";
 import { holdsOut, kill, rally, respawn } from "./respawn.ts";
 import { groundAt, pushOut } from "./stage.ts";
@@ -103,18 +103,17 @@ export function stepWorld(w: World, inputs: readonly number[]): void {
   const halted = w.halt > 0;
   for (const f of w.fighters) {
     const m = MACHINES[f.machine]!;
-    readInput(
-      f.input,
-      inputs[f.slot] ?? NEUTRAL,
-      m.charge.shot,
-      m.charge.melee,
-      f.state === ST.guard || f.state === ST.guardHit,
-      m.morph !== undefined,
-      f.state === ST.land || f.state === ST.burst,
-      burstReady(f),
-      halted || f.hitstop > 0,
+    readInput(f.input, inputs[f.slot] ?? NEUTRAL, {
+      charges: chargesOf(m),
+      morphs: m.morph !== undefined,
+      burstReady: burstReady(f),
+      frozen: f.state === ST.guard || f.state === ST.guardHit,
+      pinned: f.state === ST.land || f.state === ST.burst,
+      stopped: halted || f.hitstop > 0,
       halted,
-    );
+      hurt: isReacting(f) || recovering(f),
+      lifting: f.state === ST.rise || f.state === ST.dash,
+    });
   }
   if (halted) {
     for (const f of w.fighters) readSignals(w, f);

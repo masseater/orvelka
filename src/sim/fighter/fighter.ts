@@ -1,5 +1,6 @@
 import { updateAction } from "#/sim/action/index.ts";
-import { alive, isFree, isReacting, noCmd } from "#/sim/condition.ts";
+import { fulfil, settle } from "#/sim/ask.ts";
+import { alive, isFree, isReacting } from "#/sim/condition.ts";
 import { pickTarget } from "#/sim/create.ts";
 import { breakStand, type Hit } from "#/sim/hit/index.ts";
 import { BTN } from "#/sim/input.ts";
@@ -11,8 +12,15 @@ import { CMD, SYSTEM } from "#/tuning/index.ts";
 import { command } from "./command.ts";
 import { runNext } from "./planned.ts";
 
+function answer(w: World, f: Fighter): void {
+  const { input } = f;
+  if (input.ask.cmd !== CMD.none) settle(input, command(w, f));
+}
+
 const mashesBurst = (w: World, f: Fighter): boolean =>
-  f.input.cmd === CMD.burst && w.haltBy === f.slot && w.halt > SYSTEM.ex.halt - SYSTEM.ex.superMash;
+  f.input.ask.cmd === CMD.burst &&
+  w.haltBy === f.slot &&
+  w.halt > SYSTEM.ex.halt - SYSTEM.ex.superMash;
 
 export function readSignals(w: World, f: Fighter): void {
   const i = f.input;
@@ -26,7 +34,7 @@ export function readSignals(w: World, f: Fighter): void {
     emit(w, "order", f, f.order);
   }
   if (i.jumpEdge && isReacting(f)) f.ukemiPress = SYSTEM.input.ukemiBuffer - (w.halt > 0 ? 1 : 0);
-  if (mashesBurst(w, f)) noCmd(f);
+  if (mashesBurst(w, f)) fulfil(i);
 }
 
 export function stepFighter(w: World, f: Fighter, hits: Hit[]): boolean {
@@ -84,11 +92,11 @@ export function stepFighter(w: World, f: Fighter, hits: Hit[]): boolean {
         : f.ukemiPress - 1;
   if (f.hitstop > 0) {
     f.hitstop--;
-    if (i.cmd === CMD.burst) command(w, f);
+    if (i.ask.cmd === CMD.burst) answer(w, f);
     return false;
   }
   if (f.boost <= 0 && !f.grounded && isFree(f)) f.airborneOver++;
-  if (f.airborneOver < SYSTEM.move.overheatPenalty) command(w, f);
+  if (f.airborneOver < SYSTEM.move.overheatPenalty) answer(w, f);
   runNext(w, f);
   updateBody(w, f);
   if (f.stepRest > 0 && f.state !== ST.step)

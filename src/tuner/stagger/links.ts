@@ -42,7 +42,7 @@ const gapsOf = (machine: number, way: Way): readonly Gap[] => {
 const need = (machine: number, way: Way, extra: number): number => {
   const gaps = gapsOf(machine, way);
   return gaps.length
-    ? Math.max(...gaps.map((g) => g.frames - (g.kind === "hardStagger" ? extra : 0)))
+    ? Math.max(...gaps.map((g) => g.frames - (g.kind === "midStagger" ? extra : 0)))
     : NaN;
 };
 
@@ -56,7 +56,8 @@ const DRAWN = [
   { way: "hold", kind: "drift", name: { text: WAYS[2].name, at: 33, tag: [12, 12, "start"] } },
 ] as const;
 
-export function studyOf(machine: number, base: number, extra: number): Study {
+export function studyOf(machine: number, base: number, mid: number): Study {
+  const extra = mid - base;
   const linked = (way: Way, frames: number): number =>
     ALL.filter((i) => need(i, way, extra) <= frames).length;
   const line = (way: Way): [number, number][] => XS.map((x) => [x, linked(way, x)]);

@@ -1,30 +1,12 @@
-import {
-  CARDS,
-  MACHINES,
-  MAIN_REST,
-  REACTIONS,
-  SYSTEM,
-  isMelee,
-  type ActionDef,
-} from "#/tuning/index.ts";
+import { CARDS, MACHINES, MAIN_REST, REACTIONS, SYSTEM, isMelee, spentAt } from "#/tuning/index.ts";
 import { fine, knob, same, sheet, type Source } from "../sheet.ts";
 
-type Held = "stagger" | "hardStagger" | "kneel";
+type Held = "stagger" | "midStagger" | "heavyStagger" | "kneel";
 const reactions = REACTIONS as Record<Held, { frames: number }>;
-const react = SYSTEM.react as { rapidRenews: number; bladeHolds: number };
-
-const length = {
-  base: reactions.stagger.frames,
-  extra: reactions.hardStagger.frames - reactions.stagger.frames,
-};
-const lay = (base: number, extra: number): void => {
-  reactions.stagger.frames = base;
-  reactions.hardStagger.frames = base + extra;
-};
-const lastShot = (a: ActionDef): number => Math.max(a.start, ...a.spawns!.map((s) => s.at));
-const MAINS = [...CARDS.values()].flatMap(({ def, weapon, fly }) =>
-  weapon === "main" && !fly && !isMelee(def) && def.spawns
-    ? def.total - lastShot(def) === MAIN_REST
+const react = SYSTEM.react as { rapidRenews: number };
+const MAINS = [...CARDS.values()].flatMap(({ def, weapon }) =>
+  weapon === "main" && !isMelee(def) && def.spawns
+    ? def.total - spentAt(def) === MAIN_REST
       ? [def]
       : []
     : [],
@@ -32,18 +14,17 @@ const MAINS = [...CARDS.values()].flatMap(({ def, weapon, fly }) =>
 let rest = MAIN_REST;
 export const restNow = (): number => rest;
 
-const spot = (key: keyof typeof length): Source => ({
-  get: () => length[key],
-  set: (v) => {
-    length[key] = v!;
-    lay(length.base, length.extra);
-  },
+const lasts = (kind: Held): Source => ({
+  get: () => reactions[kind].frames,
+  set: (v) => void (reactions[kind].frames = v!),
 });
 
 export const during = <T>(frames: number, look: () => T): T => {
-  lay(frames, 0);
+  const [plain, mid] = [reactions.stagger.frames, reactions.midStagger.frames];
+  reactions.stagger.frames = reactions.midStagger.frames = frames;
   const got = look();
-  lay(length.base, length.extra);
+  reactions.stagger.frames = plain;
+  reactions.midStagger.frames = mid;
   return got;
 };
 
@@ -53,7 +34,7 @@ export const SHEET = sheet(
       id: "main",
       name: "よろけ",
       knobs: [
-        knob("base", "よろけの長さ", "コマ", [16, 92, 1], spot("base"), same, "60コマで1秒"),
+        knob("base", "よろけ", "コマ", [14, 92, 1], lasts("stagger"), same, "60コマで1秒"),
         knob(
           "rest",
           "メインの後の間隔",
@@ -63,20 +44,29 @@ export const SHEET = sheet(
             get: () => rest,
             set: (v) => {
               rest = v!;
-              for (const def of MAINS) def.total = lastShot(def) + rest;
+              for (const def of MAINS) def.total = spentAt(def) + rest;
             },
           },
           same,
-          "撃ち終えてから次の武装を出せるまで。BDを挟めば待たずに出せる",
+          "撃ち切ってから次の武装を出せるまで。BDを挟めば待たずに出せる",
         ),
         knob(
-          "extra",
-          "強よろけの上乗せ",
+          "mid",
+          "中よろけ",
           "コマ",
-          [0, 40, 1],
-          spot("extra"),
+          [16, 92, 1],
+          lasts("midStagger"),
           same,
-          "強よろけは、よろけよりこの分だけ長い",
+          "散弾掌砲、横滑り撃ち、分光拡散と、格闘を受け止めた返し技",
+        ),
+        knob(
+          "heavy",
+          "大よろけ",
+          "コマ",
+          [28, 112, 1],
+          lasts("heavyStagger"),
+          same,
+          "格闘の途中の段。56より短くすると、ゆっくり押した連続技が途中で抜けられる",
         ),
         knob(
           "rapid",
@@ -89,36 +79,19 @@ export const SHEET = sheet(
         ),
         fine(
           knob(
-            "blade",
-            "格闘の当たりの上乗せ",
-            "コマ",
-            [0, 40, 1],
-            {
-              get: () => react.bladeHolds,
-              set: (v) => void (react.bladeHolds = v!),
-            },
-            same,
-            "14より短くすると、ゆっくり押した格闘の連続技が途中で抜けられる",
-          ),
-        ),
-        fine(
-          knob(
             "kneel",
-            "膝つきよろけの長さ",
+            "引き寄せの長さ",
             "コマ",
             [20, 108, 1],
-            {
-              get: () => reactions.kneel.frames,
-              set: (v) => void (reactions.kneel.frames = v!),
-            },
+            lasts("kneel"),
             same,
             "引き寄せる武装が当たったとき",
           ),
         ),
       ],
       presets: [
-        { name: "変える前", at: { base: 46, extra: 14, rest: 19 } },
-        { name: "よろけをさらに短く", at: { base: 28, extra: 9 } },
+        { name: "変える前", at: { base: 46, mid: 60, heavy: 74, rest: 19 } },
+        { name: "よろけをさらに短く", at: { base: 24 } },
         { name: "間隔をさらに長く", at: { rest: 40 } },
       ],
     },
