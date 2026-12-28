@@ -1506,7 +1506,12 @@ const scenes: Scenes<Opened> = {
     ) {
       await t.until(() => !document.querySelector(".load"));
       if (await page.evaluate(() => ["pause", "drilled"].includes(window.orvelka.shell.menu.page!)))
-        await t.choose(await page.evaluate(() => window.orvelka.sheet!.spec!.rows.at(-1)!.id));
+        await t.choose(
+          await page.evaluate(() => {
+            const { rows } = window.orvelka.sheet!.spec!;
+            return (rows.find((r) => r.id === "quit") ?? rows.at(-1)!).id;
+          }),
+        );
       else await t.press("Escape");
       await t.drive(24);
     }
