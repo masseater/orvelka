@@ -34,6 +34,7 @@ import {
   type WebGPURenderer,
 } from "three/webgpu";
 import {
+  cutAt,
   drawAhead,
   f1,
   f2,
@@ -77,11 +78,12 @@ function clouded(
   );
   const at = turned.mul(from).add(0.5);
   const seen = texture(sheet, at).rg.toVar();
-  const light = seen.x.div(seen.y.max(0.004));
-  const dim = mix(rgb(under), rgb(shade), smoothstep(0.02, 0.3, light));
+  const light = f1(seen.x.div(seen.y.max(0.004)).toVar());
+  const dim = mix(rgb(under), rgb(shade), cutAt(light, 0.16).mul(0.55).add(0.45));
   const bright = rgb(lit).mul(pow(near, float(5)).mul(0.5).add(1));
-  const tone = mix(dim, bright, smoothstep(0.22, 0.8, light));
-  return { sky: f3(mix(sky, tone, seen.y)), open: f1(seen.y.oneMinus()) };
+  const tone = mix(dim, bright, cutAt(light, 0.46).mul(0.62).add(cutAt(light, 0.68).mul(0.38)));
+  const cover = cutAt(f1(seen.y), 0.42);
+  return { sky: f3(mix(sky, tone, cover)), open: f1(cover.oneMinus()) };
 }
 
 export function skyDome(

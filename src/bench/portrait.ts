@@ -129,7 +129,6 @@ class Sitting {
     this.booth.scene.add(mesh);
     const plate = await expose(this.renderer, crop.wide, crop.tall, LOOK.times, (i) => {
       this.finder.crop(crop, spread(i, 2) - 0.5, spread(i, 3) - 0.5);
-      this.booth.glimmer(i);
       this.booth.cutout.render();
     });
     this.booth.scene.remove(mesh);

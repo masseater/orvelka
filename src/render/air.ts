@@ -79,7 +79,10 @@ export class Air {
   }
 
   fade(at: F3): F1 {
-    const far = f1(cameraPosition.distance(at));
+    return this.dim(f1(cameraPosition.distance(at)));
+  }
+
+  dim(far: F1): F1 {
     const d = f1(far.mul(this.thick));
     const beyond = exp(max(far.sub(VEIL.from), 0).div(-VEIL.over)).oneMinus();
     return f1(min(d.mul(d).negate().exp().oneMinus(), beyond.mul(VEIL.more).add(VEIL.least)));
