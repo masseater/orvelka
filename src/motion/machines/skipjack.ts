@@ -1,5 +1,5 @@
 import { arms, jab, lean } from "#/motion/action-kit.ts";
-import { ease, type Key } from "#/motion/keyframes.ts";
+import type { Key } from "#/motion/keyframes.ts";
 import type { MachineMotion } from "#/motion/machine-motion.ts";
 import { BASE, DRIVE, SAILS, THRUST, flash, linger, lunge, on, twist } from "#/motion/melee-kit.ts";
 import { armL, armR, feet, legs, type Part } from "#/motion/pose.ts";
@@ -53,7 +53,6 @@ export const skipjack: MachineMotion = {
     aimWrist: 0,
     astride: [1.2, 0.6],
     swap: true,
-    bounce: 0.8,
     prop: 0.3,
     wield: { reach: 6, always: false },
     carry: { ...armR([0.18, 0.3, -0.75]), ...armL([-0.4, 0.26, -1.05]), gun: 1, rg: 0.7, lg: 0.8 },
@@ -660,9 +659,6 @@ export const skipjack: MachineMotion = {
           ...HIP,
         }),
       ],
-      live: (q, t) => {
-        q.py += 0.5 * Math.abs(Math.sin((t - 36) * 0.16)) * ease((t - 34) / 10);
-      },
     },
     lose: {
       keys: [

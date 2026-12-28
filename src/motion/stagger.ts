@@ -155,11 +155,6 @@ const buckled = (p: Pose, c: Ctx): Plan => {
       : { ...caught, ...DANGLING, py: 0 },
     low,
   );
-  add(
-    p,
-    { chestX: 0.05 * Math.sin(stateFrame * 0.33), headX: 0.06 * Math.sin(stateFrame * 0.33 - 0.5) },
-    low,
-  );
   return reeling(c, back);
 };
 
@@ -240,11 +235,6 @@ const hauled = (p: Pose, c: Ctx): Plan => {
       down,
     );
   put(p, blend(z < 0 ? HAULED : YANKED, x > 0 ? TUGGED : flipped(TUGGED), x * x), pull);
-  add(
-    p,
-    { chestX: 0.05 * Math.sin(stateFrame * 0.3), headX: 0.05 * Math.sin(stateFrame * 0.3 - 0.6) },
-    down * (1 - pull),
-  );
   return {
     foot: g ? (speed > 0.34 ? "ride" : "plant") : "free",
     stiff: stateFrame < 14 ? 52 : 24,

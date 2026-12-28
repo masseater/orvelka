@@ -199,7 +199,6 @@ export interface Style {
   dome?: boolean;
   prop?: number;
   stoop?: number;
-  bounce?: number;
   squat?: number;
   cant?: number;
   grasp?: number;
