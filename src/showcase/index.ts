@@ -8,7 +8,7 @@ import {
 } from "#/bench/index.studio.ts";
 import { ROUNDS } from "#/mech/index.ts";
 import { MACHINES } from "#/tuning/index.ts";
-import { CatalogView } from "./catalog.ts";
+import { CatalogView, type CatalogCategory, type CatalogMode } from "./catalog.ts";
 import { clipsForMachine, type ClipItem } from "./clips.ts";
 import type { CameraPreset } from "./orbit.ts";
 import { StudioStage } from "./stage.ts";
@@ -41,6 +41,7 @@ const btnPrev = document.querySelector<HTMLButtonElement>("#btn-prev")!;
 const btnNext = document.querySelector<HTMLButtonElement>("#btn-next")!;
 const btnReplay = document.querySelector<HTMLButtonElement>("#btn-replay")!;
 const btnLoop = document.querySelector<HTMLButtonElement>("#btn-loop")!;
+const btnAuto = document.querySelector<HTMLButtonElement>("#btn-auto")!;
 const btnExpand = document.querySelector<HTMLButtonElement>("#btn-expand")!;
 const scrubber = document.querySelector<HTMLInputElement>("#scrubber")!;
 const frameReadout = document.querySelector<HTMLElement>("#frame-readout")!;
@@ -62,6 +63,7 @@ let currentMunition: string = roundsList[0]!;
 let gpuReady = false;
 let scrubbing = false;
 let loopOn = true;
+let autoNext = false;
 
 const stage = new StudioStage(
   document.querySelector<HTMLElement>("#viewport")!,
@@ -89,6 +91,10 @@ const stage = new StudioStage(
     );
     syncPlayButton();
   },
+  () => {
+    if (autoNext) advanceNext();
+    else syncPlayButton();
+  },
 );
 
 function syncPlayButton(): void {
@@ -104,6 +110,22 @@ function setHudTitle(title: string, sub: string): void {
   hudTitle.replaceChildren(strong, span);
 }
 
+const catalog = new CatalogView(
+  (mechId) => {
+    const idx = MACHINES.findIndex((m) => m.id === mechId);
+    if (idx >= 0) {
+      currentMachine = idx;
+      currentClips = clipsForMachine(idx);
+      currentClip = currentClips[0]!;
+    }
+    switchTab("motions");
+  },
+  () => currentTab === "catalog",
+  () => {
+    if (currentTab === "catalog") writeHash();
+  },
+);
+
 function writeHash(): void {
   const p = new URLSearchParams();
   p.set("tab", currentTab);
@@ -115,6 +137,11 @@ function writeHash(): void {
     if (effectMode === "effects") p.set("id", currentEffect.id);
     else if (effectMode === "shots") p.set("id", currentShot.id);
     else p.set("id", currentMunition);
+  } else {
+    const st = catalog.getState();
+    p.set("cat", st.category);
+    p.set("view", st.mode);
+    if (st.mode === "single" && st.itemId) p.set("item", st.itemId);
   }
   history.replaceState(null, "", `#${p.toString()}`);
 }
@@ -153,6 +180,13 @@ function readHash(): void {
       currentMunition = id;
     }
   }
+  const cat = p.get("cat");
+  const view = p.get("view");
+  const item = p.get("item");
+  const nextCat: CatalogCategory =
+    cat === "mechs" || cat === "scenes" || cat === "assets" ? cat : "mechs";
+  const nextMode: CatalogMode = view === "grid" ? "grid" : "single";
+  catalog.setState(nextCat, nextMode, item ?? undefined, true);
 }
 
 function makeItemButton(
@@ -323,13 +357,69 @@ function renderEffectsSidebar(): void {
   populateEffectsList();
 }
 
+function visibleEffects(): EffectEntry[] {
+  const match = (s: string) => !searchQuery || s.toLowerCase().includes(searchQuery);
+  return effectsList.filter((entry) => match(`${entry.id} ${entry.label}`));
+}
+
+function visibleShots(): ShotEntry[] {
+  const match = (s: string) => !searchQuery || s.toLowerCase().includes(searchQuery);
+  return shotsList.filter((entry) => {
+    const standard = STANDARD_LOOKS.has(entry.look) && !entry.spec.lure;
+    if (shotFilter === "standard" && !standard) return false;
+    if (shotFilter === "unique" && standard) return false;
+    return match(`${entry.id} ${entry.label} ${entry.cardId}`);
+  });
+}
+
+function visibleMunitions(): string[] {
+  const match = (s: string) => !searchQuery || s.toLowerCase().includes(searchQuery);
+  return roundsList.filter((name) => match(name));
+}
+
+function scrollActiveSidebarItem(): void {
+  sidebarList.querySelector(".item-btn.active")?.scrollIntoView({ block: "nearest" });
+}
+
+function advanceNext(): void {
+  if (currentTab === "motions") {
+    const idx = currentClips.findIndex((c) => c.id === currentClip.id);
+    const next = currentClips[(idx + 1) % currentClips.length];
+    if (!next) return;
+    currentClip = next;
+    if (!next.supportsAir) isAir = false;
+    renderMotionSidebar();
+    renderMotionControls();
+    scrollActiveSidebarItem();
+    void playCurrent();
+  } else if (currentTab === "effects") {
+    if (effectMode === "effects") {
+      const list = visibleEffects();
+      if (!list.length) return;
+      const idx = list.findIndex((e) => e.id === currentEffect.id);
+      currentEffect = list[(idx + 1) % list.length]!;
+    } else if (effectMode === "shots") {
+      const list = visibleShots();
+      if (!list.length) return;
+      const idx = list.findIndex((s) => s.id === currentShot.id);
+      currentShot = list[(idx + 1) % list.length]!;
+    } else {
+      const list = visibleMunitions();
+      if (!list.length) return;
+      const idx = list.indexOf(currentMunition);
+      currentMunition = list[(idx + 1) % list.length]!;
+    }
+    populateEffectsList();
+    scrollActiveSidebarItem();
+    void playCurrent();
+  }
+}
+
 function populateEffectsList(): void {
   const items = document.createElement("div");
   items.className = "group-items";
-  const match = (s: string) => !searchQuery || s.toLowerCase().includes(searchQuery);
   if (effectMode === "effects") {
-    for (const entry of effectsList) {
-      if (!match(`${entry.id} ${entry.label}`)) continue;
+    for (const entry of visibleEffects()) {
       items.append(
         makeItemButton(entry.label, entry.kind.toUpperCase(), entry.id === currentEffect.id, () => {
           currentEffect = entry;
@@ -339,11 +429,7 @@ function populateEffectsList(): void {
       );
     }
   } else if (effectMode === "shots") {
-    for (const entry of shotsList) {
-      const standard = STANDARD_LOOKS.has(entry.look) && !entry.spec.lure;
-      if (shotFilter === "standard" && !standard) continue;
-      if (shotFilter === "unique" && standard) continue;
-      if (!match(`${entry.id} ${entry.label} ${entry.cardId}`)) continue;
+    for (const entry of visibleShots()) {
       items.append(
         makeItemButton(
           entry.id.toUpperCase(),
@@ -358,8 +444,7 @@ function populateEffectsList(): void {
       );
     }
   } else {
-    for (const name of roundsList) {
-      if (!match(name)) continue;
+    for (const name of visibleMunitions()) {
       items.append(
         makeItemButton(name.toUpperCase(), "3D", name === currentMunition, () => {
           currentMunition = name;
@@ -446,10 +531,24 @@ btnReplay.addEventListener("click", () => {
   stage.replay();
   syncPlayButton();
 });
-btnLoop.addEventListener("click", () => {
-  loopOn = !loopOn;
+function setLoopMode(loop: boolean, auto: boolean): void {
+  loopOn = loop;
+  autoNext = auto;
   btnLoop.setAttribute("aria-pressed", String(loopOn));
+  btnAuto.setAttribute("aria-pressed", String(autoNext));
   stage.setLoop(loopOn);
+}
+
+btnLoop.addEventListener("click", () => {
+  setLoopMode(!loopOn, false);
+});
+btnAuto.addEventListener("click", () => {
+  const next = !autoNext;
+  setLoopMode(false, next);
+  if (next && !stage.isPlaying) {
+    stage.setPlaying(true);
+    syncPlayButton();
+  }
 });
 scrubber.addEventListener("pointerdown", () => {
   scrubbing = true;
@@ -482,6 +581,13 @@ window.addEventListener("keydown", (e) => {
   } else if (e.key === "r" || e.key === "R") {
     stage.replay();
     syncPlayButton();
+  } else if (e.key === "a" || e.key === "A") {
+    const next = !autoNext;
+    setLoopMode(false, next);
+    if (next && !stage.isPlaying) {
+      stage.setPlaying(true);
+      syncPlayButton();
+    }
   } else if (e.key === ",") {
     stage.nudge(-1);
     syncPlayButton();
@@ -489,16 +595,6 @@ window.addEventListener("keydown", (e) => {
     stage.nudge(1);
     syncPlayButton();
   }
-});
-
-new CatalogView((mechId) => {
-  const idx = MACHINES.findIndex((m) => m.id === mechId);
-  if (idx >= 0) {
-    currentMachine = idx;
-    currentClips = clipsForMachine(idx);
-    currentClip = currentClips[0]!;
-  }
-  switchTab("motions");
 });
 
 window.addEventListener("pagehide", () => stage.dispose());
