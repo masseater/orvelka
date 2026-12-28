@@ -820,7 +820,7 @@ export class StudioStage {
       this.aim(s);
       s.helpers.frame(s.world, 1);
       const shown = s.clip.kind === "show" ? [s.actors[0]!] : [...s.actors, ...s.helpers.out];
-      s.effects.frame(s.world, shown, 1, this.orbit.camera.position);
+      s.effects.frame(s.helpers.join(s.world), shown, 1, this.orbit.camera.position);
     } else if (s.mode === "effect") {
       for (const a of s.actors) {
         if (!a.rig.mesh.visible) continue;

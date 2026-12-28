@@ -33,9 +33,10 @@ body {
 main {
   height: 100dvh;
   display: grid;
-  grid-template-columns: 210px minmax(0, 1fr) clamp(290px, 24vw, 400px);
+  grid-template: minmax(0, 1fr) / 210px minmax(0, 1fr) clamp(290px, 24vw, 400px);
 }
-button {
+button,
+select {
   min-height: var(--tall);
   padding: 0 calc(var(--tall) * 0.42);
   border: 0;
@@ -71,8 +72,18 @@ button:disabled {
   gap: 2px;
 }
 
+#roll {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+#machine {
+  margin: 14px 10px 0 14px;
+  border-right: calc(var(--tall) * 0.3) solid var(--salt);
+  background: var(--salt);
+  color: var(--ink);
+}
 #clips {
-  padding: 16px 10px 24px 14px;
+  padding: 14px 10px 24px 14px;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
@@ -239,13 +250,16 @@ aside {
 @media (max-width: 1080px) {
   main {
     height: auto;
-    grid-template-columns: minmax(0, 1fr);
+    grid-template: none / minmax(0, 1fr);
   }
   #booth {
     order: -1;
   }
   #view {
     height: min(66dvh, 100vw);
+  }
+  #machine {
+    justify-self: start;
   }
   #clips {
     flex-direction: row;

@@ -1,10 +1,11 @@
 import { Keep, storeOf, unpack, type Store } from "#/host.ts";
-import { MACHINES } from "#/tuning/index.ts";
+import { MACHINES, machineIndex } from "#/tuning/index.ts";
 import { clipsForMachine, type ClipItem } from "./clips.ts";
 import type { CameraPreset } from "./orbit.ts";
 import { StudioStage } from "./stage.ts";
 
 interface Sight {
+  machine: string;
   clip: string;
   frame: number;
   eye: "orbit" | "game";
@@ -36,15 +37,14 @@ const press = (b: HTMLElement, on: boolean): void => b.setAttribute("aria-presse
 const slug = (clip: ClipItem): string => clip.id.replaceAll(".", "-");
 
 unpack();
-const asked =
-  document.documentElement.dataset["machine"] ??
-  new URLSearchParams(location.search).get("machine") ??
-  "cutwater";
-const machine = MACHINES.findIndex((m) => m.id === asked);
-const clips = clipsForMachine(machine).toSorted((a, b) => rank(a) - rank(b));
-const idle = clips.find((c) => c.id === "basic.idle")!;
+const FAVOURITE = "cutwater";
+const IDLE = "basic.idle";
+const clipsOf = (at: number): ClipItem[] =>
+  clipsForMachine(at).toSorted((a, b) => rank(a) - rank(b));
 
-let clip = idle;
+let machine = machineIndex(FAVOURITE);
+let clips = clipsOf(machine);
+let clip = clips.find((c) => c.id === IDLE)!;
 let playing = true;
 let spinning = true;
 let foe = false;
@@ -54,6 +54,7 @@ let eye: Sight["eye"] = "orbit";
 let settled = false;
 let current = "";
 let store: Store | null = null;
+let points: (readonly [string, Point])[] = [];
 
 const time = $<HTMLInputElement>("#time");
 const boot = $("#boot");
@@ -107,8 +108,10 @@ function run(on: boolean): void {
 async function show(to: Partial<Sight>): Promise<void> {
   const { orbit } = stage;
   const kept = settled ? { yaw: orbit.yaw, pitch: orbit.pitch, distance: orbit.distance } : {};
+  const before = clip;
+  if (to.machine) enter(to.machine);
   const next = clips.find((c) => c.id === to.clip) ?? clip;
-  if (next !== clip) foe = struck(next);
+  if (next !== before) foe = struck(next);
   clip = next;
   if (clip.kind === "show") eye = "orbit";
   eye = to.eye ?? eye;
@@ -127,15 +130,45 @@ async function show(to: Partial<Sight>): Promise<void> {
   look();
 }
 
-function choose(to: ClipItem): void {
+function enter(id: string): void {
+  const next = MACHINES.findIndex((m) => m.id === id);
+  if (next < 0 || next === machine) return;
+  const same = clip.id.replace(`.${MACHINES[machine]!.id}.`, `.${id}.`);
+  machine = next;
+  clips = clipsOf(next);
+  clip = clips.find((c) => c.id === same) ?? clips.find((c) => c.id === IDLE)!;
+  list();
+  recall();
+}
+
+function choose(to: Partial<Sight>): void {
   current = "";
-  history.replaceState(null, "", `#${slug(to)}`);
-  void show({ clip: to.id });
+  void show(to);
+  history.replaceState(null, "", `#${MACHINES[machine]!.id}/${slug(clip)}`);
+}
+
+function list(): void {
+  $<HTMLSelectElement>("#machine").value = MACHINES[machine]!.id;
+  $("#clips").replaceChildren(
+    ...clips.flatMap((c, i) => {
+      const b = button(c.label, () => choose({ clip: c.id }));
+      b.dataset["clip"] = c.id;
+      return i && clips[i - 1]!.group !== c.group ? [document.createElement("hr"), b] : [b];
+    }),
+  );
+}
+
+function recall(): void {
+  const here = MACHINES[machine]!.id;
+  $("#points").replaceChildren(
+    ...points.filter(([, p]) => p.sight.machine === here).map(([id, p]) => row(id, p)),
+  );
 }
 
 function sight(): Sight {
   const { yaw, pitch, distance } = stage.orbit;
   return {
+    machine: MACHINES[machine]!.id,
     clip: clip.id,
     frame: Number(time.value),
     eye,
@@ -191,20 +224,17 @@ async function gather(): Promise<void> {
   store = await storeOf().catch(() => null);
   $("#add").hidden = !store;
   store?.collection("points").onSnapshot(({ docs }) => {
-    const points = docs
+    points = docs
       .map((d) => [d.id, d.data() as Point] as const)
       .toSorted(([, a], [, b]) => a.order - b.order);
-    $("#points").replaceChildren(...points.map(([id, p]) => row(id, p)));
+    recall();
     paint();
   }, refuse);
 }
 
-for (const [i, c] of clips.entries()) {
-  if (i && clips[i - 1]!.group !== c.group) $("#clips").append(document.createElement("hr"));
-  const b = button(c.label, () => choose(c));
-  b.dataset["clip"] = c.id;
-  $("#clips").append(b);
-}
+$("#machine").append(...MACHINES.map((m) => new Option(m.kana, m.id)));
+$("#machine").onchange = (e) => choose({ machine: (e.target as HTMLSelectElement).value });
+list();
 $("#free").onclick = () => ((eye = "orbit"), look());
 $("#game").onclick = () => ((eye = "game"), look());
 $("#spin").onclick = () => ((spinning = !spinning), (eye = "orbit"), look());
@@ -239,7 +269,7 @@ for (const b of document.querySelectorAll<HTMLElement>("[data-pace]"))
     for (const o of document.querySelectorAll<HTMLElement>("[data-pace]")) press(o, o === b);
   };
 addEventListener("keydown", (e) => {
-  if ((e.target as HTMLElement).closest("textarea, input, button")) return;
+  if ((e.target as HTMLElement).closest("textarea, input, button, select")) return;
   if (e.code === "Space") run(!playing);
   else if (e.code === "ArrowLeft") step(-1);
   else if (e.code === "ArrowRight") step(1);
@@ -265,16 +295,21 @@ const keep = new Keep<Partial<Sight> & { draft?: string }>("orvelka-viewer", () 
   ...sight(),
   draft: text.value,
 }));
-const landed = (): ClipItem | undefined => clips.find((c) => slug(c) === location.hash.slice(1));
+function landed(): Partial<Sight> | null {
+  const [id = "", at] = location.hash.slice(1).split("/");
+  const there = MACHINES.findIndex((m) => m.id === id);
+  if (there < 0) return null;
+  return { machine: id, clip: clipsOf(there).find((c) => slug(c) === at)?.id ?? IDLE };
+}
 addEventListener("hashchange", () => {
   const to = landed();
-  if (to && to !== clip) choose(to);
+  if (to) choose(to);
 });
 void gather();
 if (await stage.init(machine))
   keep.boot((had) => {
     text.value = had?.draft ?? "";
     const { frame: _, draft: __, ...last } = had ?? {};
-    void show({ ...last, clip: landed()?.id ?? last.clip ?? idle.id });
+    void show({ ...last, ...landed() });
   });
 else boot.textContent = "このブラウザでは3Dを表示できない";

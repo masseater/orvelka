@@ -6,7 +6,7 @@
     <title>機体ビュワー</title>
     <meta
       name="claude:search"
-      content="ロボット対戦アクションの機体を1機だけ表示して、回して、全部の動きをコマ送りで見る3Dビュワー。ゲーム中のカメラと影絵に切り替えられ、気になる瞬間を視点ごと書き残せる。"
+      content="ロボット対戦アクションの機体を1機ずつ表示して、回して、全部の動きをコマ送りで見る3Dビュワー。ゲーム中のカメラと影絵に切り替えられ、気になる瞬間を視点ごと書き残せる。"
     />
     <link
       rel="stylesheet"
@@ -16,7 +16,10 @@
   </head>
   <body>
     <main>
-      <nav id="clips" aria-label="動き"></nav>
+      <div id="roll">
+        <select id="machine" aria-label="機体"></select>
+        <nav id="clips" aria-label="動き"></nav>
+      </div>
       <section id="booth" aria-label="機体">
         <div id="view">
           <p id="boot" role="status">読み込み中</p>
