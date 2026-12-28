@@ -26,7 +26,7 @@ const RISES: Record<string, Rise> = {
 
 export function rim(stage: Stage, x: number, z: number): number {
   const out = Math.max(Math.abs(x), Math.abs(z)) - (stage.half + 12);
-  return out > 0 ? RISES[stage.id]!(x, z, out) : 0;
+  return out > 0 ? (RISES[stage.id]?.(x, z, out) ?? 0) : 0;
 }
 
 const around = (turn: number, far: number): V2 => [Math.sin(turn) * far, Math.cos(turn) * far];
@@ -421,4 +421,6 @@ const SKYLINES: Record<string, (b: StageBuilder, stage: Stage) => void> = {
   whalefall: escarpments,
 };
 
-export const skyline = (b: StageBuilder, stage: Stage): void => SKYLINES[stage.id]!(b, stage);
+export const skyline = (b: StageBuilder, stage: Stage): void => {
+  SKYLINES[stage.id]?.(b, stage);
+};

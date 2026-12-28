@@ -18,6 +18,7 @@ const POSTS: Record<string, Post> = {
   saltpan: { from: [-62, 16, 146], to: [150, 34, 4], open: 44 },
   drydock: { from: [200, 26, -60], to: [0, 36, 10], open: 50 },
   whalefall: { from: [210, 20, -80], to: [40, 38, 4], open: 44 },
+  grid: { from: [165, 44, 210], to: [-60, 26, -150], open: 48 },
 };
 
 export async function vista(renderer: WebGPURenderer, stage: number): Promise<Plate> {

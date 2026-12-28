@@ -13,8 +13,8 @@ export const stageName = (v: number): string => (v === ANY ? RANDOM : placeOf(v)
 
 const wide = (text: string): number =>
   Array.from(text).reduce((sum, c) => sum + (c < "\u0080" ? 0.62 : 1), 0);
-export const longStyle = (text: string): string =>
-  ` style="--long:${Math.max(6, wide(text)).toFixed(1)}"`;
+export const longStyle = (text: string, floor = 6): string =>
+  ` style="--long:${Math.max(floor, wide(text)).toFixed(1)}"`;
 
 export const labelHtml = (text: string): string => `<b class="flat">${esc(text)}</b>`;
 export const titleHtml = (title: string): string =>

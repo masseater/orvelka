@@ -5,13 +5,13 @@ import {
   discoverStages,
   type EffectEntry,
   type ShotEntry,
-} from "#/bench/index.studio.ts";
-import { ROUNDS } from "#/mech/index.ts";
+} from "#/bench/index.catalog.ts";
+import { ROUNDS } from "#/mech/index.server.ts";
 import { MACHINES } from "#/tuning/index.ts";
 import { CatalogView, type CatalogCategory, type CatalogMode } from "./catalog.ts";
 import { clipsForMachine, type ClipItem } from "./clips.ts";
 import type { CameraPreset } from "./orbit.ts";
-import { StudioStage } from "./stage.ts";
+import type { StudioStage } from "./stage.ts";
 
 type Tab = "motions" | "effects" | "catalog";
 type EffectMode = "effects" | "shots" | "munitions";
@@ -64,42 +64,64 @@ let gpuReady = false;
 let scrubbing = false;
 let loopOn = true;
 let autoNext = false;
+let speedVal = 1;
+let stage: StudioStage | null = null;
+let stageBoot: Promise<StudioStage | null> | null = null;
 
-const stage = new StudioStage(
-  document.querySelector<HTMLElement>("#viewport")!,
-  (text) => {
-    loadingEl.hidden = text === null;
-    if (text) loadingText.textContent = text;
-  },
-  (t) => {
-    if (!scrubbing) {
-      scrubber.max = String(t.total);
-      scrubber.value = String(t.frame);
-    }
-    frameReadout.textContent = `${t.frame} / ${t.total}F`;
-    hudInfo.replaceChildren(
-      ...t.stats.map(([label, value]) => {
-        const el = document.createElement("div");
-        el.className = "stat";
-        const lb = document.createElement("label");
-        lb.textContent = label;
-        const val = document.createElement("b");
-        val.textContent = value;
-        el.append(lb, val);
-        return el;
-      }),
+function setLoading(text: string | null): void {
+  loadingEl.hidden = text === null;
+  if (text) loadingText.textContent = text;
+}
+
+async function ensureStage(): Promise<StudioStage | null> {
+  if (stage) return gpuReady ? stage : null;
+  stageBoot ??= (async () => {
+    setLoading("LOADING 3D");
+    const { StudioStage: StageCtor } = await import("./stage.ts");
+    const s = new StageCtor(
+      document.querySelector<HTMLElement>("#viewport")!,
+      setLoading,
+      (t) => {
+        if (!scrubbing) {
+          scrubber.max = String(t.total);
+          scrubber.value = String(t.frame);
+        }
+        frameReadout.textContent = `${t.frame} / ${t.total}F`;
+        hudInfo.replaceChildren(
+          ...t.stats.map(([label, value]) => {
+            const el = document.createElement("div");
+            el.className = "stat";
+            const lb = document.createElement("label");
+            lb.textContent = label;
+            const val = document.createElement("b");
+            val.textContent = value;
+            el.append(lb, val);
+            return el;
+          }),
+        );
+        syncPlayButton();
+      },
+      () => {
+        if (autoNext) advanceNext();
+        else syncPlayButton();
+      },
     );
-    syncPlayButton();
-  },
-  () => {
-    if (autoNext) advanceNext();
-    else syncPlayButton();
-  },
-);
+    s.setLoop(loopOn);
+    s.setSpeed(speedVal);
+    const ok = await s.init(currentTab === "motions" ? currentMachine : 0);
+    stage = s;
+    gpuReady = ok;
+    fallbackEl.hidden = ok;
+    if (!ok) setLoading(null);
+    return ok ? s : null;
+  })();
+  return stageBoot;
+}
 
 function syncPlayButton(): void {
-  btnPlay.textContent = stage.isPlaying ? "PAUSE" : "PLAY";
-  btnPlay.setAttribute("aria-pressed", String(!stage.isPlaying));
+  const playing = stage?.isPlaying ?? false;
+  btnPlay.textContent = playing ? "PAUSE" : "PLAY";
+  btnPlay.setAttribute("aria-pressed", String(!playing));
 }
 
 function setHudTitle(title: string, sub: string): void {
@@ -459,25 +481,27 @@ function populateEffectsList(): void {
 
 async function playCurrent(): Promise<void> {
   writeHash();
-  if (!gpuReady) return;
+  const s = await ensureStage();
+  if (!s || currentTab === "catalog") return;
+  s.setActive(true);
   if (currentTab === "motions") {
     const spec = MACHINES[currentMachine]!;
     setHudTitle(currentClip.label, `${spec.name}  ·  ${currentClip.tag}`);
-    stage.setPlaying(true);
+    s.setPlaying(true);
     syncPlayButton();
-    await stage.loadMotion(currentMachine, currentClip, currentStage, isAir);
+    await s.loadMotion(currentMachine, currentClip, currentStage, isAir);
   } else if (currentTab === "effects") {
-    stage.setPlaying(true);
+    s.setPlaying(true);
     syncPlayButton();
     if (effectMode === "effects") {
       setHudTitle(currentEffect.label, "COMBAT EFFECT");
-      await stage.loadEffect(currentEffect);
+      await s.loadEffect(currentEffect);
     } else if (effectMode === "shots") {
       setHudTitle(currentShot.label, `LOOK: ${currentShot.look.toUpperCase()}`);
-      await stage.loadShot(currentShot);
+      await s.loadShot(currentShot);
     } else {
       setHudTitle(currentMunition.toUpperCase(), "MUNITION TURNTABLE");
-      await stage.loadMunition(currentMunition);
+      await s.loadMunition(currentMunition);
     }
   }
 }
@@ -493,9 +517,10 @@ function switchTab(tab: Tab): void {
     workspace.classList.remove("stage-expanded");
     btnExpand.setAttribute("aria-pressed", "false");
     btnExpand.textContent = "FULL";
+    catalog.mount();
   }
   catalogPane.hidden = !isCatalog;
-  stage.setActive(!isCatalog && gpuReady);
+  if (stage) stage.setActive(!isCatalog && gpuReady);
   if (tab === "motions") {
     renderMotionSidebar();
     renderMotionControls();
@@ -516,18 +541,22 @@ for (const btn of tabButtons) {
   btn.addEventListener("click", () => switchTab(btn.dataset["tab"] as Tab));
 }
 btnPlay.addEventListener("click", () => {
+  if (!stage) return;
   stage.setPlaying(!stage.isPlaying);
   syncPlayButton();
 });
 btnPrev.addEventListener("click", () => {
+  if (!stage) return;
   stage.nudge(-1);
   syncPlayButton();
 });
 btnNext.addEventListener("click", () => {
+  if (!stage) return;
   stage.nudge(1);
   syncPlayButton();
 });
 btnReplay.addEventListener("click", () => {
+  if (!stage) return;
   stage.replay();
   syncPlayButton();
 });
@@ -536,7 +565,7 @@ function setLoopMode(loop: boolean, auto: boolean): void {
   autoNext = auto;
   btnLoop.setAttribute("aria-pressed", String(loopOn));
   btnAuto.setAttribute("aria-pressed", String(autoNext));
-  stage.setLoop(loopOn);
+  stage?.setLoop(loopOn);
 }
 
 btnLoop.addEventListener("click", () => {
@@ -545,7 +574,7 @@ btnLoop.addEventListener("click", () => {
 btnAuto.addEventListener("click", () => {
   const next = !autoNext;
   setLoopMode(false, next);
-  if (next && !stage.isPlaying) {
+  if (next && stage && !stage.isPlaying) {
     stage.setPlaying(true);
     syncPlayButton();
   }
@@ -554,6 +583,7 @@ scrubber.addEventListener("pointerdown", () => {
   scrubbing = true;
 });
 scrubber.addEventListener("input", () => {
+  if (!stage) return;
   stage.setPlaying(false);
   stage.seek(Number(scrubber.value));
   syncPlayButton();
@@ -563,45 +593,45 @@ window.addEventListener("pointerup", () => {
 });
 for (const btn of speedButtons) {
   btn.addEventListener("click", () => {
-    const val = Number(btn.dataset["speed"]);
-    stage.setSpeed(val);
+    speedVal = Number(btn.dataset["speed"]);
+    stage?.setSpeed(speedVal);
     for (const b of speedButtons) b.setAttribute("aria-pressed", String(b === btn));
   });
 }
 for (const btn of camButtons) {
-  btn.addEventListener("click", () => stage.setCameraPreset(btn.dataset["cam"] as CameraPreset));
+  btn.addEventListener("click", () => stage?.setCameraPreset(btn.dataset["cam"] as CameraPreset));
 }
 window.addEventListener("keydown", (e) => {
   if (currentTab === "catalog") return;
   if ((e.target as HTMLElement).matches("input, select, textarea")) return;
   if (e.code === "Space") {
     e.preventDefault();
+    if (!stage) return;
     stage.setPlaying(!stage.isPlaying);
     syncPlayButton();
   } else if (e.key === "r" || e.key === "R") {
+    if (!stage) return;
     stage.replay();
     syncPlayButton();
   } else if (e.key === "a" || e.key === "A") {
     const next = !autoNext;
     setLoopMode(false, next);
-    if (next && !stage.isPlaying) {
+    if (next && stage && !stage.isPlaying) {
       stage.setPlaying(true);
       syncPlayButton();
     }
   } else if (e.key === ",") {
+    if (!stage) return;
     stage.nudge(-1);
     syncPlayButton();
   } else if (e.key === ".") {
+    if (!stage) return;
     stage.nudge(1);
     syncPlayButton();
   }
 });
 
-window.addEventListener("pagehide", () => stage.dispose());
+window.addEventListener("pagehide", () => stage?.dispose());
 
 readHash();
-void stage.init().then((ok) => {
-  gpuReady = ok;
-  fallbackEl.hidden = ok;
-  switchTab(currentTab);
-});
+switchTab(currentTab);

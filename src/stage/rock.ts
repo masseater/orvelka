@@ -15,11 +15,12 @@ function stepsOf(array: TypedArray): Int32Array | null {
   return array.every((v, i) => v * SNAP === steps[i]) ? steps : null;
 }
 
-export const ROCKS = STAGES.map((s) => s.id);
+export const ROCKS = STAGES.filter((s) => !s.training).map((s) => s.id);
 
 export async function saveRock(i: number): Promise<Uint8Array> {
   await MeshoptEncoder.ready;
-  const { shape, brittle, hosts, plots, site, bulk } = slabsOf(cut(STAGES[i]!));
+  const stage = STAGES.find((s) => s.id === ROCKS[i]!)!;
+  const { shape, brittle, hosts, plots, site, bulk } = slabsOf(cut(stage));
   const chest = new Chest<RockHead>();
   const pressed = (bytes: Uint8Array, count: number): [number, number] =>
     chest.put(MeshoptEncoder.encodeVertexBufferLevel(bytes, count, bytes.length / count, 3, 1));

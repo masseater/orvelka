@@ -1,18 +1,22 @@
-import { Mesh, Vector3, type WebGPURenderer } from "three/webgpu";
+import {
+  Mesh,
+  Vector3,
+  type BufferGeometry,
+  type Texture,
+  type WebGPURenderer,
+} from "three/webgpu";
+import { open, type EffectEntry, type ShotEntry } from "#/bench/index.catalog.ts";
 import {
   cameraForEffect,
   cameraForShot,
   createDarkArena,
   makeShot,
-  open,
   resetEffectScene,
   stepEffectScene,
   stepShot,
-  type EffectEntry,
-  type ShotEntry,
 } from "#/bench/index.studio.ts";
 import { Effects, plumes } from "#/effects/index.ts";
-import { crew, munition, refine, stock } from "#/mech/index.ts";
+import { crew, isStock, load, munition, refine, stock } from "#/mech/index.ts";
 import { Actor, Helpers, mechMaterial } from "#/motion/index.ts";
 import { createPipeline, type Quality, type ViewPipeline } from "#/render/index.ts";
 import {
@@ -27,13 +31,17 @@ import {
 } from "#/sim/index.ts";
 import {
   LOOKS,
+  STUDIO,
   createArena,
   createRenderer,
+  environment,
   isEmulated,
   quarry,
+  release,
   type Arena,
+  type StudioArena,
 } from "#/stage/index.ts";
-import { MACHINES, STAGES, isMelee } from "#/tuning/index.ts";
+import { MACHINES, STAGES, isMelee, type Stage } from "#/tuning/index.ts";
 import { STATE_LABELS, applyClipStrike, buildClipWords, type ClipItem } from "./clips.ts";
 import { OrbitRig, type CameraPreset } from "./orbit.ts";
 
@@ -45,7 +53,8 @@ export interface Telemetry {
 
 type MotionSession = {
   mode: "motion";
-  arena: Arena;
+  arena: Arena | StudioArena;
+  baseAsides: number;
   pipe: ViewPipeline;
   world: World;
   actors: Actor[];
@@ -62,7 +71,7 @@ type MotionSession = {
 
 type EffectSession = {
   mode: "effect";
-  arena: Arena;
+  arena: StudioArena;
   pipe: ViewPipeline;
   world: World;
   actors: Actor[];
@@ -74,7 +83,7 @@ type EffectSession = {
 
 type ShotSession = {
   mode: "shot";
-  arena: Arena;
+  arena: StudioArena;
   pipe: ViewPipeline;
   world: World;
   actors: Actor[];
@@ -87,7 +96,7 @@ type ShotSession = {
 
 type MunitionSession = {
   mode: "munition";
-  arena: Arena;
+  arena: StudioArena;
   pipe: ViewPipeline;
   floor: Mesh;
   mesh: Mesh;
@@ -104,11 +113,16 @@ const FRAME_MS = 1000 / 60;
 const EFFECT_LOOP = 90;
 const SHOT_LOOP = 75;
 const MUNITION_LOOP = 240;
+const DUMMY_A = MACHINES.findIndex((m) => m.id === "fid");
+const DUMMY_B = MACHINES.findIndex((m) => m.id === "skipjack");
+const foeFor = (machine: number): number => (machine === DUMMY_A ? DUMMY_B : DUMMY_A);
+const keepGeom = (g: BufferGeometry): boolean => isStock(g) || g.hasAttribute("skinIndex");
 
 export class StudioStage {
   readonly orbit: OrbitRig;
   private renderer: WebGPURenderer | null = null;
   private session: ActiveSession | null = null;
+  private studioEnv: { texture: Texture; dispose(): void } | null = null;
   private readonly holder: HTMLElement;
   private readonly onLoading: (text: string | null) => void;
   private readonly onTelemetry: (t: Telemetry) => void;
@@ -141,7 +155,13 @@ export class StudioStage {
     new ResizeObserver(() => this.fit()).observe(holder);
   }
 
-  async init(): Promise<boolean> {
+  private preloadMotion(machine: number): void {
+    const ids = crew([machine, foeFor(machine)]);
+    void Promise.all([stock(), ...ids.map((i) => load(MACHINES[i]!.id))]).catch(() => {});
+  }
+
+  async init(preloadMachine?: number): Promise<boolean> {
+    if (preloadMachine !== undefined) this.preloadMotion(preloadMachine);
     const forceGl = new URLSearchParams(location.search).has("gl");
     for (const gl of forceGl ? [true] : [false, true]) {
       try {
@@ -194,6 +214,10 @@ export class StudioStage {
 
   setPlaying(playing: boolean): void {
     this.playing = playing;
+    if (playing) {
+      this.last = 0;
+      this.ended = false;
+    }
     this.bank = 0;
     this.dirty = true;
   }
@@ -226,19 +250,79 @@ export class StudioStage {
   dispose(): void {
     this.disposed = true;
     this.release();
+    this.studioEnv?.dispose();
+    this.studioEnv = null;
     void this.renderer?.dispose();
     this.renderer = null;
   }
 
-  private async ensureResources(stageIndex: number, machines: readonly number[]): Promise<void> {
-    const base = STAGES[stageIndex >= 0 ? stageIndex : 0]!;
+  private shadowSize(): number {
+    return this.quality() === "low" ? 1024 : 2048;
+  }
+
+  private darkArena(base: Stage): { arena: StudioArena; flat: Stage; floor: Mesh } {
+    this.studioEnv ??= environment(this.renderer!, STUDIO);
+    return createDarkArena(this.renderer!, base, this.shadowSize(), this.studioEnv.texture);
+  }
+
+  private async ensureResources(
+    stageIndex: number,
+    machines: readonly number[],
+    needPlumes: boolean,
+  ): Promise<void> {
     const ids = crew(machines);
-    await Promise.all([
-      stock(),
-      plumes(this.renderer!),
-      quarry(base),
-      ...ids.map((i) => refine(MACHINES[i]!.id)),
-    ]);
+    const tasks: Promise<unknown>[] = [stock(), ...ids.map((i) => load(MACHINES[i]!.id))];
+    if (stageIndex >= 0) tasks.push(quarry(STAGES[stageIndex]!));
+    if (needPlumes) {
+      tasks.push(plumes(this.renderer!));
+    }
+    await Promise.all(tasks);
+    if (!needPlumes) {
+      setTimeout(() => {
+        if (!this.disposed && this.renderer) {
+          void plumes(this.renderer).then(() => {
+            this.dirty = true;
+          });
+        }
+      }, 150);
+    }
+    void refine(MACHINES[machines[0]!]!.id)
+      .then(() => {
+        this.dirty = true;
+      })
+      .catch(() => {});
+  }
+
+  private detachMotionActors(s: MotionSession): void {
+    s.arena.scene.remove(s.effects.group);
+    release(s.effects.group, keepGeom);
+    for (const a of [...s.actors, ...s.helpers.all]) {
+      s.arena.scene.remove(a.rig.mesh);
+      release(a.rig.mesh, keepGeom);
+    }
+    s.arena.mirror.asides.length = s.baseAsides;
+  }
+
+  private buildMotionActors(
+    arena: Arena | StudioArena,
+    stageData: Stage,
+    stageIndex: number,
+    machine: number,
+    foeMachine: number,
+  ): { world: World; actors: Actor[]; helpers: Helpers; effects: Effects } {
+    const world = createWorld({
+      stage: stageIndex >= 0 ? stageIndex : 0,
+      seed: 7,
+      training: true,
+      slots: [{ machine, burst: 0 }, null, { machine: foeMachine, burst: 0 }, null],
+    });
+    world.stage = stageData;
+    const actors = world.fighters.map((f) => new Actor(f.slot, f));
+    const helpers = new Helpers(arena.scene, world);
+    for (const a of actors) arena.scene.add(a.rig.mesh);
+    const effects = new Effects(arena, LOOKS[stageData.id]!, actors);
+    effects.face(0);
+    return { world, actors, helpers, effects };
   }
 
   private applyMotionClip(s: MotionSession, clip: ClipItem, air: boolean): void {
@@ -271,36 +355,41 @@ export class StudioStage {
       this.applyMotionClip(this.session, clip, air);
       return;
     }
-    const foeMachine = machine === 0 ? 1 : 0;
+    const foeMachine = foeFor(machine);
     this.onLoading(`LOADING ${MACHINES[machine]!.name}`);
-    await this.ensureResources(stageIndex, [machine, foeMachine]);
+    await this.ensureResources(stageIndex, [machine, foeMachine], false);
     if (mine !== this.turn || !this.renderer) return;
+    if (this.session?.mode === "motion" && this.session.stageIndex === stageIndex) {
+      this.detachMotionActors(this.session);
+      const built = this.buildMotionActors(
+        this.session.arena,
+        this.session.world.stage,
+        stageIndex,
+        machine,
+        foeMachine,
+      );
+      this.session.world = built.world;
+      this.session.actors = built.actors;
+      this.session.helpers = built.helpers;
+      this.session.effects = built.effects;
+      this.session.machine = machine;
+      this.applyMotionClip(this.session, clip, air);
+      return;
+    }
     this.release();
     const base = STAGES[stageIndex >= 0 ? stageIndex : 0]!;
-    const dark = stageIndex < 0 ? createDarkArena(this.renderer, base) : null;
-    const arena = dark ? dark.arena : createArena(this.renderer, base);
+    const dark = stageIndex < 0 ? this.darkArena(base) : null;
+    const arena = dark ? dark.arena : createArena(this.renderer, base, this.shadowSize());
     const stageData = dark ? dark.flat : base;
-    const world = createWorld({
-      stage: stageIndex >= 0 ? stageIndex : 0,
-      seed: 7,
-      training: true,
-      slots: [{ machine, burst: 0 }, null, { machine: foeMachine, burst: 0 }, null],
-    });
-    world.stage = stageData;
-    const actors = world.fighters.map((f) => new Actor(f.slot, f));
-    const helpers = new Helpers(arena.scene, world);
-    for (const a of actors) arena.scene.add(a.rig.mesh);
-    const effects = new Effects(arena, LOOKS[stageData.id]!, actors);
-    effects.face(0);
+    const baseAsides = arena.mirror.asides.length;
+    const built = this.buildMotionActors(arena, stageData, stageIndex, machine, foeMachine);
     const pipe = createPipeline(this.renderer, arena, this.orbit.camera, this.quality());
     const session: MotionSession = {
       mode: "motion",
       arena,
+      baseAsides,
       pipe,
-      world,
-      actors,
-      helpers,
-      effects,
+      ...built,
       words: [],
       clip,
       air,
@@ -365,7 +454,7 @@ export class StudioStage {
       s.world.frame++;
       s.actors[0]!.motion.show = { name: s.clip.show, t: s.frame };
       s.actors[0]!.motion.tick(s.world, me);
-      s.effects.tick(s.world, s.actors);
+      s.effects.tick(s.world, [s.actors[0]!]);
     } else {
       const word = s.words[s.frame] ?? NEUTRAL;
       stepWorld(s.world, [word, NEUTRAL, NEUTRAL, NEUTRAL]);
@@ -390,7 +479,7 @@ export class StudioStage {
     foe: number,
     showActors: boolean,
   ): Promise<{
-    arena: Arena;
+    arena: StudioArena;
     pipe: ViewPipeline;
     world: World;
     actors: Actor[];
@@ -399,10 +488,15 @@ export class StudioStage {
     if (!this.renderer) return null;
     const mine = ++this.turn;
     this.onLoading(`LOADING ${label}`);
-    await this.ensureResources(0, [0, foe]);
+    await Promise.all([
+      stock(),
+      plumes(this.renderer),
+      load(MACHINES[0]!.id),
+      load(MACHINES[foe]!.id),
+    ]);
     if (mine !== this.turn || !this.renderer) return null;
     this.release();
-    const { arena, flat } = createDarkArena(this.renderer, STAGES[0]!);
+    const { arena, flat } = this.darkArena(STAGES[0]!);
     const world = createWorld({
       stage: 0,
       seed,
@@ -540,7 +634,7 @@ export class StudioStage {
     await stock();
     if (mine !== this.turn || !this.renderer) return;
     this.release();
-    const { arena, floor } = createDarkArena(this.renderer, STAGES[0]!);
+    const { arena, floor } = this.darkArena(STAGES[0]!);
     const pipe = createPipeline(this.renderer, arena, this.orbit.camera, this.quality());
     const placeholder = new Mesh();
     const session: MunitionSession = {
@@ -622,6 +716,7 @@ export class StudioStage {
 
   replay(): void {
     this.ended = false;
+    this.last = 0;
     this.bank = 0;
     this.seek(0);
     this.playing = true;
@@ -647,7 +742,8 @@ export class StudioStage {
         a.place(s.world, bySlot(s.world, a.slot)!, 1);
       }
       s.helpers.frame(s.world, 1);
-      s.effects.frame(s.world, [...s.actors, ...s.helpers.out], 1, this.orbit.camera.position);
+      const shown = s.clip.kind === "show" ? [s.actors[0]!] : [...s.actors, ...s.helpers.out];
+      s.effects.frame(s.world, shown, 1, this.orbit.camera.position);
     } else if (s.mode === "effect") {
       for (const a of s.actors) {
         if (!a.rig.mesh.visible) continue;

@@ -84,8 +84,12 @@ export interface Order {
   course?: { id: string; leg: number };
 }
 
+const BATTLE_STAGES = STAGES.map((s, i) => (s.training ? -1 : i)).filter((i) => i >= 0);
+
 const anywhere = (seed: number): number =>
-  ((Math.imul(seed ^ (seed >>> 15), 0x2c1b3c6d) ^ 0x297a2d39) >>> 8) % STAGES.length;
+  BATTLE_STAGES[
+    ((Math.imul(seed ^ (seed >>> 15), 0x2c1b3c6d) ^ 0x297a2d39) >>> 8) % BATTLE_STAGES.length
+  ]!;
 
 export function sortie(kind: Exclude<Kind, "endless">, f: Cast, o: Order): MatchConfig {
   const lots = f.lots ? { lots: true } : {};

@@ -1,4 +1,11 @@
-export { createArena, createRenderer, isEmulated, type Arena } from "./arena.ts";
+export {
+  createArena,
+  createRenderer,
+  createStudioArena,
+  isEmulated,
+  type Arena,
+  type StudioArena,
+} from "./arena.ts";
 export { hoist } from "./board.ts";
 export type { Obstacle } from "./bulk.ts";
 export type { Breakable, Upright } from "./brittle.ts";
