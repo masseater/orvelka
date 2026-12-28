@@ -1,0 +1,281 @@
+import { strike } from "#/bench/index.studio.ts";
+import type { ShowName } from "#/motion/index.ts";
+import { ST, type Fighter, type World } from "#/sim/index.ts";
+import { close, parse } from "#/trials/index.ts";
+import { CARDS, derived, isMelee, type MoveCard } from "#/tuning/index.ts";
+
+export interface ClipItem {
+  id: string;
+  group: "演出" | "基本動作" | "武装・格闘";
+  label: string;
+  tag: string;
+  total: number;
+  kind: "show" | "script" | "strike" | "move";
+  show?: ShowName;
+  script?: string;
+  strikeSpec?: string;
+  card?: MoveCard;
+  dist: number;
+  supportsAir: boolean;
+}
+
+const SHOW_CLIPS: readonly ClipItem[] = [
+  {
+    id: "show.enter",
+    group: "演出",
+    label: "出撃",
+    tag: "ENTER",
+    total: 95,
+    kind: "show",
+    show: "enter",
+    dist: 60,
+    supportsAir: false,
+  },
+  {
+    id: "show.burst",
+    group: "演出",
+    label: "覚醒",
+    tag: "BURST",
+    total: 95,
+    kind: "show",
+    show: "burst",
+    dist: 60,
+    supportsAir: false,
+  },
+  {
+    id: "show.win",
+    group: "演出",
+    label: "勝利",
+    tag: "WIN",
+    total: 110,
+    kind: "show",
+    show: "win",
+    dist: 60,
+    supportsAir: false,
+  },
+  {
+    id: "show.lose",
+    group: "演出",
+    label: "敗北",
+    tag: "LOSE",
+    total: 110,
+    kind: "show",
+    show: "lose",
+    dist: 60,
+    supportsAir: false,
+  },
+  {
+    id: "show.fall",
+    group: "演出",
+    label: "撃墜",
+    tag: "FALL",
+    total: 100,
+    kind: "show",
+    show: "fall",
+    dist: 60,
+    supportsAir: false,
+  },
+];
+
+const BASIC_CLIPS: readonly ClipItem[] = [
+  {
+    id: "basic.idle",
+    group: "基本動作",
+    label: "立ち",
+    tag: "IDLE",
+    total: 90,
+    kind: "script",
+    script: "5*90",
+    dist: 65,
+    supportsAir: false,
+  },
+  {
+    id: "basic.walk",
+    group: "基本動作",
+    label: "歩行",
+    tag: "WALK",
+    total: 90,
+    kind: "script",
+    script: "8*90",
+    dist: 80,
+    supportsAir: false,
+  },
+  {
+    id: "basic.dash",
+    group: "基本動作",
+    label: "ブーストダッシュ",
+    tag: "BD",
+    total: 80,
+    kind: "script",
+    script: "8C 8 8C 8*75",
+    dist: 95,
+    supportsAir: true,
+  },
+  {
+    id: "basic.step",
+    group: "基本動作",
+    label: "ステップ",
+    tag: "STEP",
+    total: 85,
+    kind: "script",
+    script: "6 5 6 5*35 4 5 4 5*45",
+    dist: 70,
+    supportsAir: true,
+  },
+  {
+    id: "basic.jump",
+    group: "基本動作",
+    label: "上昇・着地",
+    tag: "JUMP",
+    total: 95,
+    kind: "script",
+    script: "5C*28 5*67",
+    dist: 65,
+    supportsAir: false,
+  },
+  {
+    id: "basic.guard",
+    group: "基本動作",
+    label: "ガード",
+    tag: "GUARD",
+    total: 75,
+    kind: "script",
+    script: "2 5 8 5*70",
+    dist: 65,
+    supportsAir: true,
+  },
+  {
+    id: "basic.hit",
+    group: "基本動作",
+    label: "被弾よろけ",
+    tag: "HIT",
+    total: 85,
+    kind: "strike",
+    strikeSpec: "stagger",
+    dist: 65,
+    supportsAir: true,
+  },
+  {
+    id: "basic.down",
+    group: "基本動作",
+    label: "ダウン・受身",
+    tag: "DOWN",
+    total: 110,
+    kind: "strike",
+    strikeSpec: "blow",
+    dist: 65,
+    supportsAir: true,
+  },
+];
+
+const WEAPON_ORDER: Record<MoveCard["weapon"], number> = {
+  main: 0,
+  sub: 1,
+  spShot: 2,
+  spMelee: 3,
+  chargeShot: 4,
+  chargeMelee: 5,
+  melee: 6,
+  counter: 7,
+  branch: 8,
+  super: 9,
+};
+
+const tagOf = (c: MoveCard): string => {
+  if (derived(c)) return c.key.toUpperCase();
+  if (c.weapon === "super") return "SUPER";
+  if (c.weapon === "chargeShot") return "CS";
+  if (c.weapon === "chargeMelee") return "CM";
+  if (c.weapon === "spShot") return "SP.S";
+  if (c.weapon === "spMelee") return "SP.M";
+  return c.key.toUpperCase();
+};
+
+export function clipsForMachine(machine: number): ClipItem[] {
+  const cards = [...CARDS.values()]
+    .filter((c) => c.machine === machine)
+    .sort(
+      (a, b) =>
+        Number(derived(a)) - Number(derived(b)) ||
+        WEAPON_ORDER[a.weapon] - WEAPON_ORDER[b.weapon] ||
+        a.mode - b.mode ||
+        a.id.localeCompare(b.id),
+    );
+  const moves: ClipItem[] = cards.map((card) => {
+    const melee = isMelee(card.def) || close(card);
+    const modeTag = card.mode >= 0 ? ` M${card.mode}` : "";
+    return {
+      id: `move.${card.id}`,
+      group: "武装・格闘",
+      label: `${card.def.label}${modeTag}`,
+      tag: tagOf(card),
+      total: card.weapon === "super" ? 180 : melee ? 150 : 120,
+      kind: "move",
+      card,
+      dist: melee ? 26 : 68,
+      supportsAir: !card.fly,
+    };
+  });
+  return [...SHOW_CLIPS, ...BASIC_CLIPS, ...moves];
+}
+
+export function buildClipWords(
+  clip: ClipItem,
+  me: Fighter,
+  air: boolean,
+  openMove: (f: Fighter, c: MoveCard) => string,
+): number[] {
+  const up = air && clip.supportsAir ? "5C*26 5*6" : "5*6";
+  if (clip.kind === "show") return parse("5*120");
+  if (clip.kind === "strike") return parse(air && clip.supportsAir ? "5C*22 5*100" : "5*120");
+  if (clip.kind === "script") {
+    const head = air && clip.supportsAir ? "5C*22 5*4 " : "";
+    return parse(`${head}${clip.script ?? "5*90"}`);
+  }
+  const card = clip.card!;
+  if (card.weapon === "super") {
+    me.ex = 100;
+    me.burstLeft = 900;
+    me.superUsed = 0;
+  }
+  return parse(`${up} ${openMove(me, card)} 5*160`);
+}
+
+export function applyClipStrike(
+  clip: ClipItem,
+  w: World,
+  me: Fighter,
+  frame: number,
+  air: boolean,
+): void {
+  const fireAt = air && clip.supportsAir ? 26 : 10;
+  if (clip.kind === "strike" && clip.strikeSpec && frame === fireAt) {
+    strike(w, me, clip.strikeSpec, 2);
+  }
+}
+
+export const STATE_LABELS = new Map<number, string>([
+  [ST.ground, "GROUND"],
+  [ST.rise, "RISE"],
+  [ST.fall, "FALL"],
+  [ST.dash, "DASH"],
+  [ST.dashEnd, "DASH END"],
+  [ST.step, "STEP"],
+  [ST.stepEnd, "STEP END"],
+  [ST.land, "LAND"],
+  [ST.guard, "GUARD"],
+  [ST.guardHit, "GUARD HIT"],
+  [ST.slide, "SLIDE"],
+  [ST.act, "ACT"],
+  [ST.stagger, "STAGGER"],
+  [ST.stun, "STUN"],
+  [ST.knock, "KNOCK"],
+  [ST.down, "DOWN"],
+  [ST.getUp, "GET UP"],
+  [ST.dead, "DEAD"],
+  [ST.enter, "ENTER"],
+  [ST.ukemi, "UKEMI"],
+  [ST.burst, "BURST"],
+  [ST.recoil, "RECOIL"],
+  [ST.morph, "MORPH"],
+]);

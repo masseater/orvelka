@@ -1,0 +1,58 @@
+name: showcase
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: showcase-deploy
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - run: for d in "$RUNNER_TOOL_CACHE"/node/26.*/*; do printf '%s\n' "$d" "$d/bin"; done >> "$GITHUB_PATH"
+      - run: npx --yes "$(node -p 'require("./package.json").packageManager')" install --frozen-lockfile
+      - run: node_modules/.bin/vp build -c vite.showcase.config.ts
+      - run: |
+          set -euo pipefail
+          built="$PWD/dist-showcase"
+          short="$(git rev-parse --short HEAD)"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for attempt in 1 2 3; do
+            site="$(mktemp -d)"
+            git fetch -q origin gh-pages
+            git worktree add -q --detach "$site" origin/gh-pages
+            rm -rf "$site/showcase"
+            mkdir -p "$site/showcase"
+            cp -r "$built/." "$site/showcase/"
+            touch "$site/.nojekyll"
+            (
+              cd "$site"
+              git add -A
+              if git diff --cached --quiet; then
+                echo "No showcase changes to publish."
+                exit 0
+              fi
+              git commit -qm "Update showcase ($short)"
+              git push -q origin HEAD:gh-pages
+            ) && { git worktree remove --force "$site"; exit 0; }
+            git worktree remove --force "$site"
+            echo "Push conflict on attempt $attempt, retrying..."
+            sleep 3
+          done
+          exit 1

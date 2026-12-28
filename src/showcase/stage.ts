@@ -1,0 +1,719 @@
+import { Mesh, Vector3, type WebGPURenderer } from "three/webgpu";
+import {
+  cameraForEffect,
+  cameraForShot,
+  createDarkArena,
+  makeShot,
+  open,
+  resetEffectScene,
+  stepEffectScene,
+  stepShot,
+  type EffectEntry,
+  type ShotEntry,
+} from "#/bench/index.studio.ts";
+import { Effects, plumes } from "#/effects/index.ts";
+import { crew, munition, refine, stock } from "#/mech/index.ts";
+import { Actor, Helpers, mechMaterial } from "#/motion/index.ts";
+import { createPipeline, type Quality, type ViewPipeline } from "#/render/index.ts";
+import {
+  NEUTRAL,
+  bySlot,
+  createWorld,
+  groundAt,
+  stepWorld,
+  type Fighter,
+  type Shot,
+  type World,
+} from "#/sim/index.ts";
+import {
+  LOOKS,
+  createArena,
+  createRenderer,
+  isEmulated,
+  quarry,
+  type Arena,
+} from "#/stage/index.ts";
+import { MACHINES, STAGES, isMelee } from "#/tuning/index.ts";
+import { STATE_LABELS, applyClipStrike, buildClipWords, type ClipItem } from "./clips.ts";
+import { OrbitRig, type CameraPreset } from "./orbit.ts";
+
+export interface Telemetry {
+  frame: number;
+  total: number;
+  stats: readonly (readonly [label: string, value: string])[];
+}
+
+type MotionSession = {
+  mode: "motion";
+  arena: Arena;
+  pipe: ViewPipeline;
+  world: World;
+  actors: Actor[];
+  helpers: Helpers;
+  effects: Effects;
+  words: number[];
+  clip: ClipItem;
+  air: boolean;
+  machine: number;
+  stageIndex: number;
+  frame: number;
+  total: number;
+};
+
+type EffectSession = {
+  mode: "effect";
+  arena: Arena;
+  pipe: ViewPipeline;
+  world: World;
+  actors: Actor[];
+  effects: Effects;
+  entry: EffectEntry;
+  frame: number;
+  total: number;
+};
+
+type ShotSession = {
+  mode: "shot";
+  arena: Arena;
+  pipe: ViewPipeline;
+  world: World;
+  actors: Actor[];
+  effects: Effects;
+  entry: ShotEntry;
+  shot: Shot;
+  frame: number;
+  total: number;
+};
+
+type MunitionSession = {
+  mode: "munition";
+  arena: Arena;
+  pipe: ViewPipeline;
+  floor: Mesh;
+  mesh: Mesh;
+  name: string;
+  verts: number;
+  tris: number;
+  frame: number;
+  total: number;
+};
+
+type ActiveSession = MotionSession | EffectSession | ShotSession | MunitionSession;
+
+const FRAME_MS = 1000 / 60;
+const EFFECT_LOOP = 90;
+const SHOT_LOOP = 75;
+const MUNITION_LOOP = 240;
+
+export class StudioStage {
+  readonly orbit: OrbitRig;
+  private renderer: WebGPURenderer | null = null;
+  private session: ActiveSession | null = null;
+  private readonly holder: HTMLElement;
+  private readonly onLoading: (text: string | null) => void;
+  private readonly onTelemetry: (t: Telemetry) => void;
+  private emulated = false;
+  private playing = true;
+  private loop = true;
+  private speed = 1;
+  private active = true;
+  private turn = 0;
+  private last = 0;
+  private bank = 0;
+  private dirty = true;
+  private disposed = false;
+
+  constructor(
+    holder: HTMLElement,
+    onLoading: (text: string | null) => void,
+    onTelemetry: (t: Telemetry) => void,
+  ) {
+    this.holder = holder;
+    this.onLoading = onLoading;
+    this.onTelemetry = onTelemetry;
+    this.orbit = new OrbitRig(holder, () => {
+      this.dirty = true;
+    });
+    new ResizeObserver(() => this.fit()).observe(holder);
+  }
+
+  async init(): Promise<boolean> {
+    if (!("gpu" in navigator)) return false;
+    try {
+      this.renderer = await createRenderer(false, false);
+      this.emulated = isEmulated(this.renderer);
+      const canvas = this.renderer.getCanvasTarget().domElement as HTMLCanvasElement;
+      this.holder.prepend(canvas);
+      this.fit();
+      this.scheduleNext();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  private quality(): Quality {
+    return this.emulated || matchMedia("(max-width: 820px)").matches ? "low" : "mid";
+  }
+
+  private scheduleNext(): void {
+    if (this.disposed) return;
+    if (this.emulated) {
+      setTimeout(() => requestAnimationFrame((t) => this.beat(t)), 30);
+    } else {
+      requestAnimationFrame((t) => this.beat(t));
+    }
+  }
+
+  private fit(): void {
+    const w = this.holder.clientWidth;
+    const h = this.holder.clientHeight;
+    if (!w || !h) return;
+    this.orbit.resize(w, h);
+    if (!this.renderer) return;
+    this.renderer.setPixelRatio(this.emulated ? 1 : Math.min(devicePixelRatio || 1, 1.5));
+    this.renderer.setSize(w, h, false);
+    this.dirty = true;
+  }
+
+  setActive(active: boolean): void {
+    this.active = active;
+    if (active) {
+      this.fit();
+      this.last = 0;
+      this.bank = 0;
+      this.dirty = true;
+    }
+  }
+
+  setPlaying(playing: boolean): void {
+    this.playing = playing;
+    this.bank = 0;
+    this.dirty = true;
+  }
+
+  get isPlaying(): boolean {
+    return this.playing;
+  }
+
+  setLoop(loop: boolean): void {
+    this.loop = loop;
+  }
+
+  setSpeed(speed: number): void {
+    this.speed = speed;
+    this.bank = 0;
+  }
+
+  setCameraPreset(name: CameraPreset): void {
+    this.orbit.preset(name);
+    this.dirty = true;
+  }
+
+  private release(): void {
+    if (!this.session) return;
+    this.session.pipe.dispose();
+    this.session.arena.dispose();
+    this.session = null;
+  }
+
+  dispose(): void {
+    this.disposed = true;
+    this.release();
+    void this.renderer?.dispose();
+    this.renderer = null;
+  }
+
+  private async ensureResources(stageIndex: number, machines: readonly number[]): Promise<void> {
+    const base = STAGES[stageIndex >= 0 ? stageIndex : 0]!;
+    const ids = crew(machines);
+    await Promise.all([
+      stock(),
+      plumes(this.renderer!),
+      quarry(base),
+      ...ids.map((i) => refine(MACHINES[i]!.id)),
+    ]);
+  }
+
+  private applyMotionClip(s: MotionSession, clip: ClipItem, air: boolean): void {
+    s.clip = clip;
+    s.air = air;
+    s.total = clip.total;
+    this.resetMotion(s);
+    const melee = clip.card ? isMelee(clip.card.def) : false;
+    const dist = clip.kind === "show" ? 32 : melee ? 46 : 42;
+    this.orbit.adopt(new Vector3(dist * 0.56, 16, dist * 0.84), [0, 9, 0]);
+    this.onLoading(null);
+    this.emitTelemetry();
+  }
+
+  async loadMotion(
+    machine: number,
+    clip: ClipItem,
+    stageIndex: number,
+    air: boolean,
+  ): Promise<void> {
+    if (!this.renderer) return;
+    const mine = ++this.turn;
+    if (
+      this.session?.mode === "motion" &&
+      this.session.machine === machine &&
+      this.session.stageIndex === stageIndex
+    ) {
+      this.applyMotionClip(this.session, clip, air);
+      return;
+    }
+    const foeMachine = machine === 0 ? 1 : 0;
+    this.onLoading(`LOADING ${MACHINES[machine]!.name}`);
+    await this.ensureResources(stageIndex, [machine, foeMachine]);
+    if (mine !== this.turn || !this.renderer) return;
+    this.release();
+    const base = STAGES[stageIndex >= 0 ? stageIndex : 0]!;
+    const dark = stageIndex < 0 ? createDarkArena(this.renderer, base) : null;
+    const arena = dark ? dark.arena : createArena(this.renderer, base);
+    const stageData = dark ? dark.flat : base;
+    const world = createWorld({
+      stage: stageIndex >= 0 ? stageIndex : 0,
+      seed: 7,
+      training: true,
+      slots: [{ machine, burst: 0 }, null, { machine: foeMachine, burst: 0 }, null],
+    });
+    world.stage = stageData;
+    const actors = world.fighters.map((f) => new Actor(f.slot, f));
+    const helpers = new Helpers(arena.scene, world);
+    for (const a of actors) arena.scene.add(a.rig.mesh);
+    const effects = new Effects(arena, LOOKS[stageData.id]!, actors);
+    effects.face(0);
+    const pipe = createPipeline(this.renderer, arena, this.orbit.camera, this.quality());
+    const session: MotionSession = {
+      mode: "motion",
+      arena,
+      pipe,
+      world,
+      actors,
+      helpers,
+      effects,
+      words: [],
+      clip,
+      air,
+      machine,
+      stageIndex,
+      frame: 0,
+      total: clip.total,
+    };
+    this.session = session;
+    this.applyMotionClip(session, clip, air);
+  }
+
+  private resetMotion(s: MotionSession): void {
+    const foeMachine = s.machine === 0 ? 1 : 0;
+    const fresh = createWorld({
+      stage: s.stageIndex >= 0 ? s.stageIndex : 0,
+      seed: 7,
+      training: true,
+      slots: [{ machine: s.machine, burst: 0 }, null, { machine: foeMachine, burst: 0 }, null],
+    });
+    fresh.stage = s.world.stage;
+    Object.assign(s.world, fresh);
+    s.helpers.clear();
+    s.effects.clear();
+    const [me, foe] = s.world.fighters as [Fighter, Fighter];
+    const zFoe = s.clip.dist;
+    Object.assign(me, {
+      x: 0,
+      z: 0,
+      y: groundAt(s.world.stage, 0, 0, 0),
+      yaw: 0,
+      target: foe.slot,
+      boost: 100,
+    });
+    Object.assign(foe, {
+      x: 0,
+      z: zFoe,
+      y: groundAt(s.world.stage, 0, zFoe, 0),
+      yaw: Math.PI,
+      target: me.slot,
+      hp: 9999,
+      hpMax: 9999,
+    });
+    s.words = buildClipWords(s.clip, me, s.air, open);
+    for (const a of s.actors) {
+      const f = bySlot(s.world, a.slot)!;
+      a.motion.show = null;
+      a.snap(f);
+      a.tick(s.world, f);
+      a.rig.mesh.visible = s.clip.kind === "show" ? a.slot === 0 : true;
+    }
+    s.frame = 0;
+    if (s.clip.kind === "show" && s.clip.show) {
+      s.actors[0]!.motion.show = { name: s.clip.show, t: 0 };
+      s.actors[0]!.motion.tick(s.world, me);
+    }
+  }
+
+  private advanceMotion(s: MotionSession): void {
+    const [me, foe] = s.world.fighters as [Fighter, Fighter];
+    if (s.clip.kind === "show" && s.clip.show) {
+      s.world.frame++;
+      s.actors[0]!.motion.show = { name: s.clip.show, t: s.frame };
+      s.actors[0]!.motion.tick(s.world, me);
+      s.effects.tick(s.world, s.actors);
+    } else {
+      const word = s.words[s.frame] ?? NEUTRAL;
+      stepWorld(s.world, [word, NEUTRAL, NEUTRAL, NEUTRAL]);
+      applyClipStrike(s.clip, s.world, me, s.frame, s.air);
+      me.hp = me.hpMax;
+      foe.hp = foe.hpMax;
+      if (s.clip.kind === "move" && s.clip.card?.weapon !== "super") {
+        me.ammo = me.ammo.map((n) => Math.max(1, n));
+      }
+      const all = s.helpers.follow(s.world);
+      const other = (slot: number) => s.actors.find((q) => q.slot === slot)?.motion;
+      for (const a of s.actors) a.tick(all, bySlot(s.world, a.slot)!, other);
+      s.helpers.tick(all, other, () => "whole");
+      s.effects.tick(all, [...s.actors, ...s.helpers.out]);
+    }
+    s.frame++;
+  }
+
+  private async openDarkScene(
+    label: string,
+    seed: number,
+    foe: number,
+    showActors: boolean,
+  ): Promise<{
+    arena: Arena;
+    pipe: ViewPipeline;
+    world: World;
+    actors: Actor[];
+    effects: Effects;
+  } | null> {
+    if (!this.renderer) return null;
+    const mine = ++this.turn;
+    this.onLoading(`LOADING ${label}`);
+    await this.ensureResources(0, [0, foe]);
+    if (mine !== this.turn || !this.renderer) return null;
+    this.release();
+    const { arena, flat } = createDarkArena(this.renderer, STAGES[0]!);
+    const world = createWorld({
+      stage: 0,
+      seed,
+      slots: [{ machine: 0, burst: 0 }, null, { machine: foe, burst: 0 }, null],
+    });
+    world.stage = flat;
+    const actors = world.fighters.map((f) => new Actor(f.slot, f));
+    for (const a of actors) {
+      if (showActors) arena.scene.add(a.rig.mesh);
+      else a.rig.mesh.visible = false;
+    }
+    const effects = new Effects(arena, LOOKS[flat.id]!, actors);
+    effects.face(0);
+    const pipe = createPipeline(this.renderer, arena, this.orbit.camera, this.quality());
+    return { arena, pipe, world, actors, effects };
+  }
+
+  private applyEffect(s: EffectSession, entry: EffectEntry): void {
+    s.entry = entry;
+    resetEffectScene(entry, s.world, s.actors, s.effects);
+    stepEffectScene(entry, 0, s.world, s.actors, s.effects);
+    s.frame = 1;
+    const target = cameraForEffect(this.orbit.camera, entry);
+    this.orbit.adopt(this.orbit.camera.position.clone(), target);
+    this.onLoading(null);
+    this.emitTelemetry();
+  }
+
+  async loadEffect(entry: EffectEntry): Promise<void> {
+    if (this.session?.mode === "effect") {
+      this.turn++;
+      this.applyEffect(this.session, entry);
+      return;
+    }
+    const scene = await this.openDarkScene(entry.label, 2, 2, true);
+    if (!scene) return;
+    const session: EffectSession = {
+      mode: "effect",
+      ...scene,
+      entry,
+      frame: 0,
+      total: EFFECT_LOOP,
+    };
+    this.session = session;
+    this.applyEffect(session, entry);
+  }
+
+  private applyShot(s: ShotSession, entry: ShotEntry): void {
+    s.entry = entry;
+    s.effects.clear();
+    s.world.events = [];
+    const shot = makeShot(entry.spec, entry.cardId, 0, 0, 100);
+    s.shot = shot;
+    s.world.shots = [shot];
+    stepShot(shot, entry, s.world, s.actors, s.effects, 0);
+    s.frame = 1;
+    const snapShot = makeShot(entry.spec, entry.cardId, 0, 0, 100);
+    const target = cameraForShot(this.orbit.camera, entry, snapShot);
+    this.orbit.adopt(this.orbit.camera.position.clone(), target);
+    this.onLoading(null);
+    this.emitTelemetry();
+  }
+
+  async loadShot(entry: ShotEntry): Promise<void> {
+    if (this.session?.mode === "shot") {
+      this.turn++;
+      this.applyShot(this.session, entry);
+      return;
+    }
+    const scene = await this.openDarkScene(entry.look.toUpperCase(), 1, 1, false);
+    if (!scene) return;
+    const session: ShotSession = {
+      mode: "shot",
+      ...scene,
+      entry,
+      shot: makeShot(entry.spec, entry.cardId, 0, 0, 100),
+      frame: 0,
+      total: SHOT_LOOP,
+    };
+    this.session = session;
+    this.applyShot(session, entry);
+  }
+
+  private buildMunitionMesh(name: string): {
+    mesh: Mesh;
+    verts: number;
+    tris: number;
+    radius: number;
+  } {
+    const geo = munition(name);
+    geo.computeBoundingSphere();
+    const radius = Math.max(0.8, geo.boundingSphere?.radius ?? 2);
+    const { material, uniforms } = mechMaterial(null, 1, true);
+    uniforms.dust.value = 0;
+    uniforms.heat.value = 1;
+    const mesh = new Mesh(geo, material);
+    mesh.castShadow = true;
+    const pos = geo.getAttribute("position");
+    const verts = pos ? pos.count : 0;
+    const tris = geo.index ? Math.floor(geo.index.count / 3) : Math.floor(verts / 3);
+    return { mesh, verts, tris, radius };
+  }
+
+  private applyMunition(s: MunitionSession, name: string): void {
+    const built = this.buildMunitionMesh(name);
+    s.arena.scene.remove(s.mesh);
+    s.arena.scene.add(built.mesh);
+    s.floor.position.y = -Math.max(5, built.radius * 1.6);
+    s.mesh = built.mesh;
+    s.name = name;
+    s.verts = built.verts;
+    s.tris = built.tris;
+    s.frame = 0;
+    const dist = Math.max(6, built.radius * 3.4);
+    this.orbit.adopt(new Vector3(dist * 0.62, dist * 0.36, dist * 0.78), [0, 0, 0]);
+    this.onLoading(null);
+    this.emitTelemetry();
+  }
+
+  async loadMunition(name: string): Promise<void> {
+    if (!this.renderer) return;
+    if (this.session?.mode === "munition") {
+      this.turn++;
+      this.applyMunition(this.session, name);
+      return;
+    }
+    const mine = ++this.turn;
+    this.onLoading(`LOADING ${name.toUpperCase()}`);
+    await stock();
+    if (mine !== this.turn || !this.renderer) return;
+    this.release();
+    const { arena, floor } = createDarkArena(this.renderer, STAGES[0]!);
+    const pipe = createPipeline(this.renderer, arena, this.orbit.camera, this.quality());
+    const placeholder = new Mesh();
+    const session: MunitionSession = {
+      mode: "munition",
+      arena,
+      pipe,
+      floor,
+      mesh: placeholder,
+      name,
+      verts: 0,
+      tris: 0,
+      frame: 0,
+      total: MUNITION_LOOP,
+    };
+    this.session = session;
+    this.applyMunition(session, name);
+  }
+
+  private resetSession(): void {
+    const s = this.session;
+    if (!s) return;
+    if (s.mode === "motion") {
+      this.resetMotion(s);
+    } else if (s.mode === "effect") {
+      resetEffectScene(s.entry, s.world, s.actors, s.effects);
+      s.frame = 0;
+    } else if (s.mode === "shot") {
+      s.effects.clear();
+      s.world.events = [];
+      s.shot = makeShot(s.entry.spec, s.entry.cardId, 0, 0, 100);
+      s.world.shots = [s.shot];
+      s.frame = 0;
+    } else {
+      s.frame = 0;
+      s.mesh.rotation.y = 0;
+    }
+  }
+
+  private advanceSession(s: ActiveSession): void {
+    if (s.mode === "motion") {
+      this.advanceMotion(s);
+    } else if (s.mode === "effect") {
+      stepEffectScene(s.entry, s.frame, s.world, s.actors, s.effects);
+      s.frame++;
+    } else if (s.mode === "shot") {
+      stepShot(s.shot, s.entry, s.world, s.actors, s.effects, s.frame);
+      s.frame++;
+    } else {
+      s.frame++;
+      s.mesh.rotation.y = (s.frame / s.total) * Math.PI * 2;
+    }
+  }
+
+  private stepOne(): void {
+    const s = this.session;
+    if (!s) return;
+    if (s.frame >= s.total) {
+      if (!this.loop) {
+        this.playing = false;
+        return;
+      }
+      this.resetSession();
+    }
+    this.advanceSession(s);
+  }
+
+  seek(targetFrame: number): void {
+    const s = this.session;
+    if (!s) return;
+    const clamped = Math.max(0, Math.min(s.total, Math.round(targetFrame)));
+    this.resetSession();
+    for (let t = 0; t < clamped; t++) this.advanceSession(s);
+    this.emitTelemetry();
+  }
+
+  replay(): void {
+    this.seek(0);
+    this.playing = true;
+  }
+
+  nudge(delta: number): void {
+    if (!this.session) return;
+    this.playing = false;
+    this.seek(this.session.frame + delta);
+  }
+
+  private renderCurrent(): void {
+    const s = this.session;
+    if (!s || !this.renderer) return;
+    if (s.mode === "motion") {
+      const me = s.world.fighters[0]!;
+      if (s.clip.kind !== "show") this.orbit.follow(me.x, me.y + 9, me.z);
+      for (const a of s.actors) {
+        if (s.clip.kind === "show" && a.slot !== 0) {
+          a.rig.mesh.visible = false;
+          continue;
+        }
+        a.place(s.world, bySlot(s.world, a.slot)!, 1);
+      }
+      s.helpers.frame(s.world, 1);
+      s.effects.frame(s.world, [...s.actors, ...s.helpers.out], 1, this.orbit.camera.position);
+    } else if (s.mode === "effect") {
+      for (const a of s.actors) {
+        if (!a.rig.mesh.visible) continue;
+        a.place(s.world, bySlot(s.world, a.slot)!, 1);
+      }
+      s.effects.frame(s.world, s.actors, 1, this.orbit.camera.position);
+    } else if (s.mode === "shot") {
+      s.effects.frame(s.world, s.actors, 1, this.orbit.camera.position);
+    }
+    s.pipe.render();
+  }
+
+  private emitTelemetry(): void {
+    const s = this.session;
+    if (!s) return;
+    if (s.mode === "motion") {
+      const me = s.world.fighters[0]!;
+      const st = STATE_LABELS.get(me.state) ?? String(me.state);
+      const act = me.action ? me.action.id : me.meleeKey ? `${me.meleeKey}#${me.meleeStage}` : "-";
+      this.onTelemetry({
+        frame: s.frame,
+        total: s.total,
+        stats: [
+          ["STATE", st],
+          ["MOVE", act],
+          ["POS", `${me.x.toFixed(0)}, ${me.y.toFixed(0)}, ${me.z.toFixed(0)}`],
+          ["BOOST", `${Math.round(me.boost)}`],
+        ],
+      });
+    } else if (s.mode === "effect") {
+      this.onTelemetry({
+        frame: s.frame,
+        total: s.total,
+        stats: [
+          ["EFFECT", s.entry.id.toUpperCase()],
+          ["KIND", s.entry.kind.toUpperCase()],
+        ],
+      });
+    } else if (s.mode === "shot") {
+      const sp = s.entry.spec;
+      this.onTelemetry({
+        frame: s.frame,
+        total: s.total,
+        stats: [
+          ["LOOK", sp.look.toUpperCase()],
+          ["BODY", (s.entry.body ?? "-").toUpperCase()],
+          ["SPEED", sp.speed.toFixed(2)],
+          ["RADIUS", sp.radius.toFixed(1)],
+          ["DMG", String(sp.dmg)],
+          ["DOWN", sp.down.toFixed(2)],
+          ["CARD", s.entry.cardId],
+        ],
+      });
+    } else {
+      this.onTelemetry({
+        frame: s.frame,
+        total: s.total,
+        stats: [
+          ["MODEL", s.name.toUpperCase()],
+          ["VERTS", String(s.verts)],
+          ["TRIS", String(s.tris)],
+        ],
+      });
+    }
+    this.dirty = true;
+  }
+
+  private beat(now: number): void {
+    if (this.disposed) return;
+    if (this.active && this.session) {
+      const gap = Math.min(80, now - this.last || FRAME_MS);
+      this.last = now;
+      if (this.playing) {
+        this.bank += gap * this.speed;
+        while (this.bank >= FRAME_MS) {
+          this.bank -= FRAME_MS;
+          this.stepOne();
+          if (!this.playing) break;
+        }
+        this.emitTelemetry();
+      }
+      if (this.dirty) {
+        this.renderCurrent();
+        this.dirty = false;
+      }
+    }
+    this.scheduleNext();
+  }
+}

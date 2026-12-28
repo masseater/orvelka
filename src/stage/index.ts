@@ -3,7 +3,6 @@ export { hoist } from "./board.ts";
 export type { Obstacle } from "./bulk.ts";
 export type { Breakable, Upright } from "./brittle.ts";
 export { dice } from "./dice.ts";
-export { Lamps } from "./lamps.ts";
 export { letters, sign, spanOf, type Letter, type Mount } from "./letters.ts";
 export { LOOKS, type StageLook } from "./looks.ts";
 export { obstaclesIn } from "./obstacle.ts";

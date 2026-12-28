@@ -105,5 +105,3 @@ export function cuesOf(d: ActionDef | MeleeDef): readonly (readonly CameraCue[])
   if (!had) MADE.set(d, (had = made(d)));
   return had;
 }
-
-export const CUED: readonly string[] = [...Object.keys(SHOTS), ...Object.keys(BOUTS)];

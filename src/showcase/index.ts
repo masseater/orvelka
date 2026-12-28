@@ -1,0 +1,499 @@
+import {
+  discoverEffects,
+  discoverMechs,
+  discoverShots,
+  discoverStages,
+  type EffectEntry,
+  type ShotEntry,
+} from "#/bench/index.studio.ts";
+import { ROUNDS } from "#/mech/index.ts";
+import { MACHINES } from "#/tuning/index.ts";
+import { CatalogView } from "./catalog.ts";
+import { clipsForMachine, type ClipItem } from "./clips.ts";
+import type { CameraPreset } from "./orbit.ts";
+import { StudioStage } from "./stage.ts";
+
+type Tab = "motions" | "effects" | "catalog";
+type EffectMode = "effects" | "shots" | "munitions";
+type ShotFilter = "all" | "standard" | "unique";
+
+const STANDARD_LOOKS = new Set(["beam", "bolt", "shell", "missile", "lob", "mine", "hook"]);
+
+const mechs = discoverMechs();
+const stages = discoverStages();
+const effectsList = discoverEffects();
+const shotsList = discoverShots();
+const roundsList = [...ROUNDS];
+
+const workspace = document.querySelector<HTMLElement>("#workspace")!;
+const tabButtons = document.querySelectorAll<HTMLButtonElement>("#tabs button");
+const sidebarHead = document.querySelector<HTMLElement>("#sidebar-head")!;
+const sidebarList = document.querySelector<HTMLElement>("#sidebar-list")!;
+const catalogPane = document.querySelector<HTMLElement>("#catalog-pane")!;
+const fallbackEl = document.querySelector<HTMLElement>("#fallback")!;
+const loadingEl = document.querySelector<HTMLElement>("#loading")!;
+const loadingText = document.querySelector<HTMLElement>("#loading-text")!;
+const hudTitle = document.querySelector<HTMLElement>("#hud-title")!;
+const hudControls = document.querySelector<HTMLElement>("#hud-controls")!;
+const hudInfo = document.querySelector<HTMLElement>("#hud-info")!;
+const btnPlay = document.querySelector<HTMLButtonElement>("#btn-play")!;
+const btnPrev = document.querySelector<HTMLButtonElement>("#btn-prev")!;
+const btnNext = document.querySelector<HTMLButtonElement>("#btn-next")!;
+const btnReplay = document.querySelector<HTMLButtonElement>("#btn-replay")!;
+const btnLoop = document.querySelector<HTMLButtonElement>("#btn-loop")!;
+const scrubber = document.querySelector<HTMLInputElement>("#scrubber")!;
+const frameReadout = document.querySelector<HTMLElement>("#frame-readout")!;
+const speedButtons = document.querySelectorAll<HTMLButtonElement>(".transport-speed button");
+const camButtons = document.querySelectorAll<HTMLButtonElement>("#cam-bar button");
+
+let currentTab: Tab = "motions";
+let currentMachine = MACHINES.indexOf(mechs[0]!);
+let currentClips: ClipItem[] = clipsForMachine(currentMachine);
+let currentClip: ClipItem = currentClips[0]!;
+let currentStage = -1;
+let isAir = false;
+let effectMode: EffectMode = "effects";
+let shotFilter: ShotFilter = "all";
+let searchQuery = "";
+let currentEffect: EffectEntry = effectsList[0]!;
+let currentShot: ShotEntry = shotsList[0]!;
+let currentMunition: string = roundsList[0]!;
+let gpuReady = false;
+let scrubbing = false;
+let loopOn = true;
+
+const stage = new StudioStage(
+  document.querySelector<HTMLElement>("#viewport")!,
+  (text) => {
+    loadingEl.hidden = text === null;
+    if (text) loadingText.textContent = text;
+  },
+  (t) => {
+    if (!scrubbing) {
+      scrubber.max = String(t.total);
+      scrubber.value = String(t.frame);
+    }
+    frameReadout.textContent = `${t.frame} / ${t.total}F`;
+    hudInfo.replaceChildren(
+      ...t.stats.map(([label, value]) => {
+        const el = document.createElement("div");
+        el.className = "stat";
+        const lb = document.createElement("label");
+        lb.textContent = label;
+        const val = document.createElement("b");
+        val.textContent = value;
+        el.append(lb, val);
+        return el;
+      }),
+    );
+    syncPlayButton();
+  },
+);
+
+function syncPlayButton(): void {
+  btnPlay.textContent = stage.isPlaying ? "PAUSE" : "PLAY";
+  btnPlay.setAttribute("aria-pressed", String(!stage.isPlaying));
+}
+
+function setHudTitle(title: string, sub: string): void {
+  const strong = document.createElement("strong");
+  strong.textContent = title;
+  const span = document.createElement("span");
+  span.textContent = sub;
+  hudTitle.replaceChildren(strong, span);
+}
+
+function writeHash(): void {
+  const p = new URLSearchParams();
+  p.set("tab", currentTab);
+  if (currentTab === "motions") {
+    p.set("mech", MACHINES[currentMachine]!.id);
+    p.set("clip", currentClip.id);
+  } else if (currentTab === "effects") {
+    p.set("kind", effectMode);
+    if (effectMode === "effects") p.set("id", currentEffect.id);
+    else if (effectMode === "shots") p.set("id", currentShot.id);
+    else p.set("id", currentMunition);
+  }
+  history.replaceState(null, "", `#${p.toString()}`);
+}
+
+function readHash(): void {
+  const raw = location.hash.slice(1);
+  if (!raw) return;
+  const p = new URLSearchParams(raw);
+  const tab = p.get("tab");
+  if (tab === "motions" || tab === "effects" || tab === "catalog") currentTab = tab;
+  const mechId = p.get("mech");
+  if (mechId) {
+    const idx = MACHINES.findIndex((m) => m.id === mechId);
+    if (idx >= 0) {
+      currentMachine = idx;
+      currentClips = clipsForMachine(idx);
+      currentClip = currentClips[0]!;
+    }
+  }
+  const clipId = p.get("clip");
+  if (clipId) {
+    const found = currentClips.find((c) => c.id === clipId);
+    if (found) currentClip = found;
+  }
+  const kind = p.get("kind");
+  if (kind === "effects" || kind === "shots" || kind === "munitions") effectMode = kind;
+  const id = p.get("id");
+  if (id) {
+    if (effectMode === "effects") {
+      const e = effectsList.find((x) => x.id === id);
+      if (e) currentEffect = e;
+    } else if (effectMode === "shots") {
+      const s = shotsList.find((x) => x.id === id);
+      if (s) currentShot = s;
+    } else if (roundsList.includes(id)) {
+      currentMunition = id;
+    }
+  }
+}
+
+function makeItemButton(
+  label: string,
+  tag: string,
+  active: boolean,
+  onClick: () => void,
+): HTMLButtonElement {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = active ? "item-btn active" : "item-btn";
+  const lbl = document.createElement("span");
+  lbl.className = "item-label";
+  lbl.textContent = label;
+  const tg = document.createElement("span");
+  tg.className = "item-tag";
+  tg.textContent = tag;
+  btn.append(lbl, tg);
+  btn.addEventListener("click", onClick);
+  return btn;
+}
+
+function renderMotionControls(): void {
+  const airBtn = document.createElement("button");
+  airBtn.type = "button";
+  airBtn.textContent = isAir ? "AIR" : "GROUND";
+  airBtn.setAttribute("aria-pressed", String(isAir));
+  airBtn.disabled = !currentClip.supportsAir;
+  airBtn.addEventListener("click", () => {
+    isAir = !isAir;
+    renderMotionControls();
+    void playCurrent();
+  });
+
+  const stageSel = document.createElement("select");
+  stageSel.setAttribute("aria-label", "ステージ");
+  const studioOpt = document.createElement("option");
+  studioOpt.value = "-1";
+  studioOpt.textContent = "STUDIO";
+  stageSel.append(studioOpt);
+  for (const s of stages) {
+    const opt = document.createElement("option");
+    opt.value = String(s.stage);
+    opt.textContent = s.label;
+    stageSel.append(opt);
+  }
+  stageSel.value = String(currentStage);
+  stageSel.addEventListener("change", () => {
+    currentStage = Number(stageSel.value);
+    stageSel.blur();
+    void playCurrent();
+  });
+  hudControls.replaceChildren(airBtn, stageSel);
+}
+
+function renderMotionSidebar(): void {
+  const select = document.createElement("select");
+  select.className = "mech-select";
+  select.setAttribute("aria-label", "機体");
+  for (const m of mechs) {
+    const idx = MACHINES.indexOf(m);
+    const opt = document.createElement("option");
+    opt.value = String(idx);
+    opt.textContent = `${m.cost}  ${m.name} (${m.kana})`;
+    select.append(opt);
+  }
+  select.value = String(currentMachine);
+  select.addEventListener("change", () => {
+    currentMachine = Number(select.value);
+    currentClips = clipsForMachine(currentMachine);
+    currentClip = currentClips.find((c) => c.id === currentClip.id) ?? currentClips[0]!;
+    select.blur();
+    renderMotionSidebar();
+    renderMotionControls();
+    void playCurrent();
+  });
+  const spec = MACHINES[currentMachine]!;
+  const meta = document.createElement("div");
+  meta.className = "mech-meta";
+  const cost = document.createElement("strong");
+  cost.textContent = `${spec.cost}`;
+  const movesCount = document.createElement("span");
+  movesCount.textContent = `${currentClips.length} CLIPS`;
+  meta.append(cost, movesCount);
+  sidebarHead.replaceChildren(select, meta);
+
+  const groups: ClipItem["group"][] = ["演出", "基本動作", "武装・格闘"];
+  sidebarList.replaceChildren(
+    ...groups.map((group) => {
+      const box = document.createElement("div");
+      const title = document.createElement("div");
+      title.className = "group-title";
+      title.textContent = group;
+      const items = document.createElement("div");
+      items.className = "group-items";
+      for (const clip of currentClips.filter((c) => c.group === group)) {
+        items.append(
+          makeItemButton(clip.label, clip.tag, clip.id === currentClip.id, () => {
+            currentClip = clip;
+            if (!clip.supportsAir) isAir = false;
+            renderMotionSidebar();
+            renderMotionControls();
+            void playCurrent();
+          }),
+        );
+      }
+      box.append(title, items);
+      return box;
+    }),
+  );
+}
+
+function renderEffectsSidebar(): void {
+  const chips = document.createElement("div");
+  chips.className = "chip-row";
+  for (const [key, label] of [
+    ["effects", "EFFECTS"],
+    ["shots", "SHOTS"],
+    ["munitions", "MUNITIONS"],
+  ] as const) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = label;
+    b.setAttribute("aria-pressed", String(effectMode === key));
+    b.addEventListener("click", () => {
+      effectMode = key;
+      searchQuery = "";
+      renderEffectsSidebar();
+      void playCurrent();
+    });
+    chips.append(b);
+  }
+  const headNodes: HTMLElement[] = [chips];
+
+  if (effectMode === "shots") {
+    const filterRow = document.createElement("div");
+    filterRow.className = "chip-row";
+    for (const [key, label] of [
+      ["all", "ALL"],
+      ["standard", "STANDARD"],
+      ["unique", "UNIQUE"],
+    ] as const) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = label;
+      b.setAttribute("aria-pressed", String(shotFilter === key));
+      b.addEventListener("click", () => {
+        shotFilter = key;
+        renderEffectsSidebar();
+      });
+      filterRow.append(b);
+    }
+    headNodes.push(filterRow);
+  }
+
+  const search = document.createElement("input");
+  search.type = "search";
+  search.className = "search-input";
+  search.placeholder = "絞り込み...";
+  search.value = searchQuery;
+  search.addEventListener("input", () => {
+    searchQuery = search.value.trim().toLowerCase();
+    populateEffectsList();
+  });
+  headNodes.push(search);
+  sidebarHead.replaceChildren(...headNodes);
+  hudControls.replaceChildren();
+  populateEffectsList();
+}
+
+function populateEffectsList(): void {
+  const items = document.createElement("div");
+  items.className = "group-items";
+  const match = (s: string) => !searchQuery || s.toLowerCase().includes(searchQuery);
+  if (effectMode === "effects") {
+    for (const entry of effectsList) {
+      if (!match(`${entry.id} ${entry.label}`)) continue;
+      items.append(
+        makeItemButton(entry.label, entry.kind.toUpperCase(), entry.id === currentEffect.id, () => {
+          currentEffect = entry;
+          populateEffectsList();
+          void playCurrent();
+        }),
+      );
+    }
+  } else if (effectMode === "shots") {
+    for (const entry of shotsList) {
+      const standard = STANDARD_LOOKS.has(entry.look) && !entry.spec.lure;
+      if (shotFilter === "standard" && !standard) continue;
+      if (shotFilter === "unique" && standard) continue;
+      if (!match(`${entry.id} ${entry.label} ${entry.cardId}`)) continue;
+      items.append(
+        makeItemButton(
+          entry.id.toUpperCase(),
+          entry.look.toUpperCase(),
+          entry.id === currentShot.id,
+          () => {
+            currentShot = entry;
+            populateEffectsList();
+            void playCurrent();
+          },
+        ),
+      );
+    }
+  } else {
+    for (const name of roundsList) {
+      if (!match(name)) continue;
+      items.append(
+        makeItemButton(name.toUpperCase(), "3D", name === currentMunition, () => {
+          currentMunition = name;
+          populateEffectsList();
+          void playCurrent();
+        }),
+      );
+    }
+  }
+  sidebarList.replaceChildren(items);
+}
+
+async function playCurrent(): Promise<void> {
+  writeHash();
+  if (!gpuReady) return;
+  if (currentTab === "motions") {
+    const spec = MACHINES[currentMachine]!;
+    setHudTitle(currentClip.label, `${spec.name}  ·  ${currentClip.tag}`);
+    stage.setPlaying(true);
+    syncPlayButton();
+    await stage.loadMotion(currentMachine, currentClip, currentStage, isAir);
+  } else if (currentTab === "effects") {
+    stage.setPlaying(true);
+    syncPlayButton();
+    if (effectMode === "effects") {
+      setHudTitle(currentEffect.label, "COMBAT EFFECT");
+      await stage.loadEffect(currentEffect);
+    } else if (effectMode === "shots") {
+      setHudTitle(currentShot.label, `LOOK: ${currentShot.look.toUpperCase()}`);
+      await stage.loadShot(currentShot);
+    } else {
+      setHudTitle(currentMunition.toUpperCase(), "MUNITION TURNTABLE");
+      await stage.loadMunition(currentMunition);
+    }
+  }
+}
+
+function switchTab(tab: Tab): void {
+  currentTab = tab;
+  for (const btn of tabButtons) {
+    btn.setAttribute("aria-selected", String(btn.dataset["tab"] === tab));
+  }
+  const isCatalog = tab === "catalog";
+  workspace.classList.toggle("catalog-mode", isCatalog);
+  catalogPane.hidden = !isCatalog;
+  stage.setActive(!isCatalog && gpuReady);
+  if (tab === "motions") {
+    renderMotionSidebar();
+    renderMotionControls();
+  } else if (tab === "effects") {
+    renderEffectsSidebar();
+  }
+  writeHash();
+  if (!isCatalog) void playCurrent();
+}
+
+for (const btn of tabButtons) {
+  btn.addEventListener("click", () => switchTab(btn.dataset["tab"] as Tab));
+}
+btnPlay.addEventListener("click", () => {
+  stage.setPlaying(!stage.isPlaying);
+  syncPlayButton();
+});
+btnPrev.addEventListener("click", () => {
+  stage.nudge(-1);
+  syncPlayButton();
+});
+btnNext.addEventListener("click", () => {
+  stage.nudge(1);
+  syncPlayButton();
+});
+btnReplay.addEventListener("click", () => {
+  stage.replay();
+  syncPlayButton();
+});
+btnLoop.addEventListener("click", () => {
+  loopOn = !loopOn;
+  btnLoop.setAttribute("aria-pressed", String(loopOn));
+  stage.setLoop(loopOn);
+});
+scrubber.addEventListener("pointerdown", () => {
+  scrubbing = true;
+});
+scrubber.addEventListener("input", () => {
+  stage.setPlaying(false);
+  stage.seek(Number(scrubber.value));
+  syncPlayButton();
+});
+window.addEventListener("pointerup", () => {
+  scrubbing = false;
+});
+for (const btn of speedButtons) {
+  btn.addEventListener("click", () => {
+    const val = Number(btn.dataset["speed"]);
+    stage.setSpeed(val);
+    for (const b of speedButtons) b.setAttribute("aria-pressed", String(b === btn));
+  });
+}
+for (const btn of camButtons) {
+  btn.addEventListener("click", () => stage.setCameraPreset(btn.dataset["cam"] as CameraPreset));
+}
+window.addEventListener("keydown", (e) => {
+  if (currentTab === "catalog") return;
+  if ((e.target as HTMLElement).matches("input, select, textarea")) return;
+  if (e.code === "Space") {
+    e.preventDefault();
+    stage.setPlaying(!stage.isPlaying);
+    syncPlayButton();
+  } else if (e.key === "r" || e.key === "R") {
+    stage.replay();
+    syncPlayButton();
+  } else if (e.key === ",") {
+    stage.nudge(-1);
+    syncPlayButton();
+  } else if (e.key === ".") {
+    stage.nudge(1);
+    syncPlayButton();
+  }
+});
+
+new CatalogView((mechId) => {
+  const idx = MACHINES.findIndex((m) => m.id === mechId);
+  if (idx >= 0) {
+    currentMachine = idx;
+    currentClips = clipsForMachine(idx);
+    currentClip = currentClips[0]!;
+  }
+  switchTab("motions");
+});
+
+window.addEventListener("pagehide", () => stage.dispose());
+
+readHash();
+void stage.init().then((ok) => {
+  gpuReady = ok;
+  fallbackEl.hidden = ok;
+  switchTab(currentTab);
+});

@@ -1,8 +1,5 @@
 import {
-  Color,
-  CylinderGeometry,
   Mesh,
-  MeshStandardNodeMaterial,
   OrthographicCamera,
   PerspectiveCamera,
   Vector3,
@@ -14,10 +11,10 @@ import { loadTypeface } from "#/lettering/index.ts";
 import { munition, refine, stock } from "#/mech/index.ts";
 import { Actor, mechMaterial } from "#/motion/index.ts";
 import { createPipeline, finishDraws } from "#/render/index.ts";
-import { NEUTRAL, ST, bySlot, createWorld, stepWorld, type Shot, type World } from "#/sim/index.ts";
-import { LOOKS, createArena, createRenderer, quarry } from "#/stage/index.ts";
+import { NEUTRAL, bySlot, createWorld, stepWorld, type World } from "#/sim/index.ts";
+import { LOOKS, createRenderer, quarry } from "#/stage/index.ts";
 import { parse } from "#/trials/index.ts";
-import { CARDS, MACHINES, STAGES, type ShotSpec } from "#/tuning/index.ts";
+import { CARDS, MACHINES, STAGES } from "#/tuning/index.ts";
 import { loadBattle } from "./album.ts";
 import {
   discoverEffects,
@@ -39,12 +36,21 @@ import {
 } from "./darkroom.ts";
 import { openBooth } from "./lights.ts";
 import { open } from "./pick.ts";
+import {
+  DARK_PAPER,
+  cameraForEffect,
+  cameraForShot,
+  createDarkArena,
+  makeShot,
+  resetEffectScene,
+  stepEffectScene,
+  stepShot,
+} from "./studio.ts";
 import { vista } from "./vista.ts";
 
 const LIGHT_PAPER = "#f4f3ef";
 const LIGHT_INK = "#2a2623";
 const LIGHT_RULE = "rgba(145, 140, 132, 0.34)";
-const DARK_PAPER = "#141923";
 const DARK_INK = "#ebe7df";
 const DARK_RULE = "rgba(220, 214, 200, 0.25)";
 const DARK_CHIP = "rgba(16, 20, 28, 0.82)";
@@ -67,7 +73,6 @@ const mergeDark = (
     pad: 10,
     ...(font ? { font } : {}),
   });
-const GROUND_LOOKS = new Set(["pool", "fog", "blaze", "surf", "mine", "wall", "pulse", "star"]);
 
 function projectedBounds(
   positions: {
@@ -164,57 +169,17 @@ async function renderMunitions(
   });
 }
 
-function makeShot(spec: ShotSpec, cardId: string, owner: number, team: number, id: number): Shot {
-  const grounded = GROUND_LOOKS.has(spec.look);
-  const y = grounded ? (spec.look === "wall" ? 0 : 1.5) : 10;
-  const speed = Math.max(0.01, spec.speed);
-  const isLaser = spec.look === "laser";
-  const moving = !grounded && !isLaser && spec.look !== "ray";
-  const z = moving ? -24 : isLaser ? -32 : 0;
-  const vz = isLaser || spec.look === "ray" ? 1 : moving ? speed : 0;
-  return {
-    id,
-    spec,
-    owner,
-    team,
-    target: 2,
-    tracking: 1,
-    x: 0,
-    y,
-    z,
-    prevX: 0,
-    prevY: y,
-    prevZ: z,
-    vx: 0,
-    vy: 0,
-    vz,
-    age: 0,
-    dead: 0,
-    hitMask: 0,
-    hits: 0,
-    hp: spec.hp ?? 100,
-    damageRate: 1,
-    length: isLaser || spec.look === "ray" ? 110 : 0,
-    source: cardId,
-    spawnIndex: 0,
-    mirroredLength: 0,
-    fuse: 0,
-    bearer: -1,
-  };
-}
-
 async function withDarkArena(
   renderer: WebGPURenderer,
   { cols, cellW, cellH, font }: { cols: number; cellW: number; cellH: number; font: string },
   run: (ctx: {
-    arena: ReturnType<typeof createArena>;
+    arena: ReturnType<typeof createDarkArena>["arena"];
     camera: PerspectiveCamera;
-    flat: (typeof STAGES)[number];
+    flat: ReturnType<typeof createDarkArena>["flat"];
     snap: (label: string, effects: Effects, w: World, actors: Actor[]) => Promise<void>;
   }) => Promise<void>,
 ): Promise<string> {
   const base = STAGES[0]!;
-  const flat = { ...base, solids: [] };
   await Promise.all([
     loadTypeface(),
     stock(),
@@ -224,20 +189,7 @@ async function withDarkArena(
     refine(MACHINES[1]!.id),
     refine(MACHINES[2]!.id),
   ]);
-  const arena = createArena(renderer, base);
-  for (const child of arena.scene.children) {
-    if ("isLight" in child && child.isLight) continue;
-    child.visible = false;
-  }
-  arena.scene.background = new Color(DARK_PAPER);
-  arena.scene.fog = null;
-  const floor = new Mesh(
-    new CylinderGeometry(400, 400, 0.4, 64),
-    new MeshStandardNodeMaterial({ color: 0x1d2432, roughness: 0.94 }),
-  );
-  floor.position.y = -0.2;
-  floor.receiveShadow = true;
-  arena.scene.add(floor);
+  const { arena, flat } = createDarkArena(renderer, base);
   const camera = new PerspectiveCamera(42, cellW / cellH, 0.5, 2000);
   const pipe = createPipeline(renderer, arena, camera, "mid");
   renderer.setPixelRatio(1);
@@ -286,57 +238,25 @@ async function renderShots(
         const shot = makeShot(entry.spec, entry.cardId, 0, 0, nextId++);
         w.shots.push(shot);
         const ticks = entry.spec.look === "laser" || entry.spec.look === "ray" ? 8 : 12;
-        for (let t = 0; t < ticks; t++) {
-          w.frame++;
-          shot.age = t + 1;
-          shot.prevX = shot.x;
-          shot.prevY = shot.y;
-          shot.prevZ = shot.z;
-          if (
-            !GROUND_LOOKS.has(entry.spec.look) &&
-            entry.spec.look !== "laser" &&
-            entry.spec.look !== "ray"
-          ) {
-            const pace = Math.min(4.2, Math.max(0.8, entry.spec.speed));
-            shot.z += pace;
-            shot.vz = pace;
-          }
-          w.events =
-            t === 0
-              ? [
-                  {
-                    t: "shoot",
-                    a: 0,
-                    b: shot.id,
-                    x: shot.x,
-                    y: shot.y,
-                    z: shot.z,
-                    v: 0,
-                    s: `${entry.cardId}|${entry.look}`,
-                  },
-                ]
-              : [];
-          effects.tick(w, actors);
-        }
-        const r = Math.max(2, entry.spec.radius);
-        if (entry.spec.look === "laser" || entry.spec.look === "ray") {
-          camera.position.set(Math.max(46, r * 4.5), Math.max(24, r * 2), 62);
-          camera.lookAt(0, 10, 16);
-        } else if (GROUND_LOOKS.has(entry.spec.look)) {
-          const dist = Math.max(36, r * 3.8);
-          camera.position.set(dist * 0.65, dist * 0.72, dist * 0.78);
-          camera.lookAt(0, entry.spec.look === "wall" ? 6 : 2, 0);
-        } else {
-          const midZ = (-24 + shot.z) / 2;
-          const span = Math.max(32, Math.abs(shot.z - -24) * 0.85, r * 6);
-          camera.position.set(-span * 0.8, span * 0.42 + 6, midZ + span * 0.72);
-          camera.lookAt(0, shot.y, midZ + 4);
-        }
+        for (let t = 0; t < ticks; t++) stepShot(shot, entry, w, actors, effects, t);
+        cameraForShot(camera, entry, shot);
         await snap(entry.label, effects, w, actors);
       }
     },
   );
 }
+
+const EFFECT_SNAP_TICKS: Record<EffectEntry["kind"], number> = {
+  burst: 6,
+  hit: 5,
+  blast: 6,
+  guard: 5,
+  parry: 5,
+  clash: 5,
+  blade: 18,
+  demise: 6,
+  jets: 10,
+};
 
 async function renderEffects(
   renderer: WebGPURenderer,
@@ -356,97 +276,14 @@ async function renderEffects(
       for (const a of actors) arena.scene.add(a.rig.mesh);
       const effects = new Effects(arena, LOOKS[flat.id]!, actors);
       effects.face(0);
-      const [me, foe] = w.fighters as [World["fighters"][0], World["fighters"][0]];
       for (const entry of entries) {
-        effects.clear();
-        Object.assign(me, {
-          x: 0,
-          y: 0,
-          z: 0,
-          vx: 0,
-          vy: 0,
-          vz: 0,
-          yaw: 0,
-          hp: me.hpMax,
-          state: ST.ground,
-          burstLeft: 0,
-          burstType: 0,
-        });
-        Object.assign(foe, {
-          x: 0,
-          y: 0,
-          z: 22,
-          vx: 0,
-          vy: 0,
-          vz: 0,
-          yaw: Math.PI,
-          hp: foe.hpMax,
-          state: ST.ground,
-        });
-        for (const a of actors) {
-          a.rig.mesh.visible =
-            entry.kind === "burst" ||
-            entry.kind === "jets" ||
-            entry.kind === "blade" ||
-            entry.kind === "guard" ||
-            entry.kind === "parry" ||
-            entry.kind === "demise"
-              ? a.slot === 0
-              : true;
-          a.snap(bySlot(w, a.slot)!);
+        resetEffectScene(entry, w, actors, effects);
+        const ticks = EFFECT_SNAP_TICKS[entry.kind];
+        for (let t = 0; t < ticks; t++) {
+          stepEffectScene(entry, t, w, actors, effects);
+          if (entry.kind === "blade" && actors[0]!.blade.length > 3) break;
         }
-        w.shots = [];
-        w.events = [];
-        const run = (ticks: number, evt?: World["events"]): void => {
-          for (let t = 0; t < ticks; t++) {
-            w.frame++;
-            w.events = t === 0 && evt ? evt : [];
-            if (entry.kind === "jets") {
-              me.state = ST.dash;
-              me.vz = 3;
-              me.boost = 80;
-            }
-            if (entry.kind === "blade") stepWorld(w, [parse("5B")[0]!, NEUTRAL, NEUTRAL, NEUTRAL]);
-            for (const a of actors) a.tick(w, bySlot(w, a.slot)!);
-            effects.tick(w, actors);
-          }
-        };
-        if (entry.kind === "burst") {
-          me.burstType = entry.burst ?? 0;
-          me.burstLeft = 60;
-          run(6, [{ t: "burst", a: 0, b: 0, x: 0, y: 9, z: 0, v: 0, s: "" }]);
-        } else if (entry.kind === "hit") {
-          run(5, [{ t: "hit", a: 2, b: 0, x: 0, y: 9, z: 18, v: 90, s: "halyard.main" }]);
-        } else if (entry.kind === "blast") {
-          run(6, [{ t: "blast", a: 0, b: 0, x: 0, y: 6, z: 0, v: 14, s: "shell" }]);
-        } else if (entry.kind === "guard") {
-          run(5, [{ t: "guard", a: 0, b: 2, x: 0, y: 9, z: 5, v: 0, s: "" }]);
-        } else if (entry.kind === "parry") {
-          run(5, [{ t: "deflect", a: 0, b: 2, x: 0, y: 9, z: 5, v: 0, s: "" }]);
-        } else if (entry.kind === "clash") {
-          run(5, [{ t: "clash", a: 0, b: 2, x: 0, y: 9, z: 11, v: 0, s: "" }]);
-        } else if (entry.kind === "blade") {
-          me.state = ST.ground;
-          for (let t = 0; t < 18; t++) {
-            w.frame++;
-            stepWorld(w, [t === 2 ? parse("5B")[0]! : NEUTRAL, NEUTRAL, NEUTRAL, NEUTRAL]);
-            for (const a of actors) a.tick(w, bySlot(w, a.slot)!);
-            effects.tick(w, actors);
-            if (actors[0]!.blade.length > 3) break;
-          }
-        } else if (entry.kind === "demise") {
-          run(6, [{ t: "kill", a: 0, b: 2, x: 0, y: 9, z: 0, v: 0, s: "halyard" }]);
-        } else if (entry.kind === "jets") {
-          run(10);
-        }
-        const lookZ =
-          entry.kind === "hit" || entry.kind === "clash" || entry.kind === "blade" ? 11 : 0;
-        camera.position.set(
-          entry.kind === "demise" || entry.kind === "blast" ? 42 : 30,
-          18,
-          lookZ + 38,
-        );
-        camera.lookAt(0, 9, lookZ);
+        cameraForEffect(camera, entry);
         for (const a of actors) a.place(w, bySlot(w, a.slot)!, 1);
         await snap(entry.label, effects, w, actors);
       }

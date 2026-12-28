@@ -1,4 +1,3 @@
-export { bake } from "./bake.ts";
 export {
   Builder,
   MAT,
@@ -24,7 +23,7 @@ export {
 export { fold, share } from "./craft.ts";
 export { Foundry, crew } from "./foundry.ts";
 export { bolts, grille, merge, rod } from "./kit.ts";
-export { hasMech, load, mechOf, refine } from "./library.ts";
+export { load, mechOf, refine } from "./library.ts";
 export { ROUNDS, isStock, munition, roundOf, stock } from "./munition.ts";
 export { open, type Head, type Stamp } from "./pack.ts";
 export { buffersOf, packGeometry, unpackGeometry, type PackedGeometry } from "./packed-geometry.ts";
