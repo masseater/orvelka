@@ -21,7 +21,7 @@ import {
   type WebGPURenderer,
 } from "three/webgpu";
 import { isStock } from "#/mech/index.ts";
-import { Air, Mirror, f1, f2, f3, type F1, type F3 } from "#/render/index.ts";
+import { Air, Mirror, f1, f2, f3, inkLines, type F1, type F3 } from "#/render/index.ts";
 import type { Stage } from "#/tuning/index.ts";
 import type { Arena } from "./arena.ts";
 import { Glass, HEART } from "./glass.ts";
@@ -198,7 +198,8 @@ export function createGridArena(renderer: WebGPURenderer, stage: Stage, shadow: 
   const env = environment(renderer, look.sky);
   scene.environment = env.texture;
   scene.environmentIntensity = AMBIENCE;
-  (scene as unknown as { fogNode: unknown }).fogNode = new Air(look.sky).fog();
+  const air = new Air(look.sky);
+  (scene as unknown as { fogNode: unknown }).fogNode = air.fog();
 
   const lamps = new Lamps();
   const sun = new Sun(look.sky, stage.half * 1.12, shadow);
@@ -239,7 +240,7 @@ export function createGridArena(renderer: WebGPURenderer, stage: Stage, shadow: 
     return m;
   });
 
-  scene.add(floor, apron, ...walls, ...sun.parts, ...lamps.flashes, fill(look.sky));
+  scene.add(floor, apron, ...walls, ...sun.parts, ...lamps.flashes, fill(look.sky), inkLines(air));
 
   return assembleArena({
     field: stage,

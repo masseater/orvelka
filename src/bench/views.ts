@@ -145,7 +145,6 @@ class Turntable {
         this.camera.lookAt(slot.centerX, midY, 0);
         this.camera.updateProjectionMatrix();
         this.camera.updateMatrixWorld(true);
-        this.booth.glimmer(i);
         this.booth.cutout.render();
       });
       ctx.drawImage(canvasOf(whet(plate, WHET)), drawX, drawY);

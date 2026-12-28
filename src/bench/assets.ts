@@ -151,7 +151,6 @@ async function renderMunitions(
       camera.top = cy + halfH + jy;
       camera.bottom = cy - halfH + jy;
       camera.updateProjectionMatrix();
-      booth.glimmer(i);
       booth.cutout.render();
     });
     booth.scene.remove(mesh);

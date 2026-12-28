@@ -13,7 +13,7 @@ import {
   type Vector3,
 } from "three/webgpu";
 import { isStock } from "#/mech/index.ts";
-import { Air, Mirror, held, hidden } from "#/render/index.ts";
+import { Air, Mirror, held, hidden, inkLines } from "#/render/index.ts";
 import type { Stage } from "#/tuning/index.ts";
 import { Chart } from "./chart.ts";
 import { Daylight } from "./daylight.ts";
@@ -98,7 +98,9 @@ export function createArena(renderer: WebGPURenderer, stage: Stage, shadow = 409
   const env = environment(renderer, look.sky, weather);
   scene.environment = env.texture;
   scene.environmentIntensity = AMBIENCE;
-  (scene as unknown as { fogNode: unknown }).fogNode = new Air(look.sky).fog();
+  const air = new Air(look.sky);
+  (scene as unknown as { fogNode: unknown }).fogNode = air.fog();
+  const ink = inkLines(air);
   const rock = rockOf(stage);
   const lamps = new Lamps();
   const sun = new Sun(look.sky, stage.half * 1.12, shadow);
@@ -161,7 +163,7 @@ export function createArena(renderer: WebGPURenderer, stage: Stage, shadow = 409
     ...(decks ? [new Mesh(decks, soilMaterial(maps, soil, day, water, unmelted(open)))] : []),
   ];
   mirror.asides.push(
-    ...[...floors.slice(1), ...glass.meshes].map(hidden),
+    ...[...floors.slice(1), ...glass.meshes, ink].map(hidden),
     held(open.melt, "value", 0),
     held(rock.ground, "drawRange", { start: 0, count: raisedFirst(rock.ground) }),
   );
@@ -169,7 +171,7 @@ export function createArena(renderer: WebGPURenderer, stage: Stage, shadow = 409
     floor.receiveShadow = true;
     floor.renderOrder = 0.5;
   }
-  scene.add(props, walls, ...casts, ...glass.meshes, ...floors);
+  scene.add(props, walls, ...casts, ...glass.meshes, ...floors, ink);
   const kept = new Set([rock.shape, rock.near, rock.ground, brittle.shape, falling.geometry]);
   scene.add(...sun.parts, ...lamps.flashes, fill(look.sky));
   return assembleArena({
@@ -218,7 +220,7 @@ export function createStudioArena(
   const sun = sunLight(STUDIO, 90, shadow);
   sun.position.set(...STUDIO.sunDir).multiplyScalar(180);
   const lamps = new Lamps();
-  scene.add(sun, sun.target, ...lamps.flashes, fill(STUDIO));
+  scene.add(sun, sun.target, ...lamps.flashes, fill(STUDIO), inkLines());
   const floor = new Mesh(
     new CylinderGeometry(400, 400, 0.4, 48),
     new MeshStandardNodeMaterial({ color: 0x1d2432, roughness: 0.94 }),
