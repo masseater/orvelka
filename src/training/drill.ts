@@ -6,7 +6,6 @@ import {
   BTN,
   NEUTRAL,
   ST,
-  UKEMI,
   bySlot,
   createFighter,
   groundAt,
@@ -129,7 +128,7 @@ const NOTE = words(
     broke: "誘導が切れた",
     dodge: "弾が届く前に踏む",
     raise: "早めに構える",
-    drift: "レバーを入れておくと、その方向へ離れる",
+    drift: "レバーを入れておくと、その方向へ上がりながら離れる",
     away: "離れた",
     hasty: "早い。落ち始めてから押す",
     prone: (key: string) => `倒れる前に ${key}`,
@@ -164,7 +163,7 @@ const NOTE = words(
     broke: "Homing broken",
     dodge: "Step before it reaches you",
     raise: "Raise it sooner",
-    drift: "Hold a direction to drift that way",
+    drift: "Hold a direction to rise that way",
     away: "Recovered",
     hasty: "Too early. Press as you start to fall.",
     prone: (key: string) => `${key} before you hit the ground`,
@@ -448,7 +447,7 @@ export const DRILLS: readonly DrillSpec[] = [
     goal: [{ when: WHEN.blown, keys: ["jump"] }],
     judge: (d, w, me, k) => {
       const up = mine(w, "ukemi");
-      if (up) return good(up.v === UKEMI.spot || up.v === UKEMI.kneel ? NOTE.drift : NOTE.away);
+      if (up) return good(up.v ? NOTE.away : NOTE.drift);
       if (me.state === ST.knock)
         d.memo.early = d.was.state === ST.knock && (d.memo.early || me.ukemiPress > 0) ? 1 : 0;
       return me.state === ST.down && d.was.state === ST.knock

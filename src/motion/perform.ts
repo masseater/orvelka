@@ -33,7 +33,7 @@ import {
   type Pose,
   type Style,
 } from "./pose.ts";
-import { add, blend, carve, coast, drift, over, put, type Plan } from "./posing.ts";
+import { add, blend, carve, coast, drift, over, put, type Pressed } from "./posing.ts";
 import { GATHER } from "./state-poses.ts";
 import { reelAt, type Reel } from "./winch.ts";
 
@@ -102,7 +102,7 @@ export interface Deed {
   sling?: readonly Side[];
   lash?: Lash;
   moor?: Moor;
-  palm?: Plan["palm"];
+  palm?: Pressed;
   climb?: number;
   thrust?: boolean;
 }

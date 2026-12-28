@@ -1,7 +1,7 @@
 import { len2 } from "#/math.ts";
 import { endAction, helpless, setState } from "#/sim/condition.ts";
 import { groundAt } from "#/sim/stage.ts";
-import { ST, UKEMI, emit, spec, type Fighter, type World } from "#/sim/state.ts";
+import { ST, emit, spec, type Fighter, type World } from "#/sim/state.ts";
 import { allReleased } from "#/sim/timing.ts";
 import { SYSTEM, actionsOf, rebounds } from "#/tuning/index.ts";
 import { lever } from "./bearing.ts";
@@ -106,11 +106,7 @@ export function meetGround(w: World, f: Fighter): void {
       else land(w, f);
       break;
     case ST.ukemi:
-      if (f.action && f.turnedAround) return;
-      if (f.ukemi < UKEMI.slide) return land(w, f);
-      f.vy = 0;
-      f.grounded = 1;
-      emit(w, "land", f, 0);
+      if (!f.action || !f.turnedAround) land(w, f);
       break;
     case ST.act:
       if (f.action?.dive) {
@@ -136,6 +132,7 @@ export function meetGround(w: World, f: Fighter): void {
     case ST.knock:
       if (rebounds(f.reaction) && !f.yellowLock) {
         f.reaction = "dust";
+        f.fall = "sweep";
         f.vy = SYSTEM.react.bounce;
         emit(w, "down", f, 0);
         return;

@@ -45,12 +45,15 @@ export {
   type When,
 } from "./moves.ts";
 export {
+  FALLS,
   HIT_KINDS,
   REACTIONS,
   collapses,
+  fallOf,
   launches,
   rebounds,
   untechable,
+  type Fall,
   type HitKind,
   type ReactionKind,
 } from "./reactions.ts";

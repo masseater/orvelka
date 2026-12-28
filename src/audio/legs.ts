@@ -1,18 +1,11 @@
 import { clamp } from "#/math.ts";
-import { UKEMI, aimedAt } from "#/sim/index.ts";
+import { aimedAt } from "#/sim/index.ts";
 import { MACHINES } from "#/tuning/index.ts";
 import { slammed } from "./ails.ts";
 import { gait } from "./fighters.ts";
 import type { Hearing, Told } from "./hearing.ts";
-import type { SoundName } from "./names.ts";
 
 const SPURT = { slow: 2, span: 2.4 };
-const CAUGHT = {
-  [UKEMI.spot]: "recover",
-  [UKEMI.leap]: "recover",
-  [UKEMI.slide]: "skid",
-  [UKEMI.kneel]: "kneel",
-} as const satisfies Record<number, SoundName>;
 
 export function dash(h: Hearing, { e, actor, act, heft }: Told): void {
   const spurt = clamp((gait(actor).dash - SPURT.slow) / SPURT.span, 0, 1);
@@ -54,7 +47,7 @@ export function fall(h: Hearing, { e, actor, deed, heft }: Told): void {
 
 export function recover(h: Hearing, { e, own, toMe, heft }: Told): void {
   const watched = toMe || h.w.fighters.some((f) => h.mine(f.slot) && aimedAt(f) === e.a);
-  h.say(CAUGHT[e.v as keyof typeof CAUGHT], e, own ? "own" : watched ? "near" : "far", {
+  h.say("recover", e, own ? "own" : watched ? "near" : "far", {
     rate: heft,
     gain: own ? 1.15 : watched ? 1.3 : 1,
   });
