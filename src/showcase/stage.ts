@@ -24,6 +24,7 @@ import { crew, isStock, load, munition, refine, stock } from "#/mech/index.ts";
 import { Actor, Helpers, mechMaterial } from "#/motion/index.ts";
 import { createPipeline, type Quality, type ViewPipeline } from "#/render/index.ts";
 import {
+  BTN,
   NEUTRAL,
   bySlot,
   createWorld,
@@ -46,13 +47,20 @@ import {
   type StudioArena,
 } from "#/stage/index.ts";
 import { MACHINES, STAGES, isMelee, type Stage } from "#/tuning/index.ts";
-import { STATE_LABELS, applyClipStrike, buildClipWords, type ClipItem } from "./clips.ts";
+import {
+  STATE_LABELS,
+  applyClipStrike,
+  buildClipWords,
+  stateNameOf,
+  type ClipItem,
+} from "./clips.ts";
 import { LENS, OrbitRig, type CameraPreset } from "./orbit.ts";
 
 export interface Telemetry {
   frame: number;
   total: number;
   stats: readonly (readonly [label: string, value: string])[];
+  now?: { state: string; at: number; jump: boolean };
 }
 
 type MotionSession = {
@@ -854,6 +862,7 @@ export class StudioStage {
           ["POS", `${me.x.toFixed(0)}, ${me.y.toFixed(0)}, ${me.z.toFixed(0)}`],
           ["BOOST", `${Math.round(me.boost)}`],
         ],
+        now: { state: stateNameOf(me), at: me.stateFrame, jump: (me.input.btn & BTN.jump) !== 0 },
       });
     } else if (s.mode === "effect") {
       this.onTelemetry({
