@@ -3,13 +3,15 @@ import { clamp, wrap } from "#/math.ts";
 import { lineOfFire, type Fighter, type World } from "#/sim/index.ts";
 import { reachOf, trained, type ActionDef } from "#/tuning/index.ts";
 import type { Sighting } from "./gaze.ts";
-import type { Pose } from "./pose.ts";
+import type { Bow } from "./body.ts";
+import type { Pose, Style } from "./pose.ts";
 import type { Aim } from "./recoil.ts";
 
 const SWIFT = 0.45;
 const TWIST = 1.3;
 const HIPS = 0.35;
 const WAIST = 0.45;
+const RIGID = [0.5, 0.36] as const;
 
 export class Bore {
   private of: ActionDef | null = null;
@@ -38,7 +40,7 @@ export class Bore {
     return { y: wrap(this.yaw - yaw), p: this.pitch, on: 1 };
   }
 
-  twist(p: Pose, { y, p: up, trunk, lead, arch }: Aim): void {
+  twist(p: Pose, { y, trunk, lead }: Aim): void {
     if (trunk < 0.01) return;
     const own = p.waistY + p.chestY;
     const all = own + (clamp(y - lead, -TWIST - HIPS, TWIST + HIPS) || 0) * trunk;
@@ -47,11 +49,14 @@ export class Bore {
     p.yaw += clamp(all - turn, -HIPS, HIPS);
     p.waistY = turn * WAIST;
     p.chestY = turn * (1 - WAIST);
-    p.waistX -= up * arch * WAIST * trunk;
-    p.chestX -= up * arch * (1 - WAIST) * trunk;
-    const raise = up * (1 - arch) * clamp((arch - 0.2) / 0.4, 0, 1) * trunk;
-    p.rx -= raise;
-    p.lx -= raise;
+  }
+
+  bow(p: Pose, { y, p: up, trunk, arch, toss }: Aim, { stoop, gunBody }: Style): Bow {
+    const [back, down] = gunBody ? RIGID : [Infinity, stoop ?? Infinity];
+    const bent = p.waistX + p.chestX;
+    const lean = clamp(up * arch * trunk, Math.min(0, bent - down), Math.max(0, bent + back));
+    const arms = (up * trunk - lean) * toss;
+    return { y, waist: lean * WAIST, chest: lean * (1 - WAIST), arms };
   }
 
   private line(w: World, f: Fighter): Vector3 | null {

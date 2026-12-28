@@ -28,6 +28,7 @@ const round =
 
 export const ROUTES = {
   止まる: { path: () => [0, 0, FAR] },
+  浮いて止まる: { path: () => [0, HIGH, FAR], high: true },
   右: { path: (n) => [-n * RUSH, 0, FAR] },
   左: { path: (n) => [n * RUSH, 0, FAR] },
   真上: { path: to(0, 70, 4) },
