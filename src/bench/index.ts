@@ -25,7 +25,9 @@ declare global {
     benchInfo?: unknown;
     benchViews?: number;
     benchView?: (i: number) => void;
-    benchPicture?: (name: string) => Promise<{ file: string; brow?: Brow }>;
+    benchPicture?: (
+      name: string,
+    ) => Promise<{ file: string; brow?: Brow; items?: { id: string; file: string }[] }>;
     benchMerge?: (items: readonly GridItem[]) => Promise<string>;
     benchPngToWebp?: (file: string) => Promise<string>;
   }

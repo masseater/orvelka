@@ -4,6 +4,7 @@ export {
   discoverScenes,
   discoverShots,
   discoverStages,
+  discoverSupers,
   type EffectEntry,
   type ShotEntry,
 } from "./catalog-discovery.ts";

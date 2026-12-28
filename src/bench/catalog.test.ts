@@ -120,5 +120,15 @@ describe("catalog discovery", () => {
     }
     for (const s of STAGES)
       expect(sceneIds.has(`battle-${s.id}`), `scene battle-${s.id}`).toBe(true);
+
+    expect(new Set(ROUNDS).size).toBe(ROUNDS.length);
+    const shotIds = discoverShots().map((s) => s.id);
+    expect(new Set(shotIds).size).toBe(shotIds.length);
+    const effectIds = discoverEffects().map((e) => e.id);
+    expect(new Set(effectIds).size).toBe(effectIds.length);
+    const superIds = discoverSupers().map((s) => s.id);
+    expect(new Set(superIds).size).toBe(superIds.length);
+    const stageIds = discoverStages().map((s) => s.id);
+    expect(new Set(stageIds).size).toBe(stageIds.length);
   });
 });

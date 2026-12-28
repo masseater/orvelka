@@ -58,15 +58,24 @@ export default defineConfig({
           });
           delete bundle["showcase.html"];
         }
-        for (const sub of CATALOG_DIRS) {
-          for (const name of readdirSync(`${CATALOG_ROOT}/${sub}`).sort()) {
-            if (!name.endsWith(".webp")) continue;
-            this.emitFile({
-              type: "asset",
-              fileName: `catalog/${sub}/${name}`,
-              source: readFileSync(`${CATALOG_ROOT}/${sub}/${name}`),
-            });
+        const emitDir = (dir: string, prefix: string): void => {
+          for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) =>
+            a.name.localeCompare(b.name),
+          )) {
+            const full = `${dir}/${entry.name}`;
+            if (entry.isDirectory()) {
+              emitDir(full, `${prefix}/${entry.name}`);
+            } else if (entry.name.endsWith(".webp")) {
+              this.emitFile({
+                type: "asset",
+                fileName: `${prefix}/${entry.name}`,
+                source: readFileSync(full),
+              });
+            }
           }
+        };
+        for (const sub of CATALOG_DIRS) {
+          emitDir(`${CATALOG_ROOT}/${sub}`, `catalog/${sub}`);
         }
       },
     },

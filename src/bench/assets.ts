@@ -97,12 +97,18 @@ function projectedBounds(
   return { minX, maxX, minY, maxY };
 }
 
+interface AssetPack {
+  file: string;
+  items: { id: string; file: string }[];
+}
+
 async function renderMunitions(
   renderer: WebGPURenderer,
   names: readonly string[],
-): Promise<string> {
+): Promise<AssetPack> {
   await stock();
-  const [cellW, cellH, pad] = [320, 240, 34];
+  const [renderW, renderH, pad] = [800, 600, 72];
+  const [cellW, cellH] = [320, 240];
   const camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
   const booth = openBooth(renderer, camera);
   const { material, uniforms } = mechMaterial(null, 1, true);
@@ -111,6 +117,7 @@ async function renderMunitions(
   renderer.setPixelRatio(1);
   renderer.setClearColor(0x000000, 0);
   renderer.frameAutoUpdate = false;
+  const singles: { id: string; file: string }[] = [];
   const items: GridItem[] = [];
   const yaw = (-35 * Math.PI) / 180;
   const pitch = (22 * Math.PI) / 180;
@@ -130,13 +137,13 @@ async function renderMunitions(
     const b = projectedBounds(pos, camera);
     const wWorld = Math.max(0.2, b.maxX - b.minX);
     const hWorld = Math.max(0.2, b.maxY - b.minY);
-    const zoom = Math.min((cellW - 2 * pad) / wWorld, (cellH - 2 * pad - 20) / hWorld);
+    const zoom = Math.min((renderW - 2 * pad) / wWorld, (renderH - 2 * pad - 20) / hWorld);
     const cx = (b.minX + b.maxX) / 2;
     const cy = (b.minY + b.maxY) / 2;
-    const halfW = cellW / (2 * zoom);
-    const halfH = cellH / (2 * zoom);
+    const halfW = renderW / (2 * zoom);
+    const halfH = renderH / (2 * zoom);
     booth.scene.add(mesh);
-    const plate = await expose(renderer, cellW, cellH, 4, (i) => {
+    const plate = await expose(renderer, renderW, renderH, 4, (i) => {
       const jx = (spread(i, 2) - 0.5) / zoom;
       const jy = (spread(i, 3) - 0.5) / zoom;
       camera.left = cx - halfW + jx;
@@ -148,37 +155,56 @@ async function renderMunitions(
       booth.cutout.render();
     });
     booth.scene.remove(mesh);
-    const cell = new OffscreenCanvas(cellW, cellH);
+    const cell = new OffscreenCanvas(renderW, renderH);
     const ctx = cell.getContext("2d")!;
     ctx.fillStyle = LIGHT_PAPER;
-    ctx.fillRect(0, 0, cellW, cellH);
+    ctx.fillRect(0, 0, renderW, renderH);
     ctx.drawImage(canvasOf(whet(plate, 0.35)), 0, 10);
-    items.push({ label: name.toUpperCase(), file: await encodeWebp(cell, 0.92) });
+    const file = await encodeWebp(cell, 0.92);
+    singles.push({ id: name, file });
+    items.push({ label: name.toUpperCase(), file });
   }
   booth.cutout.dispose();
   renderer.frameAutoUpdate = true;
-  return mergeGrid(items, {
-    cols: 6,
-    cellW,
-    cellH,
-    paper: LIGHT_PAPER,
-    ink: LIGHT_INK,
-    rule: LIGHT_RULE,
-    pad: 10,
-    font: '700 18px "Orvelka", sans-serif',
-  });
+  return {
+    file: await mergeGrid(items, {
+      cols: 6,
+      cellW,
+      cellH,
+      paper: LIGHT_PAPER,
+      ink: LIGHT_INK,
+      rule: LIGHT_RULE,
+      pad: 10,
+      font: '700 18px "Orvelka", sans-serif',
+    }),
+    items: singles,
+  };
 }
 
 async function withDarkArena(
   renderer: WebGPURenderer,
-  { cols, cellW, cellH, font }: { cols: number; cellW: number; cellH: number; font: string },
+  {
+    cols,
+    renderW,
+    renderH,
+    cellW,
+    cellH,
+    font,
+  }: {
+    cols: number;
+    renderW: number;
+    renderH: number;
+    cellW: number;
+    cellH: number;
+    font: string;
+  },
   run: (ctx: {
     arena: ReturnType<typeof createDarkArena>["arena"];
     camera: PerspectiveCamera;
     flat: ReturnType<typeof createDarkArena>["flat"];
-    snap: (label: string, effects: Effects, w: World, actors: Actor[]) => Promise<void>;
+    snap: (id: string, label: string, effects: Effects, w: World, actors: Actor[]) => Promise<void>;
   }) => Promise<void>,
-): Promise<string> {
+): Promise<AssetPack> {
   const base = STAGES[0]!;
   await Promise.all([
     loadTypeface(),
@@ -189,18 +215,18 @@ async function withDarkArena(
     refine(MACHINES[2]!.id),
   ]);
   const { arena, flat } = createDarkArena(renderer, base);
-  const camera = new PerspectiveCamera(42, cellW / cellH, 0.5, 2000);
+  const camera = new PerspectiveCamera(42, renderW / renderH, 0.5, 2000);
   const pipe = createPipeline(renderer, arena, camera, "mid");
   renderer.setPixelRatio(1);
-  renderer.setSize(cellW, cellH, false);
+  renderer.setSize(renderW, renderH, false);
   await finishDraws(renderer);
+  const singles: { id: string; file: string }[] = [];
   const items: GridItem[] = [];
-  const snap = async (label: string, effects: Effects, w: World, actors: Actor[]) => {
+  const snap = async (id: string, label: string, effects: Effects, w: World, actors: Actor[]) => {
     effects.frame(w, actors, 1, camera.position);
-    items.push({
-      label,
-      file: await grabFrame(renderer, cellW, cellH, () => pipe.render()),
-    });
+    const file = await grabFrame(renderer, renderW, renderH, () => pipe.render());
+    singles.push({ id, file });
+    items.push({ label, file });
   };
   try {
     await run({ arena, camera, flat, snap });
@@ -208,16 +234,23 @@ async function withDarkArena(
     pipe.dispose();
     arena.dispose();
   }
-  return mergeDark(items, cols, cellW, cellH, font);
+  return { file: await mergeDark(items, cols, cellW, cellH, font), items: singles };
 }
 
 async function renderShots(
   renderer: WebGPURenderer,
   entries: readonly ShotEntry[],
-): Promise<string> {
+): Promise<AssetPack> {
   return withDarkArena(
     renderer,
-    { cols: 5, cellW: 480, cellH: 300, font: '700 15px "Orvelka", sans-serif' },
+    {
+      cols: 5,
+      renderW: 960,
+      renderH: 600,
+      cellW: 480,
+      cellH: 300,
+      font: '700 15px "Orvelka", sans-serif',
+    },
     async ({ arena, camera, flat, snap }) => {
       const w = createWorld({
         stage: 0,
@@ -239,7 +272,7 @@ async function renderShots(
         const ticks = entry.spec.look === "laser" || entry.spec.look === "ray" ? 8 : 12;
         for (let t = 0; t < ticks; t++) stepShot(shot, entry, w, actors, effects, t);
         cameraForShot(camera, entry, shot);
-        await snap(entry.label, effects, w, actors);
+        await snap(entry.id, entry.label, effects, w, actors);
       }
     },
   );
@@ -260,10 +293,17 @@ const EFFECT_SNAP_TICKS: Record<EffectEntry["kind"], number> = {
 async function renderEffects(
   renderer: WebGPURenderer,
   entries: readonly EffectEntry[],
-): Promise<string> {
+): Promise<AssetPack> {
   return withDarkArena(
     renderer,
-    { cols: 4, cellW: 480, cellH: 300, font: '700 17px "Orvelka", sans-serif' },
+    {
+      cols: 4,
+      renderW: 960,
+      renderH: 600,
+      cellW: 480,
+      cellH: 300,
+      font: '700 17px "Orvelka", sans-serif',
+    },
     async ({ arena, camera, flat, snap }) => {
       const w = createWorld({
         stage: 0,
@@ -284,18 +324,20 @@ async function renderEffects(
         }
         cameraForEffect(camera, entry);
         for (const a of actors) a.place(w, bySlot(w, a.slot)!, 1);
-        await snap(entry.label, effects, w, actors);
+        await snap(entry.id, entry.label, effects, w, actors);
       }
     },
   );
 }
 
-async function renderSupers(renderer: WebGPURenderer): Promise<string> {
+async function renderSupers(renderer: WebGPURenderer): Promise<AssetPack> {
+  const [renderW, renderH] = [960, 540];
   const [cellW, cellH] = [640, 360];
   const list = discoverSupers();
+  const singles: { id: string; file: string }[] = [];
   const items: GridItem[] = [];
   renderer.setPixelRatio(1);
-  renderer.setSize(cellW, cellH, false);
+  renderer.setSize(renderW, renderH, false);
   for (const entry of list) {
     const card = CARDS.get(entry.cardId)!;
     const foeMachine = entry.machine ? 0 : 1;
@@ -332,33 +374,37 @@ async function renderSupers(renderer: WebGPURenderer): Promise<string> {
         firedAt = t;
       if (firedAt >= 0 && t >= firedAt + 14) break;
     }
-    items.push({
-      label: entry.label,
-      file: await grabFrame(renderer, cellW, cellH, () => view.frame(1, () => cellW / cellH, 1)),
-    });
+    const file = await grabFrame(renderer, renderW, renderH, () =>
+      view.frame(1, () => renderW / renderH, 1),
+    );
+    singles.push({ id: entry.id, file });
+    items.push({ label: entry.label, file });
     view.dispose();
   }
-  return mergeDark(items, 3, cellW, cellH);
+  return { file: await mergeDark(items, 3, cellW, cellH), items: singles };
 }
 
-async function renderStages(renderer: WebGPURenderer): Promise<string> {
+async function renderStages(renderer: WebGPURenderer): Promise<AssetPack> {
+  const singles: { id: string; file: string }[] = [];
   const items: GridItem[] = [];
   for (const s of discoverStages()) {
     const plate = await vista(renderer, s.stage);
-    items.push({ label: s.label, file: await encodeWebp(canvasOf(plate), 0.92) });
+    const file = await encodeWebp(canvasOf(plate), 0.92);
+    singles.push({ id: s.id, file });
+    items.push({ label: s.label, file });
   }
-  return mergeDark(items, 3, 960, 540);
+  return { file: await mergeDark(items, 2, 960, 540), items: singles };
 }
 
 export async function assets(q: URLSearchParams): Promise<void> {
   const renderer = await createRenderer(false, q.has("gl"));
   window.benchPicture = async (name) => {
     if (name === "munitions")
-      return { file: await renderMunitions(renderer, (await import("#/mech/index.ts")).ROUNDS) };
-    if (name === "shots") return { file: await renderShots(renderer, discoverShots()) };
-    if (name === "effects") return { file: await renderEffects(renderer, discoverEffects()) };
-    if (name === "supers") return { file: await renderSupers(renderer) };
-    if (name === "stages") return { file: await renderStages(renderer) };
+      return renderMunitions(renderer, (await import("#/mech/index.ts")).ROUNDS);
+    if (name === "shots") return renderShots(renderer, discoverShots());
+    if (name === "effects") return renderEffects(renderer, discoverEffects());
+    if (name === "supers") return renderSupers(renderer);
+    if (name === "stages") return renderStages(renderer);
     throw new Error(`unknown asset group: ${name}`);
   };
   const show = q.get("group");
