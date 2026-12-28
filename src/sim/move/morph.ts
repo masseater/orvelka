@@ -5,7 +5,7 @@ import { lever } from "./bearing.ts";
 import { spend } from "./speed.ts";
 
 export function startMorph(w: World, f: Fighter): void {
-  const [lx, lz] = lever(w, f, f.input.cmdX, f.input.cmdY);
+  const [lx, lz] = lever(w, f, f.input.ask.x, f.input.ask.y);
   leaveMove(f);
   spend(f, spec(f).morph!.cost);
   setState(f, ST.morph);

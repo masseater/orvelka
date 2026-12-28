@@ -1,14 +1,15 @@
 import { atan2 } from "#/math.ts";
 import { LINK, lockIn, lockOf, refill, startAction } from "#/sim/action/index.ts";
 import { forkFor, forkOpen } from "#/sim/cancel.ts";
-import { endAction, noCmd, setState } from "#/sim/condition.ts";
+import { NOTHING, type Ask, type Verdict } from "#/sim/ask.ts";
+import { endAction, setState } from "#/sim/condition.ts";
 import { PRESS } from "#/sim/input.ts";
 import { needsLoading } from "#/sim/magazine.ts";
 import { beginRush, startSwing, targetIsFloored } from "#/sim/melee/index.ts";
 import { toGoal } from "#/sim/move/index.ts";
 import { ST, emit, meleeOf, type Fighter, type World } from "#/sim/state.ts";
 import { missed } from "#/sim/timing.ts";
-import { SYSTEM, charges, isMelee, type Cmd, type Fork } from "#/tuning/index.ts";
+import { SYSTEM, charges, isMelee, type Fork } from "#/tuning/index.ts";
 
 function fork(w: World, f: Fighter, b: Fork, x: number, y: number): void {
   const { to } = b;
@@ -39,32 +40,26 @@ function fork(w: World, f: Fighter, b: Fork, x: number, y: number): void {
 }
 
 export function runNext(w: World, f: Fighter): void {
-  if (!f.plannedPress || (!f.action && !f.meleeKey)) return;
-  const x = (Math.floor(f.plannedPress / 3) % 3) - 1;
-  const y = (f.plannedPress % 3) - 1;
-  const b = forkFor(f, PRESS[Math.floor(f.plannedPress / 9) as Cmd]!, x, y);
+  const { cmd, x, y } = f.planned;
+  if (!cmd || (!f.action && !f.meleeKey)) return;
+  const b = forkFor(f, PRESS[cmd]!, x, y);
   if (!b || !forkOpen(f, b)) return;
-  f.plannedPress = 0;
+  f.planned = NOTHING;
   fork(w, f, b, x, y);
 }
 
-export function plan(f: Fighter, next: number): void {
-  const { cmdX, cmdY, leanAge } = f.input;
-  const led =
-    Math.floor(f.plannedPress / 9) === Math.floor(next / 9) &&
-    f.plannedPress % 9 !== 4 &&
-    leanAge <= SYSTEM.input.leanBuffer;
-  if (cmdX || cmdY || !led) f.plannedPress = next;
-  noCmd(f);
+export function plan(f: Fighter, next: Ask): Verdict {
+  const { ask, leanAge } = f.input;
+  const { cmd, x, y } = f.planned;
+  const led = cmd === next.cmd && (x !== 0 || y !== 0) && leanAge <= SYSTEM.input.leanBuffer;
+  if (ask.x || ask.y || !led) f.planned = next;
+  return "done";
 }
 
-const keepPress = (f: Fighter): void => void (f.input.cmdAge = 0);
-
-export function insteadOfPlanned(f: Fighter): void {
-  keepPress(f);
-  f.plannedPress = 0;
+export function insteadOfPlanned(f: Fighter): Verdict {
+  f.planned = NOTHING;
+  return "pinned";
 }
 
-export function afterPlanned(w: World, f: Fighter): void {
-  if (!missed(f) && (!meleeOf(f)?.auto || targetIsFloored(w, f))) keepPress(f);
-}
+export const afterPlanned = (w: World, f: Fighter): Verdict =>
+  !missed(f) && (!meleeOf(f)?.auto || targetIsFloored(w, f)) ? "pinned" : "bound";

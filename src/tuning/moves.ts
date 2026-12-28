@@ -467,5 +467,7 @@ export const arrival = (d: MeleeDef, far: number, rate = 1, from = d.early): num
 
 const SWARM: ReadonlySet<Look> = new Set(["missile", "flare", "torpedo"]);
 export const swarms = (s: ShotSpec): boolean => SWARM.has(s.look);
+export const spentAt = ({ start, spawns = [] }: Pick<ActionDef, "start" | "spawns">): number =>
+  Math.max(start, ...spawns.map(({ at, shot }) => at + (shot.kind === "laser" ? shot.life : 0)));
 export const beamOf = ({ spawns }: ActionDef): Spawn | undefined =>
   spawns?.[0]?.shot.kind === "laser" ? spawns[0] : undefined;
