@@ -211,6 +211,7 @@ export function applyHit(w: World, h: Hit): "miss" | "hit" | "guard" | "deflect"
     return "hit";
   }
   if (!forced && h.flinch < 1) {
+    if (v.state === ST.stagger && !SYSTEM.react.rapidRenews) return "hit";
     v.flinch += h.flinch;
     if (v.flinch < 1 - 1e-9 && !isReacting(v)) return "hit";
     v.flinch = 0;

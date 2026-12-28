@@ -155,6 +155,7 @@ export const SYSTEM = {
     pull: { stop: 13, speed: 0.061, lift: 0.05, liftMax: 1 },
     slow: 0.68,
     flinchFrames: 60,
+    rapidRenews: 1,
     counterInvincible: 10,
     counterStop: 8,
     bounce: 1.32,
