@@ -1,5 +1,5 @@
 import { readFileSync, readdirSync } from "node:fs";
-import { checkDraft, defineLanguage, formatDiagnostic } from "@r_masseater/quorvane";
+import { checkDraft, defineLanguage, formatDiagnostic } from "@r_masseater/schema-dsl";
 import { Effect, Option, Schema } from "effect";
 import { describe, expect, test } from "vite-plus/test";
 import { DEG } from "#/math.ts";
