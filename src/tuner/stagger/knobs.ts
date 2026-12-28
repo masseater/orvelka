@@ -10,8 +10,8 @@ import {
 import { fine, knob, same, sheet, type Source } from "../sheet.ts";
 
 type Held = "stagger" | "hardStagger" | "kneel";
-const reactions = REACTIONS as Record<Held, { frames: number }>;
-const react = SYSTEM.react as { rapidRenews: number; bladeHolds: number };
+const reactions = REACTIONS as Record<Held, { frames: number; bladed: number }>;
+const react = SYSTEM.react as { rapidRenews: number };
 
 const length = {
   base: reactions.stagger.frames,
@@ -90,15 +90,18 @@ export const SHEET = sheet(
         fine(
           knob(
             "blade",
-            "格闘の当たりの上乗せ",
+            "格闘のよろけの長さ",
             "コマ",
-            [0, 40, 1],
+            [28, 80, 1],
             {
-              get: () => react.bladeHolds,
-              set: (v) => void (react.bladeHolds = v!),
+              get: () => reactions.stagger.bladed,
+              set: (v) => {
+                reactions.hardStagger.bladed += v! - reactions.stagger.bladed;
+                reactions.stagger.bladed = v!;
+              },
             },
             same,
-            "14より短くすると、ゆっくり押した格闘の連続技が途中で抜けられる",
+            "46より短くすると、ゆっくり押した格闘の連続技が途中で抜けられる",
           ),
         ),
         fine(
@@ -118,7 +121,7 @@ export const SHEET = sheet(
       ],
       presets: [
         { name: "変える前", at: { base: 46, extra: 14, rest: 19 } },
-        { name: "よろけをさらに短く", at: { base: 28, extra: 9 } },
+        { name: "よろけをさらに短く", at: { base: 24, extra: 18 } },
         { name: "間隔をさらに長く", at: { rest: 40 } },
       ],
     },
