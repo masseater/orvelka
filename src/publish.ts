@@ -11,10 +11,9 @@ interface Publishing {
   page: string;
   out: string;
   spare: (file: string) => boolean;
-  dress?: (html: string) => string;
 }
 
-export async function publishPage({ page, out, spare, dress }: Publishing): Promise<void> {
+export async function publishPage({ page, out, spare }: Publishing): Promise<void> {
   await build({
     base: "./",
     publicDir: false,
@@ -34,6 +33,5 @@ export async function publishPage({ page, out, spare, dress }: Publishing): Prom
       writeFileSync(`${out}/${f}.txt`, readFileSync(`${out}/${f}`).toString("base64"));
     if (unused || f.endsWith(".bin")) rmSync(`${out}/${f}`);
   }
-  if (dress) writeFileSync(`${out}/${page}`, dress(readFileSync(`${out}/${page}`, "utf8")));
   renameSync(`${out}/${page}`, `${out}/index.html`);
 }

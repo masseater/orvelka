@@ -2,7 +2,7 @@ import { strike } from "#/bench/index.catalog.ts";
 import type { ShowName } from "#/motion/index.ts";
 import { ST, type Fighter, type World } from "#/sim/index.ts";
 import { close, parse } from "#/trials/index.ts";
-import { CARDS, derived, isMelee, type MoveCard } from "#/tuning/index.ts";
+import { CARDS, derived, isMelee, type MoveCard, type ReactionKind } from "#/tuning/index.ts";
 
 export interface ClipItem {
   id: string;
@@ -13,7 +13,7 @@ export interface ClipItem {
   kind: "show" | "script" | "strike" | "move";
   show?: ShowName;
   script?: string;
-  strikeSpec?: string;
+  strikeSpec?: ReactionKind;
   card?: MoveCard;
   dist: number;
   supportsAir: boolean;
@@ -162,7 +162,7 @@ const BASIC_CLIPS: readonly ClipItem[] = [
     tag: "DOWN",
     total: 110,
     kind: "strike",
-    strikeSpec: "blow",
+    strikeSpec: "knock",
     dist: 65,
     supportsAir: true,
   },
