@@ -1,6 +1,6 @@
 import { Matrix4, Quaternion, Vector3 } from "three/webgpu";
 import { muzzlesOf } from "#/effects/index.muzzles.ts";
-import { DEG } from "#/math.ts";
+import { DEG, wrap } from "#/math.ts";
 import { Actor, actOf } from "#/motion/index.ts";
 import { NEUTRAL, type Fighter, type World } from "#/sim/index.ts";
 import { enter, parse, rig, type Rig } from "#/trials/index.ts";
@@ -9,8 +9,10 @@ import { FAR, ROUTES, flee, hover, type RouteName } from "./routes.ts";
 
 const LONG = 260;
 const WARM = 16;
-const STILL: RouteName = "止まる";
-const MOVING = (Object.keys(ROUTES) as RouteName[]).filter((s) => s !== STILL);
+const UNBARRELLED: ReadonlySet<string> = new Set(["harpoon.main.b", "outrigger.super"]);
+const [ON_FOOT, ALOFT] = ["止まる", "浮いて止まる"] as const;
+const STILL: ReadonlySet<RouteName> = new Set([ON_FOOT, ALOFT]);
+const MOVING = (Object.keys(ROUTES) as RouteName[]).filter((s) => !STILL.has(s));
 
 export interface Seen {
   card: string;
@@ -36,13 +38,11 @@ const boneOf = (a: Actor, muzzle: string): string =>
 
 const defOf = (c: MoveCard): ActionDef => c.def as ActionDef;
 export const aims = (c: MoveCard): boolean =>
-  !isMelee(c.def) &&
-  !!c.def.spawns?.some(trained) &&
-  !!muzzlesOf(c.id) &&
-  !!actOf(c.id, c.def.weapon).aim;
+  !isMelee(c.def) && !!c.def.spawns?.some(trained) && !!muzzlesOf(c.id) && !UNBARRELLED.has(c.id);
+export const tosses = (c: MoveCard): boolean => !actOf(c.id, defOf(c).weapon).aim;
 
 function look(w: World, f: Fighter, a: Actor, zero: Zero, seen: Seen, known: Set<number>): void {
-  const still = seen.scene === STILL;
+  const still = STILL.has(seen.scene);
   for (const s of w.shots) {
     const beam = s.spec.kind === "laser";
     if (s.owner !== f.slot || s.source !== seen.card || (known.has(s.id) && !beam)) continue;
@@ -63,6 +63,12 @@ function look(w: World, f: Fighter, a: Actor, zero: Zero, seen: Seen, known: Set
       gap = wide;
       off = axis ? axis.clone().applyQuaternion(turn).angleTo(way) / DEG : 0;
     }
+    if (process.env["DBG"] && seen.card === process.env["DBG"] && !known.has(-s.id)) {
+      known.add(-s.id);
+      process.stderr.write(
+        `L ${seen.scene} f${f.moveFrame} gap ${gap.toFixed(0)} off ${off.toFixed(0)} way ${(Math.asin(way.y) * 57.3).toFixed(0)} bow ${((a.motion as any).body.bow.arms * 57.3).toFixed(0)}\n`,
+      );
+    }
     seen.gap = Math.max(seen.gap, gap);
     if (yaw || pitch) continue;
     seen.off = Math.max(seen.off, off);
@@ -73,8 +79,8 @@ function look(w: World, f: Fighter, a: Actor, zero: Zero, seen: Seen, known: Set
 
 function strain(a: Actor, seen: Seen, was: Map<string, Quaternion>): void {
   const [pelvis, chest] = [turnOf(a, "pelvis"), turnOf(a, "chest")];
-  const front = new Vector3(0, 0, 1).applyQuaternion(chest).applyQuaternion(pelvis.invert());
-  seen.twist = Math.max(seen.twist, Math.abs(Math.atan2(front.x, front.z)) / DEG);
+  const { y, w } = pelvis.invert().multiply(chest);
+  seen.twist = Math.max(seen.twist, Math.abs(wrap(2 * Math.atan2(y, w))) / DEG);
   const inv = chest.clone().invert();
   const { aim } = a.motion.deed ?? {};
   for (const m of ["R", "L"] as const) {
@@ -143,8 +149,14 @@ export function shoot(c: MoveCard, scene: RouteName, zero: Zero): Seen {
 }
 
 export function drill(machine: number, routes: readonly RouteName[] = MOVING): Seen[] {
-  const zero: Zero = new Map();
+  const guns: Zero = new Map();
   return [...CARDS.values()]
     .filter((c) => c.machine === machine && aims(c))
-    .flatMap((c) => [STILL, ...routes].map((s) => shoot(c, s, zero)));
+    .flatMap((c) => {
+      if (!tosses(c)) return ([ON_FOOT, ...routes] as const).map((s) => shoot(c, s, guns));
+      const [ground, air]: [Zero, Zero] = [new Map(), new Map()];
+      return [ON_FOOT, ALOFT, ...routes].map((s) =>
+        shoot(c, s, "high" in ROUTES[s] ? air : ground),
+      );
+    });
 }
