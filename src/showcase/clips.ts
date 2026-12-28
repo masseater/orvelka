@@ -369,7 +369,8 @@ export function buildClipWords(
     me.burstLeft = 900;
     me.superUsed = 0;
   }
-  return parse(`${up} ${openMove(me, card)} 5*${REST}`);
+  const held = card.weapon === "chargeShot" || card.weapon === "chargeMelee";
+  return parse(`${held && !air ? "" : up} ${openMove(me, card)} 5*${REST}`);
 }
 
 export function applyClipStrike(
