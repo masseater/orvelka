@@ -247,6 +247,23 @@ function uses(s: Sheet): Problem[] {
     .filter((m) => !told(m))
     .map(({ file, path }) => bad(file, path, "CPU の使いどころ（use）がない"));
 }
+const FLYING = [
+  "beam",
+  "bolt",
+  "lance",
+  "shell",
+  "tracer",
+  "needle",
+  "spear",
+  "missile",
+  "torpedo",
+  "flare",
+  "hook",
+  "fin",
+  "surf",
+  "buoy",
+  "lamp",
+] as const;
 const ONLY: Readonly<Record<string, readonly string[]>> = {
   hops: ["skim"],
   hop: ["skim"],
@@ -273,23 +290,8 @@ const ONLY: Readonly<Record<string, readonly string[]>> = {
   around: ["drone"],
   park: ["drone"],
   lure: ["drone"],
-  phases: [
-    "beam",
-    "bolt",
-    "lance",
-    "shell",
-    "tracer",
-    "needle",
-    "spear",
-    "missile",
-    "torpedo",
-    "flare",
-    "hook",
-    "fin",
-    "surf",
-    "buoy",
-    "lamp",
-  ],
+  phases: FLYING,
+  hunts: FLYING,
 };
 const fits = (s: Sheet): Problem[] =>
   everywhere(s).flatMap(([file, k, v, path]) => {

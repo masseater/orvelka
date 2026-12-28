@@ -43,6 +43,7 @@ export const BULLET_KEYS = [
   "hop",
   "soar",
   "renew",
+  "hunts",
   "slow",
   "freeze",
   "lure",

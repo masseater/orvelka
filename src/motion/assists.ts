@@ -155,6 +155,7 @@ function barge(q: Assist): Shot {
     team: q.team,
     target: q.target,
     tracking: 0,
+    lostFor: 0,
     x: q.x + x,
     y: q.y + y,
     z: q.z + z,

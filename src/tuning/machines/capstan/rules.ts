@@ -128,6 +128,8 @@ export default rules({
     ammo: { max: 1, reload: 420 },
     speed: 6,
     home: 0.9,
+    hunts: 3,
+    phases: [{ for: 9 }, { for: 16, home: 20, speed: 0.6, seek: true }, { home: 1.4, speed: 6.4 }],
     radius: 1.4,
     down: 0.8,
     from: [-3, 12, 5],

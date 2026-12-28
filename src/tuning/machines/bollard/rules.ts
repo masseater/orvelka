@@ -57,6 +57,7 @@ export default rules({
       ammo: { max: 1, reload: 510 },
       radius: 1,
       life: 200,
+      hunts: 3,
       phases: [
         { for: 54 },
         { for: 22, home: 20, speed: 0.7, seek: true },

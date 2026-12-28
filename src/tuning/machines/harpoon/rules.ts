@@ -192,6 +192,7 @@ export default rules({
     speed: 3.7,
     home: 1.8,
     life: 190,
+    hunts: 3,
     phases: [{ for: 36 }, { for: 20, home: 20, speed: 0.6, seek: true }, { home: 1.4, speed: 5.8 }],
     pitch: 62,
     from: [0.6, 14.4, -1],

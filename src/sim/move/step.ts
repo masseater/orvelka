@@ -12,6 +12,7 @@ export function cutHoming(w: World, f: Fighter): void {
   for (const s of w.shots) {
     if (s.target === f.slot && s.team !== f.team && s.tracking) {
       s.tracking = 0;
+      s.lostFor = s.spec.hunts ? 1 : 0;
       cut = 1;
     }
   }

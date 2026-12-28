@@ -59,6 +59,7 @@ export default rules({
       gap: 3,
       ammo: { max: 2, reload: 400, mode: "each" },
       life: 200,
+      hunts: 3,
       phases: [
         { for: 26 },
         { for: 20, home: 20, speed: 0.7, seek: true },
