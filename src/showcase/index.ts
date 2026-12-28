@@ -8,7 +8,13 @@ import {
 } from "#/bench/index.catalog.ts";
 import { ROUNDS } from "#/mech/index.server.ts";
 import { MACHINES } from "#/tuning/index.ts";
-import { CatalogView, type CatalogCategory, type CatalogMode } from "./catalog.ts";
+import {
+  CatalogView,
+  type AssetGroup,
+  type CatalogCategory,
+  type CatalogJump,
+  type CatalogMode,
+} from "./catalog.ts";
 import { clipsForMachine, type ClipItem } from "./clips.ts";
 import type { CameraPreset } from "./orbit.ts";
 import type { StudioStage } from "./stage.ts";
@@ -132,16 +138,55 @@ function setHudTitle(title: string, sub: string): void {
   hudTitle.replaceChildren(strong, span);
 }
 
-const catalog = new CatalogView(
-  (mechId) => {
-    const idx = MACHINES.findIndex((m) => m.id === mechId);
+function handleCatalogJump(jump: CatalogJump): void {
+  if (jump.kind === "mech") {
+    const idx = MACHINES.findIndex((m) => m.id === jump.mechId);
     if (idx >= 0) {
       currentMachine = idx;
       currentClips = clipsForMachine(idx);
       currentClip = currentClips[0]!;
     }
     switchTab("motions");
-  },
+    return;
+  }
+  if (jump.kind === "super") {
+    currentMachine = jump.machine;
+    currentClips = clipsForMachine(jump.machine);
+    currentClip =
+      currentClips.find((c) => c.id.includes(".super") || c.tag === "SUPER") ?? currentClips[0]!;
+    switchTab("motions");
+    return;
+  }
+  if (jump.kind === "stage") {
+    currentStage = jump.stage;
+    switchTab("motions");
+    return;
+  }
+  if (jump.kind === "munition") {
+    effectMode = "munitions";
+    searchQuery = "";
+    currentMunition = jump.id;
+    switchTab("effects");
+    return;
+  }
+  if (jump.kind === "shot") {
+    effectMode = "shots";
+    shotFilter = "all";
+    searchQuery = "";
+    const found = shotsList.find((x) => x.id === jump.id);
+    if (found) currentShot = found;
+    switchTab("effects");
+    return;
+  }
+  effectMode = "effects";
+  searchQuery = "";
+  const found = effectsList.find((x) => x.id === jump.id);
+  if (found) currentEffect = found;
+  switchTab("effects");
+}
+
+const catalog = new CatalogView(
+  handleCatalogJump,
   () => currentTab === "catalog",
   () => {
     if (currentTab === "catalog") writeHash();
@@ -162,6 +207,7 @@ function writeHash(): void {
   } else {
     const st = catalog.getState();
     p.set("cat", st.category);
+    if (st.category === "assets") p.set("group", st.assetGroup);
     p.set("view", st.mode);
     if (st.mode === "single" && st.itemId) p.set("item", st.itemId);
   }
@@ -205,10 +251,20 @@ function readHash(): void {
   const cat = p.get("cat");
   const view = p.get("view");
   const item = p.get("item");
+  const grp = p.get("group");
   const nextCat: CatalogCategory =
     cat === "mechs" || cat === "scenes" || cat === "assets" ? cat : "mechs";
   const nextMode: CatalogMode = view === "grid" ? "grid" : "single";
-  catalog.setState(nextCat, nextMode, item ?? undefined, true);
+  const nextGroup: AssetGroup =
+    grp === "munitions" ||
+    grp === "shots" ||
+    grp === "effects" ||
+    grp === "supers" ||
+    grp === "stages" ||
+    grp === "sheets"
+      ? grp
+      : "all";
+  catalog.setState(nextCat, nextMode, item ?? undefined, true, nextGroup);
 }
 
 function makeItemButton(

@@ -1,7 +1,24 @@
-import { discoverMechs, discoverScenes } from "#/bench/index.catalog.ts";
+import {
+  discoverEffects,
+  discoverMechs,
+  discoverScenes,
+  discoverShots,
+  discoverStages,
+  discoverSupers,
+} from "#/bench/index.catalog.ts";
+import { ROUNDS } from "#/mech/index.server.ts";
 
 export type CatalogCategory = "mechs" | "scenes" | "assets";
 export type CatalogMode = "single" | "grid";
+export type AssetGroup = "all" | "munitions" | "shots" | "effects" | "supers" | "stages" | "sheets";
+
+export type CatalogJump =
+  | { kind: "mech"; mechId: string }
+  | { kind: "munition"; id: string }
+  | { kind: "shot"; id: string }
+  | { kind: "effect"; id: string }
+  | { kind: "super"; machine: number }
+  | { kind: "stage"; stage: number };
 
 interface GalleryEntry {
   id: string;
@@ -10,7 +27,7 @@ interface GalleryEntry {
   sub: string;
   tag: string;
   wide?: boolean;
-  mechId?: string;
+  jump?: CatalogJump;
 }
 
 const ASSET_SHEETS: readonly { id: string; title: string; sub: string }[] = [
@@ -21,7 +38,72 @@ const ASSET_SHEETS: readonly { id: string; title: string; sub: string }[] = [
   { id: "stages", title: "STAGES", sub: "全ステージ全景" },
 ];
 
-function entriesFor(category: CatalogCategory): GalleryEntry[] {
+function assetEntriesFor(group: AssetGroup): GalleryEntry[] {
+  const munitions = (): GalleryEntry[] =>
+    ROUNDS.map((name) => ({
+      id: `munition:${name}`,
+      src: `./catalog/assets/munitions/${name}.webp`,
+      title: name.toUpperCase(),
+      sub: "MUNITION",
+      tag: "MUN",
+      jump: { kind: "munition", id: name },
+    }));
+  const shots = (): GalleryEntry[] =>
+    discoverShots().map((s) => ({
+      id: `shot:${s.id}`,
+      src: `./catalog/assets/shots/${s.id}.webp`,
+      title: s.label,
+      sub: `SHOT · ${s.look.toUpperCase()}`,
+      tag: s.look.toUpperCase(),
+      jump: { kind: "shot", id: s.id },
+    }));
+  const effects = (): GalleryEntry[] =>
+    discoverEffects().map((e) => ({
+      id: `effect:${e.id}`,
+      src: `./catalog/assets/effects/${e.id}.webp`,
+      title: e.label,
+      sub: `EFFECT · ${e.kind.toUpperCase()}`,
+      tag: "FX",
+      jump: { kind: "effect", id: e.id },
+    }));
+  const supers = (): GalleryEntry[] =>
+    discoverSupers().map((s) => ({
+      id: `super:${s.id}`,
+      src: `./catalog/assets/supers/${s.id}.webp`,
+      title: `SUPER  ${s.label}`,
+      sub: s.cardId,
+      tag: "SUPER",
+      jump: { kind: "super", machine: s.machine },
+    }));
+  const stages = (): GalleryEntry[] =>
+    discoverStages().map((s) => ({
+      id: `stage:${s.id}`,
+      src: `./catalog/assets/stages/${s.id}.webp`,
+      title: s.label,
+      sub: `STAGE · ${s.id}`,
+      tag: "STAGE",
+      jump: { kind: "stage", stage: s.stage },
+    }));
+  const sheets = (): GalleryEntry[] =>
+    ASSET_SHEETS.map((a) => ({
+      id: `sheet:${a.id}`,
+      src: `./catalog/assets/${a.id}.webp`,
+      title: `${a.title} OVERVIEW`,
+      sub: a.sub,
+      tag: "SHEET",
+      wide: true,
+    }));
+
+  if (group === "munitions") return munitions();
+  if (group === "shots") return shots();
+  if (group === "effects") return effects();
+  if (group === "supers") return supers();
+  if (group === "stages") return stages();
+  if (group === "sheets") return sheets();
+  return [...munitions(), ...shots(), ...effects(), ...supers(), ...stages(), ...sheets()];
+}
+
+function entriesFor(category: CatalogCategory, assetGroup: AssetGroup): GalleryEntry[] {
   if (category === "mechs") {
     return [
       ...discoverMechs().map((m) => ({
@@ -30,7 +112,7 @@ function entriesFor(category: CatalogCategory): GalleryEntry[] {
         title: `${m.name}  ${m.cost}`,
         sub: m.kana,
         tag: String(m.cost),
-        mechId: m.id,
+        jump: { kind: "mech", mechId: m.id } as CatalogJump,
       })),
       {
         id: "all",
@@ -61,14 +143,7 @@ function entriesFor(category: CatalogCategory): GalleryEntry[] {
       },
     ];
   }
-  return ASSET_SHEETS.map((a, i) => ({
-    id: a.id,
-    src: `./catalog/assets/${a.id}.webp`,
-    title: a.title,
-    sub: a.sub,
-    tag: String(i + 1),
-    wide: true,
-  }));
+  return assetEntriesFor(assetGroup);
 }
 
 function attachSwipe(el: HTMLElement, onStep: (delta: number) => void, onSwiped: () => void): void {
@@ -94,6 +169,7 @@ function attachSwipe(el: HTMLElement, onStep: (delta: number) => void, onSwiped:
 
 export class CatalogView {
   private category: CatalogCategory = "mechs";
+  private assetGroup: AssetGroup = "all";
   private mode: CatalogMode = "single";
   private items: GalleryEntry[] = [];
   private index = 0;
@@ -102,8 +178,10 @@ export class CatalogView {
   private gridDirty = true;
   private pendingItemId: string | undefined = undefined;
   private readonly singleEl: HTMLElement;
+  private readonly subbarEl: HTMLElement;
   private readonly grid: HTMLElement;
   private readonly tabButtons: NodeListOf<HTMLButtonElement>;
+  private readonly groupButtons: NodeListOf<HTMLButtonElement>;
   private readonly modeButtons: NodeListOf<HTMLButtonElement>;
   private readonly listEl: HTMLElement;
   private readonly stageEl: HTMLElement;
@@ -121,21 +199,19 @@ export class CatalogView {
   private readonly lbImg: HTMLImageElement;
   private readonly lbCaption: HTMLElement;
   private readonly lbJump: HTMLButtonElement;
-  private readonly onJumpMech: (mechId: string) => void;
+  private readonly onJump: (jump: CatalogJump) => void;
   private readonly isVisible: () => boolean;
   private readonly onChange: () => void;
 
-  constructor(
-    onJumpMech: (mechId: string) => void,
-    isVisible: () => boolean,
-    onChange: () => void,
-  ) {
-    this.onJumpMech = onJumpMech;
+  constructor(onJump: (jump: CatalogJump) => void, isVisible: () => boolean, onChange: () => void) {
+    this.onJump = onJump;
     this.isVisible = isVisible;
     this.onChange = onChange;
     this.singleEl = document.querySelector("#catalog-single")!;
+    this.subbarEl = document.querySelector("#catalog-subbar")!;
     this.grid = document.querySelector("#catalog-grid")!;
     this.tabButtons = document.querySelectorAll("#catalog-tabs button");
+    this.groupButtons = this.subbarEl.querySelectorAll("button");
     this.modeButtons = document.querySelectorAll("#catalog-modes button");
     this.listEl = document.querySelector("#cat-list")!;
     this.stageEl = document.querySelector("#cat-stage")!;
@@ -155,7 +231,7 @@ export class CatalogView {
     this.lbJump = document.querySelector("#lb-jump")!;
     this.imgEl.decoding = "async";
     this.bind();
-    this.setState("mechs", "single", undefined, true);
+    this.setState("mechs", "single", undefined, true, "all");
   }
 
   mount(): void {
@@ -164,15 +240,28 @@ export class CatalogView {
     this.render(this.category, this.pendingItemId, true);
   }
 
-  getState(): { category: CatalogCategory; mode: CatalogMode; itemId: string } {
+  getState(): {
+    category: CatalogCategory;
+    assetGroup: AssetGroup;
+    mode: CatalogMode;
+    itemId: string;
+  } {
     return {
       category: this.category,
+      assetGroup: this.assetGroup,
       mode: this.mode,
       itemId: this.mounted ? (this.items[this.index]?.id ?? "") : (this.pendingItemId ?? ""),
     };
   }
 
-  setState(category: CatalogCategory, mode: CatalogMode, itemId?: string, silent = false): void {
+  setState(
+    category: CatalogCategory,
+    mode: CatalogMode,
+    itemId?: string,
+    silent = false,
+    assetGroup: AssetGroup = "all",
+  ): void {
+    this.assetGroup = assetGroup;
     this.mode = mode;
     this.applyMode(true);
     this.render(category, itemId, silent);
@@ -182,6 +271,12 @@ export class CatalogView {
     for (const btn of this.tabButtons) {
       btn.addEventListener("click", () => {
         this.render(btn.dataset["cat"] as CatalogCategory);
+      });
+    }
+    for (const btn of this.groupButtons) {
+      btn.addEventListener("click", () => {
+        this.assetGroup = btn.dataset["group"] as AssetGroup;
+        this.render("assets");
       });
     }
     for (const btn of this.modeButtons) {
@@ -198,7 +293,7 @@ export class CatalogView {
     });
     this.jumpBtn.addEventListener("click", () => {
       const entry = this.items[this.index];
-      if (entry?.mechId) this.onJumpMech(entry.mechId);
+      if (entry?.jump) this.onJump(entry.jump);
     });
     this.zoomBtn.addEventListener("click", () => this.open(this.index));
     this.stageEl.addEventListener("click", () => {
@@ -224,9 +319,9 @@ export class CatalogView {
     document.querySelector("#lb-next")!.addEventListener("click", () => this.stepLightbox(1));
     this.lbJump.addEventListener("click", () => {
       const entry = this.items[this.index];
-      if (!entry?.mechId) return;
+      if (!entry?.jump) return;
       this.close();
-      this.onJumpMech(entry.mechId);
+      this.onJump(entry.jump);
     });
     window.addEventListener("keydown", (e) => {
       if (!this.lightbox.hidden) {
@@ -286,12 +381,12 @@ export class CatalogView {
         sub.textContent = item.sub;
         left.append(title, sub);
         foot.append(left);
-        if (item.mechId) {
+        if (item.jump) {
           const jump = document.createElement("button");
           jump.type = "button";
           jump.className = "cat-jump";
           jump.textContent = "3Dで再生 →";
-          jump.addEventListener("click", () => this.onJumpMech(item.mechId!));
+          jump.addEventListener("click", () => this.onJump(item.jump!));
           foot.append(jump);
         }
         card.append(img, foot);
@@ -305,11 +400,15 @@ export class CatalogView {
     for (const btn of this.tabButtons) {
       btn.setAttribute("aria-selected", String(btn.dataset["cat"] === this.category));
     }
+    this.subbarEl.hidden = this.category !== "assets";
+    for (const btn of this.groupButtons) {
+      btn.setAttribute("aria-pressed", String(btn.dataset["group"] === this.assetGroup));
+    }
     if (!this.mounted) {
       this.pendingItemId = itemId;
       return;
     }
-    this.items = entriesFor(category);
+    this.items = entriesFor(category, this.assetGroup);
     const found = itemId ? this.items.findIndex((item) => item.id === itemId) : 0;
     this.index = found >= 0 ? found : 0;
 
@@ -367,7 +466,7 @@ export class CatalogView {
     this.imgEl.alt = item.title;
     this.titleEl.textContent = item.title;
     this.subEl.textContent = item.sub;
-    this.jumpBtn.hidden = !item.mechId;
+    this.jumpBtn.hidden = !item.jump;
     this.selectEl.value = String(this.index);
     this.countEl.textContent = `${this.index + 1} / ${this.items.length}`;
     const buttons = this.listEl.querySelectorAll<HTMLButtonElement>(".item-btn");
@@ -386,7 +485,7 @@ export class CatalogView {
     this.lbImg.src = item.src;
     this.lbImg.alt = item.title;
     this.lbCaption.textContent = `${item.title} — ${item.sub}`;
-    this.lbJump.hidden = !item.mechId;
+    this.lbJump.hidden = !item.jump;
     this.lightbox.hidden = false;
   }
 

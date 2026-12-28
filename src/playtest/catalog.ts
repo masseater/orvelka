@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
 import type { Page } from "playwright-core";
 import { bytesOf, textOf } from "#/base64.ts";
 import { BURSTS, MACHINES, STAGES } from "#/tuning/index.ts";
@@ -206,10 +206,26 @@ async function runAssets(filter: readonly string[], outRoot: string): Promise<vo
     mode: "assets",
     items,
     pages: 1,
-    onPicture: (name, { file }) => {
+    onPicture: (name, { file, items }) => {
       const picture = bytesOf(file);
       writeFileSync(`${out}${name}.webp`, picture);
-      console.log(`assets/${name}`, `${Math.round(picture.length / 1000)} KB`);
+      if (items?.length) {
+        const dir = `${out}${name}/`;
+        mkdirSync(dir, { recursive: true });
+        const keep = new Set(items.map((x) => `${x.id}.webp`));
+        for (const old of readdirSync(dir)) {
+          if (old.endsWith(".webp") && !keep.has(old)) unlinkSync(`${dir}${old}`);
+        }
+        for (const item of items) {
+          writeFileSync(`${dir}${item.id}.webp`, bytesOf(item.file));
+        }
+        console.log(
+          `assets/${name}`,
+          `${Math.round(picture.length / 1000)} KB (${items.length} singles)`,
+        );
+      } else {
+        console.log(`assets/${name}`, `${Math.round(picture.length / 1000)} KB`);
+      }
     },
   });
 }

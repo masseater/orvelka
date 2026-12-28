@@ -600,6 +600,40 @@ button.active {
   white-space: nowrap;
 }
 
+#catalog-subbar {
+  display: flex;
+  gap: 4px;
+  padding: 6px 18px;
+  border-bottom: 1px solid var(--line);
+  background: var(--ink);
+  flex-shrink: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+#catalog-subbar::-webkit-scrollbar {
+  display: none;
+}
+
+#catalog-subbar[hidden] {
+  display: none;
+}
+
+#catalog-subbar button {
+  font-family: var(--figure);
+  font-size: 14px;
+  font-weight: 900;
+  padding: 4px 12px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+#catalog-subbar button[aria-pressed="true"] {
+  background: var(--cyan);
+  border-color: var(--cyan);
+  color: var(--ink);
+}
+
 #catalog-single {
   flex: 1;
   min-height: 0;
@@ -1125,6 +1159,14 @@ button.active {
     font-size: 12px;
     white-space: nowrap;
   }
+  #catalog-subbar {
+    padding: 5px 8px;
+    gap: 4px;
+  }
+  #catalog-subbar button {
+    padding: 4px 9px;
+    font-size: 12px;
+  }
   #catalog-single {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1309,6 +1351,13 @@ button.active {
   }
   #catalog-modes button {
     padding: 4px 8px;
+    font-size: 12px;
+  }
+  #catalog-subbar {
+    padding: 4px 10px;
+  }
+  #catalog-subbar button {
+    padding: 3px 8px;
     font-size: 12px;
   }
   #catalog-single {

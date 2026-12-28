@@ -220,6 +220,15 @@ export function stepEffectScene(
   effects.tick(w, actors);
 }
 
+const GROUND_DIST_OVERRIDES: Partial<Record<ShotEntry["spec"]["look"], [number, number]>> = {
+  mine: [16, 1.8],
+  star: [20, 2],
+  wall: [40, 8],
+};
+
+const HEAD_LOOKS = new Set(["lens", "drone", "barnacle", "blade", "dart", "net", "buoy", "stone"]);
+const COMPACT_RADIUS_LOOKS = new Set(["lens", "barnacle", "stone"]);
+
 export function cameraForShot(
   camera: PerspectiveCamera,
   entry: ShotEntry,
@@ -232,17 +241,23 @@ export function cameraForShot(
     return [0, 10, 16];
   }
   if (GROUND_LOOKS.has(entry.spec.look)) {
-    const dist = Math.max(36, r * 3.8);
+    const [dist, y] = GROUND_DIST_OVERRIDES[entry.spec.look] ?? [Math.max(32, r * 3.2), 2];
     camera.position.set(dist * 0.65, dist * 0.72, dist * 0.78);
-    const y = entry.spec.look === "wall" ? 6 : 2;
     camera.lookAt(0, y, 0);
     return [0, y, 0];
   }
-  const midZ = (-24 + shot.z) / 2;
-  const span = Math.max(32, Math.abs(shot.z - -24) * 0.85, r * 6);
-  camera.position.set(-span * 0.8, span * 0.42 + 6, midZ + span * 0.72);
-  camera.lookAt(0, shot.y, midZ + 4);
-  return [0, shot.y, midZ + 4];
+  if (HEAD_LOOKS.has(entry.spec.look)) {
+    const vr = COMPACT_RADIUS_LOOKS.has(entry.spec.look) ? Math.min(r, 3.6) : r;
+    const span = Math.max(16, vr * 4.2);
+    camera.position.set(-span * 0.72, span * 0.38 + 3, shot.z + span * 0.78);
+    camera.lookAt(0, shot.y, shot.z);
+    return [0, shot.y, shot.z];
+  }
+  const focusZ = -24 * 0.25 + shot.z * 0.75;
+  const span = Math.max(32, Math.abs(shot.z - -24) * 0.85, r * 6.4);
+  camera.position.set(-span * 0.78, span * 0.38 + 5, focusZ + span * 0.72);
+  camera.lookAt(0, shot.y + (entry.spec.look === "boat" ? 2 : 0), focusZ + 1);
+  return [0, shot.y + (entry.spec.look === "boat" ? 2 : 0), focusZ + 1];
 }
 
 export function cameraForEffect(
