@@ -31,7 +31,7 @@ export function pairsOf(machine: number): Pair[] {
           (from === a.key || from === trunk(a.key)) &&
           (mode === undefined || a.mode < 0 || a.mode === mode) &&
           (mode === undefined || b.mode < 0 || b.mode === mode) &&
-          to.some((k: MoveKey | string) => k === b.key || k === trunk(b.key)),
+          [b.key, trunk(b.key)].some((k) => to.includes(k as MoveKey)),
       );
       if (!hit.length || hit.some(([, w]) => w === "never") || a === b) return [];
       if (!agree(a, b)) return [];

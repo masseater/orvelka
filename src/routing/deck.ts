@@ -59,10 +59,10 @@ export class Deck {
     this.face.replaceChildren(
       el("p", "sort", el("span", "", SORTS[card.sort]), el("span", "place", place)),
       el("h2", "", labelOf(machine, card.from), el("i", "", "→"), labelOf(machine, card.to)),
-      el("p", "turn", TURNS[card.sort]),
       el(
         "dl",
         "",
+        ...row("案", TURNS[card.sort]),
         ...row("入力", beats.map(beatOf).join(" → ")),
         ...row("使う場面", card.use),
         ...row("相手の対処", card.foe),

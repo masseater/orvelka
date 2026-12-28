@@ -9,7 +9,7 @@ const ROW = TOP + BAR + UNDER + FOOT;
 const HEAD = 100;
 const TICK = 30;
 const LETTER = 13.5;
-const EDGE = 60;
+const CLUMP = 26;
 const FREE = "動ける";
 
 const runs = <T>(row: readonly T[]): [value: T, from: number, to: number][] => {
@@ -85,8 +85,9 @@ export class Strip {
   private row(film: Film, y: number): SVGElement {
     const g = shape("g", {});
     const top = y + TOP;
-    const text = (x: number, at: number, cls: string, said: string, anchor = "start"): void =>
-      void g.append(shape("text", { x, y: at, class: cls, "text-anchor": anchor }, said));
+    const text = (x: number, at: number, cls: string, said: string): void => {
+      g.append(shape("text", { x, y: at, class: cls }, said));
+    };
     if (this.head) text(0, top + 15, "name", film.name);
     else text(0, y - 4, "name", film.name);
     const lay = (row: readonly Phase[], under: boolean): void => {
@@ -116,41 +117,36 @@ export class Strip {
           }),
         );
     const ends = [-1, -1];
+    const free =
+      film.free && film.free <= this.long ? [{ at: film.free, what: FREE, cls: "free" }] : [];
     const marks = [
       ...film.marks.map((m) => ({ ...m, cls: "what" })),
       ...film.missed.map((m) => ({ at: m.at, what: `${m.what} 出ない`, cls: "missed" })),
-    ].toSorted((a, b) => a.at - b.at);
+    ]
+      .toSorted((a, b) => a.at - b.at)
+      .concat(free);
     for (const { at, what, cls } of marks) {
       if (at > this.long) continue;
+      const long = what.length * LETTER;
       const x = this.x(at);
-      const line = ends.findIndex((end) => end < x);
+      const left = Math.min(x, this.wide - long);
+      const line = ends.findIndex((end) => end < left);
       const lift = Math.max(0, line) * UPPER;
       g.append(
-        shape("line", {
-          x1: x,
-          x2: x,
-          y1: top - 5 - lift,
-          y2: top + BAR,
-          class: cls === "what" ? "mark" : "gap",
-        }),
+        shape("line", { x1: x, x2: x, y1: top - 5 - lift, y2: top + BAR, class: `at-${cls}` }),
       );
       if (line < 0) continue;
-      text(x + (line ? 4 : 0), top - 7 - lift + (line ? 4 : 0), cls, what);
-      ends[line] = x + what.length * LETTER;
+      text(left + (line ? 4 : 0), top - 7 - lift + (line ? 4 : 0), cls, what);
+      ends[line] = left + long;
     }
-    let edge = -EDGE;
+    const sums: { x: number; dmg: number }[] = [];
     for (const { at, dmg } of film.hits) {
+      const last = sums.at(-1);
       const x = this.x(at);
-      if (x - edge < 24) continue;
-      text(x, top + BAR + 19, "hit", String(dmg));
-      edge = x;
+      if (last && x - last.x < CLUMP) last.dmg += dmg;
+      else sums.push({ x, dmg });
     }
-    if (film.free && film.free <= this.long) {
-      const x = this.x(film.free);
-      const late = x > this.wide - EDGE;
-      g.append(shape("line", { x1: x, x2: x, y1: top - 5, y2: top + BAR, class: "freed" }));
-      text(late ? x - 5 : x + 5, top - 5, "free", FREE, late ? "end" : "start");
-    }
+    for (const { x, dmg } of sums) text(x, top + BAR + 19, "hit", String(dmg));
     return g;
   }
 }

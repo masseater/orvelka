@@ -16,6 +16,7 @@ const NARROW = 34;
 const STEP = 1000 / 60;
 const LATE = 26;
 const REST = 45;
+const SETTLED = 30;
 const low = (): boolean => matchMedia("(max-width: 820px)").matches;
 
 class Side {
@@ -45,6 +46,7 @@ class Side {
     });
     this.view.effects.clear();
     for (const a of this.view.actors) a.snap(bySlot(this.world, a.slot)!);
+    this.settle();
     this.watch();
   }
 
@@ -56,6 +58,11 @@ class Side {
       eye === "game"
         ? null
         : beside(follow, [me!, eye === "side" ? foe! : me!], LIFT, eye === "side" ? WIDE : NARROW);
+    this.settle();
+  }
+
+  private settle(): void {
+    for (let i = 0; i < SETTLED; i++) this.swing?.();
   }
 
   tick(): void {
@@ -125,6 +132,7 @@ export class Duel {
     const { machine } = films[0].scene;
     this.films = films;
     this.long = long;
+    this.still = false;
     if (machine !== this.machine) {
       this.ready = false;
       const parts = [

@@ -196,7 +196,7 @@ function heads(): void {
 function turn(to: Tab): void {
   tab = to;
   if (location.hash !== `#${to}`) history.replaceState(null, "", `#${to}`);
-  $("#route").hidden = to !== "route";
+  $("#stage").hidden = to !== "route";
   $("#page").hidden = to === "route";
   $("#machines").hidden = to !== "route" && to !== "pairs";
   const views: Record<Exclude<Tab, "route">, () => HTMLElement> = {

@@ -72,7 +72,10 @@ export function under<T>(machine: number, rule: Rule | null, go: () => T): T {
     const a = actionsOf(m)[cardsOf(machine).find((c) => c.key === key)!.slot]!;
     const had = a.ammo;
     a.ammo = ammo;
-    return (): void => void (had ? (a.ammo = had) : delete a.ammo);
+    return (): void => {
+      if (had) a.ammo = had;
+      else delete a.ammo;
+    };
   });
   Object.assign(m, { routes: rule.routes, stands: rule.stands });
   try {
@@ -115,7 +118,8 @@ class Hand {
   }
 
   get done(): boolean {
-    return !this.queue.length && this.beat >= this.s.beats.length;
+    const left = this.s.beats[this.beat];
+    return !this.queue.length && (!left || left.on === "hit");
   }
 
   word(me: Fighter, i: number): number {

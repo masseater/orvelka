@@ -58,12 +58,8 @@ button {
   font-weight: 800;
   white-space: nowrap;
   cursor: pointer;
-  clip-path: polygon(
-    calc(var(--tall) * var(--lean)) 0,
-    100% 0,
-    calc(100% - var(--tall) * var(--lean)) 100%,
-    0 100%
-  );
+  --cut: calc(var(--tall) * var(--lean));
+  clip-path: polygon(var(--cut) 0, 100% 0, calc(100% - var(--cut)) 100%, 0 100%);
 }
 button:hover {
   background: var(--mid);
@@ -94,9 +90,9 @@ header {
   gap: 6px 24px;
 }
 
-#route {
+#stage {
   display: grid;
-  grid-template: minmax(0, 1fr) auto / minmax(0, 1.3fr) minmax(0, 0.9fr) minmax(0, 1fr);
+  grid-template: minmax(0, 1fr) 408px / minmax(0, 1.3fr) minmax(0, 0.9fr) minmax(0, 1fr);
   grid-template-areas: "duel duel duel" "reel foes deck";
   overflow: auto;
 }
@@ -191,14 +187,14 @@ header {
 .strip .free {
   fill: var(--leaf);
 }
-.strip .freed {
+.strip .at-free {
   stroke: var(--leaf);
   stroke-width: 3;
 }
 .strip .missed {
   fill: var(--dim);
 }
-.strip .gap {
+.strip .at-missed {
   stroke: var(--dim);
   stroke-width: 2;
   stroke-dasharray: 3 3;
@@ -209,7 +205,7 @@ header {
 .strip .tick {
   stroke: #262935;
 }
-.strip .mark {
+.strip .at-what {
   stroke: var(--salt);
   stroke-width: 2;
 }
@@ -320,9 +316,6 @@ td {
   margin: 0 8px;
   font-style: normal;
   color: var(--dim);
-}
-.turn {
-  margin-bottom: 6px;
 }
 .face dl {
   display: grid;
@@ -572,7 +565,7 @@ footer {
     min-height: 100%;
     grid-template-rows: auto auto;
   }
-  #route {
+  #stage {
     grid-template: 46vh auto auto / minmax(0, 1.1fr) minmax(0, 1fr);
     grid-template-areas: "duel duel" "reel deck" "foes deck";
     overflow: visible;
@@ -591,7 +584,7 @@ footer {
   .apart {
     margin-left: 0;
   }
-  #route {
+  #stage {
     grid-template: auto auto auto auto auto / minmax(0, 1fr);
     grid-template-areas: "duel" "reel" "deck" "foot" "foes";
   }

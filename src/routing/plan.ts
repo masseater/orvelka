@@ -28,7 +28,7 @@ interface Told {
   use: string;
   foe: string;
   why: string;
-  then?: readonly Beat[];
+  after?: readonly Beat[];
   dodge?: Scene["dodge"];
   long?: number;
 }
@@ -38,7 +38,7 @@ const HITS: Beat = { do: "melee.n", on: "hit", mash: true };
 
 const planFor = (id: string): ((sort: Sort, pair: Pair, told: Told, as?: Change[]) => Card) => {
   const machine = machineIndex(id);
-  return (sort, [from, to], { far, use, foe, why, then = [], dodge, long }, as) => {
+  return (sort, [from, to], { far, use, foe, why, after = [], dodge, long }, as) => {
     const air = sort === "stay" || (from !== "main" && to === "main");
     return {
       id: `${id}-${from}-${to}`.replaceAll(".", "-"),
@@ -49,7 +49,7 @@ const planFor = (id: string): ((sort: Sort, pair: Pair, told: Told, as?: Change[
       scene: {
         machine,
         far,
-        beats: [{ do: from }, { do: to }, ...then],
+        beats: [{ do: from }, { do: to }, ...after],
         ...(air && { air }),
         ...(dodge && { dodge }),
         ...(long && { long }),
@@ -104,14 +104,14 @@ export const PLANS: readonly Plan[] = [
     cards: [
       cw("add", ["main", "sub"], {
         far: 60,
-        then: [HITS],
+        after: [HITS],
         use: "掌砲が当たったら、BD を使わずに目の前へ引き寄せる",
         foe: "掌砲を避ける。外れた錨は46コマの隙になる",
         why: "近づく機体なのに、当てた後にいつも BD を1回払っている",
       }),
       cw("add", ["main", "spMelee"], {
         far: 100,
-        then: [{ do: "melee.n", on: 20, mash: true }],
+        after: [{ do: "melee.n", on: 20, mash: true }],
         dodge: "shoot",
         use: "撃ち返してくる敵の弾を割りながら、そのまま近づく",
         foe: "撃ち返さずに、盾を張る",
@@ -177,7 +177,7 @@ export const PLANS: readonly Plan[] = [
         far: 215,
         dodge: "flee",
         use: "後ろへ逃げる敵を、赤ロックを保ったまま照射で捕まえる",
-        foe: "ステップか盾で受け、止まっている88コマを撃つ",
+        foe: "ステップで避けるか盾で防ぎ、止まっている88コマを撃つ",
         why: "BD を挟むと赤ロックが切れ、逃げる敵に当たらない",
       }),
       og(
@@ -186,7 +186,7 @@ export const PLANS: readonly Plan[] = [
         {
           far: 100,
           long: 520,
-          then: [
+          after: [
             { do: "jump", on: "calm" },
             { do: "spShot", on: 30 },
             { do: "main" },
