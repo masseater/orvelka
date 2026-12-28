@@ -1,4 +1,4 @@
-import { discoverMechs, discoverScenes } from "#/bench/index.studio.ts";
+import { discoverMechs, discoverScenes } from "#/bench/index.catalog.ts";
 
 export type CatalogCategory = "mechs" | "scenes" | "assets";
 export type CatalogMode = "single" | "grid";
@@ -98,6 +98,9 @@ export class CatalogView {
   private items: GalleryEntry[] = [];
   private index = 0;
   private swipedAt = 0;
+  private mounted = false;
+  private gridDirty = true;
+  private pendingItemId: string | undefined = undefined;
   private readonly singleEl: HTMLElement;
   private readonly grid: HTMLElement;
   private readonly tabButtons: NodeListOf<HTMLButtonElement>;
@@ -150,15 +153,22 @@ export class CatalogView {
     this.lbImg = document.querySelector("#lb-img")!;
     this.lbCaption = document.querySelector("#lb-caption")!;
     this.lbJump = document.querySelector("#lb-jump")!;
+    this.imgEl.decoding = "async";
     this.bind();
     this.setState("mechs", "single", undefined, true);
+  }
+
+  mount(): void {
+    if (this.mounted) return;
+    this.mounted = true;
+    this.render(this.category, this.pendingItemId, true);
   }
 
   getState(): { category: CatalogCategory; mode: CatalogMode; itemId: string } {
     return {
       category: this.category,
       mode: this.mode,
-      itemId: this.items[this.index]?.id ?? "",
+      itemId: this.mounted ? (this.items[this.index]?.id ?? "") : (this.pendingItemId ?? ""),
     };
   }
 
@@ -244,13 +254,60 @@ export class CatalogView {
   private setMode(mode: CatalogMode): void {
     this.mode = mode;
     this.applyMode(false);
+    if (!this.mounted) return;
+    if (mode === "grid" && this.gridDirty) this.buildGrid();
     if (mode === "single") this.syncSingle(false);
+  }
+
+  private buildGrid(): void {
+    this.gridDirty = false;
+    this.grid.replaceChildren(
+      ...this.items.map((item, idx) => {
+        const card = document.createElement("article");
+        card.className = item.wide ? "cat-card wide" : "cat-card";
+        const img = document.createElement("img");
+        img.className = "cat-thumb";
+        img.src = item.src;
+        img.alt = item.title;
+        img.loading = "lazy";
+        img.decoding = "async";
+        img.addEventListener("click", () => {
+          this.index = idx;
+          this.setMode("single");
+        });
+        const foot = document.createElement("div");
+        foot.className = "cat-foot";
+        const left = document.createElement("div");
+        const title = document.createElement("span");
+        title.className = "cat-title";
+        title.textContent = item.title;
+        const sub = document.createElement("span");
+        sub.className = "cat-sub";
+        sub.textContent = item.sub;
+        left.append(title, sub);
+        foot.append(left);
+        if (item.mechId) {
+          const jump = document.createElement("button");
+          jump.type = "button";
+          jump.className = "cat-jump";
+          jump.textContent = "3Dで再生 →";
+          jump.addEventListener("click", () => this.onJumpMech(item.mechId!));
+          foot.append(jump);
+        }
+        card.append(img, foot);
+        return card;
+      }),
+    );
   }
 
   render(category: CatalogCategory, itemId?: string, silent = false): void {
     this.category = category;
     for (const btn of this.tabButtons) {
       btn.setAttribute("aria-selected", String(btn.dataset["cat"] === this.category));
+    }
+    if (!this.mounted) {
+      this.pendingItemId = itemId;
+      return;
     }
     this.items = entriesFor(category);
     const found = itemId ? this.items.findIndex((item) => item.id === itemId) : 0;
@@ -282,44 +339,14 @@ export class CatalogView {
       }),
     );
 
-    this.grid.replaceChildren(
-      ...this.items.map((item, idx) => {
-        const card = document.createElement("article");
-        card.className = item.wide ? "cat-card wide" : "cat-card";
-        const img = document.createElement("img");
-        img.className = "cat-thumb";
-        img.src = item.src;
-        img.alt = item.title;
-        img.loading = item.wide ? "eager" : "lazy";
-        img.addEventListener("click", () => {
-          this.index = idx;
-          this.setMode("single");
-        });
-        const foot = document.createElement("div");
-        foot.className = "cat-foot";
-        const left = document.createElement("div");
-        const title = document.createElement("span");
-        title.className = "cat-title";
-        title.textContent = item.title;
-        const sub = document.createElement("span");
-        sub.className = "cat-sub";
-        sub.textContent = item.sub;
-        left.append(title, sub);
-        foot.append(left);
-        if (item.mechId) {
-          const jump = document.createElement("button");
-          jump.type = "button";
-          jump.className = "cat-jump";
-          jump.textContent = "3Dで再生 →";
-          jump.addEventListener("click", () => this.onJumpMech(item.mechId!));
-          foot.append(jump);
-        }
-        card.append(img, foot);
-        return card;
-      }),
-    );
-
-    this.syncSingle(silent);
+    this.grid.replaceChildren();
+    this.gridDirty = true;
+    if (this.mode === "grid") {
+      this.buildGrid();
+      if (!silent) this.onChange();
+    } else {
+      this.syncSingle(silent);
+    }
   }
 
   private selectIndex(idx: number): void {
@@ -335,6 +362,7 @@ export class CatalogView {
   private syncSingle(silent: boolean): void {
     const item = this.items[this.index];
     if (!item) return;
+    this.pendingItemId = item.id;
     this.imgEl.src = item.src;
     this.imgEl.alt = item.title;
     this.titleEl.textContent = item.title;

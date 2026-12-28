@@ -1022,6 +1022,11 @@ button.active {
     font-size: 11px;
     max-width: 110px;
   }
+  #hud-controls select {
+    max-width: 136px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
   #hud-info {
     display: none;
   }

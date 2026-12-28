@@ -12,7 +12,7 @@ import { munition, refine, stock } from "#/mech/index.ts";
 import { Actor, mechMaterial } from "#/motion/index.ts";
 import { createPipeline, finishDraws } from "#/render/index.ts";
 import { NEUTRAL, bySlot, createWorld, stepWorld, type World } from "#/sim/index.ts";
-import { LOOKS, createRenderer, quarry } from "#/stage/index.ts";
+import { LOOKS, createRenderer } from "#/stage/index.ts";
 import { parse } from "#/trials/index.ts";
 import { CARDS, MACHINES, STAGES } from "#/tuning/index.ts";
 import { loadBattle } from "./album.ts";
@@ -184,7 +184,6 @@ async function withDarkArena(
     loadTypeface(),
     stock(),
     plumes(renderer),
-    quarry(base),
     refine(MACHINES[0]!.id),
     refine(MACHINES[1]!.id),
     refine(MACHINES[2]!.id),

@@ -1,11 +1,4 @@
-import {
-  Color,
-  CylinderGeometry,
-  Mesh,
-  MeshStandardNodeMaterial,
-  type PerspectiveCamera,
-  type WebGPURenderer,
-} from "three/webgpu";
+import type { Mesh, PerspectiveCamera, Texture, WebGPURenderer } from "three/webgpu";
 import type { Effects } from "#/effects/index.ts";
 import type { Actor } from "#/motion/index.ts";
 import {
@@ -17,7 +10,7 @@ import {
   type SimEvent,
   type World,
 } from "#/sim/index.ts";
-import { createArena, type Arena } from "#/stage/index.ts";
+import { createStudioArena, type StudioArena } from "#/stage/index.ts";
 import { parse } from "#/trials/index.ts";
 import { STAGES, type ShotSpec, type Stage } from "#/tuning/index.ts";
 import type { EffectEntry, ShotEntry } from "./catalog-discovery.ts";
@@ -143,23 +136,10 @@ export function stepShot(
 export function createDarkArena(
   renderer: WebGPURenderer,
   base: Stage = STAGES[0]!,
-): { arena: Arena; flat: Stage; floor: Mesh } {
-  const flat: Stage = { ...base, solids: [] };
-  const arena = createArena(renderer, base);
-  for (const child of arena.scene.children) {
-    if ("isLight" in child && child.isLight) continue;
-    child.visible = false;
-  }
-  arena.scene.background = new Color(DARK_PAPER);
-  arena.scene.fog = null;
-  const floor = new Mesh(
-    new CylinderGeometry(400, 400, 0.4, 64),
-    new MeshStandardNodeMaterial({ color: 0x1d2432, roughness: 0.94 }),
-  );
-  floor.position.y = -0.2;
-  floor.receiveShadow = true;
-  arena.scene.add(floor);
-  return { arena, flat, floor };
+  shadow = 1024,
+  envTexture?: Texture,
+): { arena: StudioArena; flat: Stage; floor: Mesh } {
+  return createStudioArena(renderer, base, shadow, envTexture, 0x141923);
 }
 
 export function resetEffectScene(

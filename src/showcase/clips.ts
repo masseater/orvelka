@@ -1,4 +1,4 @@
-import { strike } from "#/bench/index.studio.ts";
+import { strike } from "#/bench/index.catalog.ts";
 import type { ShowName } from "#/motion/index.ts";
 import { ST, type Fighter, type World } from "#/sim/index.ts";
 import { close, parse } from "#/trials/index.ts";

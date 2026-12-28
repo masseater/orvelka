@@ -768,7 +768,7 @@ export class Shell implements App {
   private async begin(cfg: MatchConfig): Promise<void> {
     this.flush();
     const { endless, match } = this;
-    const mood = cfg.mode === "training" ? "menu" : (`battle${cfg.setup.stage}` as Mood);
+    const mood = cfg.mode === "training" ? "menu" : (`battle${cfg.setup.stage % 3}` as Mood);
     void this.sound.music.prepare(mood);
     const m = await this.launch(cfg);
     this.sound.music.play(mood);
