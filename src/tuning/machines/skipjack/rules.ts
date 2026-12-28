@@ -77,6 +77,7 @@ export default rules({
     side: laser({
       start: 22,
       total: 76,
+      aimTurn: 1,
       dmg: 17,
       life: 43,
       from: [-2.6, 11.5, 6.4],

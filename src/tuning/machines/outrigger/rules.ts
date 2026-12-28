@@ -81,6 +81,7 @@ export default rules({
     fore: laser({
       start: 30,
       total: 88,
+      aimTurn: 1,
       dmg: 17,
       ammo: { max: 1, reload: 780 },
       home: 0.42,

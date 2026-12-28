@@ -112,6 +112,7 @@ export default rules({
   spShot: laser({
     start: 34,
     total: 92,
+    aimTurn: 1,
     dmg: 24,
     ammo: { max: 1, reload: 960 },
     home: 0.06,
@@ -170,8 +171,8 @@ export default rules({
   chargeShot: lance({
     start: 26,
     total: 64,
-    aimTurn: 6,
-    leads: 0.85,
+    aimTurn: 1.5,
+    leads: 0.4,
     dmg: 95,
     speed: 8.6,
     home: 0.2,

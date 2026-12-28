@@ -84,23 +84,25 @@ describe("射撃の原則", () => {
     for (const c of [...beams, ...Object.keys(SNIPES).map((id) => CARDS.get(id)!)])
       expect(shot(c).start, c.def.id).toBeGreaterThan(slowest);
   });
-  test("狙撃の銃口補正は、弾が出る瞬間まで続く。横へ歩く敵には、遠くても当たる", () => {
-    for (const id of Object.keys(SNIPES)) {
+  test("狙撃の銃口補正は、弾が出る瞬間まで続く。横へ歩く敵には遠くても当たり、横へBDし続ける敵には外れる", () => {
+    const hits = (id: string, course: string): boolean => {
       const c = CARDS.get(id)!;
       const r = rig([c.machine, null, 1, null], { dist: 100 });
       const [me, foe] = [r.w.fighters[0]!, r.w.fighters[1]!];
-      const mine = parse(enter(me, c));
-      const walk = parse("6")[0]!;
-      for (let t = 0; t < 120; t++)
+      const [mine, theirs] = [parse(enter(me, c)), parse(course)];
+      for (let t = 0; t < 120; t++) {
+        foe.boost = Math.max(foe.boost, SYSTEM.boostMax / 2);
         r.step(
-          [0, 1, 2, 3].map((k) =>
-            k === me.slot ? (mine[t] ?? IDLE) : k === foe.slot ? walk : IDLE,
+          [0, 1, 2, 3].map(
+            (k) => (k === me.slot ? mine[t] : k === foe.slot ? theirs[t] : undefined) ?? IDLE,
           ),
         );
-      expect(
-        r.log.some((e) => e.t === "hit" && e.a === foe.slot),
-        id,
-      ).toBe(true);
+      }
+      return r.log.some((e) => e.t === "hit" && e.a === foe.slot);
+    };
+    for (const id of Object.keys(SNIPES)) {
+      expect(hits(id, "6*120"), id).toBe(true);
+      expect(hits(id, "6C 6 6C 6*120"), id).toBe(false);
     }
   });
   test("照射は、かすると受け身の取れるダウンになる", () => {
