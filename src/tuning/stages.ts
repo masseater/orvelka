@@ -225,3 +225,5 @@ export const STAGES: readonly Stage[] = [
   ]),
   { ...field("grid", "TEST ARENA", "テストアリーナ", []), training: true },
 ];
+
+export const BATTLE_STAGES = STAGES.map((s, i) => (s.training ? -1 : i)).filter((i) => i >= 0);

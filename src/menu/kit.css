@@ -167,7 +167,7 @@ html {
   transition: flex-grow var(--enter) var(--glide);
 }
 .strips .wild {
-  flex-grow: 0.46;
+  flex-grow: 0.72;
   display: grid;
   place-items: end center;
   padding-bottom: 0.7rem;
@@ -205,7 +205,7 @@ html {
   box-shadow: 0 0 0 0.1rem var(--gold);
 }
 .strips .wild[aria-selected="true"] {
-  flex-grow: 0.6;
+  flex-grow: 0.9;
   color: var(--gold);
 }
 .strips [aria-selected="true"] img {
@@ -257,10 +257,10 @@ html {
     flex-grow: 1.4;
   }
   .strips .wild {
-    flex-grow: 0.7;
+    flex-grow: 1;
   }
   .strips .wild[aria-selected="true"] {
-    flex-grow: 0.9;
+    flex-grow: 1.25;
   }
   .strips [aria-selected="true"] > b {
     padding: 0.14rem 0.3rem;
