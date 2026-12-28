@@ -230,7 +230,7 @@ importers:
         version: 1.66.8
       oxlint-plugin-eslint:
         specifier: ^1.99.0
-        version: 1.99.0
+        version: 1.100.0
       playwright-core:
         specifier: 1.63.0
         version: 1.63.0
@@ -1478,8 +1478,8 @@ packages:
       vite-plus:
         optional: true
 
-  oxlint-plugin-eslint@1.99.0:
-    resolution: {integrity: sha512-VKRnyxh0V+bUe0mJmWyvvZ3t5kJwSpg926uvbUm71OHkYddGvnBnJ1Dw43bFY0wU4pxBG9jCCi1ZP2r1CevwiQ==}
+  oxlint-plugin-eslint@1.100.0:
+    resolution: {integrity: sha512-8uOpjUTvFMuGA3ceksQkNKSXibGp4QpwIDXPQPf3hr9aR3nZA8DmdoeF9pACjt1zzYmwAGZuUey5XqigOxYwYw==}
     engines: {node: ^20.19.0 || >=22.12.0}
 
   oxlint@1.99.0:
@@ -2432,7 +2432,7 @@ snapshots:
       '@oxfmt/binding-win32-x64-msvc': 0.84.0
       vite-plus: 1.12.0(@types/node@26.6.12)(@vitest/ui@5.1.2)(typescript@7.1.2)
 
-  oxlint-plugin-eslint@1.99.0: {}
+  oxlint-plugin-eslint@1.100.0: {}
 
   oxlint@1.99.0(vite-plus@1.12.0(@types/node@26.6.12)(@vitest/ui@5.1.2)(typescript@7.1.2)):
     optionalDependencies:
