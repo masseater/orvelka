@@ -1,5 +1,5 @@
 import { byMove } from "#/by-move.ts";
-import { CARDS, derived, isMelee, type ActionDef, type MeleeDef } from "#/tuning/index.ts";
+import { CARDS, beamOf, derived, isMelee, type ActionDef, type MeleeDef } from "#/tuning/index.ts";
 import {
   ABOVE,
   BLAST,
@@ -17,6 +17,7 @@ import {
   rally,
   reveal,
   sever,
+  steer,
   type CameraCue,
   type Make,
 } from "./cue-kit.ts";
@@ -58,6 +59,8 @@ const chosen = (d: MeleeDef, i: number): Make | undefined => {
   if (i === d.stages.length - 1) return BOUTS[d.id]?.last;
   return sideOn(d, i) ? undefined : BOUTS[d.id]?.each;
 };
+
+export const rooted = (d: ActionDef): boolean => d.move === "stop" && beamOf(d) !== undefined;
 
 const LONGEST_RUN = 200;
 const circles = (d: MeleeDef): boolean => d.around[0] > 0 && !d.brace;
@@ -108,9 +111,11 @@ function made(d: ActionDef | MeleeDef): (readonly CameraCue[])[] {
     SHOTS[d.id] ??
     (d.dive
       ? both(leap(), CHOP)
-      : card && derived(card) && d.weapon === "shot"
-        ? press()
-        : undefined);
+      : rooted(d)
+        ? steer()
+        : card && derived(card) && d.weapon === "shot"
+          ? press()
+          : undefined);
   return [own?.(d, 0) ?? []];
 }
 

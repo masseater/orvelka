@@ -7,7 +7,6 @@ export const skipjack: MachineCues = {
     main: volley(3, { orbit: -7 }),
     sub: wide({ dolly: 1.06, rise: -3 }),
     spshot: wide({ dolly: 1.1, rise: -5 }),
-    "spshot.side": wide({ dolly: 1.14, rise: -4 }),
     "spshot.back": wide({ dolly: 1.08 }),
     spmelee: wide({ dolly: 1.1 }),
     b: both(wide({ dolly: 1.06 }), cut({ orbit: 40 })),
