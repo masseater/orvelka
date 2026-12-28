@@ -204,6 +204,8 @@ export function present(p: Pose, hands: Hands, s: Style, id: string, { name, t }
     arms: show.brisk ?? 24,
     aim: undefined,
     aimK: 0,
+    trunk: 0,
+    lead: 0,
     point: false,
     loose: false,
     trail: null,

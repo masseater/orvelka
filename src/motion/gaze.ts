@@ -1,6 +1,6 @@
 import { Matrix4, Quaternion, Vector3 } from "three/webgpu";
 import { clamp, wrap } from "#/math.ts";
-import { heartOf, surfaceAt, type Fighter, type World } from "#/sim/index.ts";
+import { heartOf, type Fighter } from "#/sim/index.ts";
 import { mix, settle } from "./keyframes.ts";
 import type { Kit } from "./kit.ts";
 import { chain } from "./leg.ts";
@@ -20,31 +20,15 @@ export class Gaze {
     this.kit = kit;
   }
 
-  sight(w: World, f: Fighter, t: Fighter | undefined, yaw: number): Sighting {
-    const beam =
-      f.action?.move === "free" && !f.turnedAround
-        ? w.shots.find(
-            (s) =>
-              s.owner === f.slot && s.source === f.action!.id && s.spec.kind === "laser" && !s.dead,
-          )
-        : undefined;
-    if (beam)
-      return {
-        y: clamp(wrap(Math.atan2(beam.vx, beam.vz) - yaw), -2.1, 2.1),
-        p: Math.atan2(beam.vy, Math.hypot(beam.vx, beam.vz)),
-        on: 1,
-      };
+  sight(f: Fighter, t: Fighter | undefined, yaw: number): Sighting {
     if (!t) return { y: 0, p: 0, on: 0 };
     const dx = t.x - f.x;
     const dz = t.z - f.z;
     const eye = this.kit.body.rest["pelvis"]!.y + 3.6;
     const heart = t.y + heartOf(t);
-    const high = f.action?.spawns?.[0]?.shot.mirror
-      ? 2 * surfaceAt(w.stage, t.x, t.z) - heart
-      : heart;
     return {
       y: clamp(wrap(Math.atan2(dx, dz) - yaw), -2.1, 2.1),
-      p: Math.atan2(high - f.y - eye, Math.max(5, Math.hypot(dx, dz))),
+      p: Math.atan2(heart - f.y - eye, Math.max(5, Math.hypot(dx, dz))),
       on: 1,
     };
   }

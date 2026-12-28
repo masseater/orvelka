@@ -45,6 +45,7 @@ export {
   type Weapon,
   type When,
 } from "./moves.ts";
+export { aimTurnOf, reachOf, trained, trains } from "./reach.ts";
 export {
   FALLS,
   HIT_KINDS,

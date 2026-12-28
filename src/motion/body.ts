@@ -18,6 +18,7 @@ const THIGH = 1.36;
 const ROLL = 0.5;
 const CURL = 0.72;
 const FALL = 0.3;
+const SWING = { in: 0.7, out: 1.75, up: 1.3 };
 const REST = { elbow: 0.8, hand: 0.85, wrist: 1.3, crook: { L: -0.55, R: 0.75 } } as const;
 const TRUNK: ReadonlySet<string> = new Set(["chest", "pelvis", "rail", "pumpL", "pumpR"]);
 const X = new Vector3(1, 0, 0);
@@ -31,6 +32,12 @@ const ELBOW: Record<1 | -1, { way: Vector3; out: Vector3 }> = {
 for (const o of Object.values(ELBOW)) o.out.addScaledVector(o.way, -o.out.dot(o.way)).normalize();
 const elbowOf = (way: Vector3, s: 1 | -1): Vector3 =>
   ELBOW[s].out.clone().applyQuaternion(new Quaternion().setFromUnitVectors(ELBOW[s].way, way));
+
+const reachable = (side: Side, { x, y, z }: Vector3): Vector3 => {
+  const out = clamp(Math.atan2(x, z) * SIDE[side], -SWING.in, SWING.out) * SIDE[side];
+  const up = clamp(Math.atan2(y, Math.hypot(x, z)), -SWING.up, SWING.up);
+  return new Vector3(Math.sin(out) * Math.cos(up), Math.sin(up), Math.cos(out) * Math.cos(up));
+};
 
 const turnOf = (b: Bone): Quaternion =>
   new Quaternion().setFromRotationMatrix(chain(b, new Matrix4()));
@@ -536,14 +543,25 @@ export class Body {
     }
   }
 
-  level(side: Side, k: number, yaw: number, pitch: number): void {
-    if (k < 0.02) return;
-    const b = this.rig.bones;
-    const want = new Vector3(
+  private ahead(yaw: number, pitch: number): Vector3 {
+    const { root, chest } = this.rig.bones;
+    return new Vector3(
       Math.sin(yaw) * Math.cos(pitch),
       Math.sin(pitch),
       Math.cos(yaw) * Math.cos(pitch),
-    ).applyQuaternion(b["root"]!.quaternion.clone().invert());
+    )
+      .applyQuaternion(root!.quaternion.clone().invert())
+      .applyQuaternion(turnOf(chest!).invert());
+  }
+
+  bearing(yaw: number, pitch: number): { out: number; up: number } {
+    const { x, y, z } = this.ahead(yaw, pitch);
+    return { out: Math.atan2(x, z), up: Math.atan2(y, Math.hypot(x, z)) };
+  }
+
+  level(side: Side, k: number, yaw: number, pitch: number): void {
+    if (k < 0.02) return;
+    const b = this.rig.bones;
     const now = new Vector3(0, -1, 0).transformDirection(
       chain(
         b[side === "R" ? "gun" : "gunL"] ? b[`wrist${side}`]! : b[`elbow${side}`]!,
@@ -553,7 +571,7 @@ export class Body {
     const inv = turnOf(b["chest"]!).invert();
     const turn = new Quaternion().setFromUnitVectors(
       now.applyQuaternion(inv),
-      want.applyQuaternion(inv),
+      reachable(side, this.ahead(yaw, pitch)),
     );
     b[`shoulder${side}`]!.quaternion.premultiply(new Quaternion().slerp(turn, k));
   }

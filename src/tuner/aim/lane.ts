@@ -1,5 +1,7 @@
 import { DEG } from "#/math.ts";
 import { NEUTRAL, ST, bySlot, type Shot } from "#/sim/index.ts";
+import { lift } from "#/gunnery/index.routes.ts";
+import { aimTurnOf } from "#/tuning/index.ts";
 import { enter, parse } from "#/trials/index.ts";
 import { gapOf } from "../bullet/measure.ts";
 import { Player, type Said } from "../player.ts";
@@ -8,6 +10,7 @@ import { ARMS } from "./arms.ts";
 
 const LEAD = 16;
 const FAR = 90;
+const STEEP = 45;
 const LINGER = 40;
 const LONGEST = 260;
 const REACTS = 6;
@@ -20,6 +23,8 @@ const MOVES = {
   jump: "5C*30 5*200",
   turn: "6C 6 6C 6*200",
   stand: "5",
+  over: "5",
+  under: "5",
 } as const;
 type Move = keyof typeof MOVES;
 export const SCENES: readonly { id: Move; name: string }[] = [
@@ -29,6 +34,8 @@ export const SCENES: readonly { id: Move; name: string }[] = [
   { id: "turn", name: "撃つと切り返す敵へ" },
   { id: "jump", name: "跳ぶ敵へ" },
   { id: "stand", name: "止まった敵へ" },
+  { id: "over", name: "高く浮いた敵へ" },
+  { id: "under", name: "高く浮いて、下の敵へ" },
 ];
 
 export class Lane extends Player {
@@ -50,7 +57,8 @@ export class Lane extends Player {
   }
 
   protected place(): void {
-    this.put([120, 205], [120, 205 - this.far]);
+    const far = this.scene === "over" || this.scene === "under" ? STEEP : this.far;
+    this.put([120, 205], [120, 205 - far]);
     [this.mine, this.theirs, this.begun, this.shots] = [[], [], false, []];
     [this.rest, this.fired, this.lag, this.gap] = [0, 0, 0, Infinity];
   }
@@ -62,6 +70,8 @@ export class Lane extends Player {
   protected words(own: number): readonly [number, number] {
     const { me, scene, clock } = this;
     if (this.byHand) return [own, this.roam()];
+    if (scene === "over") lift(this.foe);
+    if (scene === "under" && !this.fired) lift(me);
     if (clock === LEAD) this.mine = parse(enter(me, ARMS[this.arm]!.card));
     if (!this.begun && me.action && me.moveFrame >= REACTS) {
       this.begun = true;
@@ -93,7 +103,7 @@ export class Lane extends Player {
         Math.abs(
           angle(me.aimX - me.x, me.aimZ - me.z, foe.x - foe.vx - me.x, foe.z - foe.vz - me.z),
         ) / DEG;
-      if (me.action?.aimTurn === undefined || me.action.aimTurn === Infinity) this.lag = 0;
+      if (!me.action || aimTurnOf(me.action) === Infinity) this.lag = 0;
     }
     this.shots = this.shots.filter((s) => world.shots.includes(s) && !s.dead);
     for (const s of this.shots)
