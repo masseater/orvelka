@@ -69,6 +69,7 @@ export function makeShot(
     team,
     target: 2,
     tracking: 1,
+    lostFor: 0,
     x: 0,
     y,
     z,

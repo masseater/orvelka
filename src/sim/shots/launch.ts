@@ -114,6 +114,7 @@ export function addShot(
     team: f.team,
     target: -1,
     tracking: 0,
+    lostFor: 0,
     x,
     y,
     z,

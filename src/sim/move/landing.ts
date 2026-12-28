@@ -29,7 +29,7 @@ export function land(w: World, f: Fighter): void {
 export function toNeutral(f: Fighter): void {
   f.reaction = "";
   if (f.grounded) {
-    f.boost = SYSTEM.boostMax;
+    if (!f.stepRest) f.boost = SYSTEM.boostMax;
     setState(f, ST.ground);
   } else setState(f, ST.fall);
 }

@@ -189,6 +189,7 @@ export interface Shot {
   team: number;
   target: number;
   tracking: number;
+  lostFor: number;
   x: number;
   y: number;
   z: number;

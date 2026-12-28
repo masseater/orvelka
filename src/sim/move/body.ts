@@ -24,7 +24,7 @@ export function updateBody(w: World, f: Fighter): void {
   f.stateFrame++;
   switch (f.state) {
     case ST.ground: {
-      f.boost = SYSTEM.boostMax;
+      if (!f.stepRest) f.boost = SYSTEM.boostMax;
       f.skipsLeft = m.skip?.times ?? 0;
       const v = g.walk * rate;
       const stops =

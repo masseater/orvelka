@@ -39,6 +39,7 @@ const among = (ids: readonly string[], c: MoveCard): boolean => ids.includes(c.d
 
 const DASH = "8C 8 8C 8 8 8";
 const STEP = "6 5 6 6 6 6";
+const IDLE = parse("5")[0]!;
 const LEAP = "5C*5 5";
 
 function follow(c: MoveCard, escape: string, button: string): { linked: boolean; next: number } {
@@ -52,7 +53,7 @@ function follow(c: MoveCard, escape: string, button: string): { linked: boolean;
     me.ammo = me.ammo.map((n) => Math.max(n, 3));
     me.boost = SYSTEM.boostMax;
     if (fired && !queue.length) queue.push(...parse(`5${button} 5`));
-    r.step([words.shift() ?? (fired ? queue.shift()! : parse("5")[0]!)]);
+    r.step([words.shift() ?? (fired ? queue.shift()! : IDLE)]);
     for (const e of r.w.events) {
       if (e.t === "shoot" && e.a === me.slot && !fired) {
         fired = r.w.frame;
@@ -87,6 +88,44 @@ describe("射撃の原則", () => {
       expect(hit, id).toBe("knock");
       expect(untechable(hit), id).toBe(false);
     }
+  });
+});
+
+describe("ステップと BD の原則", () => {
+  const LEAD = [0, 4, 8, 12];
+  const hunters = shots.filter((c) => shot(c).spawns!.some((s) => s.shot.hunts));
+
+  function caught(c: MoveCard, moves: string): number {
+    const hits = LEAD.map((lead) => {
+      const r = rig([c.machine, null, 0, null], { dist: 100 });
+      const [me, foe] = [r.w.fighters[0]!, r.w.fighters[1]!];
+      const mine = parse(enter(me, c));
+      const theirs = parse(`5*${lead + 1} ${Array(12).fill(moves).join(" ")}`);
+      for (let t = 0; t < 170; t++) {
+        const words = Array<number>(4).fill(IDLE);
+        words[me.slot] = mine[t] ?? IDLE;
+        words[foe.slot] = theirs[t] ?? IDLE;
+        r.step(words);
+      }
+      return r.log.some((e) => e.t === "hit" && e.a === foe.slot) ? 1 : 0;
+    });
+    return hits.reduce<number>((n, one) => n + one, 0) / hits.length;
+  }
+
+  test("ステップを狩る武装は、連打には当たり、ステップから BD へ移れば外れる", () => {
+    expect(hunters.length).toBeGreaterThanOrEqual(5);
+    for (const c of hunters) {
+      expect(caught(c, "6 5 6 6*24 5*2"), c.def.id).toBeGreaterThanOrEqual(0.75);
+      expect(caught(c, "6 5 6 6*3 6C 6 6C 6*20 5*4"), c.def.id).toBeLessThanOrEqual(0.25);
+    }
+  });
+  test("地面で左右へステップし続けると、ブーストが尽きる", () => {
+    const r = rig([0, null, null, null]);
+    let least = Infinity;
+    r.play([Array(8).fill("6 5 6 6*26 4 5 4 4*26").join(" ")], 0, () => {
+      least = Math.min(least, r.w.fighters[0]!.boost);
+    });
+    expect(least).toBeLessThanOrEqual(0);
   });
 });
 

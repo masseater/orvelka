@@ -249,6 +249,11 @@ function stepMaybeTwice(kit: Kit, me: Fighter, side: X, back: Y): number[] {
     : once;
 }
 
+function stepThenDash(kit: Kit, now: Moment, shot: Threat, key: string): number[] {
+  const once = planStep(kit, now.me, ...stepAcross(kit, now, shot, key), kit.pressFrames());
+  return [...once, ...dashAcross(kit, now, shot, key)];
+}
+
 function dodgeShot(kit: Kit, now: Moment, shot: Threat, { axes, free, locked }: Footing): Answer {
   const { me, seen } = now;
   const { skill, mind } = kit;
@@ -287,6 +292,12 @@ function dodgeShot(kit: Kit, now: Moment, shot: Threat, { axes, free, locked }: 
     }
   }
   if (locked) return dashOutOfAction(kit, now, shot, key, skill.avoidsWaste * W.dashesOutOfShot);
+  if (
+    shot.hunts &&
+    me.boost > SYSTEM.boost.step + dashCost(me) &&
+    kit.decides(`escape ${key}`, kit.dodges)
+  )
+    return stepThenDash(kit, now, shot, key);
   if (me.boost >= SYSTEM.boost.step || me.grounded)
     return stepMaybeTwice(kit, me, ...stepAcross(kit, now, shot, key));
   return free &&

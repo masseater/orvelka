@@ -153,6 +153,7 @@ export interface ShotSpec {
   hop?: number;
   soar?: number;
   renew?: true;
+  hunts?: number;
   slow?: number;
   freeze?: number;
   lure?: true;
