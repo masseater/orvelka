@@ -33,6 +33,22 @@ const TABLE = {
   forced: { name: "強制ダウン", state: "knock", launch: [1.1, 1.3] },
 } as const satisfies Record<string, Held | Thrown>;
 
+interface Falling {
+  name: string;
+  launch: Launch;
+}
+const FALLING = {
+  drill: { name: "錐揉み", launch: [1.1, 1.3] },
+  hurl: { name: "縦回転", launch: [0.8, 1.9] },
+  pierce: { name: "水平", launch: [2.3, 0.75] },
+  slump: { name: "崩れ落ち", launch: [0.35, 0.55] },
+  sweep: { name: "横回転", launch: [1.4, 1.1] },
+  spike: { name: "叩きつけ", launch: [0.8, -2.4] },
+} as const satisfies Record<string, Falling>;
+
+export type Fall = keyof typeof FALLING;
+export const FALLS: Readonly<Record<Fall, Falling>> = FALLING;
+
 export type ReactionKind = keyof typeof TABLE;
 export type HitKind = Exclude<ReactionKind, "forced">;
 export const REACTIONS: Readonly<Record<ReactionKind, Held | Thrown>> = TABLE;
@@ -50,3 +66,12 @@ const keyed = (test: (r: Held | Thrown) => boolean): ((kind: ReactionKind | "") 
 export const untechable = keyed((r) => r.state === "knock" && r.ukemi === undefined);
 export const rebounds = keyed((r) => r.state === "knock" && r.rebounds === true);
 export const collapses = keyed((r) => r.state !== "knock" && r.collapses === true);
+
+const OWN_FALL: Partial<Record<ReactionKind, Fall>> = {
+  flip: "hurl",
+  dust: "sweep",
+  slam: "spike",
+  bounce: "spike",
+};
+export const fallOf = (kind: ReactionKind, struck: Fall = "drill"): Fall =>
+  OWN_FALL[kind] ?? struck;

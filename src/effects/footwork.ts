@@ -2,7 +2,7 @@ import type { Group, Vector3 } from "three/webgpu";
 import { clamp } from "#/math.ts";
 import type { Actor } from "#/motion/index.ts";
 import { lin, type V } from "#/render/index.ts";
-import { ST, UKEMI, meleeOf, spec, type Fighter, type World } from "#/sim/index.ts";
+import { ST, meleeOf, spec, type Fighter, type World } from "#/sim/index.ts";
 import type { Foot } from "#/tuning/index.ts";
 import { gain, xyz } from "#/vec.ts";
 import { wash } from "./boat.ts";
@@ -223,45 +223,13 @@ export class Footwork {
   }
 
   recover(w: World, f: Fighter): void {
-    const { kit } = this;
-    const heart: V = [f.x, f.y + 8, f.z];
-    const tint = tintOf(f);
     this.echoes.cast(w, f, SLIP);
-    if (f.ukemi === UKEMI.leap) return this.spring(w, f, 0.9);
-    if (f.ukemi >= UKEMI.slide) {
-      if (f.grounded) this.scuff(w, f);
-      return;
-    }
-    kit.glows.add(GLOW.disc, {
-      at: heart,
-      size: 3,
-      grow: 1.5,
-      color: heated(tint, 3, 0.4),
-      life: 11,
-      alpha: 0.6,
-      normal: [0, 1, 0],
-      spin: 0,
-      hold: 0.1,
-    });
-    for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * Math.PI * 2;
-      const [dx, dz] = [Math.sin(a), Math.cos(a)];
-      kit.glows.add(GLOW.streak, {
-        at: [heart[0] + dx * 4, heart[1] - 1, heart[2] + dz * 4],
-        vel: [dx * 1.5, -0.35, dz * 1.5],
-        size: 0.2,
-        color: heated(tint, 4, 0.35),
-        life: 10,
-        drag: 0.86,
-        stretch: 5,
-      });
-    }
-    kit.lamps.flash([f.x, f.y - 3, f.z], heated(tint, 1, 0.5), 240, 8);
+    this.spring(w, f, 1);
   }
 
   private scuff(w: World, f: Fighter): void {
     const { kit } = this;
-    const [k, floor] = [f.ukemi === UKEMI.slide ? 1.15 : 0.9, under(w, f)];
+    const [k, floor] = [1.15, under(w, f)];
     kit.skirt([f.x, floor, f.z], 13 * k, {
       stage: w.stage,
       from: 3,

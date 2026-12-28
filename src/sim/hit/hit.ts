@@ -3,9 +3,12 @@ import { endAction, helpless, isReacting, limp, setState } from "#/sim/condition
 import { groundAt } from "#/sim/stage.ts";
 import { ST, burstOf, emit, spec, type Fighter, type World } from "#/sim/state.ts";
 import {
+  FALLS,
   REACTIONS,
   SYSTEM,
+  fallOf,
   launches,
+  type Fall,
   type Fells,
   type Grip,
   type HitKind,
@@ -26,6 +29,7 @@ export interface Hit {
   grip?: Grip | undefined;
   fells?: Fells | undefined;
   held?: boolean;
+  fall?: Fall;
   flinch: number;
   slow: number;
   unblockable?: true | undefined;
@@ -71,6 +75,7 @@ export function suffer(f: Fighter, kind: ReactionKind): void {
   const r = REACTIONS[kind];
   setState(f, ST[r.state], r.state === "knock" ? (r.ukemi ?? 0) : r.frames);
   f.reaction = kind;
+  f.fall = fallOf(kind);
 }
 
 export function toss(
@@ -221,11 +226,12 @@ export function applyHit(w: World, h: Hit): "miss" | "hit" | "guard" | "deflect"
   const own = launches(h.hit);
   const falling = v.state === ST.knock && (!h.melee || h.remote);
   if (forced || own || falling) {
+    const fall = fallOf(h.hit, h.fall ?? (h.melee && h.hit !== "spin" ? "sweep" : "drill"));
     const [push, lift] =
       own && !h.held
         ? [h.push, h.lift]
         : forced
-          ? REACTIONS.forced.launch
+          ? FALLS[fall].launch
           : h.held
             ? [
                 SYSTEM.react.push.beam,
@@ -241,6 +247,7 @@ export function applyHit(w: World, h: Hit): "miss" | "hit" | "guard" | "deflect"
       h.dirZ * push,
       !h.held,
     );
+    v.fall = fall;
     return "hit";
   }
   suffer(v, h.hit);

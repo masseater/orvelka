@@ -7,6 +7,7 @@ import {
   type ActionDef,
   type AssistSpec,
   type BurstId,
+  type Fall,
   type Grip,
   type MachineSpec,
   type MeleeDef,
@@ -57,7 +58,6 @@ export const ST = {
   morph: 22,
 } as const;
 export type St = (typeof ST)[keyof typeof ST];
-export const UKEMI = { spot: 0, leap: 1, slide: 2, kneel: 3 } as const;
 export const ORDER = { free: 0, forward: 1, back: 2, focus: 3 } as const;
 
 export interface Slot {
@@ -151,10 +151,10 @@ export interface Fighter {
   invincibleLeft: number;
   yellowLock: number;
   reaction: ReactionKind | "";
+  fall: Fall;
   grip: Grip | null;
   grippedBy: number;
   ukemiPress: number;
-  ukemi: number;
   downValue: number;
   correction: number;
   comboDamage: number;

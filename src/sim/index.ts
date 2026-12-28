@@ -73,7 +73,6 @@ export { holdsOut } from "./respawn.ts";
 export {
   ORDER,
   ST,
-  UKEMI,
   aimedAt,
   allyOf,
   ammoSlot,

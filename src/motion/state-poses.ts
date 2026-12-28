@@ -1,7 +1,7 @@
 import { TAU, clamp } from "#/math.ts";
 import { ST, stepTime } from "#/sim/index.ts";
 import type { Grip } from "#/tuning/index.ts";
-import { flat, recover, rise, settled } from "./downed.ts";
+import { flat, recover, rise } from "./downed.ts";
 import { ease, mix, play, type Key } from "./keyframes.ts";
 import {
   armL,
@@ -825,7 +825,7 @@ export function stance(p: Pose, c: Ctx): Plan {
     case ST.step:
       return sidestep(p, c);
     case ST.land:
-      return c.from.state === ST.ukemi ? settled(p, c) : land(p, c);
+      return land(p, c);
     case ST.guard:
     case ST.guardHit:
       return shield(p, c);
