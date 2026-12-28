@@ -14,7 +14,7 @@ import {
   type Pose,
   type Style,
 } from "./pose.ts";
-import { add, blend, drift, over, put, skid, type Ctx, type Plan, type Way } from "./posing.ts";
+import { add, blend, over, put, type Ctx, type Plan, type Way } from "./posing.ts";
 import { stagger } from "./stagger.ts";
 import { fling } from "./thrown.ts";
 
@@ -428,30 +428,35 @@ const brake = (p: Pose, c: Ctx): Plan => {
   return { foot: g ? "ride" : "free", stiff: 28, arms: 13, pace: 7, slack: 3, look: 1, limp: 0 };
 };
 
+const glide = (p: Pose, c: Ctx, { x, z }: Way, k: number, sunk: number): void => {
+  const g = c.f.grounded === 1;
+  if (g) put(p, c.s.poses.stand);
+  add(
+    p,
+    {
+      roll: -x * (g ? 0.26 : 0.36),
+      pitch: z * (z > 0 ? 0.32 : 0.22),
+      waistZ: x * 0.06,
+      chestZ: x * 0.1,
+      chestX: -z * 0.08,
+      headZ: x * 0.08,
+      headX: -z * 0.18,
+    },
+    k,
+  );
+  if (g) p.py -= 1.5 * c.size * sunk;
+  add(p, { rz: 0.16, lz: 0.16, sail: 0.4, sailUp: 0.2, sailBack: z * 0.3 }, Math.abs(k));
+};
+
 const sidestep = (p: Pose, c: Ctx): Plan => {
   const { stateFrame, way } = c;
   const left = stepTime(c.f);
   const keen = clamp((c.legs.snap - 0.75) / 0.65, 0, 1);
-  const k =
-    ease((stateFrame + 0.7) / mix(3.6, 2.3, keen)) *
-    mix(0.55, 1, ease(left / 5)) *
-    mix(0.84, 1.16, keen);
-  put(p, c.s.poses.float);
-  put(p, CROUCH, 0.8 * (1 - ease(stateFrame / 2)));
-  drift(p, way.x, way.z, k);
-  add(
-    p,
-    {
-      rz: 0.35 + 0.4 * Math.max(0, -way.x),
-      lz: 0.4 + 0.4 * Math.max(0, way.x),
-      sail: 0.4,
-      sailUp: 0.2,
-    },
-    k,
-  );
+  const k = ease((stateFrame + 0.7) / mix(3.6, 2.3, keen));
+  glide(p, c, way, k * mix(0.6, 1, ease(left / 5)) * mix(0.84, 1.16, keen), k);
   p.heat = 0.55 + 0.45 * ease(left / 4);
   return {
-    foot: "free",
+    foot: c.f.grounded ? "ride" : "free",
     stiff: stateFrame < 4 ? mix(46, 64, keen) : 24,
     arms: stateFrame < 4 ? 34 : 15,
     pace: 7,
@@ -466,13 +471,13 @@ const course = (c: Ctx): Way => {
   return n < 0.05 ? c.way : { x: c.side / n, z: c.ahead / n };
 };
 
+const slides = (c: Ctx): boolean =>
+  c.f.input.leverHeld ? c.stateFrame < 9 && c.speed > 0.3 : c.speed > 0.035;
+
 const halt = (p: Pose, c: Ctx): Plan => {
-  const way = course(c);
-  const k = 1 - ease((c.stateFrame - 3) / 11);
-  if (c.f.grounded) put(p, skid(way, 0.35, c.size), 0.3 + 0.7 * k);
-  else drift(p, -way.x, -way.z, 0.42 * ease(c.stateFrame / 3) * k);
-  p.sail += 0.35 * k;
-  p.sailUp += 0.3 * k;
+  const turn = ease(c.stateFrame / 5);
+  const left = ease(c.speed / 1.6);
+  glide(p, c, course(c), mix(0.6, -0.45, turn) * left, left);
   p.heat = 0.45;
   return {
     foot: c.f.grounded ? "ride" : "free",
@@ -890,7 +895,7 @@ export function stance(p: Pose, c: Ctx): Plan {
       };
     }
     default: {
-      if (c.from.state === ST.step && c.stateFrame < 9 && c.speed > 0.3) return halt(p, c);
+      if (c.from.state === ST.step && slides(c)) return halt(p, c);
       const k = ease(clamp(c.speed / (c.walk * 0.45), 0, 1));
       put(p, s.poses.stand);
       const go: Pose = { ...p };
