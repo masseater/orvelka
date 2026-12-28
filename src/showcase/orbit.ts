@@ -2,6 +2,8 @@ import { PerspectiveCamera, Vector3 } from "three/webgpu";
 
 export type CameraPreset = "quarter" | "front" | "side" | "back" | "top";
 
+export const LENS = 42;
+
 const PRESETS: Record<CameraPreset, { yaw: number; pitch: number; scale: number }> = {
   quarter: { yaw: 0.58, pitch: 0.34, scale: 1 },
   front: { yaw: 0, pitch: 0.16, scale: 0.95 },
@@ -36,9 +38,13 @@ export class OrbitRig {
   constructor(element: HTMLElement, onChange?: () => void) {
     this.element = element;
     this.onChange = onChange;
-    this.camera = new PerspectiveCamera(42, 16 / 9, 0.5, 3000);
+    this.camera = new PerspectiveCamera(LENS, 16 / 9, 0.5, 3000);
     this.bind();
     this.apply();
+  }
+
+  get held(): boolean {
+    return this.pointers.size > 0;
   }
 
   private bind(): void {

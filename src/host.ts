@@ -1,5 +1,15 @@
-interface Store {
-  doc(path: string): { set(data: object): Promise<unknown> };
+interface Shelf {
+  docs: { id: string; data(): unknown }[];
+}
+export interface Store {
+  doc(path: string): {
+    set(data: object): Promise<unknown>;
+    update(data: object): Promise<unknown>;
+    delete(): Promise<unknown>;
+  };
+  collection(path: string): {
+    onSnapshot(told: (now: Shelf) => void, failed: (e: unknown) => void): () => void;
+  };
 }
 interface Host<S> {
   use?: (name: string) => Promise<unknown>;
@@ -62,12 +72,15 @@ export class Keep<S extends object> {
   }
 }
 
+export const storeOf = async (): Promise<Store | null> =>
+  ((await Promise.race([
+    hostOf()?.use?.("db"),
+    new Promise((r) => setTimeout(() => r(null), PATIENCE)),
+  ])) as Store | null | undefined) ?? null;
+
 async function stored(data: { at: string }): Promise<boolean> {
   try {
-    const db = (await Promise.race([
-      hostOf()?.use?.("db"),
-      new Promise((r) => setTimeout(() => r(null), PATIENCE)),
-    ])) as Store | null | undefined;
+    const db = await storeOf();
     if (!db) return false;
     await db.doc(`picks/${data.at.replaceAll(/[^0-9]/g, "")}`).set(data);
     return true;

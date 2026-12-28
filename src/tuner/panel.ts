@@ -1,7 +1,7 @@
 import { Curve } from "./curve.ts";
 import { $, button } from "./dom.ts";
 import { Field, type Spot } from "./field.ts";
-import { Keep, copyOut, settle } from "./host.ts";
+import { Keep, copyOut, settle } from "#/host.ts";
 import { HAND, type Said } from "./player.ts";
 import { pegOf, record, type Take } from "./record.ts";
 import { Timeline, type Peg, type Roll } from "./roll.ts";

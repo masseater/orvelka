@@ -1,0 +1,267 @@
+:root {
+  color-scheme: dark;
+  --u: max(0.8px, 100dvh / 1080);
+  --ink: #0c0d12;
+  --salt: #ffffff;
+  --gold: #ffd21f;
+  --rest: #0c0d12db;
+  --faint: #b9bcc6;
+  --lean: 0.21;
+  --tall: max(40px, 44 * var(--u));
+}
+* {
+  box-sizing: border-box;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+}
+html,
+body {
+  height: 100%;
+}
+body {
+  background: var(--ink);
+  color: var(--salt);
+  font:
+    800 calc(18 * var(--u)) / 1.5 "M PLUS 1",
+    "Hiragino Sans",
+    "Yu Gothic UI",
+    "Noto Sans JP",
+    sans-serif;
+  scrollbar-color: #4a4e5c transparent;
+}
+main {
+  height: 100dvh;
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr) clamp(290px, 24vw, 400px);
+}
+button {
+  min-height: var(--tall);
+  padding: 0 calc(var(--tall) * 0.42);
+  border: 0;
+  background: var(--rest);
+  color: var(--salt);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+  clip-path: polygon(
+    calc(var(--tall) * var(--lean)) 0,
+    100% 0,
+    calc(100% - var(--tall) * var(--lean)) 100%,
+    0 100%
+  );
+}
+button:hover {
+  background: #2b2e3a;
+}
+button[aria-pressed="true"] {
+  background: var(--salt);
+  color: var(--ink);
+}
+button:disabled {
+  color: #8b8f9c;
+  cursor: default;
+}
+:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: -4px;
+}
+[role="group"] {
+  display: flex;
+  gap: 2px;
+}
+
+#clips {
+  padding: 16px 10px 24px 14px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+#clips button {
+  flex: none;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#clips button[aria-current="true"] {
+  background: var(--gold);
+  color: var(--ink);
+}
+#clips hr {
+  flex: none;
+  height: 14px;
+  border: 0;
+}
+
+#booth {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+#view {
+  position: relative;
+  overflow: hidden;
+  background: #c9ced2;
+  touch-action: none;
+  cursor: grab;
+}
+#view:active {
+  cursor: grabbing;
+}
+#view canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+#boot {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-content: center;
+  background: var(--ink);
+}
+#boot:empty {
+  display: none;
+}
+#angles {
+  position: absolute;
+  z-index: 1;
+  inset: 14px 14px auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  pointer-events: none;
+}
+#angles button {
+  pointer-events: auto;
+}
+#reel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 14px;
+}
+#play {
+  width: 5.6em;
+}
+#time {
+  flex: 1 1 180px;
+  height: var(--tall);
+  accent-color: var(--salt);
+}
+#count {
+  font:
+    italic 900 calc(34 * var(--u)) / 1 "Sofia Sans Extra Condensed",
+    "Arial Narrow",
+    sans-serif;
+  min-width: 3.6em;
+  text-align: right;
+}
+
+aside {
+  padding: 16px 18px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+#points {
+  list-style: none;
+  display: grid;
+  gap: 18px;
+}
+#points:empty {
+  display: none;
+}
+#points li {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+#points .go {
+  min-height: 0;
+  padding: 10px 16px 12px 20px;
+  width: 100%;
+  background: #1d1f28;
+  white-space: normal;
+  text-align: left;
+  clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
+}
+#points .go:hover {
+  background: #2b2e3a;
+}
+#points .go[aria-current="true"] {
+  background: var(--salt);
+  color: var(--ink);
+}
+#points b {
+  display: block;
+  font-size: calc(24 * var(--u));
+  line-height: 1.35;
+}
+#points span {
+  display: block;
+  font-weight: 600;
+}
+#points [role="group"] button {
+  background: #1d1f28;
+}
+#points [role="group"] button[aria-pressed="true"] {
+  background: var(--salt);
+}
+#add {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+#add textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  background: #1d1f28;
+  color: var(--salt);
+  font: inherit;
+  font-size: max(16px, 18 * var(--u));
+  font-weight: 600;
+  resize: vertical;
+}
+#add button {
+  background: #1d1f28;
+}
+#said:empty {
+  display: none;
+}
+
+@media (max-width: 1080px) {
+  main {
+    height: auto;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #booth {
+    order: -1;
+  }
+  #view {
+    height: min(66dvh, 100vw);
+  }
+  #clips {
+    flex-direction: row;
+    overflow-x: auto;
+    padding: 4px 14px 12px;
+  }
+  #clips hr {
+    width: 12px;
+  }
+  #angles {
+    inset: 8px 8px auto;
+    gap: 6px 10px;
+  }
+}
+@media (max-width: 560px) {
+  button {
+    padding: 0 calc(var(--tall) * 0.32);
+  }
+}
