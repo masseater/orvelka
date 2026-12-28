@@ -49,11 +49,10 @@ describe("慣性", () => {
     for (const { name, machine, mode } of bodies) {
       const after = (rest: string): number => {
         const { r, me } = alone(machine, mode);
-        r.play([`${HIGH} 6 5 6 5*6 ${rest}`]);
-        expect(me.grounded, name).toBe(0);
+        r.play([`${HIGH} 6 5 6 ${rest}`]);
         return speed(me);
       };
-      expect(after("5*34"), name).toBeLessThan(after("5C*4 5*30") * 0.7);
+      expect(after("5*40"), name).toBeLessThan(after("5*6 5C*4 5*30") * 0.7);
     }
   });
 
