@@ -1,12 +1,4 @@
-import {
-  CARDS,
-  MACHINES,
-  MAIN_REST,
-  REACTIONS,
-  SYSTEM,
-  isMelee,
-  type ActionDef,
-} from "#/tuning/index.ts";
+import { CARDS, MACHINES, MAIN_REST, REACTIONS, SYSTEM, isMelee, spentAt } from "#/tuning/index.ts";
 import { fine, knob, same, sheet, type Source } from "../sheet.ts";
 
 type Held = "stagger" | "hardStagger" | "kneel";
@@ -21,10 +13,9 @@ const lay = (base: number, extra: number): void => {
   reactions.stagger.frames = base;
   reactions.hardStagger.frames = base + extra;
 };
-const lastShot = (a: ActionDef): number => Math.max(a.start, ...a.spawns!.map((s) => s.at));
-const MAINS = [...CARDS.values()].flatMap(({ def, weapon, fly }) =>
-  weapon === "main" && !fly && !isMelee(def) && def.spawns
-    ? def.total - lastShot(def) === MAIN_REST
+const MAINS = [...CARDS.values()].flatMap(({ def, weapon }) =>
+  weapon === "main" && !isMelee(def) && def.spawns
+    ? def.total - spentAt(def) === MAIN_REST
       ? [def]
       : []
     : [],
@@ -63,11 +54,11 @@ export const SHEET = sheet(
             get: () => rest,
             set: (v) => {
               rest = v!;
-              for (const def of MAINS) def.total = lastShot(def) + rest;
+              for (const def of MAINS) def.total = spentAt(def) + rest;
             },
           },
           same,
-          "撃ち終えてから次の武装を出せるまで。BDを挟めば待たずに出せる",
+          "撃ち切ってから次の武装を出せるまで。BDを挟めば待たずに出せる",
         ),
         knob(
           "extra",
