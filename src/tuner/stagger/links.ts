@@ -2,7 +2,7 @@ import { NEUTRAL, ST } from "#/sim/index.ts";
 import { MACHINES } from "#/tuning/index.ts";
 import type { Study } from "../screen.ts";
 import { Duel } from "./duel.ts";
-import { during } from "./knobs.ts";
+import { during, restNow } from "./knobs.ts";
 
 const FOREVER = 220;
 const SPAN = 60;
@@ -34,7 +34,7 @@ const measured = (machine: number, way: Way): readonly Gap[] => {
 };
 const kept = new Map<string, readonly Gap[]>();
 const gapsOf = (machine: number, way: Way): readonly Gap[] => {
-  const key = `${way} ${machine}`;
+  const key = `${way} ${machine} ${restNow()}`;
   const had = kept.get(key) ?? during(FOREVER, () => measured(machine, way));
   kept.set(key, had);
   return had;

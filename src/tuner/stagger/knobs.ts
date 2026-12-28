@@ -1,9 +1,17 @@
-import { MACHINES, REACTIONS, SYSTEM } from "#/tuning/index.ts";
+import {
+  CARDS,
+  MACHINES,
+  MAIN_REST,
+  REACTIONS,
+  SYSTEM,
+  isMelee,
+  type ActionDef,
+} from "#/tuning/index.ts";
 import { fine, knob, same, sheet, type Source } from "../sheet.ts";
 
 type Held = "stagger" | "hardStagger" | "kneel";
 const reactions = REACTIONS as Record<Held, { frames: number }>;
-const react = SYSTEM.react as { rapidRenews: number };
+const react = SYSTEM.react as { rapidRenews: number; bladeHolds: number };
 
 const length = {
   base: reactions.stagger.frames,
@@ -13,6 +21,17 @@ const lay = (base: number, extra: number): void => {
   reactions.stagger.frames = base;
   reactions.hardStagger.frames = base + extra;
 };
+const lastShot = (a: ActionDef): number => Math.max(a.start, ...a.spawns!.map((s) => s.at));
+const MAINS = [...CARDS.values()].flatMap(({ def, weapon, fly }) =>
+  weapon === "main" && !fly && !isMelee(def) && def.spawns
+    ? def.total - lastShot(def) === MAIN_REST
+      ? [def]
+      : []
+    : [],
+);
+let rest = MAIN_REST;
+export const restNow = (): number => rest;
+
 const spot = (key: keyof typeof length): Source => ({
   get: () => length[key],
   set: (v) => {
@@ -36,6 +55,21 @@ export const SHEET = sheet(
       knobs: [
         knob("base", "よろけの長さ", "コマ", [16, 92, 1], spot("base"), same, "60コマで1秒"),
         knob(
+          "rest",
+          "メインの後の間隔",
+          "コマ",
+          [10, 60, 1],
+          {
+            get: () => rest,
+            set: (v) => {
+              rest = v!;
+              for (const def of MAINS) def.total = lastShot(def) + rest;
+            },
+          },
+          same,
+          "撃ち終えてから次の武装を出せるまで。BDを挟めば待たずに出せる",
+        ),
+        knob(
           "extra",
           "強よろけの上乗せ",
           "コマ",
@@ -55,6 +89,20 @@ export const SHEET = sheet(
         ),
         fine(
           knob(
+            "blade",
+            "格闘の当たりの上乗せ",
+            "コマ",
+            [0, 40, 1],
+            {
+              get: () => react.bladeHolds,
+              set: (v) => void (react.bladeHolds = v!),
+            },
+            same,
+            "14より短くすると、ゆっくり押した格闘の連続技が途中で抜けられる",
+          ),
+        ),
+        fine(
+          knob(
             "kneel",
             "膝つきよろけの長さ",
             "コマ",
@@ -69,9 +117,9 @@ export const SHEET = sheet(
         ),
       ],
       presets: [
-        { name: "2割短く", at: { base: 38, extra: 12 } },
-        { name: "3割短く（おすすめ）", at: { base: 32, extra: 10 } },
-        { name: "4割短く", at: { base: 28, extra: 9 } },
+        { name: "変える前", at: { base: 46, extra: 14, rest: 19 } },
+        { name: "よろけをさらに短く", at: { base: 28, extra: 9 } },
+        { name: "間隔をさらに長く", at: { rest: 40 } },
       ],
     },
   ],

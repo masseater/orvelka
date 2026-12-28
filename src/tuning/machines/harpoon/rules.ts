@@ -211,7 +211,6 @@ export default rules({
     blow: { active: 8, reach: 20, corr: 0.5, hit: "slam", dmg: 235 },
   }),
   routes: [
-    ["main", "fire", ["melee"]],
     ["sub", "fire", ["spMelee"]],
     ["sub", "fire", ["melee", "spShot"], "a"],
     ["sub", "start", ["melee", "step"], "b"],

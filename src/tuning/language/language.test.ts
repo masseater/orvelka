@@ -160,12 +160,12 @@ describe("つなぎの書き方", () => {
     ).routes.flatMap(([from, when, to]) => to.map((k) => `${from} ${when} ${k}`));
   const common = linked([]);
 
-  test("何も書かなければ、主射からと格闘の締めからのつなぎだけが付き、万能機にはサブから主射へのつなぎも付く", () => {
-    const shots = (kind: Kind): string[] =>
-      linked([], kind).filter((k) => / fire | start /.test(k) && !k.includes("melee"));
-    const all = ["main fire sub", "main fire spShot", "main fire spMelee"];
+  test("何も書かなければ、射撃からのつなぎは付かず、格闘の締めからのつなぎだけが付く", () => {
     for (const kind of Object.keys(KIND) as Kind[])
-      expect(shots(kind), kind).toEqual(kind === "allround" ? [...all, "sub fire main"] : all);
+      expect(
+        linked([], kind).filter((k) => / fire | start /.test(k)),
+        kind,
+      ).toEqual([]);
     expect(common).toContain("melee last main");
   });
   test("格闘へのつなぎと、格闘からのつなぎは、種別で決まる", () => {
@@ -173,7 +173,7 @@ describe("つなぎの書き方", () => {
       linked([], kind).filter(
         (k) => k.includes("melee") && !k.includes(" last ") && !/^melee\.\w+ hit/.test(k),
       );
-    const close = ["main fire melee", "melee hit melee", "melee hit spMelee"];
+    const close = ["melee hit melee", "melee hit spMelee"];
     expect(blades("melee")).toEqual(close);
     expect(blades("duelist")).toEqual(close);
     expect(blades("allround")).toEqual(["melee hit melee.b", "melee hit spMelee"]);
@@ -206,12 +206,12 @@ describe("つなぎの書き方", () => {
     expect(
       linked([
         ["main", 9, ["sub"]],
-        ["main", "never", ["spShot"]],
+        ["melee", "never", ["spShot"]],
         ["n", "never", ["spMelee"]],
       ]).sort(),
     ).toEqual(
       [
-        ...common.filter((k) => k !== "main fire sub" && k !== "main fire spShot"),
+        ...common.filter((k) => k !== "melee last spShot"),
         "main 9 sub",
         "melee.n never spMelee",
       ].sort(),

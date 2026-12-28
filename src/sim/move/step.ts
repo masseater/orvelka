@@ -1,5 +1,5 @@
 import { len2 } from "#/math.ts";
-import { isMeleeAct, leaveMove, setState } from "#/sim/condition.ts";
+import { isMeleeAct, leaveMove, setState, shootsOnTheMove } from "#/sim/condition.ts";
 import { legsOf } from "#/sim/legs.ts";
 import { ST, burstOf, emit, spec, type Fighter, type World } from "#/sim/state.ts";
 import { reaimsEachShot } from "#/sim/timing.ts";
@@ -41,7 +41,7 @@ export function startStep(w: World, f: Fighter): void {
   spend(f, SYSTEM.boost.step);
   const b = basis(w, f);
   const l = Math.max(1, len2(x, y));
-  leaveMove(f);
+  if (!shootsOnTheMove(f)) leaveMove(f);
   setState(f, ST.step);
   f.dirX = (b.fx * y + b.rx * x) / l;
   f.dirZ = (b.fz * y + b.rz * x) / l;

@@ -4,9 +4,9 @@ import { SHEET } from "../stagger/knobs.ts";
 import { studyOf } from "../stagger/links.ts";
 
 export default screen({
-  title: "よろけの長さ",
+  title: "よろけとメインの間隔",
   about:
-    "弾が当たった敵と自分が動けない長さを、撃ち続ける、ダッシュを挟んで撃つ、格闘へつなぐ、撃たれる場面で決める。短くするとつながらなくなる追撃を、全機で見比べられる。",
+    "弾が当たった敵と自分が動けない長さと、メインを撃ってから次の武装を出せるまでの時間を、撃ち続ける、ダッシュを挟んで撃つ、格闘へつなぐ、撃たれる場面で決める。短くするとつながらなくなる追撃を、全機で見比べられる。",
   sheet: SHEET,
   scenes: SCENES,
   first: { tab: "main", scene: "chain" },

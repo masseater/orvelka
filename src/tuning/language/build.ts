@@ -35,6 +35,7 @@ import {
   MOVING_STAGE,
   PARTS_AFTER,
   RAM_BLOW,
+  MAIN_REST,
   ROUTES_BY_KIND,
   ROUTES_FOR_ALL,
   ROUTE_AFTER_ONE_HIT,
@@ -358,6 +359,9 @@ export function actionOf(
       : []),
     ...roundsOf(m, fire, start),
   ];
+  const plain =
+    group === "main" && spawns.every(({ shot: s }) => s.kind !== "laser" && (s.flinch ?? 1) >= 1);
+  const settled = plain ? Math.max(start, ...spawns.map((s) => s.at)) + MAIN_REST : 0;
   const lever = Object.fromEntries(
     Object.entries({ fore, side, back })
       .filter(([, v]) => v)
@@ -374,7 +378,7 @@ export function actionOf(
     green: charging ? "keep" : "turn",
     ...rest,
     start,
-    total,
+    total: Math.max(total, settled),
     ...(ammo
       ? {
           ammo: {
