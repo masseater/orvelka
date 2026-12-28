@@ -2,7 +2,14 @@ import { strike } from "#/bench/index.catalog.ts";
 import type { ShowName } from "#/motion/index.ts";
 import { ST, type Fighter, type World } from "#/sim/index.ts";
 import { close, parse } from "#/trials/index.ts";
-import { CARDS, derived, isMelee, type MoveCard, type ReactionKind } from "#/tuning/index.ts";
+import {
+  CARDS,
+  MACHINES,
+  derived,
+  isMelee,
+  type MoveCard,
+  type ReactionKind,
+} from "#/tuning/index.ts";
 
 export interface ClipItem {
   id: string;
@@ -168,6 +175,25 @@ const BASIC_CLIPS: readonly ClipItem[] = [
   },
 ];
 
+function zunda(machine: number): ClipItem {
+  const main = MACHINES[machine]!.actions.main[0]!;
+  const lastShot = Math.max(main.start, ...(main.spawns ?? []).map((s) => s.at));
+  const fire = `A*2 5*${lastShot - 2}`;
+  const dash = (way: string): string => `${way}C ${way} ${way}C ${way}*6`;
+  const script = ["5*6", fire, dash("9"), fire, dash("7"), fire, "5*50"].join(" ");
+  return {
+    id: "basic.zunda",
+    group: "基本動作",
+    label: "ズンダ",
+    tag: "ZUNDA",
+    total: parse(script).length,
+    kind: "script",
+    script,
+    dist: 110,
+    supportsAir: true,
+  };
+}
+
 const WEAPON_ORDER: Record<MoveCard["weapon"], number> = {
   main: 0,
   sub: 1,
@@ -216,7 +242,7 @@ export function clipsForMachine(machine: number): ClipItem[] {
       supportsAir: !card.fly,
     };
   });
-  return [...SHOW_CLIPS, ...BASIC_CLIPS, ...moves];
+  return [...SHOW_CLIPS, ...BASIC_CLIPS, zunda(machine), ...moves];
 }
 
 export function buildClipWords(
