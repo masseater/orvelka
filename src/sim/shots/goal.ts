@@ -3,8 +3,7 @@ import { alive, heartOf, limp, limpOrLying } from "#/sim/condition.ts";
 import { groundAt } from "#/sim/stage.ts";
 import { ST, bySlot, type Fighter, type Shot, type World } from "#/sim/state.ts";
 import { flung } from "#/sim/thrown.ts";
-import { steadied } from "#/sim/timing.ts";
-import { SYSTEM } from "#/tuning/index.ts";
+import { SYSTEM, type ShotSpec } from "#/tuning/index.ts";
 
 export interface Goal {
   slot: number;
@@ -35,12 +34,18 @@ export function goalAt(slot: number, t: Fighter | undefined, track: boolean): Go
   };
 }
 
-export function goalOf(w: World, f: Fighter, still = steadied(f)): Goal {
+export function goalOf(w: World, f: Fighter, turn = f.action?.aimTurn ?? Infinity): Goal {
   const t = bySlot(w, f.moveTarget);
   const g = goalAt(f.moveTarget, t, f.tracking === 1);
-  return f.tracking && (!still || (t && limpOrLying(t)))
-    ? g
-    : { ...g, track: false, x: f.aimX, y: f.aimY, z: f.aimZ, vx: 0, vz: 0 };
+  const at = { x: f.aimX, y: f.aimY, z: f.aimZ };
+  if (!f.tracking) return { ...g, ...at, track: false, vx: 0, vz: 0 };
+  return turn === Infinity || (t && limpOrLying(t)) ? g : { ...g, ...at };
+}
+
+export function ledBy(g: Goal, from: Mark, { leads, speed }: ShotSpec): Goal {
+  if (!leads || !g.track) return g;
+  const ahead = (leads * len3(g.x - from.x, g.y - from.y, g.z - from.z)) / speed;
+  return { ...g, x: g.x + g.vx * ahead, z: g.z + g.vz * ahead };
 }
 
 export const bearing = (a: { x: number; z: number }, b: { x: number; z: number }): number =>

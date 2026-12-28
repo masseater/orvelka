@@ -335,6 +335,7 @@ export function actionOf(
     glide,
     dive,
     arc,
+    aimTurn,
     blow,
     join,
     assist = join && m.callOf(join),
@@ -398,6 +399,7 @@ export function actionOf(
     ...(glide ? { glide: turned(glide) } : {}),
     ...(dive ? { dive: { over: dive.speed, gather: 1, ...dive } } : {}),
     ...(arc === undefined ? {} : { arc: arc * DEG }),
+    ...(aimTurn === undefined ? {} : { aimTurn: aimTurn * DEG }),
     ...(mode ? { mode: swapped(mode, ["set", "wind", "release"], (v) => formOf(m, v)) } : {}),
     ...(barrier
       ? { barrier: { ...barrier, ...(barrier.split ? { split: roundOf(m, barrier.split) } : {}) } }

@@ -28,8 +28,8 @@ export default rules({
   modes: { base: { speed: 1, dashes: 8 } },
   main: {
     base: laser({
-      start: 21,
-      total: 45,
+      start: 24,
+      total: 48,
       dmg: 19,
       corr: 0.06,
       down: 0.72,
@@ -137,8 +137,10 @@ export default rules({
     }),
   }),
   chargeShot: lance({
-    start: 15,
-    total: 52,
+    start: 26,
+    total: 63,
+    aimTurn: 6,
+    leads: 0.85,
     dmg: 108,
     home: 0.18,
     radius: 1.4,

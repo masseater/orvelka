@@ -1,6 +1,6 @@
 import { Euler, Matrix4, Quaternion, Vector3, type Bone } from "three/webgpu";
 import { clamp } from "#/math.ts";
-import { ST, stageOf, steadiesAt, type Fighter } from "#/sim/index.ts";
+import { ST, stageOf, sightedAt, type Fighter } from "#/sim/index.ts";
 import type { Base, Body } from "./body.ts";
 import { ease, mix, settle } from "./keyframes.ts";
 import { SIDE, chain, type Side } from "./leg.ts";
@@ -191,7 +191,7 @@ export class Dress {
       body.set("boom", clamp(-p.pitch * 0.7 - p.chestX * 0.8 + p.pack * 0.5, -0.9, 0.5), 0, 0);
     }
     if (bones["fan"]) {
-      const set = f.action ? steadiesAt(f.action) : Infinity;
+      const set = f.action ? sightedAt(f.action) : Infinity;
       const read =
         set < Infinity ? ease(f.moveFrame / 3) * (1 - ease((f.moveFrame - set - 18) / 12)) : 0;
       body.set(

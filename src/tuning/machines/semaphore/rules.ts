@@ -29,8 +29,8 @@ export default rules({
   modes: { base: { speed: 1, dashes: 7 } },
   main: {
     base: beam({
-      start: 15,
-      total: 34,
+      start: 18,
+      total: 37,
       dmg: 54,
       ammo: { max: 6, reload: 170 },
       speed: 6.8,

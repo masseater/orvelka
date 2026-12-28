@@ -19,7 +19,7 @@ export function cutHoming(w: World, f: Fighter): void {
   for (const o of w.fighters) {
     if (o.team === f.team || o.moveTarget !== f.slot || !o.tracking || reaimsEachShot(o)) continue;
     o.tracking = 0;
-    aimAt(o, f);
+    if (o.action?.aimTurn === undefined) aimAt(o, f);
   }
   for (const q of w.assists)
     if (q.team !== f.team && q.target === f.slot && q.spec.style === "rush") q.tracking = 0;

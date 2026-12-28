@@ -1,14 +1,7 @@
 import { Vector3 } from "three/webgpu";
 import { clamp } from "#/math.ts";
 import type { V } from "#/render/index.ts";
-import {
-  firesAt,
-  groundAt,
-  segmentHit,
-  steadiesAt,
-  type Fighter,
-  type World,
-} from "#/sim/index.ts";
+import { firesAt, groundAt, segmentHit, sightedAt, type Fighter, type World } from "#/sim/index.ts";
 import type { ShotSpec, Stage } from "#/tuning/index.ts";
 import { GLOW } from "./glows.ts";
 import type { Kit } from "./kit.ts";
@@ -131,8 +124,8 @@ export interface Bead {
 }
 
 export function beadOf({ action, moveFrame }: Fighter): Bead | null {
-  if (!action || action.steady === undefined || moveFrame >= firesAt(action)) return null;
-  const set = steadiesAt(action);
+  if (!action || action.sight === undefined || moveFrame >= firesAt(action)) return null;
+  const set = sightedAt(action);
   return {
     k: clamp(moveFrame / set, 0, 1),
     held: moveFrame - set,

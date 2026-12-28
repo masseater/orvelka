@@ -41,8 +41,8 @@ export default rules({
   modes: { base: { speed: 1, dashes: 7 } },
   main: {
     base: shell({
-      start: 15,
-      total: 34,
+      start: 17,
+      total: 36,
       dmg: 75,
       ammo: { max: 5, reload: 120, regain: { block: 1 } },
       radius: 1.3,

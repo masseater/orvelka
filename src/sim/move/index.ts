@@ -1,4 +1,4 @@
-export { aimAt, aimStraight, basis, facing, lever, toGoal } from "./bearing.ts";
+export { aimAt, aimStraight, basis, facing, followWithAim, lever, toGoal } from "./bearing.ts";
 export { updateBody } from "./body.ts";
 export { brakeFrom, chase, roomShare } from "./chase.ts";
 export { startDash } from "./dash.ts";

@@ -41,8 +41,8 @@ export default rules({
   },
   main: {
     base: beam({
-      start: 16,
-      total: 34,
+      start: 18,
+      total: 36,
       dmg: 75,
       ammo: { max: 7, reload: 140 },
       speed: 7.2,
@@ -51,8 +51,8 @@ export default rules({
       use: { for: "poke", at: [24, 200], weight: 5 },
     }),
     sail: beam({
-      start: 13,
-      total: 30,
+      start: 15,
+      total: 32,
       dmg: 82,
       speed: 8.4,
       home: 0.6,
@@ -110,8 +110,8 @@ export default rules({
     }),
   },
   spShot: laser({
-    start: 26,
-    total: 84,
+    start: 34,
+    total: 92,
     dmg: 24,
     ammo: { max: 1, reload: 960 },
     home: 0.06,
@@ -168,8 +168,10 @@ export default rules({
     }),
   },
   chargeShot: lance({
-    start: 14,
-    total: 52,
+    start: 26,
+    total: 64,
+    aimTurn: 6,
+    leads: 0.85,
     dmg: 95,
     speed: 8.6,
     home: 0.2,

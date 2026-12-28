@@ -30,8 +30,8 @@ export default rules({
   modes: { base: { speed: 1, dashes: 8 } },
   main: {
     base: needle({
-      start: 13,
-      total: 32,
+      start: 15,
+      total: 34,
       dmg: 64,
       ammo: { max: 5, reload: 160, regain: { melee: 1 } },
       speed: 7,

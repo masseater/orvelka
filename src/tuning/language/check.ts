@@ -185,7 +185,7 @@ function order(s: Sheet): Problem[] {
         : [];
     return [
       ...late("start", "total"),
-      ...late("steady", "start"),
+      ...late("sight", "start"),
       ...late("from", "to"),
       ...late("least", "max"),
       ...(k === "phases"
@@ -292,6 +292,7 @@ const ONLY: Readonly<Record<string, readonly string[]>> = {
   lure: ["drone"],
   phases: FLYING,
   hunts: FLYING,
+  leads: [...FLYING, "ray"],
 };
 const fits = (s: Sheet): Problem[] =>
   everywhere(s).flatMap(([file, k, v, path]) => {
