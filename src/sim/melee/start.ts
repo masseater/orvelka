@@ -14,9 +14,10 @@ import {
 } from "#/tuning/index.ts";
 
 const meleeKey = (f: Fighter, fromDash: boolean): MeleeKey => {
-  if (f.input.cmdX !== 0) return "s";
-  if (f.input.cmdY > 0) return fromDash ? "d" : "f";
-  if (f.input.cmdY < 0) return "b";
+  const { x, y } = f.input.ask;
+  if (x !== 0) return "s";
+  if (y > 0) return fromDash ? "d" : "f";
+  if (y < 0) return "b";
   return fromDash ? "d" : "n";
 };
 export const bladeOf = (f: Fighter, fromDash: boolean): MeleeKey | "fly" =>
@@ -42,7 +43,7 @@ export function startMelee(w: World, f: Fighter, link: Link): void {
 }
 
 export function startRush(w: World, f: Fighter, key: string, d: MeleeDef, link: Link): void {
-  const side = f.input.cmdX;
+  const side = f.input.ask.x;
   const caught = f.hitsLanded > 0;
   const was = lockOf(f);
   endAction(f);

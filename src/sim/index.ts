@@ -38,6 +38,7 @@ export {
   type Body,
   type Flight,
 } from "#/sim/shots/index.ts";
+export { NOTHING, SPENT } from "./ask.ts";
 export { DUTY } from "./assist.ts";
 export { burstRouteOpen, cutOpen, forksNow, moveKey, routeLive, routeOpen } from "./cancel.ts";
 export {
@@ -54,6 +55,7 @@ export {
 export { createFighter, createWorld } from "./create.ts";
 export {
   BTN,
+  chargesOf,
   gripped,
   NEUTRAL,
   createInput,

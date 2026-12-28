@@ -1,5 +1,6 @@
 import { len3 } from "#/math.ts";
-import { noCmd, setState } from "#/sim/condition.ts";
+import { keepOnlyWhileHeld } from "#/sim/ask.ts";
+import { setState } from "#/sim/condition.ts";
 import { groundAt } from "#/sim/stage.ts";
 import { ST, UKEMI, emit, type Fighter, type World } from "#/sim/state.ts";
 import { SYSTEM } from "#/tuning/index.ts";
@@ -26,7 +27,7 @@ export function doUkemi(w: World, f: Fighter): void {
   const still = lx === 0 && lz === 0;
   const low = f.grounded === 1 || f.y - groundAt(w.stage, f.x, f.z, f.y) < q.low;
   const { speed } = low ? q.slide : q.leap;
-  noCmd(f);
+  keepOnlyWhileHeld(f.input);
   cutHoming(w, f);
   f.ukemiPress = 0;
   f.reaction = "";
