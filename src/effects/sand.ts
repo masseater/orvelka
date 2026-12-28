@@ -4,7 +4,7 @@ import type { Actor } from "#/motion/index.ts";
 import { ST, groundAt, meleeOf, spec, type Fighter } from "#/sim/index.ts";
 import { SYSTEM, type Stage } from "#/tuning/index.ts";
 import { billow, type Curl } from "./billow.ts";
-import { caught, charging, sliding, soaring } from "./fighters.ts";
+import { charging, sliding, soaring } from "./fighters.ts";
 import type { Kit } from "./kit.ts";
 
 const LIFE = 30;
@@ -148,16 +148,6 @@ export function keel(f: Fighter, a: Actor, g: number): Keel | null {
       deep: [k * (1 + 0.7 * Math.max(0, -lean)), k * (1 + 0.7 * Math.max(0, lean))],
     };
   }
-  if (caught(f) && v > 0.45)
-    return {
-      ...at,
-      dx: f.vx / v,
-      dz: f.vz / v,
-      wide: 1.6,
-      tall: 3.6,
-      lead: 2.5,
-      deep: [clamp(v / 1.5, 0, 1), clamp(v / 1.5, 0, 1)],
-    };
   if (a.motion.scrape > 0.35 && f.grounded && v > 0.12 && v < 1.3) {
     const k = clamp(v / 0.7, 0, 1);
     return {
