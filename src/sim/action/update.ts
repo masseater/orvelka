@@ -18,7 +18,7 @@ import {
   toGoal,
   toNeutral,
 } from "#/sim/move/index.ts";
-import { LASER_TICK, bearing, fire, goalOf, ledBy, lockOn, relay } from "#/sim/shots/index.ts";
+import { LASER_TICK, aimFor, bearing, fire, goalOf, lockOn, relay } from "#/sim/shots/index.ts";
 import { groundAt } from "#/sim/stage.ts";
 import { ST, allyOf, ammoSlot, bySlot, emit, spec, type Fighter, type World } from "#/sim/state.ts";
 import { finalHitOf, firesAt } from "#/sim/timing.ts";
@@ -134,8 +134,8 @@ export function updateAction(w: World, f: Fighter, hits: Hit[]): void {
   if (foe && alive(foe)) followWithAim(f, foe, a.aimTurn!);
   for (const s of a.spawns ?? []) {
     if (f.moveFrame === s.at || (quick && f.moveFrame === s.at + 1)) {
-      const g = ledBy(goalOf(w, f), f, s.shot);
-      if (a.face === "follow" && g.slot >= 0) f.yaw = bearing(f, g);
+      const { goal: g, yaw } = aimFor(w, f, s);
+      f.yaw = yaw;
       fire(w, f, s, a.id, f.cancelPenalty ? SYSTEM.damage.cancelRate : 1, g);
       if (s === a.spawns![0]) {
         const live = goalOf(w, f, Infinity);
