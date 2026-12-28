@@ -1,36 +1,14 @@
-export {
-  beam,
-  bolt,
-  chain,
-  circle,
-  combo,
-  dive,
-  flurry,
-  laser,
-  launch,
-  machine,
-  ram,
-  rules,
-  shift,
-  slide,
-  strings,
-  through,
-  thrust,
-  words,
-} from "#/tuning/language/index.ts";
 export { CPU, weightsAt, type Weights } from "./cpu.ts";
 export { KIND, type Foot, type JetForm } from "./kinds.ts";
 export { leapFrames, leapShare, leapStep, type Leaping } from "./leap.ts";
 export {
   CMD,
-  LEVERS,
   SHAPED,
   arrival,
   beamOf,
   charges,
   gainOf,
   leaveOf,
-  stretchOf,
   swarms,
   swerve,
   trunk,

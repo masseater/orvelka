@@ -1,4 +1,4 @@
-export { armOf, leapPace, rebound } from "#/sim/action/index.ts";
+export { leapPace } from "#/sim/action/index.ts";
 export {
   applyHit,
   armored,
@@ -6,14 +6,12 @@ export {
   braced,
   downRate,
   facingError,
-  hurtShot,
   pile,
   shielded,
   shotsOf,
   walled,
   weigh,
   worstOf,
-  type Blow,
   type Hit,
 } from "#/sim/hit/index.ts";
 export { glideOf, rushLimit } from "#/sim/melee/index.ts";
@@ -40,20 +38,10 @@ export {
   type Flight,
 } from "#/sim/shots/index.ts";
 export { DUTY } from "./assist.ts";
-export {
-  burstRouteOpen,
-  cutOpen,
-  forkLive,
-  forkOpen,
-  forksNow,
-  moveKey,
-  routeLive,
-  routeOpen,
-} from "./cancel.ts";
+export { burstRouteOpen, cutOpen, forksNow, moveKey, routeLive, routeOpen } from "./cancel.ts";
 export {
   alive,
   burstReady,
-  endAction,
   fixed,
   heartOf,
   helpless,
@@ -64,7 +52,6 @@ export {
   usesSuper,
 } from "./condition.ts";
 export { createFighter, createWorld } from "./create.ts";
-export { courseOf, type Course } from "./forecast.ts";
 export {
   BTN,
   gripped,
@@ -79,7 +66,7 @@ export {
 export { climbOf, dashSpeed, glideSpeed, legsOf, type Climb } from "./legs.ts";
 export { needsLoading } from "./magazine.ts";
 export { cloneWorld, hashWorld } from "./snapshot.ts";
-export { groundAt, hillHeight, segmentHit, surfaceAt, without, type Brittle } from "./stage.ts";
+export { groundAt, hillHeight, segmentHit, surfaceAt, without } from "./stage.ts";
 export { holdsOut } from "./respawn.ts";
 export {
   ORDER,
@@ -111,7 +98,6 @@ export {
   isBlowOnly,
   isHeavyStage,
   stageTiming,
-  steadied,
   steadiesAt,
 } from "./timing.ts";
 export { stepWorld } from "./world.ts";

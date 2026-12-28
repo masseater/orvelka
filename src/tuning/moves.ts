@@ -445,7 +445,6 @@ export interface MachineSpec {
 
 export const leaveOf = (s: MeleeStage): number => s.leave ?? s.active;
 export const windup = (d: MeleeDef, speed = d.speed): number => d.strike + speed * d.coast;
-export const stretchOf = (d: MeleeDef): number => Math.max(windup(d), d.stretch);
 export const charges = (d: MeleeDef): boolean => d.stretch > windup(d);
 export const gainOf = (d: MeleeDef): number => (d.speed - d.early) / d.ramp;
 export const swerve = ({ around: [angle, over], hold }: MeleeDef, far: number): number =>

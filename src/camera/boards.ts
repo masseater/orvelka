@@ -11,5 +11,3 @@ export function boardOf(a: ActionDef): Board | null {
   if (had === undefined) DRAWN.set(a, (had = DRAFTS[a.id]?.(a) ?? null));
   return had;
 }
-
-export const BOARDED: readonly string[] = Object.keys(DRAFTS);

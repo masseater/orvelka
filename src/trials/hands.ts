@@ -698,10 +698,6 @@ export function act(machine: number, late: number, p: Play, o: Field = {}): Tale
   p.go(h);
   return h.tale();
 }
-export function either(machine: number, late: number, p: Play, o: Field): Tale {
-  const t = act(machine, late, p, o);
-  return p.fine(t) ? t : act(machine, late, p, { ...o, aside: true });
-}
 export function slackOf(
   machine: number,
   p: Play,

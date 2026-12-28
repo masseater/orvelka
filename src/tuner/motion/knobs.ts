@@ -717,7 +717,7 @@ export const SHEET = sheet(
   RIDERS.map((q) => q.id),
   { borrows: (r) => riderOf(RIDERS[r]!.machine) },
 );
-export const { live: LIVE, knobOf, shown, write } = SHEET;
+export const { knobOf, shown } = SHEET;
 const plain = (o: object): object => JSON.parse(JSON.stringify(o)) as object;
 export const raw = (): object =>
   plain({

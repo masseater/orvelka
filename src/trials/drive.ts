@@ -9,7 +9,6 @@ import {
   stepWorld,
   type Fighter,
   type Hit,
-  type MatchSetup,
   type SimEvent,
   type World,
 } from "#/sim/index.ts";
@@ -133,17 +132,6 @@ export function enter(f: Fighter, c: MoveCard): string {
   return derived(c) ? `${words}${` ${held}*6 ${last}`.repeat(5)}` : words;
 }
 
-const FACING: Record<string, string> = {
-  "1": "3",
-  "3": "1",
-  "4": "6",
-  "6": "4",
-  "7": "9",
-  "9": "7",
-};
-export const mirrored = (script: string): string =>
-  script.replace(/(?<=^|\s)[1-9]/g, (key) => FACING[key] ?? key);
-
 export function opensAt(when: When, c: MoveCard): number {
   const a = c.def as ActionDef;
   if (typeof when === "number") return when;
@@ -152,15 +140,6 @@ export function opensAt(when: When, c: MoveCard): number {
     ? Math.max(a.start, ...(a.spawns ?? []).map((s) => s.at))
     : (a.spawns?.[0]?.at ?? a.start);
 }
-
-export const setupOf = (seed: number): MatchSetup => ({
-  stage: seed % 3,
-  seed,
-  slots: [0, 1, 2, 3].map((i) => ({
-    machine: (seed * 7 + i * 3 + (seed >> i)) % MACHINES.length,
-    burst: ((seed + i) % 4) as BurstId,
-  })),
-});
 
 export function struck(
   w: World,
@@ -258,11 +237,6 @@ export function rig(
     f.yaw = f.team === 0 ? Math.PI : 0;
   }
   return wrapRig(w);
-}
-
-export function until(r: Rig, done: () => boolean): void {
-  for (let i = 0; i < 300 && !done(); i++) r.play([], 1);
-  if (!done()) throw new Error("300コマ待っても起きない");
 }
 
 export function runway(c: MoveCard): number {

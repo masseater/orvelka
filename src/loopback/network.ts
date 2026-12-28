@@ -1,5 +1,5 @@
 import { nextRandom } from "#/math.ts";
-import type { Listener, RefusingSide, SiteProbe, Transport } from "#/net/index.ts";
+import type { Listener, SiteProbe, Transport } from "#/net/index.ts";
 
 export interface Quality {
   delay: number;
@@ -132,12 +132,6 @@ export class Network {
 
   cutFromSite(a: string, until: number): void {
     this.siteDownUntil.set(a, Math.max(this.siteDownUntil.get(a) ?? 0, until));
-  }
-
-  heal(a: string): void {
-    this.siteDownUntil.delete(a);
-    for (const way of this.blockedUntil.keys())
-      if (way.split(">").includes(a)) this.blockedUntil.delete(way);
   }
 
   connect(a: string, b: string): void {
@@ -275,15 +269,4 @@ export class Network {
       },
     };
   }
-}
-
-export function connection(network: Network, id: string) {
-  return {
-    ...network.transport(id),
-    relays: { open: 3, all: 5 },
-    foundSomeone: false,
-    unconnected: 0,
-    refusingSide: null as RefusingSide | null,
-    reopenSilentRelays: () => undefined,
-  };
 }
