@@ -1,7 +1,10 @@
 import {
+  Color,
   Mesh,
+  MeshBasicNodeMaterial,
   Vector3,
   type BufferGeometry,
+  type MeshStandardNodeMaterial,
   type Texture,
   type WebGPURenderer,
 } from "three/webgpu";
@@ -15,6 +18,7 @@ import {
   stepEffectScene,
   stepShot,
 } from "#/bench/index.studio.ts";
+import { Follow, Setpiece, crestOf, deckOf } from "#/camera/index.ts";
 import { Effects, plumes } from "#/effects/index.ts";
 import { crew, isStock, load, munition, refine, stock } from "#/mech/index.ts";
 import { Actor, Helpers, mechMaterial } from "#/motion/index.ts";
@@ -43,7 +47,7 @@ import {
 } from "#/stage/index.ts";
 import { MACHINES, STAGES, isMelee, type Stage } from "#/tuning/index.ts";
 import { STATE_LABELS, applyClipStrike, buildClipWords, type ClipItem } from "./clips.ts";
-import { OrbitRig, type CameraPreset } from "./orbit.ts";
+import { LENS, OrbitRig, type CameraPreset } from "./orbit.ts";
 
 export interface Telemetry {
   frame: number;
@@ -60,6 +64,8 @@ type MotionSession = {
   actors: Actor[];
   helpers: Helpers;
   effects: Effects;
+  follow: Follow;
+  setpiece: Setpiece;
   words: number[];
   clip: ClipItem;
   air: boolean;
@@ -113,6 +119,7 @@ const FRAME_MS = 1000 / 60;
 const EFFECT_LOOP = 90;
 const SHOT_LOOP = 75;
 const MUNITION_LOOP = 240;
+const SHADE = new MeshBasicNodeMaterial({ color: 0x0c0d12 });
 const DUMMY_A = MACHINES.findIndex((m) => m.id === "fid");
 const DUMMY_B = MACHINES.findIndex((m) => m.id === "skipjack");
 const foeFor = (machine: number): number => (machine === DUMMY_A ? DUMMY_B : DUMMY_A);
@@ -128,6 +135,11 @@ export class StudioStage {
   private readonly onTelemetry: (t: Telemetry) => void;
   private readonly onEnded: () => void;
   private emulated = false;
+  private readonly paper: { wall: number; floor: number } | null;
+  private eye: "orbit" | "game" = "orbit";
+  private alone = false;
+  private shaded = false;
+  private spin = 0;
   private playing = true;
   private loop = true;
   private speed = 1;
@@ -144,7 +156,9 @@ export class StudioStage {
     onLoading: (text: string | null) => void,
     onTelemetry: (t: Telemetry) => void,
     onEnded: () => void = () => {},
+    paper: { wall: number; floor: number } | null = null,
   ) {
+    this.paper = paper;
     this.holder = holder;
     this.onLoading = onLoading;
     this.onTelemetry = onTelemetry;
@@ -235,6 +249,14 @@ export class StudioStage {
     this.bank = 0;
   }
 
+  look(o: { eye?: "orbit" | "game"; alone?: boolean; shaded?: boolean; spin?: number }): void {
+    this.eye = o.eye ?? this.eye;
+    this.alone = o.alone ?? this.alone;
+    this.shaded = o.shaded ?? this.shaded;
+    this.spin = o.spin ?? this.spin;
+    this.dirty = true;
+  }
+
   setCameraPreset(name: CameraPreset): void {
     this.orbit.preset(name);
     this.dirty = true;
@@ -262,7 +284,12 @@ export class StudioStage {
 
   private darkArena(base: Stage): { arena: StudioArena; flat: Stage; floor: Mesh } {
     this.studioEnv ??= environment(this.renderer!, STUDIO);
-    return createDarkArena(this.renderer!, base, this.shadowSize(), this.studioEnv.texture);
+    const made = createDarkArena(this.renderer!, base, this.shadowSize(), this.studioEnv.texture);
+    if (this.paper) {
+      made.arena.scene.background = new Color(this.paper.wall);
+      (made.floor.material as MeshStandardNodeMaterial).color.set(this.paper.floor);
+    }
+    return made;
   }
 
   private async ensureResources(
@@ -390,6 +417,8 @@ export class StudioStage {
       baseAsides,
       pipe,
       ...built,
+      follow: new Follow(),
+      setpiece: new Setpiece(),
       words: [],
       clip,
       air,
@@ -403,7 +432,7 @@ export class StudioStage {
   }
 
   private resetMotion(s: MotionSession): void {
-    const foeMachine = s.machine === 0 ? 1 : 0;
+    const foeMachine = foeFor(s.machine);
     const fresh = createWorld({
       stage: s.stageIndex >= 0 ? s.stageIndex : 0,
       seed: 7,
@@ -422,7 +451,6 @@ export class StudioStage {
       y: groundAt(s.world.stage, 0, 0, 0),
       yaw: 0,
       target: foe.slot,
-      boost: 100,
     });
     Object.assign(foe, {
       x: 0,
@@ -441,10 +469,60 @@ export class StudioStage {
       a.tick(s.world, f);
       a.rig.mesh.visible = s.clip.kind === "show" ? a.slot === 0 : true;
     }
+    s.follow.reset();
+    s.setpiece.reset();
+    this.chase(s);
     s.frame = 0;
     if (s.clip.kind === "show" && s.clip.show) {
       s.actors[0]!.motion.show = { name: s.clip.show, t: 0 };
       s.actors[0]!.motion.tick(s.world, me);
+    }
+  }
+
+  private chase({ world, actors, effects, follow, setpiece }: MotionSession): void {
+    const me = world.fighters[0]!;
+    const { rig, motion, at } = actors[0]!;
+    follow.crest = crestOf(rig.model);
+    follow.deck = deckOf(rig.model);
+    follow.lay = motion.p.sink;
+    if (follow.superCam) setpiece.tick(world, me, bySlot(world, me.moveTarget));
+    else setpiece.reset();
+    follow.tick(
+      world.stage,
+      me,
+      bySlot(world, me.target),
+      effects.shakes,
+      setpiece.cue,
+      bySlot(world, me.grippedBy),
+      setpiece.subject(at),
+    );
+  }
+
+  private aim(s: MotionSession): void {
+    const { camera } = this.orbit;
+    const game = this.eye === "game" && s.clip.kind !== "show";
+    if (!game) {
+      const me = s.world.fighters[0]!;
+      if (camera.fov !== LENS) {
+        camera.fov = LENS;
+        camera.updateProjectionMatrix();
+      }
+      if (s.clip.kind === "show") this.orbit.apply();
+      else this.orbit.follow(me.x, me.y + 9, me.z);
+      return;
+    }
+    const { at } = s.actors[0]!;
+    const { stage } = s.world;
+    s.follow.frame(1, at, stage, camera.aspect, s.setpiece.take(1, at, stage, camera.aspect));
+    const seen = s.follow.camera;
+    camera.position.copy(seen.position);
+    camera.quaternion.copy(seen.quaternion);
+    camera.fov = seen.fov;
+    camera.updateProjectionMatrix();
+    if ("glass" in s.arena) {
+      const subject = s.setpiece.subject(at);
+      s.arena.glass.tick(0, camera.position, subject);
+      s.arena.focus(0, camera.position, subject);
     }
   }
 
@@ -469,6 +547,7 @@ export class StudioStage {
       for (const a of s.actors) a.tick(all, bySlot(s.world, a.slot)!, other);
       s.helpers.tick(all, other, () => "whole");
       s.effects.tick(all, [...s.actors, ...s.helpers.out]);
+      this.chase(s);
     }
     s.frame++;
   }
@@ -732,15 +811,13 @@ export class StudioStage {
     const s = this.session;
     if (!s || !this.renderer) return;
     if (s.mode === "motion") {
-      const me = s.world.fighters[0]!;
-      if (s.clip.kind !== "show") this.orbit.follow(me.x, me.y + 9, me.z);
       for (const a of s.actors) {
-        if (s.clip.kind === "show" && a.slot !== 0) {
-          a.rig.mesh.visible = false;
-          continue;
-        }
+        a.rig.mesh.visible = a.slot === 0 || !(this.alone || s.clip.kind === "show");
+        if (!a.rig.mesh.visible) continue;
         a.place(s.world, bySlot(s.world, a.slot)!, 1);
       }
+      this.shade(s.actors[0]!);
+      this.aim(s);
       s.helpers.frame(s.world, 1);
       const shown = s.clip.kind === "show" ? [s.actors[0]!] : [...s.actors, ...s.helpers.out];
       s.effects.frame(s.world, shown, 1, this.orbit.camera.position);
@@ -754,6 +831,11 @@ export class StudioStage {
       s.effects.frame(s.world, s.actors, 1, this.orbit.camera.position);
     }
     s.pipe.render();
+  }
+
+  private shade({ rig: { mesh } }: Actor): void {
+    const own = (mesh.userData["own"] ??= mesh.material) as typeof mesh.material;
+    mesh.material = this.shaded ? SHADE : own;
   }
 
   private emitTelemetry(): void {
@@ -824,6 +906,10 @@ export class StudioStage {
           if (!this.playing) break;
         }
         this.emitTelemetry();
+      }
+      if (this.spin && !this.orbit.held) {
+        this.orbit.yaw += (this.spin * gap) / 1000;
+        this.dirty = true;
       }
       if (this.dirty) {
         this.renderCurrent();
