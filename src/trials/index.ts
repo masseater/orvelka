@@ -1,4 +1,5 @@
 export {
+  cloneRig,
   close,
   enter,
   opensAt,

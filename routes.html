@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>キャンセルルートの案</title>
+    <meta
+      name="claude:search"
+      content="ロボット対戦アクションの武装から武装へのキャンセルルートの案。今の動きと案の動きを、同じ入力で並べて再生し、1つずつ採るかを決める。機体ごとの強さの比較と、調整の基準の案も載せる。"
+    />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=M+PLUS+1:wght@600;800&family=Sofia+Sans+Extra+Condensed:ital,wght@1,900&display=swap"
+    />
+    <link rel="stylesheet" href="/src/routing/routes.css" />
+  </head>
+  <body>
+    <header>
+      <nav id="tabs" aria-label="表示"></nav>
+      <nav id="machines" aria-label="機体"></nav>
+    </header>
+    <main id="route">
+      <section id="duel" aria-label="今と案の動き">
+        <div id="now" class="side">
+          <h2>今</h2>
+          <div id="left" role="group"></div>
+        </div>
+        <div id="plan" class="side"><h2>案</h2></div>
+        <p id="boot" role="status">読み込み中 <span id="load">0%</span></p>
+      </section>
+      <section id="reel" aria-label="再生">
+        <div id="tools" role="group" aria-label="再生と視点"></div>
+      </section>
+      <section id="foes" aria-label="敵の動き">
+        <h3>敵の動き</h3>
+        <div id="dodges" role="group" aria-label="敵の動き"></div>
+        <div id="facts"></div>
+      </section>
+      <section id="deck" aria-label="判定"></section>
+      <footer>
+        <button id="prev" type="button">前</button>
+        <button id="next" type="button">次</button>
+        <span id="kept" role="status"></span>
+      </footer>
+    </main>
+    <main id="page" hidden></main>
+    <script type="module" src="/src/routing/main.ts"></script>
+  </body>
+</html>

@@ -50,6 +50,11 @@ export const routeLive = (f: Fighter, to: MoveKey | Escape): boolean =>
     (when) => (when !== "hit" && when !== "last") || (!missed(f) && (when === "hit" || closes(f))),
   );
 
+export function standsFor(f: Fighter, to: string): boolean {
+  const from = moveKey(f);
+  return !!spec(f).stands?.some(([a, b]) => a === from && b === to);
+}
+
 export function burstRouteOpen(f: Fighter, press: string): boolean {
   const b = burstOf(f);
   if (!b || f.action?.weapon !== "shot" || f.moveFrame < firesAt(f.action)) return false;

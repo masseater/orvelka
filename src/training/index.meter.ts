@@ -5,7 +5,7 @@ import { words } from "#/words.ts";
 export type Phase = "free" | "start" | "active" | "end" | "land" | "hurt" | "safe" | "move";
 
 const SHOWN = 4;
-const NAMES = words(
+export const PHASES = words(
   {
     start: "出始め",
     active: "攻撃",
@@ -25,7 +25,7 @@ const NAMES = words(
     move: "Moving",
   },
 );
-const COLOR: Record<Phase, string> = {
+export const TINTS: Record<Phase, string> = {
   free: alpha(SALT, 0.14),
   start: GOLD,
   active: ALERT,
@@ -35,7 +35,7 @@ const COLOR: Record<Phase, string> = {
   safe: SEA,
   move: alpha(SALT, 0.54),
 };
-const LEGEND = Object.entries(NAMES) as [Phase, string][];
+const LEGEND = Object.entries(PHASES) as [Phase, string][];
 const TALL = 26;
 const GAP = 5;
 const FOOT = 42;
@@ -80,7 +80,7 @@ export function drawMeter(
   rows.forEach((row, i) => {
     const top = y + i * (TALL + GAP);
     row.forEach((p, k) => {
-      b.g.fillStyle = COLOR[p];
+      b.g.fillStyle = TINTS[p];
       b.g.fillRect(x + k * wide, top, wide - Math.min(1, wide / 8), TALL);
     });
     let from = 0;
@@ -102,7 +102,7 @@ export function drawMeter(
   const each = long / LEGEND.length;
   LEGEND.forEach(([p, name], k) => {
     const left = x + k * each;
-    b.slab(left, foot + 9, 11, 13, COLOR[p]);
+    b.slab(left, foot + 9, 11, 13, TINTS[p]);
     b.say(name, left + 20, foot + 22, 18, SALT, { room: each - 24 });
   });
 }

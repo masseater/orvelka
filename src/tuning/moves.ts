@@ -36,6 +36,7 @@ export type Route = readonly [
   to: readonly (MoveKey | Escape)[],
   mode?: number,
 ];
+export type Stand = readonly [from: MoveKey, to: MoveKey];
 export type CutKey = MoveKey | "shot" | "special" | "assist" | "popUp" | "guard" | "ukemi" | "land";
 export type Cuts = Partial<Record<CutKey, When>>;
 
@@ -435,6 +436,7 @@ export interface MachineSpec {
   modes: Mode[];
   charge: { shot: number; melee: number };
   routes: readonly Route[];
+  stands?: readonly Stand[];
   branches: readonly Branch[];
   actions: Record<Shaped, ActionDef[]> & {
     chargeShot: ActionDef;

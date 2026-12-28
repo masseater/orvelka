@@ -1,0 +1,635 @@
+:root {
+  color-scheme: dark;
+  --ink: #0c0d12;
+  --deep: #1b1d26;
+  --mid: #2b2e3a;
+  --salt: #ffffff;
+  --dim: #b9bcc6;
+  --gold: #ffd21f;
+  --foe: #ff3f58;
+  --own: #1fc7ff;
+  --leaf: #62cfa8;
+  --lean: 0.21;
+  --tall: 36px;
+  --gap: 6px;
+  --figure: "Sofia Sans Extra Condensed", "Arial Narrow", sans-serif;
+}
+* {
+  box-sizing: border-box;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+}
+[hidden] {
+  display: none !important;
+}
+html,
+body {
+  height: 100%;
+}
+body {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  background: var(--ink);
+  color: var(--salt);
+  font:
+    600 14px/1.55 "M PLUS 1",
+    "Hiragino Sans",
+    "Yu Gothic UI",
+    "Noto Sans JP",
+    sans-serif;
+  scrollbar-color: #4a4e5c transparent;
+}
+h1,
+h2,
+h3,
+b,
+button,
+dt {
+  font-weight: 800;
+}
+button {
+  min-height: var(--tall);
+  padding: 0 calc(var(--tall) * 0.42);
+  border: 0;
+  background: var(--deep);
+  color: var(--salt);
+  font: inherit;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+  clip-path: polygon(
+    calc(var(--tall) * var(--lean)) 0,
+    100% 0,
+    calc(100% - var(--tall) * var(--lean)) 100%,
+    0 100%
+  );
+}
+button:hover {
+  background: var(--mid);
+}
+button[aria-pressed="true"] {
+  background: var(--salt);
+  color: var(--ink);
+}
+:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: -4px;
+}
+[role="group"],
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+.apart {
+  margin-left: 14px;
+}
+
+header {
+  padding: 8px 20px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 24px;
+}
+
+#route {
+  display: grid;
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1.3fr) minmax(0, 0.9fr) minmax(0, 1fr);
+  grid-template-areas: "duel duel duel" "reel foes deck";
+  overflow: auto;
+}
+#duel {
+  grid-area: duel;
+  position: relative;
+  min-height: 260px;
+  container-type: size;
+  overflow: hidden;
+}
+.side {
+  --cut: calc(100cqh * var(--lean));
+  position: absolute;
+  inset: 0 calc(50% - var(--cut) / 2 + 3px) 0 0;
+  background: #c9ced2;
+  overflow: hidden;
+  clip-path: polygon(0 0, 100% 0, calc(100% - var(--cut)) 100%, 0 100%);
+}
+#plan {
+  inset: 0 0 0 calc(50% - var(--cut) / 2 + 3px);
+  clip-path: polygon(var(--cut) 0, 100% 0, 100% 100%, 0 100%);
+}
+.side canvas {
+  position: absolute;
+  inset: 0;
+  width: 100% !important;
+  height: 100% !important;
+  display: block;
+}
+.side h2 {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 4px 34px 6px 20px;
+  background: var(--ink);
+  font-size: 30px;
+  line-height: 1.2;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
+}
+#plan h2 {
+  left: auto;
+  right: 0;
+  padding: 4px 20px 6px 34px;
+  clip-path: polygon(12px 0, 100% 0, 100% 100%, 0 100%);
+}
+#left {
+  position: absolute;
+  left: 82px;
+  top: 6px;
+}
+#boot {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  background: var(--ink);
+  text-align: center;
+}
+
+#reel,
+#foes,
+#deck {
+  padding: 12px 20px;
+}
+#reel {
+  grid-area: reel;
+  display: grid;
+  align-content: start;
+  gap: 8px;
+}
+.strip {
+  touch-action: none;
+  cursor: ew-resize;
+  user-select: none;
+}
+.strip svg {
+  display: block;
+  overflow: visible;
+}
+.strip text {
+  fill: var(--salt);
+  font-size: 13px;
+  font-weight: 800;
+}
+.strip .name {
+  font-size: 14px;
+}
+.strip .hit {
+  fill: var(--foe);
+  font: italic 900 20px/1 var(--figure);
+}
+.strip .free {
+  fill: var(--leaf);
+}
+.strip .freed {
+  stroke: var(--leaf);
+  stroke-width: 3;
+}
+.strip .missed {
+  fill: var(--dim);
+}
+.strip .gap {
+  stroke: var(--dim);
+  stroke-width: 2;
+  stroke-dasharray: 3 3;
+}
+.strip .shaken {
+  fill: var(--foe);
+}
+.strip .tick {
+  stroke: #262935;
+}
+.strip .mark {
+  stroke: var(--salt);
+  stroke-width: 2;
+}
+.strip .hand line {
+  stroke: var(--salt);
+  stroke-width: 3;
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  color: var(--dim);
+  font-size: 12px;
+}
+.legend i {
+  display: inline-block;
+  width: 12px;
+  height: 10px;
+  margin-right: 5px;
+}
+.legend .thin {
+  height: 3px;
+  margin-bottom: 3px;
+  background: var(--foe);
+}
+
+#foes {
+  grid-area: foes;
+  display: grid;
+  align-content: start;
+  gap: 8px;
+}
+#foes h3 {
+  font-size: 14px;
+  line-height: var(--tall);
+  float: left;
+}
+table {
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+th,
+td {
+  text-align: left;
+  font-weight: 600;
+}
+.facts {
+  width: 100%;
+}
+.facts thead th {
+  color: var(--dim);
+  font-size: 12px;
+}
+.facts :is(td, thead th) {
+  text-align: right;
+  white-space: nowrap;
+}
+.facts tbody td {
+  font: italic 900 25px/1.15 var(--figure);
+}
+.facts small {
+  margin-left: 3px;
+  font:
+    600 11px/1 "M PLUS 1",
+    sans-serif;
+  color: var(--dim);
+}
+.facts .same {
+  color: #858a99;
+}
+
+#deck {
+  grid-area: deck;
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  overflow: hidden;
+}
+.face {
+  position: relative;
+  padding: 10px 16px 12px;
+  background: var(--deep);
+  touch-action: pan-y;
+  cursor: grab;
+  user-select: none;
+}
+.face:active {
+  cursor: grabbing;
+}
+.face[data-to="now"],
+.face[data-to="plan"] {
+  background: var(--mid);
+}
+.sort {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.place {
+  color: var(--dim);
+  white-space: nowrap;
+}
+.face h2 {
+  font-size: 25px;
+  line-height: 1.3;
+}
+.face h2 i {
+  margin: 0 8px;
+  font-style: normal;
+  color: var(--dim);
+}
+.turn {
+  margin-bottom: 6px;
+}
+.face dl {
+  display: grid;
+  grid-template-columns: 78px 1fr;
+  gap: 1px 10px;
+  line-height: 1.45;
+}
+.face dt {
+  color: var(--dim);
+}
+.memo {
+  height: 42px;
+  padding: 9px 12px;
+  border: 0;
+  background: var(--deep);
+  color: var(--salt);
+  font: inherit;
+  font-size: 16px;
+  resize: vertical;
+}
+.answers {
+  --tall: 46px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+.answers button {
+  font-size: 17px;
+}
+footer {
+  grid-area: deck;
+  align-self: end;
+  padding: 0 20px 12px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+#deck {
+  padding-bottom: 60px;
+}
+#kept {
+  margin-left: 12px;
+  color: var(--leaf);
+}
+
+#page {
+  overflow: auto;
+  padding: 16px 20px 60px;
+}
+#page section {
+  max-width: 1360px;
+  margin: 0 auto;
+}
+.wide {
+  overflow-x: auto;
+}
+.pairs .sum {
+  margin-bottom: 18px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 34px;
+}
+.sum b,
+.nums b {
+  margin: 0 6px;
+  font: italic 900 32px/1 var(--figure);
+}
+.sum i {
+  font-style: normal;
+  color: var(--dim);
+}
+.pairs table {
+  border-spacing: 3px;
+  border-collapse: separate;
+}
+.pairs th,
+.pairs thead td {
+  padding: 4px 8px;
+  font-size: 13px;
+}
+.pairs thead :is(th, td) {
+  vertical-align: bottom;
+  min-width: 92px;
+  color: var(--dim);
+}
+.pairs tbody th {
+  white-space: nowrap;
+}
+.pairs tbody td {
+  height: var(--tall);
+  background: #13151c;
+  text-align: center;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.pairs td button {
+  width: 100%;
+  padding: 0 6px;
+  background: var(--salt);
+  color: var(--ink);
+  font-size: 13px;
+}
+.pairs td button:hover {
+  background: var(--dim);
+}
+.pairs td.keep button {
+  background: var(--mid);
+  color: var(--salt);
+}
+.pairs td.keep button:hover {
+  background: #4a4e5c;
+}
+.pairs td.cut {
+  color: var(--dim);
+  text-decoration: line-through;
+}
+
+.scales p {
+  max-width: 68em;
+  margin-bottom: 6px;
+}
+.scale {
+  width: 100%;
+  min-width: 860px;
+  margin-top: 12px;
+}
+.scale thead th {
+  padding: 4px 10px;
+  color: var(--dim);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.scale thead .right {
+  text-align: right;
+}
+.scale .cost th {
+  padding-top: 14px;
+  font: italic 900 34px/1 var(--figure);
+}
+.scale td,
+.scale th {
+  padding: 3px 10px;
+  white-space: nowrap;
+}
+.scale th {
+  font-weight: 800;
+}
+.scale .num {
+  text-align: right;
+  font: italic 900 22px/1 var(--figure);
+}
+.scale .num.now {
+  font-size: 30px;
+}
+.scale .bars {
+  position: relative;
+  width: 46%;
+  padding: 5px 0;
+}
+.bar {
+  display: flex;
+  gap: 2px;
+}
+.bar span {
+  height: 24px;
+  padding: 0 6px;
+  overflow: hidden;
+  background: var(--mid);
+  font-size: 12px;
+  line-height: 24px;
+  text-overflow: ellipsis;
+}
+.bar .free {
+  background: repeating-linear-gradient(102deg, #4a4e5c 0 5px, var(--mid) 5px 10px);
+}
+.bar.will {
+  margin-top: 2px;
+}
+.bar.will span {
+  height: 6px;
+  background: var(--leaf);
+  font-size: 0;
+}
+.edge {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--salt);
+}
+.scale .from {
+  color: var(--dim);
+  font-size: 12px;
+}
+
+.way {
+  padding: 20px 0 16px;
+  border-bottom: 1px solid var(--mid);
+}
+.way h2 {
+  font-size: 22px;
+}
+.way .strip {
+  margin: 8px 0;
+}
+.nums {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 28px;
+}
+.used {
+  color: var(--dim);
+}
+.used b {
+  margin-left: 10px;
+  color: var(--salt);
+}
+
+#page .rule {
+  max-width: 860px;
+}
+.rule h2 {
+  margin-bottom: 12px;
+  font-size: 28px;
+}
+.rule h3 {
+  margin: 34px 0 10px;
+  font-size: 20px;
+}
+.rule :is(p, ul, .wide) {
+  margin-bottom: 14px;
+  font-size: 15px;
+  line-height: 1.8;
+}
+.rule ul {
+  padding-left: 1.4em;
+}
+.rule :is(td, th) {
+  padding: 8px 18px 8px 0;
+  border-bottom: 1px solid var(--mid);
+  vertical-align: top;
+}
+
+@media (max-width: 1180px), (max-height: 760px) {
+  body {
+    height: auto;
+    min-height: 100%;
+    grid-template-rows: auto auto;
+  }
+  #route {
+    grid-template: 46vh auto auto / minmax(0, 1.1fr) minmax(0, 1fr);
+    grid-template-areas: "duel duel" "reel deck" "foes deck";
+    overflow: visible;
+  }
+}
+@media (max-width: 760px) {
+  :root {
+    --tall: 44px;
+  }
+  header {
+    padding: 8px 12px;
+  }
+  button {
+    padding: 0 12px;
+  }
+  .apart {
+    margin-left: 0;
+  }
+  #route {
+    grid-template: auto auto auto auto auto / minmax(0, 1fr);
+    grid-template-areas: "duel" "reel" "deck" "foot" "foes";
+  }
+  #duel {
+    height: 112vw;
+    min-height: 0;
+  }
+  .side,
+  #plan {
+    inset: 0 0 auto 0;
+    height: calc(50% - 3px);
+    clip-path: none;
+  }
+  #plan {
+    inset: auto 0 0 0;
+  }
+  #plan h2 {
+    right: auto;
+    left: 0;
+    padding: 4px 34px 6px 20px;
+    clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
+  }
+  #reel,
+  #foes,
+  #deck {
+    padding: 10px 12px;
+  }
+  footer {
+    grid-area: foot;
+    padding: 0 12px 10px;
+  }
+  .face dl {
+    grid-template-columns: 1fr;
+  }
+  .face dd {
+    margin-bottom: 6px;
+  }
+  #page {
+    padding: 12px;
+  }
+}

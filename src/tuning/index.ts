@@ -39,8 +39,10 @@ export {
   type Path,
   type PathKind,
   type Phase,
+  type Route,
   type ShotSpec,
   type Spawn,
+  type Stand,
   type Weapon,
   type When,
 } from "./moves.ts";

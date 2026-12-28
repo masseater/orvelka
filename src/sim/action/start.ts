@@ -1,4 +1,5 @@
 import { atan2, outsideCone } from "#/math.ts";
+import { standsFor } from "#/sim/cancel.ts";
 import { endAction, floored, setState } from "#/sim/condition.ts";
 import { startLoading } from "#/sim/magazine.ts";
 import { aimAt, aimStraight, lever, spend, toGoal } from "#/sim/move/index.ts";
@@ -65,6 +66,7 @@ export function startAction(
   const [lx, lz] =
     lean || link === LINK.fork || a.weapon === "melee" ? lever(w, f, x, y) : lever(w, f);
   const was = lockOf(f);
+  const stood = link === LINK.route && standsFor(f, CARDS.get(a.id)!.key);
   const timesInRow = link === LINK.route && f.action?.id === a.id ? f.timesInRow + 1 : 1;
   endAction(f);
   f.action = a;
@@ -75,7 +77,7 @@ export function startAction(
   f.cancelPenalty = penal ? 1 : 0;
   lockIn(w, f, link, was, a.green);
   const aim = bearing(f, goalOf(w, f));
-  const turned = foeOutsideArc(w, f, a);
+  const turned = stood || foeOutsideArc(w, f, a);
   f.turnedAround = turned ? 1 : 0;
   if (a.cost) spend(f, a.cost);
   if (f.invincibleLeft > 0 && f.state !== ST.enter)
