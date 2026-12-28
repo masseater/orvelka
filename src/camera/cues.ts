@@ -73,9 +73,25 @@ const awaited = (cues: CameraCue[], contact: number): CameraCue[] =>
     ? [{ ...cues[0]!, hit: false, from: 0, to: contact + 6 }, ...cues]
     : cues;
 
+const sided = (d: MeleeDef, stages: CameraCue[][]): CameraCue[][] => {
+  const beside = BOUTS[d.id]?.beside;
+  if (!beside) return stages;
+  const { start } = d.stages[0]!;
+  const lead: CameraCue = {
+    from: 0,
+    to: start + 2,
+    ease: start,
+    orbit: 56,
+    dolly: 0.72,
+    rise: -6,
+    focus: 0.4,
+  };
+  return stages.map((cues, i) => [...cues, ...(i ? [] : [lead])].map((c) => ({ ...c, beside })));
+};
+
 function made(d: ActionDef | MeleeDef): (readonly CameraCue[])[] {
   if (isMelee(d))
-    return [
+    return sided(d, [
       ...d.stages.map((s, i) => {
         const cues = (chosen(d, i) ?? natural(d, i))(s, i);
         return [
@@ -86,7 +102,7 @@ function made(d: ActionDef | MeleeDef): (readonly CameraCue[])[] {
         ];
       }),
       runIn(d),
-    ];
+    ]);
   const card = CARDS.get(d.id);
   const own =
     SHOTS[d.id] ??

@@ -185,7 +185,7 @@ export interface Style {
   stride: number;
   heavy: number;
   hover: boolean;
-  surf?: Part;
+  surf?: { sink: Part; leap: Part; ride: Part; swell: number };
   gunBody: boolean;
   aimWrist: number;
   gait: Gait;

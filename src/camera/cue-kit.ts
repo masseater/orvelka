@@ -15,6 +15,7 @@ export interface CameraCue {
   fill?: number;
   flank?: boolean;
   side?: number;
+  beside?: number;
   hit?: boolean;
   row?: number;
 }
@@ -370,6 +371,7 @@ export const ABOVE = { dolly: 1.08, rise: 0 };
 export const CHOP = finish({ orbit: 40, dolly: 0.92, rise: -9, hang: 0.5 });
 
 export interface Bout {
+  beside?: number;
   each?: Make;
   last?: Make;
 }

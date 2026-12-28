@@ -291,6 +291,67 @@ const sink = (p: Pose, c: Ctx): Plan => {
   return { foot: "free", stiff: 13, arms: 10, pace: 8, slack: 9, look: 1, limp: 0 };
 };
 
+const SWELL = { first: 15, long: 34, lag: 0.7 };
+
+const surf = (
+  p: Pose,
+  c: Ctx,
+  { sink: low, leap, ride, swell }: NonNullable<Style["surf"]>,
+  burst: number,
+  veer: number,
+): Plan => {
+  const { stateFrame } = c;
+  play(
+    p,
+    [
+      [0, low],
+      [2.6, low],
+      [7.5, over(leap, 1.08)],
+      [11, leap],
+      [19, ride],
+    ],
+    stateFrame,
+  );
+  const on = swell * ease((stateFrame - 11) / 8);
+  const at = ((stateFrame - SWELL.first) / SWELL.long) * TAU;
+  const lift = Math.sin(at) + 0.28 * Math.sin(at * 2);
+  const nose = Math.cos(at) + 0.56 * Math.cos(at * 2);
+  const late = Math.sin(at - SWELL.lag);
+  add(
+    p,
+    {
+      py: 0.95 * lift,
+      pitch: -0.11 * nose,
+      waistX: -0.05 * lift,
+      chestX: -0.06 * late,
+      headX: 0.09 * nose,
+      roll: 0.05 * Math.sin(at / 2),
+      yaw: 0.05 * Math.sin(at / 2 + 0.6),
+      lx: 0.16 * late,
+      lz: 0.14 * late,
+      le: -0.12 * late,
+      Lz: 0.35 * nose,
+      Lp: -0.12 * Math.max(0, nose),
+      Rp: 0.1 * Math.max(0, -nose),
+      twirl: -0.1 * late,
+      skirt: 0.12 * late,
+    },
+    on,
+  );
+  p.roll -= veer * 0.45;
+  p.waistZ += veer * 0.14;
+  p.heat = 0.7 + burst * 0.3;
+  return {
+    foot: "ride",
+    stiff: stateFrame < 12 ? 42 : 26,
+    arms: stateFrame < 12 ? 24 : 16,
+    pace: 8,
+    slack: 9,
+    look: 1,
+    limp: 0,
+  };
+};
+
 const dash = (p: Pose, c: Ctx): Plan => {
   const s = c.s.poses;
   const {
@@ -305,9 +366,9 @@ const dash = (p: Pose, c: Ctx): Plan => {
   const a = Math.sin(stateFrame * 0.13);
   const b = Math.sin(stateFrame * 0.13 - 0.9);
   const veer = clamp(c.veer, -0.9, 0.9);
-  const ride = c.s.hover ? SKI : c.s.surf;
-  if (ride && c.f.grounded) {
-    put(p, ride);
+  if (c.s.surf && c.f.grounded) return surf(p, c, c.s.surf, burst, veer);
+  if (c.s.hover && c.f.grounded) {
+    put(p, SKI);
     add(p, {
       pitch: 0.2 * burst,
       chestX: 0.1 * burst,
