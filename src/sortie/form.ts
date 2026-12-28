@@ -2,7 +2,7 @@ import { DEVICES, type DeviceId } from "#/controls/index.ts";
 import { ROSTER } from "#/mech/index.ts";
 import { ANY } from "#/net/index.ts";
 import type { Slot } from "#/sim/index.ts";
-import { BURSTS, CPU, STAGES, type BurstId } from "#/tuning/index.ts";
+import { BATTLE_STAGES, BURSTS, CPU, STAGES, type BurstId } from "#/tuning/index.ts";
 import type { Kind, MatchConfig } from "./config.ts";
 import { COURSES } from "./course.ts";
 
@@ -83,8 +83,6 @@ export interface Order {
   cpu?: boolean;
   course?: { id: string; leg: number };
 }
-
-const BATTLE_STAGES = STAGES.map((s, i) => (s.training ? -1 : i)).filter((i) => i >= 0);
 
 const anywhere = (seed: number): number =>
   BATTLE_STAGES[

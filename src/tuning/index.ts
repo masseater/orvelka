@@ -77,4 +77,4 @@ export {
 } from "./roster.ts";
 export { BURSTS, SYSTEM, type BurstId } from "./rules.ts";
 export { SLIDES } from "./slides.ts";
-export { STAGES, type Solid, type Stage } from "./stages.ts";
+export { BATTLE_STAGES, STAGES, type Solid, type Stage } from "./stages.ts";
