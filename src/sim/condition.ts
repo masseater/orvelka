@@ -1,7 +1,7 @@
 import { SYSTEM, untechable } from "#/tuning/index.ts";
 import { NOTHING } from "./ask.ts";
 import { ST, meleeOf, spec, type Fighter } from "./state.ts";
-import { aboutToFire, beams, firesAt } from "./timing.ts";
+import { aboutToFire } from "./timing.ts";
 
 export const isMeleeAct = (f: Fighter): boolean =>
   f.meleeKey !== "" || f.action?.weapon === "melee";
@@ -13,9 +13,7 @@ export function leaveMove(f: Fighter): void {
 }
 
 export const shootsOnTheMove = (f: Fighter): boolean =>
-  f.action?.weapon === "shot" &&
-  f.state !== ST.act &&
-  (aboutToFire(f) || (f.moveFrame >= firesAt(f.action) && !beams(f)));
+  f.action?.weapon === "shot" && f.state !== ST.act;
 
 export function endAction(f: Fighter): void {
   f.action = null;
