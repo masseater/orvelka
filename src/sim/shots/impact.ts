@@ -39,7 +39,8 @@ export const inbound = (w: World, owner: number, source: string, v: Fighter, but
   );
 
 function fellsNow(w: World, s: Shot, v: Fighter): Fells | undefined {
-  if (s.spec.fells !== "must" || launches(s.spec.hit)) return s.spec.fells;
+  const { fells, hit, kind } = s.spec;
+  if (fells !== "must" || (launches(hit) && kind !== "laser")) return fells;
   const o = bySlot(w, s.owner)!;
   const queued =
     o.action?.id === s.source &&

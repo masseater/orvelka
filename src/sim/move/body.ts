@@ -1,6 +1,6 @@
 import { atan2, clamp, cos, sin, turnTo } from "#/math.ts";
 import { noCmd, setState } from "#/sim/condition.ts";
-import { toss } from "#/sim/hit/index.ts";
+import { slipOut, toss } from "#/sim/hit/index.ts";
 import { BTN } from "#/sim/input.ts";
 import { climbOf, dashSpeed, halting, stepSpeed } from "#/sim/legs.ts";
 import { ST, UKEMI, emit, spec, type Fighter, type World } from "#/sim/state.ts";
@@ -203,6 +203,7 @@ export function updateBody(w: World, f: Fighter): void {
       break;
     }
     case ST.knock: {
+      slipOut(w, f);
       flail(f);
       if (f.ukemiPress > 0 && rouseIn(f) === 0) doUkemi(w, f);
       break;
