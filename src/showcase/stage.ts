@@ -112,11 +112,13 @@ export class StudioStage {
   private readonly holder: HTMLElement;
   private readonly onLoading: (text: string | null) => void;
   private readonly onTelemetry: (t: Telemetry) => void;
+  private readonly onEnded: () => void;
   private emulated = false;
   private playing = true;
   private loop = true;
   private speed = 1;
   private active = true;
+  private ended = false;
   private turn = 0;
   private last = 0;
   private bank = 0;
@@ -127,10 +129,12 @@ export class StudioStage {
     holder: HTMLElement,
     onLoading: (text: string | null) => void,
     onTelemetry: (t: Telemetry) => void,
+    onEnded: () => void = () => {},
   ) {
     this.holder = holder;
     this.onLoading = onLoading;
     this.onTelemetry = onTelemetry;
+    this.onEnded = onEnded;
     this.orbit = new OrbitRig(holder, () => {
       this.dirty = true;
     });
@@ -238,6 +242,8 @@ export class StudioStage {
   }
 
   private applyMotionClip(s: MotionSession, clip: ClipItem, air: boolean): void {
+    this.ended = false;
+    this.bank = 0;
     s.clip = clip;
     s.air = air;
     s.total = clip.total;
@@ -415,6 +421,8 @@ export class StudioStage {
   }
 
   private applyEffect(s: EffectSession, entry: EffectEntry): void {
+    this.ended = false;
+    this.bank = 0;
     s.entry = entry;
     resetEffectScene(entry, s.world, s.actors, s.effects);
     stepEffectScene(entry, 0, s.world, s.actors, s.effects);
@@ -445,6 +453,8 @@ export class StudioStage {
   }
 
   private applyShot(s: ShotSession, entry: ShotEntry): void {
+    this.ended = false;
+    this.bank = 0;
     s.entry = entry;
     s.effects.clear();
     s.world.events = [];
@@ -501,6 +511,8 @@ export class StudioStage {
   }
 
   private applyMunition(s: MunitionSession, name: string): void {
+    this.ended = false;
+    this.bank = 0;
     const built = this.buildMunitionMesh(name);
     s.arena.scene.remove(s.mesh);
     s.arena.scene.add(built.mesh);
@@ -588,6 +600,8 @@ export class StudioStage {
     if (s.frame >= s.total) {
       if (!this.loop) {
         this.playing = false;
+        this.ended = true;
+        this.bank = 0;
         return;
       }
       this.resetSession();
@@ -598,6 +612,8 @@ export class StudioStage {
   seek(targetFrame: number): void {
     const s = this.session;
     if (!s) return;
+    this.ended = false;
+    this.bank = 0;
     const clamped = Math.max(0, Math.min(s.total, Math.round(targetFrame)));
     this.resetSession();
     for (let t = 0; t < clamped; t++) this.advanceSession(s);
@@ -605,6 +621,8 @@ export class StudioStage {
   }
 
   replay(): void {
+    this.ended = false;
+    this.bank = 0;
     this.seek(0);
     this.playing = true;
   }
@@ -714,6 +732,10 @@ export class StudioStage {
       if (this.dirty) {
         this.renderCurrent();
         this.dirty = false;
+      }
+      if (this.ended) {
+        this.ended = false;
+        this.onEnded();
       }
     }
     this.scheduleNext();

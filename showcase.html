@@ -70,6 +70,7 @@
               <button type="button" id="btn-next" title=".">+1F</button>
               <button type="button" id="btn-replay" title="R">REPLAY</button>
               <button type="button" id="btn-loop" aria-pressed="true">LOOP</button>
+              <button type="button" id="btn-auto" title="A" aria-pressed="false">AUTO</button>
             </div>
             <div class="transport-scrub">
               <input type="range" id="scrubber" min="0" max="120" value="0" aria-label="フレーム" />
@@ -94,8 +95,34 @@
                 ASSETS
               </button>
             </div>
+            <div id="catalog-modes" role="group" aria-label="表示形式">
+              <button type="button" data-mode="single" aria-pressed="true">1枚</button>
+              <button type="button" data-mode="grid" aria-pressed="false">一覧</button>
+            </div>
           </div>
-          <div id="catalog-grid"></div>
+          <div id="catalog-single">
+            <aside id="cat-list" aria-label="カタログ一覧"></aside>
+            <div id="cat-viewer">
+              <div id="cat-stage"><img id="cat-img" alt="" /></div>
+              <div id="cat-meta">
+                <div class="cat-meta-text">
+                  <strong id="cat-title"></strong>
+                  <span id="cat-sub"></span>
+                </div>
+                <div class="cat-meta-actions">
+                  <button type="button" id="cat-jump" hidden>3Dで再生 &rarr;</button>
+                  <button type="button" id="cat-zoom">拡大</button>
+                </div>
+              </div>
+              <div id="cat-nav">
+                <button type="button" id="cat-prev" aria-label="前へ">&larr;</button>
+                <select id="cat-select" aria-label="項目を選択"></select>
+                <span id="cat-count"></span>
+                <button type="button" id="cat-next" aria-label="次へ">&rarr;</button>
+              </div>
+            </div>
+          </div>
+          <div id="catalog-grid" hidden></div>
         </section>
       </main>
     </div>
