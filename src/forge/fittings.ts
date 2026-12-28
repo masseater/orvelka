@@ -420,7 +420,7 @@ export const chain = (from: V3, to: V3, n: number, r: number, ink: number = stee
             ],
             r * 0.26,
           );
-          return aim(link, unit(d), at, undefined, i % 2 ? Math.PI / 2 : 0);
+          return aim(link, unit(d), at, undefined, i % 2 ? 90 : 0);
         }),
       ),
       ink,
