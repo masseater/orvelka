@@ -351,7 +351,7 @@ function renderMotionSidebar(): void {
   meta.append(cost, movesCount);
   sidebarHead.replaceChildren(select, meta);
 
-  const groups: ClipItem["group"][] = ["演出", "基本動作", "武装・格闘"];
+  const groups: ClipItem["group"][] = ["検査", "演出", "基本動作", "武装・格闘"];
   sidebarList.replaceChildren(
     ...groups.map((group) => {
       const box = document.createElement("div");

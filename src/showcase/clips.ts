@@ -5,6 +5,7 @@ import { close, parse } from "#/trials/index.ts";
 import {
   CARDS,
   MACHINES,
+  REACTIONS,
   derived,
   isMelee,
   type MoveCard,
@@ -13,7 +14,7 @@ import {
 
 export interface ClipItem {
   id: string;
-  group: "演出" | "基本動作" | "武装・格闘";
+  group: "検査" | "演出" | "基本動作" | "武装・格闘";
   label: string;
   tag: string;
   total: number;
@@ -21,10 +22,39 @@ export interface ClipItem {
   show?: ShowName;
   script?: string;
   strikeSpec?: ReactionKind;
+  strikeAt?: number;
   card?: MoveCard;
   dist: number;
   supportsAir: boolean;
 }
+
+const jumpHeldAfter = (
+  id: string,
+  how: ReactionKind,
+  where: "" | "空中",
+  after: number,
+): ClipItem => {
+  const strikeAt = where ? 26 : 10;
+  return {
+    id: `check.${id}`,
+    group: "検査",
+    label: `${where}${REACTIONS[how].name}ジャンプ`,
+    tag: "HOLD",
+    total: strikeAt + after,
+    kind: "strike",
+    strikeSpec: how,
+    strikeAt,
+    script: `${where ? "5C*22 5*5" : "5*11"} 5C*${after}`,
+    dist: 65,
+    supportsAir: false,
+  };
+};
+
+const CHECK_CLIPS: readonly ClipItem[] = [
+  jumpHeldAfter("staggerJump", "stagger", "", 90),
+  jumpHeldAfter("staggerJumpAir", "stagger", "空中", 90),
+  jumpHeldAfter("knockJump", "knock", "", 125),
+];
 
 const SHOW_CLIPS: readonly ClipItem[] = [
   {
@@ -242,7 +272,7 @@ export function clipsForMachine(machine: number): ClipItem[] {
       supportsAir: !card.fly,
     };
   });
-  return [...SHOW_CLIPS, ...BASIC_CLIPS, zunda(machine), ...moves];
+  return [...CHECK_CLIPS, ...SHOW_CLIPS, ...BASIC_CLIPS, zunda(machine), ...moves];
 }
 
 export function buildClipWords(
@@ -253,7 +283,8 @@ export function buildClipWords(
 ): number[] {
   const up = air && clip.supportsAir ? "5C*26 5*6" : "5*6";
   if (clip.kind === "show") return parse("5*120");
-  if (clip.kind === "strike") return parse(air && clip.supportsAir ? "5C*22 5*100" : "5*120");
+  if (clip.kind === "strike")
+    return parse(clip.script ?? (air && clip.supportsAir ? "5C*22 5*100" : "5*120"));
   if (clip.kind === "script") {
     const head = air && clip.supportsAir ? "5C*22 5*4 " : "";
     return parse(`${head}${clip.script ?? "5*90"}`);
@@ -274,11 +305,27 @@ export function applyClipStrike(
   frame: number,
   air: boolean,
 ): void {
-  const fireAt = air && clip.supportsAir ? 26 : 10;
+  const fireAt = clip.strikeAt ?? (air && clip.supportsAir ? 26 : 10);
   if (clip.kind === "strike" && clip.strikeSpec && frame === fireAt) {
     strike(w, me, clip.strikeSpec, 2);
   }
 }
+
+const STATE_NAMES = new Map<number, string>([
+  [ST.ground, "立ち"],
+  [ST.rise, "上昇"],
+  [ST.fall, "落下"],
+  [ST.land, "着地"],
+  [ST.down, "ダウン"],
+  [ST.getUp, "起き上がり"],
+  [ST.ukemi, "受け身"],
+]);
+const REACTING: ReadonlySet<number> = new Set([ST.stagger, ST.stun, ST.knock]);
+
+export const stateNameOf = (f: Fighter): string =>
+  REACTING.has(f.state) && f.reaction
+    ? REACTIONS[f.reaction].name
+    : (STATE_NAMES.get(f.state) ?? "");
 
 export const STATE_LABELS = new Map<number, string>([
   [ST.ground, "GROUND"],

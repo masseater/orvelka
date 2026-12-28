@@ -61,17 +61,22 @@ const boot = $("#boot");
 const stage = new StudioStage(
   $("#view"),
   (text) => (boot.textContent = text === null ? "" : "読み込み中"),
-  ({ frame, total }) => {
+  ({ frame, total, now }) => {
     time.max = String(total);
     time.value = String(frame);
     $("#count").textContent = `${frame}/${total}`;
+    $("#now").hidden = clip.group !== "検査" || !now;
+    if (!now) return;
+    $("#state").textContent = now.state;
+    $("#held").textContent = String(now.at);
+    $("#jump").dataset["held"] = String(now.jump);
   },
   () => {},
   PAPER,
 );
 
 function rank(c: ClipItem): number {
-  return ["基本動作", "武装・格闘", "演出"].indexOf(c.group);
+  return ["検査", "基本動作", "武装・格闘", "演出"].indexOf(c.group);
 }
 
 const struck = (c: ClipItem): boolean => c.kind === "move" || c.kind === "strike";
