@@ -1,6 +1,6 @@
 import { atan2 } from "#/math.ts";
 import { LINK, armOf, refill, startAction } from "#/sim/action/index.ts";
-import { NOTHING, type Ask, type Verdict } from "#/sim/ask.ts";
+import { NOTHING, inGrace, type Ask, type Verdict } from "#/sim/ask.ts";
 import {
   burstRouteOpen,
   cutOpen,
@@ -160,7 +160,7 @@ export function command(w: World, f: Fighter): Verdict {
   if (cmd === CMD.melee) {
     const key = bladeOf(f, false);
     const to: MoveKey = `melee.${key}`;
-    if (aimsAtFallen(w, f)) return "refused";
+    if (aimsAtFallen(w, f)) return inGrace(f.input) ? "bound" : "refused";
     const still = stays(meleeOf(f), f.meleeKey, f.meleeStage, key as MeleeKey);
     if (f.meleeKey && !missed(f) && (still || !routeLive(f, to)))
       return f.meleeStage + 1 < meleeOf(f)!.stages.length && !targetIsFloored(w, f)
