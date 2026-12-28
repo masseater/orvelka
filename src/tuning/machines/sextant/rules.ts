@@ -31,8 +31,8 @@ export default rules({
     base: ray({
       start: 28,
       total: 55,
-      aimTurn: 6,
-      leads: 0.75,
+      aimTurn: 1.5,
+      leads: 0.4,
       dmg: 92,
       ammo: { max: 4, reload: 190 },
       move: "stop",
@@ -140,6 +140,7 @@ export default rules({
   chargeShot: laser({
     start: 28,
     total: 80,
+    aimTurn: 1,
     dmg: 21,
     home: 0.12,
     from: [2.6, 13, 8],
