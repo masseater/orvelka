@@ -1,6 +1,6 @@
 import { Cpu } from "#/ai/index.ts";
 import { HULL, KeyLog, RACK } from "#/hud/index.ts";
-import { ALERT, BURST, Brush, GOLD, INK, SALT, SEA, SIDE, alpha } from "#/lettering/index.ts";
+import { ALERT, Brush, INK, SALT, SIDE, alpha } from "#/lettering/index.ts";
 import { fateOf } from "#/names.ts";
 import {
   BTN,
@@ -9,8 +9,6 @@ import {
   bySlot,
   isReacting,
   packPad,
-  stageOf,
-  stageTiming,
   type Fighter,
   type World,
 } from "#/sim/index.ts";
@@ -18,24 +16,14 @@ import { techOf } from "#/techniques.ts";
 import { CARDS, REACTIONS, SYSTEM, type ReactionKind } from "#/tuning/index.ts";
 import { words } from "#/words.ts";
 import { defaultTraining, type TrainingOptions } from "./dummy.ts";
+import { drawMeter, phaseOf, type Phase } from "./index.meter.ts";
 
 const pad = (x: -1 | 0 | 1, y: -1 | 0 | 1, btn = 0): number => packPad({ x, y, btn });
 
-export type Phase = "free" | "start" | "active" | "end" | "land" | "hurt" | "safe" | "move";
 const PAST = 110;
-const SHOWN = 4;
 const SEED = 5;
 const SAYS = words(
   {
-    phases: {
-      start: "出始め",
-      active: "攻撃",
-      end: "戻り",
-      land: "着地",
-      hurt: "のけぞり",
-      safe: "無敵",
-      move: "移動",
-    },
     boost: "ブースト",
     down: "ダウン値",
     scale: "補正",
@@ -45,15 +33,6 @@ const SAYS = words(
     drops: "受け身不可",
   },
   {
-    phases: {
-      start: "Startup",
-      active: "Active",
-      end: "Recovery",
-      land: "Landing",
-      hurt: "Hitstun",
-      safe: "Invincible",
-      move: "Moving",
-    },
     boost: "Boost",
     down: "Down",
     scale: "Scaling",
@@ -68,37 +47,8 @@ const lasting = (kind: ReactionKind): string => {
   const ends = r.state === "knock" ? (r.ukemi ? SAYS.rolls(r.ukemi) : SAYS.drops) : `${r.frames}F`;
   return `${fateOf(kind)} ${ends}`;
 };
-const COLOR: Record<Phase, string> = {
-  free: alpha(SALT, 0.14),
-  start: GOLD,
-  active: ALERT,
-  end: SIDE[0],
-  land: SALT,
-  hurt: BURST[0],
-  safe: SEA,
-  move: alpha(SALT, 0.54),
-};
-const LEGEND = Object.entries(SAYS.phases) as [Phase, string][];
-const CELL = { wide: 8, tall: 26, gap: 5 } as const;
+const WIDE = 8;
 const TABLE = { x: 348, wide: 308, tall: 36, top: 206 } as const;
-
-export function phaseOf(f: Fighter): Phase {
-  if (f.invincibleLeft > 0 || f.yellowLock > 0) return "safe";
-  if (f.state === ST.land || f.state === ST.stepEnd || f.state === ST.dashEnd) return "land";
-  if (isReacting(f) || f.state === ST.recoil) return "hurt";
-  if (f.state === ST.act) {
-    const s = f.action?.blow ?? stageOf(f);
-    const from = s ? (f.meleeKey ? stageTiming(f).at : s.start) : (f.action?.start ?? Infinity);
-    return f.moveFrame < from
-      ? "start"
-      : f.moveFrame < from + (s?.active ?? SHOWN)
-        ? "active"
-        : "end";
-  }
-  if (f.state === ST.dash || f.state === ST.step || f.state === ST.rise || f.state === ST.morph)
-    return "move";
-  return "free";
-}
 
 export class Training {
   readonly me: number;
@@ -240,34 +190,13 @@ export class Training {
   }
 
   private meter(b: Brush, vw: number, vh: number): void {
-    const { wide, tall, gap } = CELL;
-    const cells = Math.min(PAST, Math.floor((vw - HULL - RACK - 60) / wide));
-    const long = cells * wide;
-    const x = HULL + 6 + (vw - HULL - RACK - long) / 2;
-    const y = vh - 214;
-    b.slab(x - 22, y - 10, long + 34, 2 * tall + gap + 42, alpha(INK, 0.88));
-    this.rows.forEach((r, i) => {
-      const row = r.slice(-cells);
-      const top = y + i * (tall + gap);
-      row.forEach((p, k) => {
-        b.g.fillStyle = COLOR[p];
-        b.g.fillRect(x + k * wide, top, wide - 1, tall);
-      });
-      let from = 0;
-      row.forEach((p, k) => {
-        if (row[k + 1] === p) return;
-        const n = k + 1 - from;
-        if (p !== "free" && n > 2)
-          b.figure(String(n), x + (k + 1) * wide - 4, top + 22, 26, INK, { align: "right" });
-        from = k + 1;
-      });
-    });
-    const each = long / LEGEND.length;
-    LEGEND.forEach(([p, name], k) => {
-      const at = x + k * each;
-      b.slab(at, y + 2 * tall + gap + 9, 11, 13, COLOR[p]);
-      b.say(name, at + 20, y + 2 * tall + gap + 22, 18, SALT, { room: each - 24 });
-    });
+    const cells = Math.min(PAST, Math.floor((vw - HULL - RACK - 60) / WIDE));
+    const x = HULL + 6 + (vw - HULL - RACK - cells * WIDE) / 2;
+    drawMeter(
+      b,
+      this.rows.map((r) => r.slice(-cells)),
+      { x, y: vh - 214, cells, wide: WIDE },
+    );
   }
 
   private table(b: Brush, w: World, vw: number): void {

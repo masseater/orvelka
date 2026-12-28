@@ -8,7 +8,7 @@ import {
   type Texture,
   type WebGPURenderer,
 } from "three/webgpu";
-import { open, type EffectEntry, type ShotEntry } from "#/bench/index.catalog.ts";
+import { type EffectEntry, type ShotEntry } from "#/bench/index.catalog.ts";
 import {
   cameraForEffect,
   cameraForShot,
@@ -24,17 +24,7 @@ import { crew, isStock, load, munition, refine, stock } from "#/mech/index.ts";
 import { Actor, Helpers, mechMaterial } from "#/motion/index.ts";
 import { openMp4 } from "#/mp4.ts";
 import { createPipeline, type Quality, type ViewPipeline } from "#/render/index.ts";
-import {
-  BTN,
-  NEUTRAL,
-  bySlot,
-  createWorld,
-  groundAt,
-  stepWorld,
-  type Fighter,
-  type Shot,
-  type World,
-} from "#/sim/index.ts";
+import { BTN, bySlot, createWorld, type Shot, type World } from "#/sim/index.ts";
 import {
   LOOKS,
   STUDIO,
@@ -48,13 +38,9 @@ import {
   type StudioArena,
 } from "#/stage/index.ts";
 import { MACHINES, STAGES, isMelee, type Stage } from "#/tuning/index.ts";
-import {
-  STATE_LABELS,
-  applyClipStrike,
-  buildClipWords,
-  stateNameOf,
-  type ClipItem,
-} from "./clips.ts";
+import { openWorld, phasesOf, stepClip, takePlaces, type Setting } from "./bout.ts";
+import { STATE_LABELS, stateNameOf, type ClipItem } from "./clips.ts";
+import { Glass } from "./glass.ts";
 import { LENS, OrbitRig, type CameraPreset } from "./orbit.ts";
 
 export interface Telemetry {
@@ -76,6 +62,7 @@ type MotionSession = {
   follow: Follow;
   setpiece: Setpiece;
   words: number[];
+  phases?: ReturnType<typeof phasesOf> | undefined;
   clip: ClipItem;
   air: boolean;
   machine: number;
@@ -178,6 +165,8 @@ export class StudioStage {
   private dirty = true;
   private disposed = false;
   private filming = false;
+  private metered = false;
+  private glass: Glass | null = null;
 
   constructor(
     holder: HTMLElement,
@@ -195,6 +184,9 @@ export class StudioStage {
       this.dirty = true;
     });
     new ResizeObserver(() => this.fit()).observe(holder);
+    document.fonts.addEventListener("loadingdone", () => {
+      this.dirty = true;
+    });
   }
 
   private preloadMotion(machine: number): void {
@@ -277,10 +269,17 @@ export class StudioStage {
     this.bank = 0;
   }
 
-  look(o: { eye?: "orbit" | "game"; alone?: boolean; shaded?: boolean; spin?: number }): void {
+  look(o: {
+    eye?: "orbit" | "game";
+    alone?: boolean;
+    shaded?: boolean;
+    metered?: boolean;
+    spin?: number;
+  }): void {
     this.eye = o.eye ?? this.eye;
     this.alone = o.alone ?? this.alone;
     this.shaded = o.shaded ?? this.shaded;
+    this.metered = o.metered ?? this.metered;
     this.spin = o.spin ?? this.spin;
     this.dirty = true;
   }
@@ -365,13 +364,12 @@ export class StudioStage {
     machine: number,
     foeMachine: number,
   ): { world: World; actors: Actor[]; helpers: Helpers; effects: Effects } {
-    const world = createWorld({
-      stage: stageIndex >= 0 ? stageIndex : 0,
-      seed: 7,
-      training: true,
-      slots: [{ machine, burst: 0 }, null, { machine: foeMachine, burst: 0 }, null],
+    const world = openWorld({
+      machine,
+      foe: foeMachine,
+      stage: Math.max(0, stageIndex),
+      field: stageData,
     });
-    world.stage = stageData;
     const actors = world.fighters.map((f) => new Actor(f.slot, f));
     const helpers = new Helpers(arena.scene, world);
     for (const a of actors) arena.scene.add(a.rig.mesh);
@@ -386,6 +384,7 @@ export class StudioStage {
     s.clip = clip;
     s.air = air;
     s.total = clip.total;
+    s.phases = undefined;
     this.resetMotion(s);
     const melee = clip.card ? isMelee(clip.card.def) : false;
     const dist = clip.kind === "show" ? 32 : melee ? 46 : 42;
@@ -459,37 +458,21 @@ export class StudioStage {
     this.applyMotionClip(session, clip, air);
   }
 
+  private setting({ machine, stageIndex, world }: MotionSession): Setting {
+    return {
+      machine,
+      foe: foeFor(machine),
+      stage: Math.max(0, stageIndex),
+      field: world.stage,
+    };
+  }
+
   private resetMotion(s: MotionSession): void {
-    const foeMachine = foeFor(s.machine);
-    const fresh = createWorld({
-      stage: s.stageIndex >= 0 ? s.stageIndex : 0,
-      seed: 7,
-      training: true,
-      slots: [{ machine: s.machine, burst: 0 }, null, { machine: foeMachine, burst: 0 }, null],
-    });
-    fresh.stage = s.world.stage;
-    Object.assign(s.world, fresh);
+    Object.assign(s.world, openWorld(this.setting(s)));
     s.helpers.clear();
     s.effects.clear();
-    const [me, foe] = s.world.fighters as [Fighter, Fighter];
-    const zFoe = s.clip.dist;
-    Object.assign(me, {
-      x: 0,
-      z: 0,
-      y: groundAt(s.world.stage, 0, 0, 0),
-      yaw: 0,
-      target: foe.slot,
-    });
-    Object.assign(foe, {
-      x: 0,
-      z: zFoe,
-      y: groundAt(s.world.stage, 0, zFoe, 0),
-      yaw: Math.PI,
-      target: me.slot,
-      hp: 9999,
-      hpMax: 9999,
-    });
-    s.words = buildClipWords(s.clip, me, s.air, open);
+    const me = s.world.fighters[0]!;
+    s.words = takePlaces(s.world, s.clip, s.air);
     for (const a of s.actors) {
       const f = bySlot(s.world, a.slot)!;
       a.motion.show = null;
@@ -555,21 +538,14 @@ export class StudioStage {
   }
 
   private advanceMotion(s: MotionSession): void {
-    const [me, foe] = s.world.fighters as [Fighter, Fighter];
+    const me = s.world.fighters[0]!;
     if (s.clip.kind === "show" && s.clip.show) {
       s.world.frame++;
       s.actors[0]!.motion.show = { name: s.clip.show, t: s.frame };
       s.actors[0]!.motion.tick(s.world, me);
       s.effects.tick(s.world, [s.actors[0]!]);
     } else {
-      const word = s.words[s.frame] ?? NEUTRAL;
-      stepWorld(s.world, [word, NEUTRAL, NEUTRAL, NEUTRAL]);
-      applyClipStrike(s.clip, s.world, me, s.frame, s.air);
-      me.hp = me.hpMax;
-      foe.hp = foe.hpMax;
-      if (s.clip.kind === "move" && s.clip.card?.weapon !== "super") {
-        me.ammo = me.ammo.map((n) => Math.max(1, n));
-      }
+      stepClip(s.world, s.clip, s.words, s.frame, s.air);
       const all = s.helpers.follow(s.world);
       const other = (slot: number) => s.actors.find((q) => q.slot === slot)?.motion;
       for (const a of s.actors) a.tick(all, bySlot(s.world, a.slot)!, other);
@@ -841,7 +817,6 @@ export class StudioStage {
     const { frame } = s;
     const { yaw } = orbit;
     const canvas = renderer.domElement;
-    const { objectFit } = canvas.style;
     const spin = this.eye === "orbit" ? this.spin : 0;
     const once = s.total / this.speed;
     const times = spin ? Math.max(1, Math.round(((ROUND / spin) * FPS) / once)) : 1;
@@ -852,12 +827,15 @@ export class StudioStage {
         plumes(renderer),
         s.mode === "motion" && refine(MACHINES[s.machine]!.id).catch(() => {}),
       ]);
-      canvas.style.objectFit = "contain";
+      this.holder.dataset["filming"] = "";
       renderer.setPixelRatio(1);
       renderer.setSize(...PICTURE, false);
       orbit.resize(...PICTURE);
       renderer.frameAutoUpdate = false;
-      const mp4 = await openMp4(canvas, FPS, { mute: true });
+      const sheet = document.createElement("canvas");
+      [sheet.width, sheet.height] = PICTURE;
+      const g = sheet.getContext("2d", { alpha: false })!;
+      const mp4 = await openMp4(sheet, FPS, { mute: true });
       try {
         for (let i = 0; i < whole; i++) {
           signal.throwIfAborted();
@@ -868,6 +846,8 @@ export class StudioStage {
           if (spin) orbit.yaw = yaw + (ROUND * i) / whole;
           renderer.updateFrame(1 / FPS);
           this.renderCurrent();
+          g.drawImage(canvas, 0, 0);
+          if (this.glass) g.drawImage(this.glass.canvas, 0, 0);
           await mp4.add(i);
           told((i + 1) / whole);
           await breathe();
@@ -880,7 +860,7 @@ export class StudioStage {
     } finally {
       this.filming = false;
       renderer.frameAutoUpdate = true;
-      canvas.style.objectFit = objectFit;
+      delete this.holder.dataset["filming"];
       orbit.yaw = yaw;
       this.fit();
       if (turn === this.turn) this.seek(frame);
@@ -912,6 +892,19 @@ export class StudioStage {
       s.effects.frame(s.world, s.actors, 1, this.orbit.camera.position);
     }
     s.pipe.render();
+    this.measure(s);
+  }
+
+  private measure(s: ActiveSession): void {
+    const { renderer, holder } = this;
+    if (!renderer || !(this.metered || this.glass)) return;
+    this.glass ??= new Glass(renderer.domElement);
+    const rows =
+      this.metered && s.mode === "motion"
+        ? (s.phases ??= phasesOf(this.setting(s), s.clip, s.air)).slice(0, this.alone ? 1 : 2)
+        : [];
+    const foot = this.glass.draw(renderer.domElement, renderer.getPixelRatio(), rows, s.frame - 1);
+    if (!this.filming) holder.style.setProperty("--foot", `${foot}px`);
   }
 
   private shade({ rig: { mesh } }: Actor): void {

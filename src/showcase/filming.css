@@ -1,3 +1,6 @@
+[data-filming] canvas {
+  object-fit: contain;
+}
 .filming {
   --slab: 72px;
   position: fixed;
