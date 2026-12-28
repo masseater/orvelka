@@ -248,17 +248,14 @@ export const flat = (p: Pose, c: Ctx): Plan => {
   p.sink = 1 - hop;
   if (face > 0) p.yaw = c.s.cant ?? 0;
   if (c.s.dome && face > 0) {
-    const calm = 0.35 + 0.65 * Math.exp(-stateFrame / 50);
-    const row = Math.sin(stateFrame * 0.19) * calm;
-    p.yaw = 0.2 * Math.sin(stateFrame * 0.095) * calm;
     put(p, {
       waistX: 0.2,
       chestX: 0.24,
       headX: 0.3,
       headY: 0,
-      ...armR([-1.15 + 0.4 * row, 0.75, -0.75]),
-      ...armL([-1.15 - 0.4 * row, 0.75, -0.75]),
-      ...legs([0.75 + 0.32 * row, 1.05, 0.2, 0.3], [0.75 - 0.32 * row, 1.05, 0.2, 0.3]),
+      ...armR([-1.15, 0.75, -0.75]),
+      ...armL([-1.15, 0.75, -0.75]),
+      ...legs([0.75, 1.05, 0.2, 0.3], [0.75, 1.05, 0.2, 0.3]),
     });
   }
   add(

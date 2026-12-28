@@ -265,7 +265,6 @@ export const fender: MachineMotion = {
     gunBody: false,
     aimWrist: 0,
     fold: 1.9,
-    bounce: 1,
     carry: { ...armR([-0.5, 0.4, -1.3]), ...armL([-0.6, 0.4, -1.25]), gun: 1, rg: 1.1, lg: 1.1 },
     poses: scenes(BALL, {
       stand: { ...armR([-0.5, 0.42, -1.3]), ...armL([-0.75, 0.42, -1.25]) },
@@ -520,9 +519,6 @@ export const fender: MachineMotion = {
           ...FISTS,
         }),
       ],
-      live: (q, t) => {
-        q.py += 0.34 * Math.abs(Math.sin(t * 0.17)) * ease((t - 48) / 12);
-      },
     },
     win: {
       keys: [

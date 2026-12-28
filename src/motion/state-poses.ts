@@ -49,35 +49,6 @@ const lean = (p: Pose, c: Ctx, k: number): void => {
   p.sailBack += Math.abs(bend) * 0.2;
 };
 
-export function breathe(p: Pose, t: number, k: number): void {
-  const breath = Math.sin(t * 1.65);
-  const shift = Math.sin(t * 0.58) + 0.35 * Math.sin(t * 0.23 + 1.2);
-  add(
-    p,
-    {
-      py: -0.045 * breath - 0.1 * Math.abs(shift),
-      px: 0.2 * shift,
-      roll: 0.014 * shift,
-      waistZ: -0.022 * shift,
-      chestX: 0.018 * breath,
-      chestZ: -0.008 * shift,
-      chestY: 0.02 * Math.sin(t * 0.41),
-      re: 0.025 * breath,
-      le: 0.03 * breath,
-      rz: 0.012 * breath,
-      lz: 0.016 * breath,
-    },
-    k,
-  );
-}
-
-function stand(p: Pose, c: Ctx, k: number): void {
-  breathe(p, c.t, k);
-  const bounce = c.s.bounce ? Math.sin(c.t * 7.2) : 0;
-  if (bounce)
-    add(p, { py: 0.16 * bounce, chestX: -0.02 * bounce, rx: 0.05 * bounce, lx: -0.05 * bounce }, k);
-}
-
 function stroll(p: Pose, c: Ctx, k: number): void {
   const g = c.s.gait;
   const full = clamp(c.speed / c.walk, 0, 1.2) * k;
@@ -165,17 +136,6 @@ const push = (p: Pose, c: Ctx): Plan => {
   const k = ease((c.stateFrame - 4) / 8);
   const { fwd } = tilt(p, c, k);
   lean(p, c, k);
-  add(
-    p,
-    {
-      Lh: 0.05 * Math.sin(c.t * 3.1),
-      Lb: 0.09 * Math.sin(c.t * 3.1 + 0.6),
-      Rh: 0.05 * Math.sin(c.t * 2.7 + 2),
-      Rb: 0.08 * Math.sin(c.t * 2.7 + 2.6),
-      py: 0.12 * Math.sin(c.t * 4.4),
-    },
-    ease((c.stateFrame - 18) / 12),
-  );
   p.sailBack += -0.08 + fwd * 0.4 * k;
   p.heat = 1;
   return {
@@ -255,20 +215,6 @@ const sink = (p: Pose, c: Ctx): Plan => {
   tilt(p, c, 1 - near * 0.7);
   lean(p, c, 1 - near);
   put(p, s.reach, ease(near));
-  const sway = 1 - near;
-  add(
-    p,
-    {
-      Lh: 0.09 * Math.sin(c.t * 2.6),
-      Lb: 0.12 * Math.sin(c.t * 2.6 + 0.7),
-      Rh: 0.09 * Math.sin(c.t * 2.2 + 2.2),
-      Rb: 0.12 * Math.sin(c.t * 2.2 + 2.9),
-      chestY: 0.03 * Math.sin(c.t * 1.9),
-      rz: 0.05 * Math.sin(c.t * 3),
-      lz: 0.06 * Math.sin(c.t * 3.3 + 1),
-    },
-    sway,
-  );
   add(p, { rz: 0.16, lz: 0.2, lx: -0.12, sail: 0.25, sailUp: 0.4 }, fast);
   const plumb = clamp((-c.f.vy - 1.25) / 0.75, 0, 1) * (1 - near);
   add(
@@ -566,15 +512,6 @@ const land = (p: Pose, c: Ctx): Plan => {
     stateFrame,
     (n) => (n === "chestX" || n === "headX" ? -1.2 : n[0] === "r" || n[0] === "l" ? -2.2 : 0),
   );
-  if (long)
-    add(
-      p,
-      {
-        chestX: 0.05 * Math.sin(stateFrame * 0.32),
-        headX: 0.06 * Math.sin(stateFrame * 0.32 + 0.4),
-      },
-      1 - ease((stateFrame - hold) / 8),
-    );
   const flap = 1 - ease((stateFrame - 2) / 6);
   add(p, { sail: 0.55, sailUp: 0.85 }, flap);
   add(
@@ -613,7 +550,7 @@ const shield = (p: Pose, c: Ctx): Plan => {
       le: -0.2 * q,
       roll: 0.05 * q,
     });
-  } else add(p, { py: 0.05 * Math.sin(c.t * 2), chestX: 0.012 * Math.sin(c.t * 2) });
+  }
   p.heat = g ? 0 : 0.5;
   return {
     foot: g ? (c.speed > 0.42 ? "ride" : "plant") : "free",
@@ -851,11 +788,6 @@ const arrive = (p: Pose, c: Ctx): Plan => {
     sailUp: 0.5,
   });
   put(p, s.reach, ease(near));
-  add(p, {
-    roll: 0.05 * Math.sin(c.t * 2.3),
-    Lh: 0.05 * Math.sin(c.t * 3),
-    Rh: 0.05 * Math.sin(c.t * 2.6 + 1),
-  });
   p.heat = 1;
   return { foot: "free", stiff: 18, arms: 14, pace: 8, slack: 9, look: near, limp: 0 };
 };
@@ -947,7 +879,6 @@ export function stance(p: Pose, c: Ctx): Plan {
         );
         p.heat = 0.45;
       }
-      stand(p, c, 0.4);
       return {
         foot: g ? (c.speed > 0.6 ? "ride" : "plant") : "free",
         stiff: 20,
@@ -962,7 +893,6 @@ export function stance(p: Pose, c: Ctx): Plan {
       if (c.from.state === ST.step && c.stateFrame < 9 && c.speed > 0.3) return halt(p, c);
       const k = ease(clamp(c.speed / (c.walk * 0.45), 0, 1));
       put(p, s.poses.stand);
-      stand(p, c, 1 - k * 0.7);
       const go: Pose = { ...p };
       put(go, s.carry);
       put(go, {

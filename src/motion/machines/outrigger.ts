@@ -1,5 +1,5 @@
 import { arms, jab, lean } from "#/motion/action-kit.ts";
-import { ease, type Key } from "#/motion/keyframes.ts";
+import type { Key } from "#/motion/keyframes.ts";
 import type { Heft } from "#/motion/lead.ts";
 import type { MachineMotion } from "#/motion/machine-motion.ts";
 import {
@@ -535,9 +535,6 @@ export const outrigger: MachineMotion = {
           ...both(-0.42, 0.56, -1.08),
         }),
       ],
-      live: (q, t) => {
-        q.chestZ += 0.05 * Math.sin(t * 0.09) * ease((t - 40) / 12);
-      },
     },
     win: {
       keys: [

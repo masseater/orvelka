@@ -16,7 +16,7 @@ import {
   type Show,
   type ShowName,
 } from "./show-kit.ts";
-import { breathe, ready } from "./state-poses.ts";
+import { ready } from "./state-poses.ts";
 import { reelAt } from "./winch.ts";
 
 export interface Playing {
@@ -191,7 +191,6 @@ export function present(p: Pose, hands: Hands, s: Style, id: string, { name, t }
   ready(p, s);
   put(p, s.poses.stand);
   play(p, show.keys, t, (c) => LAG[c] ?? 0);
-  breathe(p, t / 60, name === "lose" ? 1.6 : name === "fall" ? 0 : 1);
   show.live?.(p, t);
   if (show.R) hands.R = graspAt(show.R, t);
   if (show.L) hands.L = graspAt(show.L, t);

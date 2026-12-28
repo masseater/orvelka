@@ -164,11 +164,7 @@ export class Dress {
     const { x: sx, y: sy, z: sz } = this.sway;
     for (const m of BOTH) {
       const s = SIDE[m];
-      const wide = clamp(
-        p.sail + (m === "L" ? p.sailL : 0) + 0.02 * Math.sin(t * 2.3 + s),
-        0,
-        1.35,
-      );
+      const wide = clamp(p.sail + (m === "L" ? p.sailL : 0), 0, 1.35);
       const lift = clamp(wide * 0.75 + p.sailUp * 0.5, -0.05, 2);
       const back = clamp(p.sailBack, -0.08 - 0.9 * Math.max(0, lift), 1.25);
       body.set(`sail${m}`, back * 0.7, s * (-wide * 0.35), s * lift, "ZYX");
@@ -209,7 +205,7 @@ export class Dress {
         0,
         0,
         mix(
-          clamp(Math.sin(t * 0.6) * 0.3 + p.pack * 0.6 + sx * 0.6, -0.75, 0.75),
+          clamp(p.pack * 0.6 + sx * 0.6, -0.75, 0.75),
           1.2 * Math.cos(Math.min(1, f.moveFrame / set) * 1.5 * Math.PI),
           read,
         ),
@@ -229,12 +225,7 @@ export class Dress {
       const open = 1 - fold / 1.85;
       for (const m of BOTH) {
         const s = SIDE[m];
-        body.set(
-          `stalk${m}`,
-          fold + sz * 0.5 - sy * 0.3 + jolt * 0.3 + 0.05 * open * Math.sin(t * 1.3 + s),
-          0,
-          sx * 0.4 + s * 0.05 * open * Math.sin(t * 0.8 + s * 2),
-        );
+        body.set(`stalk${m}`, fold + sz * 0.5 - sy * 0.3 + jolt * 0.3, 0, sx * 0.4);
         body.set(
           `scope${m}`,
           -fold * 0.98 - sz * 0.3,
@@ -262,23 +253,19 @@ export class Dress {
         ease(p.heat * 1.3),
       );
       const tail = clamp(SHAFT - tilt - drop, -0.42, 0.7) + sz * 0.3 - sy * 0.12;
-      const lift = clamp(p.sailUp * 0.5 - sy * 0.5 + 0.03 * Math.sin(t * 1.4), -0.35, 0.6);
+      const lift = clamp(p.sailUp * 0.5 - sy * 0.5, -0.35, 0.6);
       const rise =
         f.state === ST.getUp ? ease(f.stateFrame / 4) * (1 - ease((f.stateFrame - 10) / 8)) : 0;
       const sweep = clamp(p.sailBack * 0.5 + sz * 0.34 - p.sail * 0.3 + rise * 0.5, -0.5, 0.75);
       for (const m of BOTH) {
         const s = SIDE[m];
-        body.set(`tail${m}`, clamp(tail, -0.5, 0.8), -sx * 0.4, s * 0.06 * Math.sin(t * 1.1 + s));
+        body.set(`tail${m}`, clamp(tail, -0.5, 0.8), -sx * 0.4, 0);
         body.set(`boom${m}`, 0, s * sweep, s * lift + sx * 0.3, "ZYX");
       }
     }
     if (bones["crestA"]) {
       const open = clamp(
-        0.06 +
-          ease(clamp(p.sail - 0.2, 0, 1)) * 0.34 +
-          (f.burstLeft > 0 ? 0.2 : 0) +
-          sz * 0.16 +
-          0.02 * Math.sin(t * 3.1),
+        0.06 + ease(clamp(p.sail - 0.2, 0, 1)) * 0.34 + (f.burstLeft > 0 ? 0.2 : 0) + sz * 0.16,
         0,
         0.8,
       );
@@ -290,13 +277,7 @@ export class Dress {
     const { shut } = body.rig.model;
     if (shut) this.furl = mix(this.furl, ease(clamp(p.pack, 0, 1)), 0.24);
     for (const n in shut) {
-      WAVE.setFromEuler(
-        LEAN.set(
-          sz * 0.24 - sy * 0.18,
-          0,
-          sx * 0.18 + (n.endsWith("L") ? 0.02 : -0.02) * Math.sin(t * 1.2),
-        ),
-      );
+      WAVE.setFromEuler(LEAN.set(sz * 0.24 - sy * 0.18, 0, sx * 0.18));
       bones[n]!.quaternion.identity().slerp(FAN.fromArray(shut[n]!), this.furl).premultiply(WAVE);
     }
     if (bones["bugle"]) {
