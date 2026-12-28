@@ -51,6 +51,7 @@ let spinning = true;
 let foe = false;
 let shade = false;
 let ground = false;
+let metered = true;
 let eye: Sight["eye"] = "orbit";
 let settled = false;
 let current = "";
@@ -93,6 +94,8 @@ function paint(): void {
   press($("#foe"), foe);
   press($("#shade"), shade);
   press($("#ground"), ground);
+  press($("#meter"), metered);
+  $<HTMLButtonElement>("#meter").disabled = clip.kind === "show";
   press($("#free"), eye === "orbit");
   press($("#game"), eye === "game");
   $<HTMLButtonElement>("#game").disabled = clip.kind === "show";
@@ -101,7 +104,7 @@ function paint(): void {
 }
 
 function look(): void {
-  stage.look({ eye, alone: !foe, shaded: shade, spin: spinning ? SPIN : 0 });
+  stage.look({ eye, alone: !foe, shaded: shade, metered, spin: spinning ? SPIN : 0 });
   paint();
 }
 
@@ -247,6 +250,7 @@ $("#spin").onclick = () => ((spinning = !spinning), (eye = "orbit"), look());
 $("#foe").onclick = () => ((foe = !foe), look());
 $("#shade").onclick = () => ((shade = !shade), look());
 $("#ground").onclick = () => void show({ ground: !ground });
+$("#meter").onclick = () => ((metered = !metered), look());
 for (const b of document.querySelectorAll<HTMLElement>("[data-cam]"))
   b.onclick = () => {
     [eye, spinning] = ["orbit", false];
@@ -299,10 +303,14 @@ $<HTMLFormElement>("#add").onsubmit = (e) => {
     }, refuse);
 };
 
-const keep = new Keep<Partial<Sight> & { draft?: string }>("orvelka-viewer", () => ({
-  ...sight(),
-  draft: text.value,
-}));
+const keep = new Keep<Partial<Sight> & { draft?: string; metered?: boolean }>(
+  "orvelka-viewer",
+  () => ({
+    ...sight(),
+    metered,
+    draft: text.value,
+  }),
+);
 function landed(): Partial<Sight> | null {
   const [id = "", at] = location.hash.slice(1).split("/");
   const there = MACHINES.findIndex((m) => m.id === id);
@@ -317,7 +325,8 @@ void gather();
 if (await stage.init(machine))
   keep.boot((had) => {
     text.value = had?.draft ?? "";
-    const { frame: _, draft: __, ...last } = had ?? {};
+    metered = had?.metered ?? true;
+    const { frame: _, draft: __, metered: ___, ...last } = had ?? {};
     void show({ ...last, ...landed() });
   });
 else boot.textContent = "このブラウザでは3Dを表示できない";
