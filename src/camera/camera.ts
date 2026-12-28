@@ -577,7 +577,7 @@ export class Follow {
 
   private free(stage: Stage, f: Fighter, t: Fighter | undefined, cue: CameraCue): number {
     if (cue.side) return cue.side;
-    const first = cue.flank ? -f.meleeSide : openSide(f, 1);
+    const first = cue.beside ?? (cue.flank ? -f.meleeSide : openSide(f, 1));
     if (Math.abs(cue.orbit ?? 0) < 8) return first;
     const rise = this.cur.rise + (cue.rise ?? 0) * RAD;
     const at = (s: number): number => {
