@@ -1286,21 +1286,27 @@ function arm(b: Blueprint): void {
   );
   const wrist = through([0, 1, -0.4], [0, -1.6, 0]),
     [sleeve0, cuff] = steps(shell, 0.08, wrist),
-    [mail, sheath] = lapped(
-      sleeve0!,
-      wine,
-      through([0, -1, 0.4], [0, -0.52, 0]),
-      through([0, 1, -0.4], [0, 0.42, 0]),
-      through([0, -1, 0.4], [0, -1.42, 0]),
+    [mail, sheath] = steps(
+      jacket(
+        sleeve0!,
+        0.01,
+        wine,
+        through([0, 1, -0.4], [0, 0.42, 0]),
+        through([0, -1, 0.4], [0, -1.44, 0]),
+      ),
+      0.09,
+      through([0, 1, -0.4], [0, -0.56, 0]),
     );
   b.armor(
     "elbow",
     add(
-      layers(shell, [wrist], [deep, coal], 0.12),
-      plated(mail, 0.036),
-      plated(sheath, 0.036),
-      pinned(mail, [0.4, 0, 1]),
-      pinned(mail, [0.4, 0, -1]),
+      plated(dye(swollen(sleeve0!, -0.09), all, deep), 0.036),
+      plated(dye(cuff!, all, coal), 0.036),
+      core(shell, 0.12),
+      plated(mail!, 0.036),
+      plated(sheath!, 0.036),
+      pinned(sheath!, [0.4, 0, 1]),
+      pinned(sheath!, [0.4, 0, -1]),
       fit(cuff!, [slots(4, 0.055, 0.15, 0.17), [1, 0, 0], 0, 0.04]),
       plated(under, 0.034),
       paint(move(cyl(0.62, -0.1, 0.1, "y", 0.03), 0.06, -2.5, 0.12), ash),
