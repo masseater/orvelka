@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vite-plus/test";
+import { DEG } from "#/math.ts";
 import { ST, isReacting, type Fighter } from "#/sim/index.ts";
 import {
   CARDS,
@@ -7,7 +8,9 @@ import {
   SYSTEM,
   derived,
   isMelee,
+  reachOf,
   spentAt,
+  trains,
   trunk,
   untechable,
   type ActionDef,
@@ -17,6 +20,7 @@ import {
 import { enter, parse, rig, struck } from "./drive.ts";
 
 const FAR = 40;
+const STEEP = 75 * DEG;
 const SNIPES: Record<string, number> = {
   "halyard.cs": 1,
   "fresnel.cs": 2,
@@ -275,4 +279,11 @@ describe("つなぎの原則", () => {
       expect(moved, escape).toBe(true);
     }
   });
+});
+
+test("砲で狙う武装は、真上と真下へ撃てない", () => {
+  for (const c of shots.filter((s) => trains(shot(s)))) {
+    const { up, down } = reachOf(shot(c));
+    expect(Math.max(up, down), c.def.id).toBeLessThan(STEEP);
+  }
 });

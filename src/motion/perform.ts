@@ -8,6 +8,7 @@ import {
   actionsOf,
   charges,
   leaveOf,
+  trained,
   type ActionDef,
   type MeleeStage,
   type Path,
@@ -82,6 +83,8 @@ export interface Deed {
   arms: number;
   aim: Act["aim"];
   aimK: number;
+  trunk: number;
+  lead: number;
   point: boolean;
   loose: boolean;
   trail: Tool | null;
@@ -758,6 +761,7 @@ function travel(
   if (A.flip || A.roll) p.py += 1.6 * Math.sin(u * Math.PI);
 }
 
+const LEAN = 1.65;
 const paced = (every: number): number => clamp((every - 3) / 9, 0.12, 1);
 
 function arm(p: Pose, hands: Hands, A: Act, t: number, a: ActionDef, o: Setting, out: Deed): void {
@@ -772,8 +776,13 @@ function arm(p: Pose, hands: Hands, A: Act, t: number, a: ActionDef, o: Setting,
   const tail = !long
     ? last + 8
     : last + (free ? long.shot.life : Math.min(40, a.total - last - 14));
-  const end = Math.max(start + 4, a.total - 1);
-  const release = clamp(tail, start + 5, Math.max(start + 5.5, end - (long && free ? 4 : 9)));
+  const fired = muzzleTime(a);
+  const end = Math.max(start + 4, fired + 5, a.total - 1);
+  const release = clamp(
+    tail,
+    Math.max(start + 5, fired + 1),
+    Math.max(start + 5.5, fired + 1.5, end - (long && free ? 4 : 9)),
+  );
   const on = (again ? 1 : ease(t / (start * 0.75))) * (1 - ease((t - release) / (end - release)));
   const brace = BRACES[free ? "none" : A.legs === "none" ? "stand" : A.legs];
   const load = A.jab ? 1 - ease((t - start * 0.42) / (start * 0.44)) : 0;
@@ -787,7 +796,7 @@ function arm(p: Pose, hands: Hands, A: Act, t: number, a: ActionDef, o: Setting,
   const ready = turned ? flipped(A.ready) : A.ready;
   const shot = A.fire && (turned ? flipped(A.fire) : A.fire);
   const fire = shot ? { ...ready, ...shot } : ready;
-  const kick = (A.jab ? last : start) + (A.late ?? 0);
+  const kick = (A.jab ? last : A.aim === "body" ? fired + 3 : start) + (A.late ?? 0);
   const from = again ? ready : {};
   const keys: readonly Key[] = A.score
     ? A.score
@@ -836,6 +845,7 @@ function arm(p: Pose, hands: Hands, A: Act, t: number, a: ActionDef, o: Setting,
   }
   if (a.glide && !free) travel(p, A, t, a.glide, o, g);
   if (!free) slide(p, t, a, o, g, 1 - ease((t - release) / (end - release)));
+  if (A.aim || shots.some(trained)) out.trunk = on;
   if (A.aim) {
     const swing = aim === "L" ? -1 : 1;
     const lead =
@@ -844,11 +854,7 @@ function arm(p: Pose, hands: Hands, A: Act, t: number, a: ActionDef, o: Setting,
         : A.jab
           ? mix(mix(A.lead ?? -0.7, 0.6, load), 0.3, spent) * swing
           : (A.lead ?? (A.two ? 0.5 : -0.1)) * swing;
-    const lean = f.turnedAround || a.move === "stop" ? 1.75 : 1.5;
-    const body = clamp(o.aimY - lead, -lean, lean);
-    p.waistY += body * 0.42 * on;
-    p.chestY += body * 0.5 * on;
-    if (!free) p.yaw += body * 0.1 * on;
+    const body = clamp(o.aimY - lead, -LEAN, LEAN);
     const rest = clamp(o.aimY - body, -0.9, 0.9);
     const climb =
       (A.climb ?? 0) * ease((t - last) / 4) * (1 - ease((t - last - 5) / (end - last - 5)));
@@ -889,10 +895,10 @@ function arm(p: Pose, hands: Hands, A: Act, t: number, a: ActionDef, o: Setting,
       );
       put(p, { le: -0.05 - bend }, straight);
     }
-    p.aimP += clamp(o.aimP, -0.7, 0.7) * on;
     if (A.two) p.hold = on;
     out.aim = aim;
     out.aimK = held;
+    out.lead = lead;
     out.climb = climb;
     if (A.fan)
       out.fan = A.fan[0] * on * (1 - clamp((t + 1.5 - A.fan[1]) / (A.fan[2] - A.fan[1]), 0, 1));
@@ -988,6 +994,8 @@ export function perform(p: Pose, hands: Hands, o: Setting): Deed | null {
     arms: 22,
     aim: undefined,
     aimK: 0,
+    trunk: 0,
+    lead: 0,
     point: false,
     loose: false,
     trail: null,

@@ -32,6 +32,8 @@ export default rules({
       start: 28,
       total: 55,
       aimTurn: 1.5,
+      aimUp: 45,
+      aimDown: 40,
       leads: 0.4,
       dmg: 92,
       ammo: { max: 4, reload: 190 },

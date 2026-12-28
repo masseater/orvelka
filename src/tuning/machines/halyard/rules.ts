@@ -172,6 +172,8 @@ export default rules({
     start: 26,
     total: 64,
     aimTurn: 1.5,
+    aimUp: 45,
+    aimDown: 40,
     leads: 0.4,
     dmg: 95,
     speed: 8.6,

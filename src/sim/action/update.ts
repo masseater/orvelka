@@ -18,7 +18,16 @@ import {
   toGoal,
   toNeutral,
 } from "#/sim/move/index.ts";
-import { LASER_TICK, aimFor, bearing, fire, goalOf, lockOn, relay } from "#/sim/shots/index.ts";
+import {
+  LASER_TICK,
+  aimFor,
+  bearing,
+  facesFoe,
+  fire,
+  goalOf,
+  lockOn,
+  relay,
+} from "#/sim/shots/index.ts";
 import { groundAt } from "#/sim/stage.ts";
 import { ST, allyOf, ammoSlot, bySlot, emit, spec, type Fighter, type World } from "#/sim/state.ts";
 import { finalHitOf, firesAt } from "#/sim/timing.ts";
@@ -28,6 +37,7 @@ import {
   SLIDES,
   SYSTEM,
   actionsOf,
+  aimTurnOf,
   beamOf,
   formAfter,
   type ActionDef,
@@ -96,9 +106,9 @@ function warnOfBlow(w: World, f: Fighter, a: ActionDef, blow: MeleeStage, was: n
   emit(w, "swing", f, left, a.id);
 }
 
-function firstBeamHit(a: ActionDef): number {
+function firstBlow(a: ActionDef): number {
   const beam = beamOf(a);
-  return beam ? beam.at + (beam.shot.every ?? LASER_TICK) : 0;
+  return beam ? beam.at + (beam.shot.every ?? LASER_TICK) : a.start;
 }
 
 export function updateAction(w: World, f: Fighter, hits: Hit[]): void {
@@ -117,7 +127,7 @@ export function updateAction(w: World, f: Fighter, hits: Hit[]): void {
     f.ammo[slot]!--;
   if (a.loop && f.moveFrame >= a.loop.to && was < a.loop.to && loopsAgain(w, f, a))
     f.moveFrame = a.loop.from;
-  if (was < firstBeamHit(a) && !f.turnedAround && f.state !== ST.land && foeOutsideArc(w, f, a)) {
+  if (was < firstBlow(a) && !f.turnedAround && f.state !== ST.land && foeOutsideArc(w, f, a)) {
     f.turnedAround = 1;
     stopInPlace(f);
   }
@@ -130,8 +140,9 @@ export function updateAction(w: World, f: Fighter, hits: Hit[]): void {
         ? was
         : a.total;
   if (a.evade && f.moveFrame >= a.evade.from && f.moveFrame <= a.evade.to) cutHoming(w, f);
-  const foe = f.tracking && a.aimTurn !== undefined ? bySlot(w, f.moveTarget) : undefined;
-  if (foe && alive(foe)) followWithAim(f, foe, a.aimTurn!);
+  const turn = aimTurnOf(a);
+  const foe = f.tracking && turn < Infinity ? bySlot(w, f.moveTarget) : undefined;
+  if (foe && alive(foe)) followWithAim(f, foe, turn);
   for (const s of a.spawns ?? []) {
     if (f.moveFrame === s.at || (quick && f.moveFrame === s.at + 1)) {
       const { goal: g, yaw } = aimFor(w, f, s);
@@ -304,8 +315,7 @@ export function updateAction(w: World, f: Fighter, hits: Hit[]): void {
           f.vy - SYSTEM.move.toGround.gravity,
         );
       else f.vy *= SYSTEM.move.stopSink;
-      if ((a.face === "follow" || f.turnedAround) && f.moveFrame <= a.start)
-        f.yaw = turnTo(f.yaw, aim, SYSTEM.move.stopTurn);
+      if (facesFoe(f) && f.moveFrame <= a.start) f.yaw = turnTo(f.yaw, aim, SYSTEM.move.stopTurn);
     }
     if (!f.grounded) spend(f, SYSTEM.boost.stopActionDrain);
   }

@@ -1,6 +1,6 @@
 import { atan2, clamp, cos, len2, len3, sin } from "#/math.ts";
 import { alive } from "#/sim/condition.ts";
-import { groundAt, surfaceAt } from "#/sim/stage.ts";
+import { groundAt } from "#/sim/stage.ts";
 import {
   allyOf,
   bySlot,
@@ -11,31 +11,27 @@ import {
   type Shot,
   type World,
 } from "#/sim/state.ts";
-import { SYSTEM, type Cling, type ShotSpec, type Spawn } from "#/tuning/index.ts";
+import { SYSTEM, trains, type Cling, type ShotSpec, type Spawn } from "#/tuning/index.ts";
 import type { V3 } from "#/vec.ts";
 import { finalDart, headStart, isCurling, leapOver } from "./flight.ts";
 import {
   bearing,
   goalOf,
-  interceptFall,
   interceptPoint,
   ledBy,
+  levelOf,
   limpTarget,
+  preyAt,
   type Goal,
 } from "./goal.ts";
-import {
-  gunFollowsBeam,
-  muzzleOffset,
-  shinesOnTheMove,
-  spawnAt,
-  withinNose,
-  yawToAim,
-} from "./muzzle.ts";
+import { shinesOnTheMove, spawnAt, swings, trainGun, withinNose } from "./muzzle.ts";
 
 export const turnsBody = (f: Fighter, sp: Spawn): boolean =>
   sp.shot.kind === "laser" &&
   !shinesOnTheMove(f, sp) &&
   !!f.action?.spawns?.every((q) => q === sp || q.shot.kind !== "laser");
+export const facesFoe = ({ action: a, turnedAround }: Fighter): boolean =>
+  a !== null && (a.face === "follow" || turnedAround === 1 || (a.face === "snap" && trains(a)));
 export const poseFacing = ({ x, y, z }: Pose, yaw: number): Pose => ({ x, y, z, yaw });
 
 interface Gun {
@@ -49,17 +45,19 @@ interface Gun {
 
 function gunOf(w: World, f: Fighter, sp: Spawn, g: Goal, unit?: Pose): Gun {
   const side = unit ? 1 : f.side;
-  const face = !unit && g.live && !sp.nose ? yawToAim(f, muzzleOffset(f, sp)[0] * side, g) : f.yaw;
-  const follows = gunFollowsBeam(f, sp);
-  const body = turnsBody(f, sp) && !follows ? face : f.yaw;
-  const { at, yaw } = spawnAt(w, f, sp, unit ?? poseFacing(f, follows ? face : body), side, g);
+  const off = { yawOff: (sp.yaw ?? 0) * side, pitchOff: sp.pitch ?? 0 };
+  if (!unit && g.live && swings(f, sp)) {
+    const gun = trainGun(w, f, sp, g);
+    return { ...gun, ...off, body: turnsBody(f, sp) ? gun.yaw : f.yaw };
+  }
+  const { at, yaw } = spawnAt(w, f, sp, unit ?? f, side, g);
   const goal = sp.nose !== undefined && g.live ? withinNose(g, at, yaw, sp.nose) : g;
-  return { at, yaw, yawOff: (sp.yaw ?? 0) * side, pitchOff: sp.pitch ?? 0, goal, body };
+  return { at, yaw, ...off, goal, body: f.yaw };
 }
 
 export function aimFor(w: World, f: Fighter, sp: Spawn): { goal: Goal; yaw: number } {
   const goal = ledBy(goalOf(w, f), f, sp.shot);
-  const turns = f.action?.face === "follow" && goal.slot >= 0;
+  const turns = facesFoe(f) && goal.slot >= 0;
   return { goal, yaw: turns ? bearing(f, goal) : f.yaw };
 }
 
@@ -233,11 +231,10 @@ function courseOf(
   let far = 0;
   const t = limpTarget(w, g);
   const dart = t && finalDart(s);
-  const pace = s.run ?? (dart ?? s).speed;
-  const q = t && pace ? interceptFall(w, t, { x: at[0], y: at[1], z: at[2] }, pace) : g;
+  const q = preyAt(w, g, { x: at[0], y: at[1], z: at[2] }, s.run ?? (dart ?? s).speed);
   if (g.live) {
     dx = q.x - at[0];
-    dy = (s.mirror ? 2 * surfaceAt(w.stage, q.x, q.z) - q.y - q.heart : q.y + q.heart) - at[1];
+    dy = levelOf(w, s, q) - at[1];
     dz = q.z - at[2];
     far = Math.max(0.001, len3(dx, dy, dz));
     dx /= far;
