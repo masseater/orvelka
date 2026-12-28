@@ -25,7 +25,6 @@ function alone(machine: number, mode = 0): { r: Rig; me: Fighter; foe: Fighter }
 describe("慣性", () => {
   const stops = {
     ダッシュ: { script: `${HIGH} ${DASH}`, after: "5*40", from: ST.dashEnd },
-    ステップ: { script: `${HIGH} 6 5 6`, after: "5*70", from: ST.stepEnd },
     盾: { script: `${HIGH} ${DASH} 2 5`, after: "8 5*30", from: ST.guard },
     覚醒: { script: `${HIGH} ${DASH}`, after: "5E 5*70", from: ST.burst },
   };
@@ -45,6 +44,18 @@ describe("慣性", () => {
       }
     },
   );
+
+  test("ステップは、そのまま終えれば止まり、ジャンプでキャンセルすれば勢いが残る", () => {
+    for (const { name, machine, mode } of bodies) {
+      const after = (rest: string): number => {
+        const { r, me } = alone(machine, mode);
+        r.play([`${HIGH} 6 5 6 5*6 ${rest}`]);
+        expect(me.grounded, name).toBe(0);
+        return speed(me);
+      };
+      expect(after("5*34"), name).toBeLessThan(after("5C*4 5*30") * 0.7);
+    }
+  });
 
   test("変形を解いても、進む速さも昇る速さも1コマで途切れない", () => {
     for (const { name, machine } of bodies.filter((b) => !b.mode && MACHINES[b.machine]!.morph)) {
