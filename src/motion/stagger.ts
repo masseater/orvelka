@@ -453,7 +453,8 @@ const ablaze = (p: Pose, c: Ctx): Plan => {
 
 const POSES: Partial<Record<ReactionKind, (p: Pose, c: Ctx) => Plan>> = {
   stagger: jarred,
-  hardStagger: buckled,
+  midStagger: buckled,
+  heavyStagger: buckled,
   kneel: hauled,
   stun: numb,
   hardStun: seized,

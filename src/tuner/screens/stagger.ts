@@ -12,6 +12,6 @@ export default screen({
   first: { tab: "main", scene: "chain" },
   player: (machine) => new Duel(machine),
   study: (_, target, now) =>
-    studyOf(target, SHEET.shown("base", now, target), SHEET.shown("extra", now, target)),
+    studyOf(target, SHEET.shown("base", now, target), SHEET.shown("mid", now, target)),
   ranks: true,
 });
