@@ -506,7 +506,7 @@ export class Follow {
       roll: (cue.roll ?? 0) * this.side,
       focus: cue.focus ?? 0,
       hang: cue.hang ?? 0,
-      on: cue.orbit || cue.focus || cue.duet ? 1 : 0,
+      on: cue.orbit || cue.focus || cue.duet || cue.behind ? 1 : 0,
       solo: clamp((Math.abs(orbit) - 85) / 25, 0, 1),
       duet: cue.duet ?? 0,
       slide: (cue.slide ?? 0) * this.side,

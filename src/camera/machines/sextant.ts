@@ -1,5 +1,5 @@
 import { beyond, stance, under } from "#/camera/board-kit.ts";
-import { beam, burst, loft, snipe, wide, scope } from "#/camera/cue-kit.ts";
+import { burst, loft, snipe, wide, scope } from "#/camera/cue-kit.ts";
 import type { MachineCues } from "#/camera/machine-cues.ts";
 
 export const sextant: MachineCues = {
@@ -9,7 +9,6 @@ export const sextant: MachineCues = {
     spmelee: wide({ rise: 4, dolly: 1.1 }),
     "spmelee.fore": wide({ rise: 5, dolly: 1.14 }),
     "spmelee.back": burst({ rise: 6 }),
-    cs: beam({ orbit: 15 }),
   },
   boards: {
     super: ({ start }) => ({

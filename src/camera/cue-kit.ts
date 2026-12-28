@@ -13,6 +13,7 @@ export interface CameraCue {
   duet?: number;
   slide?: number;
   fill?: number;
+  behind?: boolean;
   flank?: boolean;
   side?: number;
   beside?: number;
@@ -56,6 +57,12 @@ export const beam =
       focus: 0.4,
     },
   ];
+
+const BEHIND: Tweak = { behind: true, dolly: 1.15, rise: 3, fov: 2 };
+
+export const steer =
+  (o: Tweak = {}): Make =>
+  ({ total }) => [{ from: 0, to: total - 12, ease: 12, back: 30, ...BEHIND, ...o }];
 
 export const volley =
   (shots: number, o: Tweak = {}): Make =>
@@ -120,6 +127,13 @@ export const reveal =
       },
     ];
   };
+
+export const unveil =
+  (o: Tweak = {}): Make =>
+  ({ start, total }) => [
+    ...front(start - 8),
+    ...steer({ from: start - 8, ease: 0, back: 40, ...o })({ start, total }, 0),
+  ];
 
 export const press =
   (o: Tweak = {}): Make =>
