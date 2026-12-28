@@ -11,6 +11,9 @@ export interface Store {
     onSnapshot(told: (now: Shelf) => void, failed: (e: unknown) => void): () => void;
   };
 }
+interface Saver {
+  save(file: { filename: string; data: Blob }): Promise<unknown>;
+}
 interface Host<S> {
   use?: (name: string) => Promise<unknown>;
   hot?: {
@@ -72,11 +75,36 @@ export class Keep<S extends object> {
   }
 }
 
-export const storeOf = async (): Promise<Store | null> =>
+const lent = async <T>(name: string): Promise<T | null> =>
   ((await Promise.race([
-    hostOf()?.use?.("db"),
+    hostOf()?.use?.(name),
     new Promise((r) => setTimeout(() => r(null), PATIENCE)),
-  ])) as Store | null | undefined) ?? null;
+  ])) as T | null | undefined) ?? null;
+
+export const storeOf = (): Promise<Store | null> => lent<Store>("db");
+
+export function hand(blob: Blob, name: string): string {
+  const href = URL.createObjectURL(blob);
+  Object.assign(document.createElement("a"), { href, download: name }).click();
+  return href;
+}
+
+const SHUT = ["unavailable", "host_unavailable", "not_granted", "capability_disabled"];
+
+export async function handOver(data: Blob, filename: string): Promise<"saved" | "kept" | "shut"> {
+  if (!hostOf()?.use) {
+    hand(data, filename);
+    return "saved";
+  }
+  const saver = await lent<Saver>("downloads");
+  if (!saver) return "shut";
+  try {
+    await saver.save({ filename, data });
+    return "saved";
+  } catch (e) {
+    return SHUT.includes(String((e as { code?: unknown }).code)) ? "shut" : "kept";
+  }
+}
 
 async function stored(data: { at: string }): Promise<boolean> {
   try {

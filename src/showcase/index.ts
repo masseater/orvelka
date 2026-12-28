@@ -16,6 +16,7 @@ import {
   type CatalogMode,
 } from "./catalog.ts";
 import { clipsForMachine, type ClipItem } from "./clips.ts";
+import { Filming } from "./filming.ts";
 import type { CameraPreset } from "./orbit.ts";
 import type { StudioStage } from "./stage.ts";
 
@@ -48,10 +49,13 @@ const btnNext = document.querySelector<HTMLButtonElement>("#btn-next")!;
 const btnReplay = document.querySelector<HTMLButtonElement>("#btn-replay")!;
 const btnLoop = document.querySelector<HTMLButtonElement>("#btn-loop")!;
 const btnAuto = document.querySelector<HTMLButtonElement>("#btn-auto")!;
+const btnFilm = document.querySelector<HTMLButtonElement>("#btn-film")!;
 const btnExpand = document.querySelector<HTMLButtonElement>("#btn-expand")!;
 const scrubber = document.querySelector<HTMLInputElement>("#scrubber")!;
 const frameReadout = document.querySelector<HTMLElement>("#frame-readout")!;
-const speedButtons = document.querySelectorAll<HTMLButtonElement>(".transport-speed button");
+const speedButtons = document.querySelectorAll<HTMLButtonElement>(
+  ".transport-speed button[data-speed]",
+);
 const camButtons = document.querySelectorAll<HTMLButtonElement>("#cam-bar button[data-cam]");
 
 let currentTab: Tab = "motions";
@@ -634,6 +638,16 @@ btnAuto.addEventListener("click", () => {
     stage.setPlaying(true);
     syncPlayButton();
   }
+});
+const filming = new Filming(document.querySelector<HTMLElement>("#viewport")!);
+function filmed(): string[] {
+  if (currentTab === "motions") return [MACHINES[currentMachine]!.kana, currentClip.label];
+  if (effectMode === "effects") return [currentEffect.label];
+  if (effectMode === "shots") return [currentShot.id];
+  return [currentMunition];
+}
+btnFilm.addEventListener("click", () => {
+  if (stage && gpuReady) void filming.shoot(stage, ...filmed());
 });
 scrubber.addEventListener("pointerdown", () => {
   scrubbing = true;

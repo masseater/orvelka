@@ -22,6 +22,7 @@ import { Follow, Setpiece, crestOf, deckOf } from "#/camera/index.ts";
 import { Effects, plumes } from "#/effects/index.ts";
 import { crew, isStock, load, munition, refine, stock } from "#/mech/index.ts";
 import { Actor, Helpers, mechMaterial } from "#/motion/index.ts";
+import { openMp4 } from "#/mp4.ts";
 import { createPipeline, type Quality, type ViewPipeline } from "#/render/index.ts";
 import {
   BTN,
@@ -121,9 +122,17 @@ type MunitionSession = {
   total: number;
 };
 
+export interface Filming {
+  signal: AbortSignal;
+  told: (done: number) => void;
+}
+
 type ActiveSession = MotionSession | EffectSession | ShotSession | MunitionSession;
 
-const FRAME_MS = 1000 / 60;
+const FPS = 60;
+const FRAME_MS = 1000 / FPS;
+const PICTURE = [1920, 1080] as const;
+const ROUND = Math.PI * 2;
 const EFFECT_LOOP = 90;
 const SHOT_LOOP = 75;
 const MUNITION_LOOP = 240;
@@ -132,6 +141,16 @@ const DUMMY_A = MACHINES.findIndex((m) => m.id === "fid");
 const DUMMY_B = MACHINES.findIndex((m) => m.id === "skipjack");
 const foeFor = (machine: number): number => (machine === DUMMY_A ? DUMMY_B : DUMMY_A);
 const keepGeom = (g: BufferGeometry): boolean => isStock(g) || g.hasAttribute("skinIndex");
+
+const breathe = (): Promise<void> =>
+  new Promise((done) => {
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = () => {
+      port1.close();
+      done();
+    };
+    port2.postMessage(0);
+  });
 
 export class StudioStage {
   readonly orbit: OrbitRig;
@@ -158,6 +177,7 @@ export class StudioStage {
   private bank = 0;
   private dirty = true;
   private disposed = false;
+  private filming = false;
 
   constructor(
     holder: HTMLElement,
@@ -216,7 +236,7 @@ export class StudioStage {
   private fit(): void {
     const w = this.holder.clientWidth;
     const h = this.holder.clientHeight;
-    if (!w || !h) return;
+    if (!w || !h || this.filming) return;
     this.orbit.resize(w, h);
     if (!this.renderer) return;
     this.renderer.setPixelRatio(this.emulated ? 1 : Math.min(devicePixelRatio || 1, 1.5));
@@ -815,6 +835,59 @@ export class StudioStage {
     this.seek(this.session.frame + delta);
   }
 
+  async film({ signal, told }: Filming): Promise<Blob> {
+    const { session: s, renderer, orbit, turn, playing } = this;
+    if (!s || !renderer) throw new DOMException("映す物が無い", "InvalidStateError");
+    const { frame } = s;
+    const { yaw } = orbit;
+    const canvas = renderer.domElement;
+    const { objectFit } = canvas.style;
+    const spin = this.eye === "orbit" ? this.spin : 0;
+    const once = s.total / this.speed;
+    const times = spin ? Math.max(1, Math.round(((ROUND / spin) * FPS) / once)) : 1;
+    const whole = times * once;
+    this.filming = true;
+    try {
+      await Promise.all([
+        plumes(renderer),
+        s.mode === "motion" && refine(MACHINES[s.machine]!.id).catch(() => {}),
+      ]);
+      canvas.style.objectFit = "contain";
+      renderer.setPixelRatio(1);
+      renderer.setSize(...PICTURE, false);
+      orbit.resize(...PICTURE);
+      renderer.frameAutoUpdate = false;
+      const mp4 = await openMp4(canvas, FPS, { mute: true });
+      try {
+        for (let i = 0; i < whole; i++) {
+          signal.throwIfAborted();
+          if (turn !== this.turn) throw new DOMException("映す物が変わった", "AbortError");
+          const t = i * this.speed;
+          if (t % s.total === 0) this.resetSession();
+          if (Number.isInteger(t)) this.advanceSession(s);
+          if (spin) orbit.yaw = yaw + (ROUND * i) / whole;
+          renderer.updateFrame(1 / FPS);
+          this.renderCurrent();
+          await mp4.add(i);
+          told((i + 1) / whole);
+          await breathe();
+        }
+        return await mp4.finish();
+      } catch (e) {
+        await mp4.cancel();
+        throw e;
+      }
+    } finally {
+      this.filming = false;
+      renderer.frameAutoUpdate = true;
+      canvas.style.objectFit = objectFit;
+      orbit.yaw = yaw;
+      this.fit();
+      if (turn === this.turn) this.seek(frame);
+      this.setPlaying(playing);
+    }
+  }
+
   private renderCurrent(): void {
     const s = this.session;
     if (!s || !this.renderer) return;
@@ -904,7 +977,7 @@ export class StudioStage {
 
   private beat(now: number): void {
     if (this.disposed) return;
-    if (this.active && this.session) {
+    if (this.active && this.session && !this.filming) {
       const gap = Math.min(80, now - this.last || FRAME_MS);
       this.last = now;
       if (this.playing) {

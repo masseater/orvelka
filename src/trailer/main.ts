@@ -1,22 +1,11 @@
 import { Sound, decode, grab, slip } from "#/audio/index.ts";
 import { VERDICT } from "#/camera/index.ts";
-import {
-  FPS,
-  Sheet,
-  TALL,
-  WIDE,
-  hand,
-  lay,
-  openMp4,
-  play,
-  render,
-  roll,
-  show,
-  tapeOf,
-} from "#/film/index.ts";
+import { FPS, Sheet, TALL, WIDE, lay, play, render, roll, show, tapeOf } from "#/film/index.ts";
 import { fatal } from "#/fatal.ts";
 import { fileOf } from "#/files.ts";
+import { hand } from "#/host.ts";
 import { Brush } from "#/lettering/index.ts";
+import { openMp4 } from "#/mp4.ts";
 import { saveOf } from "#/save/index.ts";
 import { createRenderer, dice } from "#/stage/index.ts";
 import type { Crew } from "./bout.ts";
@@ -210,7 +199,9 @@ async function shoot(): Promise<void> {
     return;
   }
   const every = FPS / Number(q.get("fps") ?? FPS);
-  const film = await openMp4(projector.picture, FPS / every, Math.round(MASTER * size ** 2));
+  const film = await openMp4(projector.picture, FPS / every, {
+    bitrate: Math.round(MASTER * size ** 2),
+  });
   const tape = tapeOf(sound, whole + TAIL * FPS, { sfx: 0.8, music: 0 });
   const heard = await roll(tape, whole, async (i) => {
     const cut = cuts.findLast((c) => c.at <= i)!;
