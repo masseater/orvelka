@@ -1,8 +1,11 @@
 import {
   CARDS,
   MACHINES,
+  SYSTEM,
   derived,
   isMelee,
+  reachOf,
+  trains,
   type ActionDef,
   type MoveCard,
   type ShotSpec,
@@ -20,7 +23,7 @@ export interface Arm {
   kind: Class;
 }
 
-const SHARP = 12;
+const SHARP = SYSTEM.lock.aimTurn / DEG;
 const STRAIGHT: ReadonlySet<string> = new Set(["shot", "boomerang", "fin"]);
 
 const classOf = ({ weapon, fly }: MoveCard, def: ActionDef): Class => {
@@ -60,6 +63,23 @@ const together = (...kinds: (keyof typeof late)[]): Source => ({
 const mine = (k: Knob): Knob => ({ ...k, own: true });
 const straight = (i: number): boolean => STRAIGHT.has(ARMS[i]!.shots[0]!.kind);
 
+const limit = (id: "up" | "down", to: "aimUp" | "aimDown", name: string, help: string): Knob =>
+  mine({
+    ...knob(
+      id,
+      name,
+      "度",
+      [0, 90, 1],
+      {
+        get: (i) => (trains(ARMS[i]!.def) ? reachOf(ARMS[i]!.def)[id] : undefined),
+        set: (v, i) => void (ARMS[i]!.def[to] = v),
+      },
+      times(1 / DEG),
+      help,
+    ),
+    idle: (i) => !trains(ARMS[i]!.def),
+  });
+
 export const SHEET = sheet(
   [
     {
@@ -90,11 +110,11 @@ export const SHEET = sheet(
             "度",
             [0, SHARP, 0.1],
             {
-              get: (i) => ARMS[i]!.def.aimTurn ?? SHARP * DEG,
-              set: (v, i) => void (ARMS[i]!.def.aimTurn = v! >= SHARP * DEG ? Infinity : v!),
+              get: (i) => ARMS[i]!.def.aimTurn ?? SYSTEM.lock.aimTurn,
+              set: (v, i) => void (ARMS[i]!.def.aimTurn = v),
             },
             times(1 / DEG),
-            `弾が出る瞬間まで、敵を追って狙いを1コマに何度回せるか。${SHARP}なら遅れない`,
+            `弾が出る瞬間まで、敵を追って狙いを1コマに何度回せるか`,
           ),
         ),
         mine({
@@ -114,6 +134,18 @@ export const SHEET = sheet(
           ),
           idle: (i) => !straight(i),
         }),
+        limit(
+          "up",
+          "aimUp",
+          "銃口が上へ向く限り",
+          "敵がこれより上にいても、銃口と弾はこの角度で止まる",
+        ),
+        limit(
+          "down",
+          "aimDown",
+          "銃口が下へ向く限り",
+          "敵がこれより下にいても、銃口と弾はこの角度で止まる",
+        ),
         knob(
           "plain",
           "普通のメインをまとめて遅く",

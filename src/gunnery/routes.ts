@@ -38,10 +38,13 @@ export const ROUTES = {
 } satisfies Record<string, Route>;
 export type RouteName = keyof typeof ROUTES;
 
+export function lift(f: Fighter): void {
+  if (f.grounded) setState(f, ST.fall);
+  Object.assign(f, { y: HIGH, vy: 0, grounded: 0 });
+}
+
 export function hover(me: Fighter, name: RouteName): void {
-  if (!("high" in ROUTES[name])) return;
-  if (me.grounded) setState(me, ST.fall);
-  Object.assign(me, { y: HIGH, vy: 0, grounded: 0 });
+  if ("high" in ROUTES[name]) lift(me);
 }
 
 export function flee(foe: Fighter, name: RouteName, n: number, step: () => void): void {

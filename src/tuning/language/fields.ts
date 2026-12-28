@@ -502,11 +502,11 @@ const more = {
     "向き。snap は出した瞬間に敵へ向く。follow は撃つまで敵を向き続ける。keep は変えない。lever はレバーの方を向く。arc は動きながら撃ち、敵が arc の角度より外なら、止まって振り向いて撃つ",
   ),
   arc: opt(num, "振り向かずに撃てる角度。正面から左右へ何度まで"),
-  up: opt(
+  aimUp: opt(
     num.check(Schema.isBetween({ minimum: 0, maximum: 90 })),
     "銃口が上へ向く限り(度)。敵がこれより上にいても、この角度で撃つ。書かなければ、照射、足を止める技、動きながら撃つ技ごとに決まる",
   ),
-  down: opt(num.check(Schema.isBetween({ minimum: 0, maximum: 90 })), "銃口が下へ向く限り(度)"),
+  aimDown: opt(num.check(Schema.isBetween({ minimum: 0, maximum: 90 })), "銃口が下へ向く限り(度)"),
   aimTurn: opt(
     num.check(Schema.isBetween({ minimum: 0, maximum: 180 })),
     "撃つ瞬間まで、敵を追って狙いを回す速さ。1コマに何度まで。敵がこれより速く横切ると、狙いが遅れて外れる。書かなければ12",

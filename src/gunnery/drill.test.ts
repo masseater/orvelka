@@ -3,7 +3,7 @@ import { DEG } from "#/math.ts";
 import { CARDS, MACHINES, reachOf, type ActionDef } from "#/tuning/index.ts";
 import { aims, drill } from "./drill.ts";
 
-const OFF = 16;
+const OFF = 18;
 const GAP = 9;
 const TWIST = 80;
 const JERK = 80;

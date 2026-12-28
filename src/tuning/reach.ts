@@ -28,8 +28,8 @@ export function reachOf(a: ActionDef | null | undefined): Reach {
       : stop;
   return {
     side: a?.move === "free" ? (a.arc ?? SYSTEM.lock.sideArc) : Infinity,
-    up: a?.up ?? kind.up,
-    down: a?.down ?? kind.down,
+    up: a?.aimUp ?? kind.up,
+    down: a?.aimDown ?? kind.down,
   };
 }
 

@@ -1,1 +1,1 @@
-export { FAR, ROUTES, flee, hover, type RouteName } from "./routes.ts";
+export { flee, hover, lift, type RouteName } from "./routes.ts";

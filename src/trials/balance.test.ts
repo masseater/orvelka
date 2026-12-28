@@ -7,7 +7,9 @@ import {
   SYSTEM,
   derived,
   isMelee,
+  reachOf,
   spentAt,
+  trains,
   trunk,
   untechable,
   type ActionDef,
@@ -275,4 +277,15 @@ describe("つなぎの原則", () => {
       expect(moved, escape).toBe(true);
     }
   });
+});
+
+test("砲で狙う武装は、真上と真下を死角にし、照射と狙撃はさらに狭い", () => {
+  const { beam, free } = SYSTEM.lock.reach;
+  for (const c of shots.filter((s) => trains(shot(s)))) {
+    const { up, down } = reachOf(shot(c));
+    const most = lit(c) || c.def.id in SNIPES ? beam : free;
+    expect(up, `${c.def.id} 上`).toBeLessThanOrEqual(most.up);
+    expect(down, `${c.def.id} 下`).toBeLessThanOrEqual(most.down);
+    expect(up, `${c.def.id} 下より上へ広い`).toBeGreaterThan(down);
+  }
 });
