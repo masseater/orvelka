@@ -335,6 +335,8 @@ export function actionOf(
     glide,
     dive,
     arc,
+    up,
+    down,
     aimTurn,
     blow,
     join,
@@ -399,6 +401,8 @@ export function actionOf(
     ...(glide ? { glide: turned(glide) } : {}),
     ...(dive ? { dive: { over: dive.speed, gather: 1, ...dive } } : {}),
     ...(arc === undefined ? {} : { arc: arc * DEG }),
+    ...(up === undefined ? {} : { up: up * DEG }),
+    ...(down === undefined ? {} : { down: down * DEG }),
     ...(aimTurn === undefined ? {} : { aimTurn: aimTurn * DEG }),
     ...(mode ? { mode: swapped(mode, ["set", "wind", "release"], (v) => formOf(m, v)) } : {}),
     ...(barrier

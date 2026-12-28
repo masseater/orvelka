@@ -5,12 +5,17 @@ import type { Base, Body } from "./body.ts";
 import { ease, mix, settle } from "./keyframes.ts";
 import { SIDE, chain, type Side } from "./leg.ts";
 import type { Part, Pose } from "./pose.ts";
+import type { Aim } from "./recoil.ts";
 
 const BOTH = ["L", "R"] as const;
 const DT = 1 / 60;
 const SNAP = 0.24;
 const SHAFT = 0.743;
 const UPRIGHT = -2;
+const DIPPED = 0.95;
+const SWIVEL = 0.4;
+const LENS = 0.8;
+const HORN = { up: 0.7, down: 0.6, side: 0.35 };
 const Y = new Vector3(0, 1, 0);
 const LINES: readonly (readonly string[])[] = [
   ["tailA", "tailB", "tailC"],
@@ -152,12 +157,7 @@ export class Dress {
     };
   }
 
-  wear(
-    p: Pose,
-    f: Fighter,
-    jolt: number,
-    aim: Record<Side, number> & { y: number; p: number },
-  ): void {
+  wear(p: Pose, f: Fighter, jolt: number, aim: Aim): void {
     const { body, t } = this;
     const { bones } = body.rig;
     const { id } = body.rig.model;
@@ -177,10 +177,12 @@ export class Dress {
     grow("blade", body.style.swap ? ease(p.blade * 1.15) : p.blade > 0.5 ? 1 : 0);
     const tilt = p.pitch + p.chestX + p.waistX;
     if (id === "bollard") {
-      const lift = clamp(-p.aimP - jolt * 0.5, UPRIGHT, 0.7);
+      const { out, up } = body.bearing(aim.y, aim.p);
+      const lift = clamp(-p.aimP - up * aim.body - jolt * 0.5, UPRIGHT, mix(0.7, DIPPED, aim.body));
+      const side = clamp(out, -SWIVEL, SWIVEL) * aim.body;
       const wide = clamp(1 - Math.abs(p.chestY) * 2, 0, 1) * (f.action ? 0 : 0.16);
-      body.set("cannonL", lift, wide, 0);
-      body.set("cannonR", lift, -wide, 0);
+      body.set("cannonL", lift, side + wide, 0);
+      body.set("cannonR", lift, side - wide, 0);
     }
     if (id === "kedge") {
       this.reel +=
@@ -214,7 +216,7 @@ export class Dress {
     if (bones["lens"])
       body.set(
         "lens",
-        clamp(-p.pitch * 0.5 - p.chestX * 0.5 - aim.p * aim.R, -0.4, 0.5) + sz * 0.2,
+        clamp(-p.pitch * 0.5 - p.chestX * 0.5 - aim.p * aim.R, -LENS, LENS) + sz * 0.2,
         sx * 0.25,
         t * 0.12 + jolt * 0.6,
       );
@@ -286,8 +288,9 @@ export class Dress {
         +(f.meleeKey ? !!stageOf(f)?.spawns?.length : f.action?.move === "stop"),
         0.12,
       );
-      const lift = clamp(-aim.p * this.horn - tilt * 0.7, -0.45, 0.4);
-      body.set("bugle", lift - jolt * 0.5, clamp(aim.y * this.horn, -0.35, 0.35), 0);
+      const { out, up } = body.bearing(aim.y, aim.p);
+      const lift = clamp(mix(-tilt * 0.7, -up, this.horn), -HORN.up, HORN.down);
+      body.set("bugle", lift - jolt * 0.5, clamp(out, -HORN.side, HORN.side) * this.horn, 0);
       body.set("piper", lift * 0.5 + sz * 0.1, 0, sx * 0.1);
       const blare = Math.min(1, Math.abs(jolt) * 3) * Math.sin(t * 150) * 0.08;
       bones["bugle"]!.scale.setScalar(1 + blare);

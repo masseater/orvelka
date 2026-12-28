@@ -380,7 +380,18 @@ export const SYSTEM = {
     blast: 2,
     turn: 0.2,
   },
-  lock: { steep: 1.6, near: 40, sideArc: 100 * DEG, beamOverrun: 15 * DEG },
+  lock: {
+    steep: 1.6,
+    near: 40,
+    sideArc: 100 * DEG,
+    beamOverrun: 15 * DEG,
+    aimTurn: 12 * DEG,
+    reach: {
+      beam: { up: 45 * DEG, down: 40 * DEG },
+      stop: { up: 55 * DEG, down: 45 * DEG },
+      free: { up: 58 * DEG, down: 50 * DEG },
+    },
+  },
   walls: { touch: 0.6, crash: { speed: 1, harm: 110, keep: 0.9 } },
   respawn: {
     ways: 16,

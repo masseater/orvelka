@@ -268,6 +268,8 @@ export interface ActionDef {
   face: Facing;
   green: Green;
   arc?: number;
+  up?: number;
+  down?: number;
   slip?: SlideKind;
   aimTurn?: number;
   sight?: number;

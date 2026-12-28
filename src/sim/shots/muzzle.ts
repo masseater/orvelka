@@ -1,11 +1,11 @@
-import { atan2, clamp, cos, len2, mixv, sin, wrap } from "#/math.ts";
+import { atan2, clamp, cos, len2, len3, mixv, sin, wrap } from "#/math.ts";
 import { alive } from "#/sim/condition.ts";
 import { segmentHit } from "#/sim/stage.ts";
 import { allyOf, type Fighter, type Pose, type World } from "#/sim/state.ts";
-import { SYSTEM, type Spawn } from "#/tuning/index.ts";
+import { SYSTEM, reachOf, trained, type Spawn } from "#/tuning/index.ts";
 import type { V3 } from "#/vec.ts";
 import { segToBody, segToPole } from "./collide.ts";
-import { bearing, type Goal } from "./goal.ts";
+import { bearing, levelOf, preyAt, type Goal } from "./goal.ts";
 
 export function muzzle(o: Pose, from: Readonly<V3>): V3 {
   const s = sin(o.yaw);
@@ -94,29 +94,46 @@ export function spawnAt(
     };
   }
   return {
-    at: isDetached(f, sp)
-      ? detachedAt(w, f, from, g)
-      : clearMuzzle(
-          w,
-          f,
-          o,
-          from,
-          g.live && gunFollowsBeam(f, sp)
-            ? atan2(g.y + g.heart - o.y - up, len2(g.x - o.x, g.z - o.z))
-            : 0,
-        ),
+    at: isDetached(f, sp) ? detachedAt(w, f, from, g) : clearMuzzle(w, f, o, from),
     yaw: o.yaw,
   };
 }
 
-export const gunFollowsBeam = ({ action: a }: Fighter, sp: Spawn): boolean =>
-  sp.shot.kind === "laser" && a?.move === "free";
+export const swings = (f: Fighter, sp: Spawn): boolean => trained(sp) && !isDetached(f, sp);
 export const shinesOnTheMove = (f: Fighter, sp: Spawn): boolean =>
-  gunFollowsBeam(f, sp) && !f.turnedAround;
+  sp.shot.kind === "laser" && f.action?.move === "free" && !f.turnedAround;
 
-export function yawToAim(o: Pose, right: number, g: Goal): number {
+function yawToAim(o: Pose, right: number, g: Pick<Goal, "x" | "z">): number {
   const q = clamp(right / Math.max(0.001, len2(g.x - o.x, g.z - o.z)), -0.9, 0.9);
   return bearing(o, g) + atan2(q, Math.sqrt(1 - q * q));
+}
+
+export function trainGun(
+  w: World,
+  f: Fighter,
+  sp: Spawn,
+  g: Goal,
+): { at: V3; yaw: number; goal: Goal } {
+  const { x, y, z } = f;
+  const [aside, up, front] = sp.from;
+  const right = aside * f.side;
+  const prey = preyAt(w, g, { x, y: y + up, z }, sp.shot.speed);
+  const reach = reachOf(f.action);
+  const side = f.turnedAround ? Infinity : reach.side;
+  const yaw = f.yaw + clamp(wrap(yawToAim(f, right, prey) - f.yaw), -side, side);
+  const gun = { x, y, z, yaw };
+  const root = muzzle(gun, [right, up, 0]);
+  const [flat, high] = [
+    len2(prey.x - root[0], prey.z - root[2]),
+    levelOf(w, sp.shot, prey) - root[1],
+  ];
+  const rise = clamp(atan2(high, flat), -reach.down, reach.up);
+  const far = Math.max(front + 1, len3(flat, high, 0));
+  const [tx, tz] = [root[0] + sin(yaw) * cos(rise) * far, root[2] + cos(yaw) * cos(rise) * far];
+  const goal = { ...g, x: tx, z: tz, heart: prey.heart, met: true as const };
+  goal.y = root[1] + sin(rise) * far - prey.heart;
+  if (sp.shot.mirror) goal.y = levelOf(w, sp.shot, goal) - prey.heart;
+  return { at: clearMuzzle(w, f, gun, [right, up, front], rise), yaw, goal };
 }
 
 export function withinNose(g: Goal, at: Readonly<V3>, yaw: number, nose: number): Goal {
