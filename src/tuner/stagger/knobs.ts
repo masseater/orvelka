@@ -56,7 +56,7 @@ export const SHEET = sheet(
         knob("base", "よろけの長さ", "コマ", [16, 92, 1], spot("base"), same, "60コマで1秒"),
         knob(
           "rest",
-          "メインの後、次の武装まで",
+          "メインの後の間隔",
           "コマ",
           [10, 60, 1],
           {
