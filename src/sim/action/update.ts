@@ -55,7 +55,7 @@ function loopsAgain(w: World, f: Fighter, a: ActionDef): boolean {
   const r = a.loop!;
   const c = CARDS.get(a.id)!;
   const button = c.weapon === "branch" ? c.forks[0]!.press : (c.weapon as Weapon);
-  const mashed = PRESS[f.input.cmd] === button;
+  const mashed = PRESS[f.input.ask.cmd] === button;
   if (
     (!mashed && !gripped(f.input.btn, button) && f.rounds + 1 >= (r.least ?? 1)) ||
     (r.max !== undefined && f.rounds + 1 >= r.max)

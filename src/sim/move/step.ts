@@ -35,8 +35,8 @@ export const stepShut = (f: Fighter, x: number, y: number): boolean =>
 
 export function startStep(w: World, f: Fighter): void {
   const rainbow = isMeleeAct(f) || (f.action !== null && burstOf(f)?.shotStep === true);
-  const x = f.input.cmdX;
-  const y = slant(f, x, f.input.cmdY);
+  const { x } = f.input.ask;
+  const y = slant(f, x, f.input.ask.y);
   const was = len2(f.vx, f.vz) * (f.stepRest > 0 ? 1 : SYSTEM.step.carryOver);
   const { snap } = legs(f);
   spend(f, SYSTEM.boost.step);

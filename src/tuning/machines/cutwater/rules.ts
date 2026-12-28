@@ -158,7 +158,7 @@ export default rules({
     life: 26,
     corr: 0.12,
     down: 0.4,
-    hit: "hardStagger",
+    hit: "midStagger",
     fan: 4.5,
     row: 0.675,
     from: [0, 12, 6],

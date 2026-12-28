@@ -1,5 +1,6 @@
 import { len2, len3 } from "#/math.ts";
-import { noCmd, setState } from "#/sim/condition.ts";
+import { keepOnlyWhileHeld } from "#/sim/ask.ts";
+import { setState } from "#/sim/condition.ts";
 import { ST, emit, type Fighter, type World } from "#/sim/state.ts";
 import { SYSTEM } from "#/tuning/index.ts";
 import { basis, lever } from "./bearing.ts";
@@ -31,7 +32,7 @@ export function doUkemi(w: World, f: Fighter): void {
   const held = f.input.x !== 0 || f.input.y !== 0;
   [f.dirX, f.dirZ] = held ? lever(w, f) : wayOut(w, f);
   const speed = held ? q.speed : Math.max(q.drifts, len2(f.vx, f.vz));
-  noCmd(f);
+  keepOnlyWhileHeld(f.input);
   cutHoming(w, f);
   f.ukemiPress = 0;
   f.reaction = "";

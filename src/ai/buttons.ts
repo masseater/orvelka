@@ -10,8 +10,8 @@ const RELEASE_MELEE = 1 << 22;
 const ATTACK_BUTTONS = BTN.shot | BTN.melee | BTN.sub | BTN.spShot | BTN.spMelee | BTN.burst;
 export const padOf = (x: X, y: Y, btn = 0): number => packPad({ x, y, btn });
 export const repeat = (n: number, word: number): number[] => Array.from({ length: n }, () => word);
-export const awaitsPress = ({ plannedPress, input }: Fighter): boolean =>
-  plannedPress !== 0 || (input.cmd !== CMD.none && input.cmdAge <= SYSTEM.input.buffer);
+export const awaitsPress = ({ planned, input }: Fighter): boolean =>
+  planned.cmd !== CMD.none || input.ask.cmd !== CMD.none;
 
 export function chordIsSettled(me: Fighter): boolean {
   const i = me.input;

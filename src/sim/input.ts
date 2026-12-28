@@ -1,4 +1,12 @@
-import { CMD, SYSTEM, type Button, type Cmd, type Weapon } from "#/tuning/index.ts";
+import {
+  CMD,
+  SYSTEM,
+  type Button,
+  type Cmd,
+  type MachineSpec,
+  type Weapon,
+} from "#/tuning/index.ts";
+import { NOTHING, SPENT, age, askWhileHeld, older, type Ask, type Asks } from "./ask.ts";
 
 export const BTN = {
   shot: 1,
@@ -41,7 +49,7 @@ export function gripped(btn: number, by: Weapon | "melee"): boolean {
   return (btn & single) !== 0 || (chord !== 0 && (btn & chord) === chord);
 }
 
-export interface InputState {
+export interface InputState extends Asks {
   x: number;
   y: number;
   btn: number;
@@ -57,18 +65,8 @@ export interface InputState {
   meleeAge: number;
   shotHold: number;
   meleeHold: number;
-  cmd: Cmd;
-  cmdAge: number;
-  cmdX: number;
-  cmdY: number;
-  cmdLeverHeld: number;
-  cmdRootX: number;
+  lift: Cmd;
   heldBack: number;
-  next: Cmd;
-  nextX: number;
-  nextY: number;
-  nextLeverHeld: number;
-  nextRootX: number;
   rootX: number;
   leanAge: number;
   leverHeld: number;
@@ -104,18 +102,13 @@ export const createInput = (): InputState => ({
   meleeAge: 99,
   shotHold: 0,
   meleeHold: 0,
-  cmd: CMD.none,
-  cmdAge: 99,
-  cmdX: 0,
-  cmdY: 0,
-  cmdLeverHeld: 0,
-  cmdRootX: 0,
+  ask: NOTHING,
+  askAge: SPENT,
+  askHeld: 0,
+  next: NOTHING,
+  nextHeld: 0,
+  lift: CMD.none,
   heldBack: 0,
-  next: CMD.none,
-  nextX: 0,
-  nextY: 0,
-  nextLeverHeld: 0,
-  nextRootX: 0,
   rootX: 0,
   leanAge: 99,
   leverHeld: 0,
@@ -133,50 +126,40 @@ const AFTER: Partial<Record<Cmd, ReadonlySet<Cmd>>> = {
 };
 
 const LEANT: ReadonlySet<Cmd> = new Set([CMD.sub, CMD.spShot, CMD.spMelee, CMD.melee]);
-const leans = (x: number, y: number): boolean => x !== 0 || y !== 0;
-const mashes = (s: InputState, cmd: Cmd, was: Cmd, x: number, y: number): boolean =>
-  cmd === was &&
+const leans = ({ x, y }: { x: number; y: number }): boolean => x !== 0 || y !== 0;
+const mashes = (s: InputState, cmd: Cmd, was: Ask): boolean =>
+  cmd === was.cmd &&
   LEANT.has(cmd) &&
-  leans(x, y) &&
-  !leans(s.x, s.y) &&
+  leans(was) &&
+  !leans(s) &&
   s.leanAge <= SYSTEM.input.leanBuffer;
 
+const askNow = (s: InputState, cmd: Cmd): Ask => ({
+  cmd,
+  x: s.x,
+  y: s.y,
+  leverHeld: s.leverHeld,
+  rootX: s.rootX,
+});
+
 function stamp(s: InputState, cmd: Cmd): void {
-  if (LEANT.has(cmd) && leans(s.x, s.y)) s.leanAge = 0;
+  if (LEANT.has(cmd) && leans(s)) s.leanAge = 0;
 }
 
 function queueNext(s: InputState, cmd: Cmd): void {
-  if (mashes(s, cmd, s.next, s.nextX, s.nextY)) return;
+  if (mashes(s, cmd, s.next)) return;
   stamp(s, cmd);
-  s.next = cmd;
-  s.nextX = s.x;
-  s.nextY = s.y;
-  s.nextLeverHeld = s.leverHeld;
-  s.nextRootX = s.rootX;
+  s.next = askNow(s, cmd);
+  s.nextHeld = 1;
 }
 
 function register(s: InputState, cmd: Cmd): void {
-  if ((s.heldBack && AFTER[s.cmd]?.has(cmd)) || mashes(s, cmd, s.cmd, s.cmdX, s.cmdY))
-    return queueNext(s, cmd);
+  if ((s.heldBack && AFTER[s.ask.cmd]?.has(cmd)) || mashes(s, cmd, s.ask)) return queueNext(s, cmd);
   stamp(s, cmd);
-  s.cmd = cmd;
-  s.cmdAge = 0;
-  s.cmdX = s.x;
-  s.cmdY = s.y;
-  s.cmdLeverHeld = s.leverHeld;
-  s.cmdRootX = s.rootX;
-  s.next = CMD.none;
-}
-
-export function takeQueued(s: InputState): void {
-  if (s.next === CMD.none) return;
-  s.cmd = s.next;
-  s.cmdAge = 0;
-  s.cmdX = s.nextX;
-  s.cmdY = s.nextY;
-  s.cmdLeverHeld = s.nextLeverHeld;
-  s.cmdRootX = s.nextRootX;
-  s.next = CMD.none;
+  s.ask = askNow(s, cmd);
+  s.askAge = 0;
+  s.askHeld = 1;
+  s.next = NOTHING;
 }
 
 function charge(
@@ -201,18 +184,64 @@ const FACE = BTN.shot | BTN.melee | BTN.jump;
 const allWithin = (s: InputState, frames: number): boolean =>
   (s.btn & FACE) === FACE && Math.max(s.shotAge, s.meleeAge, s.jumpAge) <= frames;
 
-export function readInput(
-  s: InputState,
-  word: number,
-  chargeShot: number,
-  chargeMelee: number,
-  frozen = false,
-  morphs = false,
-  stuck = false,
-  burstReady = false,
-  stopped = false,
-  halted = false,
-): void {
+export interface Charges {
+  shot: number;
+  melee: number;
+}
+export const chargesOf = ({ charge: full, actions }: MachineSpec): Charges => ({
+  shot: full.shot,
+  melee: actions.chargeMelee ? full.melee : 0,
+});
+
+export interface Body {
+  charges: Charges;
+  morphs: boolean;
+  burstReady: boolean;
+  frozen: boolean;
+  pinned: boolean;
+  stopped: boolean;
+  halted: boolean;
+  hurt: boolean;
+  lifting: boolean;
+}
+
+function isHeld(s: InputState, { cmd, x, y }: Ask, charges: Charges): boolean {
+  const jump = (s.btn & BTN.jump) !== 0;
+  const leaning = s.x * x + s.y * y > 0;
+  switch (cmd) {
+    case CMD.jump:
+    case CMD.dash:
+      return jump;
+    case CMD.step:
+    case CMD.guard:
+      return leaning;
+    case CMD.morph:
+      return jump && leaning;
+    case CMD.main:
+      return !charges.shot && gripped(s.btn, "main");
+    case CMD.melee:
+      return !charges.melee && gripped(s.btn, "melee");
+    case CMD.sub:
+      return gripped(s.btn, "sub");
+    case CMD.spShot:
+      return gripped(s.btn, "spShot");
+    case CMD.spMelee:
+      return gripped(s.btn, "spMelee");
+    case CMD.burst:
+      return gripped(s.btn, "super") || (s.btn & FACE) === FACE;
+    default:
+      return false;
+  }
+}
+
+function resumeLift(s: InputState, { hurt, lifting }: Body): void {
+  const owed = s.ask.cmd === s.lift || s.next.cmd === s.lift;
+  if (!(s.btn & BTN.jump) || !(hurt || lifting || owed)) s.lift = CMD.none;
+  if (hurt && s.lift !== CMD.none && s.ask.cmd === CMD.none) askWhileHeld(s, askNow(s, s.lift));
+}
+
+export function readInput(s: InputState, word: number, body: Body): void {
+  const { charges, morphs, burstReady, frozen, pinned, stopped, halted } = body;
   const p = unpackPad(word);
   s.prevBtn = s.btn;
   s.prevX = s.x;
@@ -220,21 +249,17 @@ export function readInput(
   s.x = p.x;
   s.y = p.y;
   s.btn = p.btn;
-  s.heldBack = stuck || stopped ? 2 : Math.max(0, s.heldBack - 1);
-  if (!stopped && (!stuck || s.cmdAge > 0)) s.cmdAge = Math.min(99, s.cmdAge + 1);
+  s.heldBack = pinned || stopped ? 2 : Math.max(0, s.heldBack - 1);
+  age(s, (ask) => isHeld(s, ask, charges), stopped || (pinned && s.askAge === 0));
   if (s.x !== s.rootX) s.rootX = 0;
-  s.leverHeld = s.x || s.y ? Math.min(99, s.leverHeld + 1) : 0;
-  s.leverStill = s.leverHeld ? 0 : Math.min(99, s.leverStill + 1);
-  if (s.cmdAge > SYSTEM.input.buffer) {
-    s.cmd = CMD.none;
-    takeQueued(s);
-  }
-  s.tapAge = Math.min(99, s.tapAge + 1);
-  s.downAge = Math.min(99, s.downAge + 1);
-  s.jumpAge = Math.min(99, s.jumpAge + 1);
-  s.shotAge = Math.min(99, s.shotAge + 1);
-  s.meleeAge = Math.min(99, s.meleeAge + 1);
-  s.leanAge = Math.min(99, s.leanAge + 1);
+  s.leverHeld = leans(s) ? older(s.leverHeld) : 0;
+  s.leverStill = s.leverHeld ? 0 : older(s.leverStill);
+  s.tapAge = older(s.tapAge);
+  s.downAge = older(s.downAge);
+  s.jumpAge = older(s.jumpAge);
+  s.shotAge = older(s.shotAge);
+  s.meleeAge = older(s.meleeAge);
+  s.leanAge = older(s.leanAge);
   const press = s.btn & ~s.prevBtn;
   s.searchHit = press & BTN.search ? 1 : 0;
   s.orderHit = press & BTN.order ? 1 : 0;
@@ -276,17 +301,20 @@ export function readInput(
   else if (press & BTN.jump) {
     const dash =
       wasJump <= SYSTEM.input.doubleTap ||
-      (s.heldBack > 0 && (s.cmd === CMD.dash || s.next === CMD.dash));
+      (s.heldBack > 0 && (s.ask.cmd === CMD.dash || s.next.cmd === CMD.dash));
     if (dash) s.jumpAge = 50;
+    s.lift = dash && !stepped ? CMD.dash : CMD.jump;
     if (stepped) {
       register(s, CMD.step);
       queueNext(s, CMD.jump);
-    } else register(s, dash ? CMD.dash : CMD.jump);
+    } else register(s, s.lift);
   } else if (press & BTN.melee) register(s, CMD.melee);
   else if (press & BTN.shot) register(s, CMD.main);
 
-  s.shotHold = charge(s, s.shotHold, BTN.shot, chargeShot, CMD.chargeShot, frozen, halted);
-  s.meleeHold = charge(s, s.meleeHold, BTN.melee, chargeMelee, CMD.chargeMelee, frozen, halted);
+  resumeLift(s, body);
+
+  s.shotHold = charge(s, s.shotHold, BTN.shot, charges.shot, CMD.chargeShot, frozen, halted);
+  s.meleeHold = charge(s, s.meleeHold, BTN.melee, charges.melee, CMD.chargeMelee, frozen, halted);
 }
 
 export const ARM: Partial<Record<Cmd, Weapon>> = {

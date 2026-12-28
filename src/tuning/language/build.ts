@@ -5,6 +5,7 @@ import {
   SHAPED,
   leaveOf,
   shapesOf,
+  spentAt,
   trunk,
   type ActionDef,
   type AssistSpec,
@@ -362,9 +363,10 @@ export function actionOf(
       : []),
     ...roundsOf(m, fire, start),
   ];
-  const plain =
-    group === "main" && spawns.every(({ shot: s }) => s.kind !== "laser" && (s.flinch ?? 1) >= 1);
-  const settled = plain ? Math.max(start, ...spawns.map((s) => s.at)) + MAIN_REST : 0;
+  const settled =
+    group === "main" || name === "fly.main"
+      ? spentAt({ start, spawns } as ActionDef) + MAIN_REST
+      : 0;
   const lever = Object.fromEntries(
     Object.entries({ fore, side, back })
       .filter(([, v]) => v)

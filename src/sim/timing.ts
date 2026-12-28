@@ -1,6 +1,6 @@
 import {
-  beamOf,
   SYSTEM,
+  spentAt,
   untechable,
   type ActionDef,
   type MeleeStage,
@@ -9,14 +9,8 @@ import {
 import { meleeOf, stageOf, type Fighter } from "./state.ts";
 
 export const firesAt = (a: ActionDef): number => a.spawns?.[0]?.at ?? a.start;
-export const beams = ({ action: a, moveFrame }: Fighter): boolean => {
-  const beam = a ? beamOf(a) : undefined;
-  return beam !== undefined && moveFrame < beam.at + beam.shot.life;
-};
 export const sightedAt = (a: ActionDef): number =>
   a.sight === undefined ? Infinity : firesAt(a) - a.sight;
-const lastShotAt = (a: ActionDef): number =>
-  (a.spawns ?? []).reduce((n, s) => Math.max(n, s.at), a.start);
 export const isBlowOnly = (a: ActionDef): boolean => a.blow !== undefined && !a.spawns;
 export const firesOnRelease = (a: ActionDef): boolean =>
   !a.blow &&
@@ -29,7 +23,7 @@ export const aboutToFire = ({ action: a, moveFrame, rounds }: Fighter): boolean 
   moveFrame >= firesAt(a) - SYSTEM.input.firesAnywayWithin &&
   firesOnRelease(a);
 export const allReleased = (a: ActionDef, af: number): boolean =>
-  af > Math.max(lastShotAt(a), a.glide?.to ?? 0, a.blow ? a.blow.start + a.blow.active : 0);
+  af > Math.max(spentAt(a), a.glide?.to ?? 0, a.blow ? a.blow.start + a.blow.active : 0);
 
 const meleeTempo = (f: Fighter): number => (f.burstLeft > 0 ? SYSTEM.melee.burstTempo : 1);
 export const strikeFrame = (f: Fighter, s: MeleeStage): number =>
@@ -69,7 +63,7 @@ export function reached(f: Fighter, when: When): boolean {
   if (when === "hit" || (when === "last" && isBlowOnly(f.action))) return f.hitsLanded > 0;
   return (
     f.moveFrame >=
-    (when === "fire" ? firesAt(f.action) : when === "last" ? lastShotAt(f.action) : when)
+    (when === "fire" ? firesAt(f.action) : when === "last" ? spentAt(f.action) : when)
   );
 }
 
