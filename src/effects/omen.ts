@@ -2,8 +2,9 @@ import type { Vector3 } from "three/webgpu";
 import { clamp } from "#/math.ts";
 import { mix } from "#/motion/index.ts";
 import type { V } from "#/render/index.ts";
-import { groundAt, muzzle, radiusOf, segmentHit, type Fighter } from "#/sim/index.ts";
+import { groundAt, radiusOf, segmentHit, type Fighter } from "#/sim/index.ts";
 import { SYSTEM, type ShotSpec, type Spawn, type Stage } from "#/tuning/index.ts";
+import type { V3 } from "#/vec.ts";
 import { SHAFT } from "./beams.ts";
 import { GLOW } from "./glows.ts";
 import type { Kit } from "./kit.ts";
@@ -35,7 +36,7 @@ export function omenOf(f: Fighter): Omen | null {
     : null;
 }
 
-const add = (a: V, b: V, k: number): V => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
+const add = (a: V3, b: V3, k: number): V => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
 
 function gather(kit: Kit, stage: Stage, f: Fighter, { k, left }: Omen): void {
   const heart: V = [f.x, f.y + HEART, f.z];
@@ -95,7 +96,7 @@ function gather(kit: Kit, stage: Stage, f: Fighter, { k, left }: Omen): void {
     });
 }
 
-function charge(kit: Kit, f: Fighter, at: V, way: V, { sp, k, left }: Omen): void {
+function charge(kit: Kit, f: Fighter, at: V, way: V3, { sp, k, left }: Omen): void {
   const r = sp.shot.radius;
   for (let i = 0; i < 1 + Math.round(3 * k); i++) {
     const d = kit.around(0.9);
@@ -149,9 +150,9 @@ function charge(kit: Kit, f: Fighter, at: V, way: V, { sp, k, left }: Omen): voi
     });
 }
 
-export function brew(kit: Kit, stage: Stage, f: Fighter, omen: Omen, at: V, goal: V | null): void {
+export function brew(kit: Kit, stage: Stage, f: Fighter, omen: Omen, at: V, way: V3): void {
   if (omen.sp.shot.look === "pulse") gather(kit, stage, f, omen);
-  else charge(kit, f, at, aimOf(omen, [f.x, f.y, f.z], f.yaw, f.side, goal), omen);
+  else charge(kit, f, at, way, omen);
 }
 
 function girdle(kit: Kit, stage: Stage, at: V, { sp, k }: Omen, team: number, eye: number): void {
@@ -172,25 +173,11 @@ function girdle(kit: Kit, stage: Stage, at: V, { sp, k }: Omen, team: number, ey
   }
 }
 
-export function aimOf(
-  { sp }: Pick<Omen, "sp">,
-  [x, y, z]: V,
-  yaw: number,
-  side: number,
-  goal: V | null,
-): V {
-  if (!goal) return [Math.sin(yaw), 0, Math.cos(yaw)];
-  const from = muzzle({ x, y, z, yaw }, [sp.from[0] * side, sp.from[1], sp.from[2]]);
-  const [dx, dy, dz] = [goal[0] - from[0], goal[1] + HEART - from[1], goal[2] - from[2]];
-  const far = Math.max(0.01, Math.hypot(dx, dy, dz));
-  return [dx / far, dy / far, dz / far];
-}
-
 function rails(
   kit: Kit,
   stage: Stage,
   from: V,
-  way: V,
+  way: V3,
   { sp, k }: Omen,
   team: number,
   eye: Vector3,
@@ -256,8 +243,7 @@ export function foretell(
   holes: readonly V[],
   from: V,
   at: V,
-  yaw: number,
-  goal: V | null,
+  way: V3,
   eye: Vector3,
 ): void {
   if (omen.sp.shot.look === "pulse")
@@ -273,5 +259,5 @@ export function foretell(
         0.8,
         0.3,
       );
-  rails(kit, stage, from, aimOf(omen, at, yaw, f.side, goal), omen, f.team, eye);
+  rails(kit, stage, from, way, omen, f.team, eye);
 }
