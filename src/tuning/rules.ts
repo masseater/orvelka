@@ -156,6 +156,7 @@ export const SYSTEM = {
     slow: 0.68,
     flinchFrames: 60,
     rapidRenews: 1,
+    bladeHolds: 14,
     counterInvincible: 10,
     counterStop: 8,
     bounce: 1.32,

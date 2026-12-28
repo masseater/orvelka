@@ -188,7 +188,6 @@ export default rules({
     }),
   },
   routes: [
-    ["main", "fire", ["melee"]],
     ["sub", "fire", ["melee", "spShot", "spMelee"]],
     ["spShot", "fire", ["main", "sub", "spMelee", "morph"]],
     ["spMelee", "start", ["main", "sub", "melee"]],

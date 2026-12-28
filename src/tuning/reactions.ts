@@ -16,8 +16,8 @@ interface Thrown {
 }
 
 const TABLE = {
-  stagger: { name: "よろけ", state: "stagger", frames: 46, launch: [0.55, 0] },
-  hardStagger: { name: "強よろけ", state: "stagger", frames: 60, launch: [0.5, 0.1] },
+  stagger: { name: "よろけ", state: "stagger", frames: 32, launch: [0.55, 0] },
+  hardStagger: { name: "強よろけ", state: "stagger", frames: 42, launch: [0.5, 0.1] },
   kneel: { name: "膝つきよろけ", state: "stun", frames: 54, launch: [0, 0], draws: true },
   stun: { name: "弱スタン", state: "stun", frames: 90, launch: [0, 0] },
   hardStun: { name: "強スタン", state: "stun", frames: 90, launch: [0, 0], collapses: true },

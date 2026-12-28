@@ -1,5 +1,6 @@
 export { CPU, type Weights } from "./cpu.ts";
 export { KIND, type Foot, type JetForm } from "./kinds.ts";
+export { MAIN_REST } from "./language/defaults.ts";
 export { leapFrames, leapShare, leapStep, type Leaping } from "./leap.ts";
 export {
   CMD,

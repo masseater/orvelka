@@ -406,6 +406,7 @@ export const FORK_BULLET = {
   life: 16,
 } as const;
 
+export const MAIN_REST = 30;
 export const SLOT = {
   main: { weapon: "shot", move: "free", face: "arc" },
   sub: { weapon: "shot", move: "stop", slip: "flow", face: "follow" },
@@ -481,23 +482,13 @@ export const STRING_TOTAL = {
 export const SUPER_HIT = { down: 0 } as const;
 
 export const ROUTES_FOR_ALL = [
-  ["main", "fire", ["sub", "spShot", "spMelee"]],
   ["melee", "last", ["main", "sub", "spShot", "spMelee", "melee"]],
 ] as const;
 export const ROUTE_AFTER_ONE_HIT = ["hit", ["main", "melee"]] as const;
 export const ROUTES_BY_KIND = {
-  melee: [
-    ["main", "fire", ["melee"]],
-    ["melee", "hit", ["melee", "spMelee"]],
-  ],
-  duelist: [
-    ["main", "fire", ["melee"]],
-    ["melee", "hit", ["melee", "spMelee"]],
-  ],
-  allround: [
-    ["sub", "fire", ["main"]],
-    ["melee", "hit", ["b", "spMelee"]],
-  ],
+  melee: [["melee", "hit", ["melee", "spMelee"]]],
+  duelist: [["melee", "hit", ["melee", "spMelee"]]],
+  allround: [["melee", "hit", ["b", "spMelee"]]],
   gunner: [],
   artillery: [["melee", "hit", ["main", "sub", "spShot", "spMelee"]]],
 } as const;

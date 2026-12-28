@@ -1,7 +1,18 @@
-import { SYSTEM, untechable, type ActionDef, type MeleeStage, type When } from "#/tuning/index.ts";
+import {
+  beamOf,
+  SYSTEM,
+  untechable,
+  type ActionDef,
+  type MeleeStage,
+  type When,
+} from "#/tuning/index.ts";
 import { meleeOf, stageOf, type Fighter } from "./state.ts";
 
 export const firesAt = (a: ActionDef): number => a.spawns?.[0]?.at ?? a.start;
+export const beams = ({ action: a, moveFrame }: Fighter): boolean => {
+  const beam = a ? beamOf(a) : undefined;
+  return beam !== undefined && moveFrame < beam.at + beam.shot.life;
+};
 export const steadiesAt = (a: ActionDef): number =>
   a.steady === undefined ? Infinity : firesAt(a) - a.steady;
 export const steadied = ({ action: a, moveFrame }: Fighter): boolean =>
