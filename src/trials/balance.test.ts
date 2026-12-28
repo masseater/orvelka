@@ -7,6 +7,7 @@ import {
   SYSTEM,
   derived,
   isMelee,
+  spentAt,
   trunk,
   untechable,
   type ActionDef,
@@ -22,26 +23,39 @@ const SNIPES: Record<string, number> = {
   "sextant.main": 2,
   "kedge.main.b": 2,
 };
-const STREAMS = [
-  "ballast.main",
-  "ballast.main.aft",
-  "ballast.main.light",
-  "fresnel.main",
-  "kedge.main.a",
-];
+const STREAMS = ["ballast.main", "ballast.main.aft", "ballast.main.light", "kedge.main.a"];
 const VOLLEYS = ["outrigger.main", "outrigger.main.away", "skipjack.main"];
 const UNBROKEN = ["ballast b", "capstan melee", "halyard b", "halyard melee"];
 
 const shot = (c: MoveCard): ActionDef => c.def as ActionDef;
 const shots = [...CARDS.values()].filter((c) => !isMelee(c.def) && c.def.spawns);
 const mains = shots.filter((c) => c.weapon === "main" && !c.fly && !derived(c));
-const lastShot = (a: ActionDef): number => Math.max(a.start, ...a.spawns!.map((s) => s.at));
+const lit = (c: MoveCard): boolean => shot(c).spawns![0]!.shot.kind === "laser";
 const among = (ids: readonly string[], c: MoveCard): boolean => ids.includes(c.def.id);
 
 const DASH = "8C 8 8C 8 8 8";
 const STEP = "6 5 6 6 6 6";
 const IDLE = parse("5")[0]!;
 const LEAP = "5C*5 5";
+
+function waits(c: MoveCard, escape: string, press: string): number {
+  const r = rig([c.machine, null, 0, null], { dist: FAR });
+  const me = r.w.fighters[0]!;
+  const words = parse(enter(me, c));
+  let spent = Infinity;
+  for (let t = 0; t < 200; t++) {
+    if (!words.length) words.push(...(t > spent ? parse(`${press} 5`) : [IDLE]));
+    r.step([words.shift()!]);
+    me.boost = SYSTEM.boostMax;
+    if (t > spent && (me.meleeKey || (me.action && me.action !== c.def))) return t - spent;
+    if (spent === Infinity && r.w.events.some((e) => e.t === "shoot" && e.a === me.slot)) {
+      const a = shot(c);
+      spent = t + spentAt(a) - a.spawns![0]!.at;
+      words.push(...Array<number>(spent - t).fill(IDLE), ...(escape ? parse(escape) : []));
+    }
+  }
+  return Infinity;
+}
 
 function follow(c: MoveCard, escape: string, button: string): { linked: boolean; next: number } {
   const r = rig([c.machine, null, 0, null], { dist: FAR });
@@ -79,9 +93,11 @@ describe("射撃の原則", () => {
     }
   });
   test("狙撃と照射の発生は、どの普通のメインよりも遅い", () => {
-    const normal = mains.filter((c) => !(c.def.id in SNIPES) && !STREAMS.includes(c.def.id));
+    const normal = mains.filter(
+      (c) => !(c.def.id in SNIPES) && !STREAMS.includes(c.def.id) && !lit(c),
+    );
     const slowest = Math.max(...normal.map((c) => shot(c).start));
-    const beams = shots.filter((c) => !derived(c) && shot(c).spawns![0]!.shot.kind === "laser");
+    const beams = shots.filter((c) => !derived(c) && lit(c));
     for (const c of [...beams, ...Object.keys(SNIPES).map((id) => CARDS.get(id)!)])
       expect(shot(c).start, c.def.id).toBeGreaterThan(slowest);
   });
@@ -180,11 +196,40 @@ describe("当たりの原則", () => {
 });
 
 describe("つなぎの原則", () => {
-  const plain = mains.filter((c) => !among(STREAMS, c));
+  const plain = mains.filter((c) => !among(STREAMS, c) && !lit(c));
 
-  test("メインは、撃ち終えてから次の武装まで、最低時間が空く", () => {
-    for (const c of plain)
-      expect(shot(c).total - lastShot(shot(c)), c.def.id).toBeGreaterThanOrEqual(MAIN_REST);
+  test("メインは、単発も連射も照射も、撃ち切ってから次の武装まで同じ間隔が空く", () => {
+    const all = shots.filter((c) => c.weapon === "main");
+    expect(all.some((c) => c.fly)).toBe(true);
+    for (const c of all) expect(shot(c).total - spentAt(shot(c)), c.def.id).toBe(MAIN_REST);
+  });
+  test.each(mains.map((c) => [c.def.id, c] as const))(
+    "%s は、撃ち切った後にステップやジャンプをしても、間隔が明けるまで次の武装を出せない",
+    (_id, c) => {
+      const written = MACHINES[c.machine]!.routes.flatMap(([from, when, to]) =>
+        trunk(from) === "main" && when !== "never" ? to : [],
+      );
+      const presses = Object.entries({ sub: "5S", spShot: "6X", spMelee: "5Z", melee: "5B" });
+      for (const [key, press] of presses) {
+        if (written.some((k) => k === key)) continue;
+        for (const escape of ["", STEP, LEAP])
+          expect(waits(c, escape, press), `${escape} ${press}`).toBeGreaterThanOrEqual(MAIN_REST);
+        expect(waits(c, DASH, press), press).toBeLessThan(MAIN_REST / 2);
+      }
+    },
+  );
+  test("動きながら撃つ照射は、撃っている間にステップしても最後まで出る", () => {
+    const c = CARDS.get("fresnel.main")!;
+    const burns = (escape: string): number => {
+      const r = rig([c.machine, null, 0, null], { dist: FAR });
+      let frames = 0;
+      r.play([`${enter(r.w.fighters[0]!, c)} 5*${shot(c).start} ${escape} 5*60`], 0, () => {
+        frames += r.w.shots.some((s) => s.source === c.def.id) ? 1 : 0;
+      });
+      return frames;
+    };
+    expect(burns(STEP)).toBeGreaterThan(0);
+    expect(burns(STEP)).toBe(burns("5*6"));
   });
   test("メインから直接キャンセルできるのは、例外に挙げた機体だけ", () => {
     const direct = MACHINES.flatMap((m) =>
