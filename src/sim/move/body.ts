@@ -29,7 +29,8 @@ export function updateBody(w: World, f: Fighter): void {
       const v = g.walk * rate;
       const stops =
         f.stepRest > 0 && !steered ? SYSTEM.step.endLoss / g.ride : SYSTEM.move.walkGrip;
-      const grip = len2(f.vx, f.vz) > v ? Math.min(stops, SYSTEM.inertia.lose.land) : stops;
+      const slides = !f.stepRest && len2(f.vx, f.vz) > v;
+      const grip = slides ? Math.min(stops, SYSTEM.inertia.lose.land) : stops;
       f.vx += (lx * v - f.vx) * grip;
       f.vz += (lz * v - f.vz) * grip;
       if (steered) f.yaw = turnTo(f.yaw, atan2(lx, lz), g.turn * SYSTEM.move.walkTurn);
@@ -148,7 +149,7 @@ export function updateBody(w: World, f: Fighter): void {
       break;
     }
     case ST.stepEnd: {
-      coast(f, 1 - SYSTEM.step.endLoss / g.ride);
+      drag(f, 1 - SYSTEM.step.endLoss / g.ride);
       f.vy = -SYSTEM.step.sink * f.stateFrame;
       if (f.stateFrame >= f.stateLength) setState(f, ST.fall);
       break;
