@@ -30,8 +30,8 @@ export default rules({
   modes: { base: { speed: 1, dashes: 6 } },
   main: {
     base: bolt({
-      start: 17,
-      total: 38,
+      start: 19,
+      total: 40,
       dmg: 45,
       n: 2,
       gap: 4,

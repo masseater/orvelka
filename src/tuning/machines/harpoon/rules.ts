@@ -59,8 +59,8 @@ export default rules({
   },
   main: {
     a: spear({
-      start: 15,
-      total: 34,
+      start: 18,
+      total: 37,
       dmg: 80,
       ammo: { max: 5, reload: 145 },
       speed: 6,
@@ -68,8 +68,8 @@ export default rules({
       use: { for: "poke", at: [20, 186], weight: 4.4 },
     }),
     b: spear({
-      start: 13,
-      total: 34,
+      start: 16,
+      total: 37,
       dmg: 54,
       n: 2,
       gap: 6,

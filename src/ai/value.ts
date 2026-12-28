@@ -8,7 +8,6 @@ import {
   rushRate,
   spec,
   ST,
-  steadiesAt,
   type Fighter,
 } from "#/sim/index.ts";
 import { arrival, formAfter, SYSTEM } from "#/tuning/index.ts";
@@ -226,8 +225,7 @@ function baseValueOf(
         : 0.3 * (1 - skill.avoidsWaste)
       : 1;
   const arrival = (framesToHit(play, scene) + 1) * scene.misreading;
-  const stopsAiming = Math.min(arrival, (steadiesAt(def) + 1) * scene.misreading);
-  const fitsOpening = open !== null && stopsAiming >= open.from && arrival <= open.to - 2;
+  const fitsOpening = open !== null && arrival >= open.from && arrival <= open.to - 2;
   const power = powerRate(play.power);
   if (play.aim === "ward") {
     if (staysProtected && !shields) return scene.underGunfire ? weight * W.shieldUnderFire : 0;

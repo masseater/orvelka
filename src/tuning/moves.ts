@@ -154,6 +154,7 @@ export interface ShotSpec {
   soar?: number;
   renew?: true;
   hunts?: number;
+  leads?: number;
   slow?: number;
   freeze?: number;
   lure?: true;
@@ -268,7 +269,8 @@ export interface ActionDef {
   green: Green;
   arc?: number;
   slip?: SlideKind;
-  steady?: number;
+  aimTurn?: number;
+  sight?: number;
   glide?: {
     from: number;
     to: number;

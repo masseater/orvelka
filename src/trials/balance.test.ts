@@ -77,6 +77,32 @@ describe("射撃の原則", () => {
       expect(Math.ceil(SYSTEM.damage.downLimit / down), id).toBe(count);
     }
   });
+  test("狙撃と照射の発生は、どの普通のメインよりも遅い", () => {
+    const normal = mains.filter((c) => !(c.def.id in SNIPES) && !STREAMS.includes(c.def.id));
+    const slowest = Math.max(...normal.map((c) => shot(c).start));
+    const beams = shots.filter((c) => !derived(c) && shot(c).spawns![0]!.shot.kind === "laser");
+    for (const c of [...beams, ...Object.keys(SNIPES).map((id) => CARDS.get(id)!)])
+      expect(shot(c).start, c.def.id).toBeGreaterThan(slowest);
+  });
+  test("狙撃の銃口補正は、弾が出る瞬間まで続く。横へ歩く敵には、遠くても当たる", () => {
+    for (const id of Object.keys(SNIPES)) {
+      const c = CARDS.get(id)!;
+      const r = rig([c.machine, null, 1, null], { dist: 100 });
+      const [me, foe] = [r.w.fighters[0]!, r.w.fighters[1]!];
+      const mine = parse(enter(me, c));
+      const walk = parse("6")[0]!;
+      for (let t = 0; t < 120; t++)
+        r.step(
+          [0, 1, 2, 3].map((k) =>
+            k === me.slot ? (mine[t] ?? IDLE) : k === foe.slot ? walk : IDLE,
+          ),
+        );
+      expect(
+        r.log.some((e) => e.t === "hit" && e.a === foe.slot),
+        id,
+      ).toBe(true);
+    }
+  });
   test("照射は、かすると受け身の取れるダウンになる", () => {
     const beams = shots.flatMap((c) =>
       shot(c)

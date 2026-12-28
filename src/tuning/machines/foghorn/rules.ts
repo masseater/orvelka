@@ -28,8 +28,8 @@ export default rules({
   modes: { base: { speed: 1, dashes: 6 } },
   main: {
     base: wave({
-      start: 17,
-      total: 38,
+      start: 20,
+      total: 41,
       dmg: 85,
       ammo: { max: 4, reload: 200 },
       speed: 5.8,

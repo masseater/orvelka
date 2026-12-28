@@ -5,10 +5,10 @@ import { swingHit, type Hit } from "#/sim/hit/index.ts";
 import { PRESS, gripped } from "#/sim/input.ts";
 import { regainAmmo } from "#/sim/magazine.ts";
 import {
-  aimAt,
   chase,
   cutHoming,
   drag,
+  followWithAim,
   landingFrames,
   lever,
   roomBefore,
@@ -18,10 +18,10 @@ import {
   toGoal,
   toNeutral,
 } from "#/sim/move/index.ts";
-import { LASER_TICK, bearing, fire, goalOf, lockOn, relay } from "#/sim/shots/index.ts";
+import { LASER_TICK, bearing, fire, goalOf, ledBy, lockOn, relay } from "#/sim/shots/index.ts";
 import { groundAt } from "#/sim/stage.ts";
 import { ST, allyOf, ammoSlot, bySlot, emit, spec, type Fighter, type World } from "#/sim/state.ts";
-import { finalHitOf, firesAt, steadiesAt } from "#/sim/timing.ts";
+import { finalHitOf, firesAt } from "#/sim/timing.ts";
 import { cleave } from "#/sim/walls.ts";
 import {
   CARDS,
@@ -130,17 +130,15 @@ export function updateAction(w: World, f: Fighter, hits: Hit[]): void {
         ? was
         : a.total;
   if (a.evade && f.moveFrame >= a.evade.from && f.moveFrame <= a.evade.to) cutHoming(w, f);
-  const still = steadiesAt(a);
-  const foe =
-    f.tracking && was < still && f.moveFrame >= still ? bySlot(w, f.moveTarget) : undefined;
-  if (foe && alive(foe)) aimAt(f, foe);
+  const foe = f.tracking && a.aimTurn !== undefined ? bySlot(w, f.moveTarget) : undefined;
+  if (foe && alive(foe)) followWithAim(f, foe, a.aimTurn!);
   for (const s of a.spawns ?? []) {
     if (f.moveFrame === s.at || (quick && f.moveFrame === s.at + 1)) {
-      const g = goalOf(w, f);
+      const g = ledBy(goalOf(w, f), f, s.shot);
       if (a.face === "follow" && g.slot >= 0) f.yaw = bearing(f, g);
       fire(w, f, s, a.id, f.cancelPenalty ? SYSTEM.damage.cancelRate : 1, g);
       if (s === a.spawns![0]) {
-        const live = goalOf(w, f, false);
+        const live = goalOf(w, f, Infinity);
         echoShots(w, f, a.id, live);
         relay(w, f, a.id, live);
       }

@@ -1,7 +1,7 @@
 import type { Vector3 } from "three/webgpu";
 import type { Actor } from "#/motion/index.ts";
 import type { V } from "#/render/index.ts";
-import { aimedAt, alive, bySlot, type Fighter, type World } from "#/sim/index.ts";
+import { aimedAt, alive, bySlot, goalOf, ledBy, type Fighter, type World } from "#/sim/index.ts";
 import { center, xyz } from "#/vec.ts";
 import { blares, inhale } from "./blare.ts";
 import type { Kit } from "./kit.ts";
@@ -79,7 +79,12 @@ export function telegraph(
   const bead = beadOf(f);
   if (bead) {
     const foe = actors.find((q) => q.slot === aimedAt(f));
-    const goal: V | null = bead.held >= 0 ? [f.aimX, f.aimY, f.aimZ] : foe ? xyz(foe.at) : null;
+    const body = bySlot(w, aimedAt(f));
+    const to = ledBy(goalOf(w, f), f, f.action!.spawns![0]!.shot);
+    const goal: V =
+      foe && body && f.tracking
+        ? [foe.at.x + to.x - body.x, foe.at.y + to.y - body.y, foe.at.z + to.z - body.z]
+        : [to.x, to.y, to.z];
     sight(
       kit,
       w.stage,

@@ -29,8 +29,8 @@ export default rules({
   modes: { base: { speed: 1, dashes: 8 } },
   main: {
     base: shell({
-      start: 13,
-      total: 34,
+      start: 16,
+      total: 37,
       dmg: 66,
       ammo: { max: 3, reload: 165, regain: { melee: 1 } },
       look: "claw",

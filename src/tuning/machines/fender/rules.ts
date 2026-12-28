@@ -29,8 +29,8 @@ export default rules({
   modes: { base: { speed: 1, dashes: 7 } },
   main: {
     base: buoy({
-      start: 15,
-      total: 36,
+      start: 18,
+      total: 39,
       dmg: 74,
       ammo: { max: 4, reload: 190, regain: { block: 2 } },
       speed: 4,

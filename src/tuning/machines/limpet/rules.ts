@@ -30,8 +30,8 @@ export default rules({
   modes: { base: { speed: 1, dashes: 6 } },
   main: {
     base: shell({
-      start: 14,
-      total: 34,
+      start: 17,
+      total: 37,
       dmg: 38,
       n: 2,
       gap: 4,

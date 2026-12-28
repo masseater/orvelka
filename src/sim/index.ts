@@ -24,10 +24,12 @@ export {
   bounceOn,
   detachedAt,
   goalAt,
+  goalOf,
   hiddenByFog,
   homeIn,
   homingRate,
   launch,
+  ledBy,
   lockOn,
   lockState,
   muzzle,
@@ -47,7 +49,6 @@ export {
   helpless,
   isReacting,
   limp,
-  limpOrLying,
   setState,
   usesSuper,
 } from "./condition.ts";
@@ -98,6 +99,6 @@ export {
   isBlowOnly,
   isHeavyStage,
   stageTiming,
-  steadiesAt,
+  sightedAt,
 } from "./timing.ts";
 export { stepWorld } from "./world.ts";

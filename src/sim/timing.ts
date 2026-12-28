@@ -13,10 +13,8 @@ export const beams = ({ action: a, moveFrame }: Fighter): boolean => {
   const beam = a ? beamOf(a) : undefined;
   return beam !== undefined && moveFrame < beam.at + beam.shot.life;
 };
-export const steadiesAt = (a: ActionDef): number =>
-  a.steady === undefined ? Infinity : firesAt(a) - a.steady;
-export const steadied = ({ action: a, moveFrame }: Fighter): boolean =>
-  a !== null && moveFrame >= steadiesAt(a);
+export const sightedAt = (a: ActionDef): number =>
+  a.sight === undefined ? Infinity : firesAt(a) - a.sight;
 const lastShotAt = (a: ActionDef): number =>
   (a.spawns ?? []).reduce((n, s) => Math.max(n, s.at), a.start);
 export const isBlowOnly = (a: ActionDef): boolean => a.blow !== undefined && !a.spawns;
