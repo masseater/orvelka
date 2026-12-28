@@ -138,18 +138,20 @@ export class StudioStage {
   }
 
   async init(): Promise<boolean> {
-    if (!("gpu" in navigator)) return false;
-    try {
-      this.renderer = await createRenderer(false, false);
-      this.emulated = isEmulated(this.renderer);
-      const canvas = this.renderer.getCanvasTarget().domElement as HTMLCanvasElement;
-      this.holder.prepend(canvas);
-      this.fit();
-      this.scheduleNext();
-      return true;
-    } catch {
-      return false;
+    const forceGl = new URLSearchParams(location.search).has("gl");
+    for (const gl of forceGl ? [true] : [false, true]) {
+      try {
+        this.renderer = await createRenderer(false, gl);
+        this.emulated = isEmulated(this.renderer);
+        this.holder.prepend(this.renderer.domElement);
+        this.fit();
+        this.scheduleNext();
+        return true;
+      } catch {
+        this.renderer = null;
+      }
     }
+    return false;
   }
 
   private quality(): Quality {

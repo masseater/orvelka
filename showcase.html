@@ -2,7 +2,7 @@
 <html lang="ja">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <title>ORVELKA STUDIO</title>
     <link
       rel="icon"
@@ -37,9 +37,10 @@
         <section id="stage-pane">
           <div id="viewport">
             <div id="fallback" hidden>
-              <h2>WebGPU が利用できません</h2>
+              <h2>3D表示が利用できません</h2>
               <p>
-                ライブ3D再生には WebGPU 対応ブラウザが必要です。CATALOG タブは引き続き閲覧できます。
+                ライブ3D再生には WebGPU または WebGL2 対応ブラウザが必要です。CATALOG
+                タブは引き続き閲覧できます。
               </p>
             </div>
             <div id="loading" hidden>
@@ -56,6 +57,9 @@
               <button type="button" data-cam="side">SIDE</button>
               <button type="button" data-cam="back">BACK</button>
               <button type="button" data-cam="top">TOP</button>
+              <button type="button" id="btn-expand" class="mobile-only" aria-pressed="false">
+                FULL
+              </button>
             </div>
           </div>
 

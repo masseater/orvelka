@@ -41,10 +41,11 @@ const btnPrev = document.querySelector<HTMLButtonElement>("#btn-prev")!;
 const btnNext = document.querySelector<HTMLButtonElement>("#btn-next")!;
 const btnReplay = document.querySelector<HTMLButtonElement>("#btn-replay")!;
 const btnLoop = document.querySelector<HTMLButtonElement>("#btn-loop")!;
+const btnExpand = document.querySelector<HTMLButtonElement>("#btn-expand")!;
 const scrubber = document.querySelector<HTMLInputElement>("#scrubber")!;
 const frameReadout = document.querySelector<HTMLElement>("#frame-readout")!;
 const speedButtons = document.querySelectorAll<HTMLButtonElement>(".transport-speed button");
-const camButtons = document.querySelectorAll<HTMLButtonElement>("#cam-bar button");
+const camButtons = document.querySelectorAll<HTMLButtonElement>("#cam-bar button[data-cam]");
 
 let currentTab: Tab = "motions";
 let currentMachine = MACHINES.indexOf(mechs[0]!);
@@ -403,6 +404,11 @@ function switchTab(tab: Tab): void {
   }
   const isCatalog = tab === "catalog";
   workspace.classList.toggle("catalog-mode", isCatalog);
+  if (isCatalog) {
+    workspace.classList.remove("stage-expanded");
+    btnExpand.setAttribute("aria-pressed", "false");
+    btnExpand.textContent = "FULL";
+  }
   catalogPane.hidden = !isCatalog;
   stage.setActive(!isCatalog && gpuReady);
   if (tab === "motions") {
@@ -414,6 +420,12 @@ function switchTab(tab: Tab): void {
   writeHash();
   if (!isCatalog) void playCurrent();
 }
+
+btnExpand.addEventListener("click", () => {
+  const expanded = workspace.classList.toggle("stage-expanded");
+  btnExpand.setAttribute("aria-pressed", String(expanded));
+  btnExpand.textContent = expanded ? "LIST" : "FULL";
+});
 
 for (const btn of tabButtons) {
   btn.addEventListener("click", () => switchTab(btn.dataset["tab"] as Tab));
