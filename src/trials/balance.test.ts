@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vite-plus/test";
-import { ST, isReacting } from "#/sim/index.ts";
+import { ST, isReacting, type Fighter } from "#/sim/index.ts";
 import {
   CARDS,
   MAIN_REST,
@@ -10,9 +10,10 @@ import {
   trunk,
   untechable,
   type ActionDef,
+  type HitKind,
   type MoveCard,
 } from "#/tuning/index.ts";
-import { enter, parse, rig } from "./drive.ts";
+import { enter, parse, rig, struck } from "./drive.ts";
 
 const FAR = 40;
 const SNIPES: Record<string, number> = {
@@ -154,6 +155,27 @@ describe("ステップと BD の原則", () => {
       least = Math.min(least, r.w.fighters[0]!.boost);
     });
     expect(least).toBeLessThanOrEqual(0);
+  });
+});
+
+describe("当たりの原則", () => {
+  const hurt = (kind: HitKind, melee: boolean, flinch = 1): Fighter => {
+    const r = rig([0, null, 0, null], { dist: FAR });
+    const [me, foe] = [r.w.fighters[0]!, r.w.fighters[1]!];
+    struck(r.w, me, foe, kind, 0, 1, melee, 0, { flinch });
+    return me;
+  };
+  test("よろけの長さは段階だけで決まり、射撃でも格闘でも同じ", () => {
+    const steps = { stagger: 28, midStagger: 42, heavyStagger: 56 } as const;
+    for (const [kind, frames] of Object.entries(steps))
+      for (const melee of [true, false]) {
+        const me = hurt(kind as keyof typeof steps, melee);
+        expect([me.state, me.stateLength], kind).toEqual([ST.stagger, frames]);
+      }
+  });
+  test("ひるみは何も失わず、引き寄せはスタンとして固まる", () => {
+    expect(isReacting(hurt("stagger", false, 0.34))).toBe(false);
+    expect(hurt("kneel", false).state).toBe(ST.stun);
   });
 });
 

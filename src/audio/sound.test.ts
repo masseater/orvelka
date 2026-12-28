@@ -151,17 +151,17 @@ describe("音", () => {
       new Set(STAGES.flatMap((s) => s.solids.filter((q) => "hp" in q && q.hp).map((q) => q.tag))),
     ).toEqual(new Set(Object.keys(STUFF)));
   });
-  it("しびれ、炎上、膝つきは、なったときに1回だけ鳴り、当て直しが続いても重ならない", () => {
+  it("しびれ、炎上、引き寄せは、なったときに1回だけ鳴り、当て直しが続いても重ならない", () => {
     expect(
       Object.fromEntries(
-        (["stagger", "hardStagger", "kneel", "stun", "hardStun", "burn"] as const).map((k) => [
-          k,
-          suffered(k).cries.filter((name) => name !== "heave"),
-        ]),
+        (
+          ["stagger", "midStagger", "heavyStagger", "kneel", "stun", "hardStun", "burn"] as const
+        ).map((k) => [k, suffered(k).cries.filter((name) => name !== "heave")]),
       ),
     ).toEqual({
       stagger: [],
-      hardStagger: [],
+      midStagger: [],
+      heavyStagger: [],
       kneel: ["kneel"],
       stun: ["shock"],
       hardStun: ["shock"],

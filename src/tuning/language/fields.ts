@@ -196,7 +196,10 @@ const bullet = {
   radius: opt(num, "当たりの半径(m)"),
   life: opt(Frame, "消えるまでのコマ数"),
   blast: opt(num, "爆風の半径(m)"),
-  flinch: opt(num, "1発でよろけへ近づく割合。0.34なら3発でよろける"),
+  flinch: opt(
+    num,
+    "1発でよろけへ近づく割合。よろけるまでは、ひるむだけで動ける。0.34なら3発でよろける",
+  ),
   pierce: flag("当たっても消えずに進む"),
   unblockable: flag("盾と、正面だけのバリアを抜く"),
   grow: opt(num, "半径の広がる速さ(m/コマ)"),
