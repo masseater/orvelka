@@ -26,6 +26,7 @@ import {
   type Scene,
 } from "./scene.ts";
 import { boostReserve } from "./steps.ts";
+import { catchesLandingOf, flightOf } from "./temper.ts";
 
 export function leavesToMate(kit: Kit, { foe, mate }: Scene): boolean {
   return (
@@ -37,14 +38,19 @@ export function leavesToMate(kit: Kit, { foe, mate }: Scene): boolean {
 export function noticedOpening(kit: Kit, scene: Scene): Opening | null {
   const { foe, opening } = scene;
   if (!opening || leavesToMate(kit, scene)) return null;
-  return kit.decides(
-    `notice opening ${foe.slot}.${foe.since}`,
-    kit.skill.punishesOpenings *
-      kit.tacticWeights.punishing *
-      (opening.isLanding ? 1 - foe.boostLeft * kit.weights.tempo.doubtsLandingWithBoostLeft : 1),
-  )
-    ? opening
-    : null;
+  const { punishing } = kit.tacticWeights;
+  const notices = opening.isLanding
+    ? kit.decides(
+        `catch landing ${flightOf(kit, foe)}`,
+        catchesLandingOf(kit, foe) *
+          punishing *
+          (1 - foe.boostLeft * kit.weights.tempo.doubtsLandingWithBoostLeft),
+      )
+    : kit.decides(
+        `notice opening ${foe.slot}.${foe.since}`,
+        kit.skill.punishesOpenings * punishing,
+      );
+  return notices ? opening : null;
 }
 
 function fittingMode(me: Fighter, d: number): number {
@@ -275,7 +281,9 @@ function baseValueOf(
     whenTurning *
     exposure *
     whenStopped *
-    (scene.foe.state === ST.dash || scene.foe.state === ST.morph
+    (scene.foe.state === ST.dash ||
+    scene.foe.state === ST.morph ||
+    scene.opening?.isLanding === true
       ? 1 - W.dashingFoePenalty * skill.playsForTeam
       : 1)
   );

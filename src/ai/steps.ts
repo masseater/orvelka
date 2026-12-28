@@ -6,6 +6,7 @@ import type { Kit } from "./kit.ts";
 export function boostReserve(kit: Kit, me: Fighter): number {
   return (
     dashCost(me) *
+    (1 - kit.mind.lapse) *
     (kit.weights.moving.dashesKeptInReserve +
       kit.skill.avoidsWaste * kit.weights.moving.dashesKeptPerThrift)
   );
