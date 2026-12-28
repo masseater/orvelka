@@ -847,7 +847,8 @@ function pack(b: Blueprint): void {
   );
   const [drum, root0] = steps(cowl, 0.08, through([0, 1, 0.35], [0, -0.55, 0.8]));
   const along0 = (at: V3, s: number): Cut => through([0, s, 0.35 * s], at),
-    barrel = jacket(drum!, 0.09, wine, along0([0, 0.92, 0.8], -1), along0([0, 1.98, 0.6], 1));
+    barrel = jacket(drum!, 0.09, wine, along0([0, 0.92, 0.8], -1), along0([0, 1.9, 0.6], 1)),
+    vents = steps(drum!, -0.2, through([1, 0, 0], [0, 0, 0]));
   const crown = shave(
     tower(coal, [
       [2.4, 0.3, 0.34, 0.34, 0.1],
@@ -864,15 +865,18 @@ function pack(b: Blueprint): void {
     sym(
       put(
         add(
-          opened(drum!, [1, 0, 0.6], [0.2, 0.5], 0.2, 3, 0, 0.62, 0.036),
+          ...[1, -1].map((s, i) =>
+            opened(vents[i]!, [s, 0, 0.6], [0.2, 0.5], 0.2, 3, 0, 0.62, 0.036),
+          ),
           plated(barrel, 0.034),
           plated(
-            jacket(drum!, 0.14, wine, along0([0, 2.05, 0.6], -1), along0([0, 2.56, 0.6], 1)),
+            jacket(drum!, 0.14, wine, along0([0, 2.06, 0.6], -1), along0([0, 2.58, 0.6], 1)),
             0.034,
           ),
           skin(barrel, [0, 0, -1], wine, 0.2, 0.05),
           skin(barrel, [1, 0, 0.6], wine, 0.14, 0.05),
           pinned(barrel, [0, 0, -1], 0.12),
+          pinned(barrel, [-1, 0, 0.6], 0.12),
           plated(dye(root0!, all, coal), 0.036),
           core(cowl, 0.3),
           plated(mouth, 0.03),
@@ -1075,7 +1079,7 @@ function shoulders(b: Blueprint): void {
   const shell = (x: number): Solid => {
     const c = flare(x),
       [top, body] = steps(c, 0.08, lid(x, 0.5)),
-      halves = steps(dye(body!, all, deep), -0.2, through([0, 0, 1], [0, 0, 0]));
+      halves = steps(dye(body!, all, deep), 0.07, through([0, 0, 1], [0, 0, 0]));
     return add(
       plated(dye(top!, all, deep), 0.04),
       ...steps(
