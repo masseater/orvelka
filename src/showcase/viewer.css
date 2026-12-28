@@ -33,7 +33,7 @@ body {
 main {
   height: 100dvh;
   display: grid;
-  grid-template: minmax(0, 1fr) / 210px minmax(0, 1fr) clamp(290px, 24vw, 400px);
+  grid-template: minmax(0, 1fr) / 232px minmax(0, 1fr) clamp(290px, 24vw, 400px);
 }
 button,
 select {
@@ -148,6 +148,51 @@ button:disabled {
 }
 #angles button {
   pointer-events: auto;
+}
+#now {
+  position: absolute;
+  z-index: 1;
+  left: 14px;
+  bottom: 14px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  pointer-events: none;
+}
+#now[hidden] {
+  display: none;
+}
+#now > * {
+  min-height: var(--tall);
+  padding: 0 calc(var(--tall) * 0.42);
+  display: grid;
+  align-items: center;
+  background: var(--rest);
+  font: inherit;
+  clip-path: polygon(
+    calc(var(--tall) * var(--lean)) 0,
+    100% 0,
+    calc(100% - var(--tall) * var(--lean)) 100%,
+    0 100%
+  );
+}
+#now #state {
+  width: 7em;
+}
+#now #held {
+  width: 3em;
+  font:
+    italic 900 calc(34 * var(--u)) / 1 "Sofia Sans Extra Condensed",
+    "Arial Narrow",
+    sans-serif;
+  text-align: right;
+}
+#jump[data-held="false"] {
+  color: #8b8f9c;
+}
+#jump[data-held="true"] {
+  background: var(--salt);
+  color: var(--ink);
 }
 #reel {
   display: flex;

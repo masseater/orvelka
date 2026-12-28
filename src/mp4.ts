@@ -6,6 +6,7 @@ import {
   Quality,
   StreamTarget,
   getFirstEncodableAudioCodec,
+  getFirstEncodableVideoCodec,
   type StreamTargetChunk,
 } from "mediabunny";
 
@@ -14,13 +15,21 @@ const VOICE = new Quality({ bitrate: 192e3 });
 
 export interface Mp4 {
   add(frame: number): Promise<void>;
-  finish(sound: AudioBuffer): Promise<Blob>;
+  finish(sound?: AudioBuffer): Promise<Blob>;
+  cancel(): Promise<void>;
+}
+
+async function voiceFor(output: Output): Promise<AudioBufferSource> {
+  const codec = await getFirstEncodableAudioCodec(["aac", "opus"], { quality: VOICE });
+  const voice = new AudioBufferSource({ codec: codec!, quality: VOICE });
+  output.addAudioTrack(voice);
+  return voice;
 }
 
 export async function openMp4(
   picture: HTMLCanvasElement,
   fps: number,
-  bitrate = PICTURE,
+  { bitrate = PICTURE, mute = false }: { bitrate?: number; mute?: boolean } = {},
 ): Promise<Mp4> {
   const parts: Blob[] = [];
   const pile = new WritableStream<StreamTargetChunk>({
@@ -29,20 +38,26 @@ export async function openMp4(
   const format = new Mp4OutputFormat({ fastStart: "in-memory" });
   const output = new Output({ format, target: new StreamTarget(pile, { chunked: true }) });
   const quality = new Quality({ bitrate, bitrateMode: "variable" });
-  const lens = new CanvasSource(picture, { codec: "avc", quality, keyFrameInterval: 2 });
-  const codec = await getFirstEncodableAudioCodec(["aac", "opus"], { quality: VOICE });
-  const voice = new AudioBufferSource({ codec: codec!, quality: VOICE });
+  const { width, height } = picture;
+  const codec = await getFirstEncodableVideoCodec(["avc", "hevc", "av1", "vp9"], {
+    width,
+    height,
+    quality,
+  });
+  if (!codec) throw new DOMException("映像を圧縮できない", "NotSupportedError");
+  const lens = new CanvasSource(picture, { codec, quality, keyFrameInterval: 2 });
   output.addVideoTrack(lens, { frameRate: fps });
-  output.addAudioTrack(voice);
+  const voice = mute ? null : await voiceFor(output);
   await output.start();
   return {
     add: (frame) => lens.add(frame / fps, 1 / fps),
     async finish(sound) {
       lens.close();
-      await voice.add(sound);
-      voice.close();
+      if (sound) await voice?.add(sound);
+      voice?.close();
       await output.finalize();
       return new Blob(parts, { type: format.mimeType });
     },
+    cancel: () => output.cancel(),
   };
 }

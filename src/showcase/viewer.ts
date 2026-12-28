@@ -1,6 +1,7 @@
 import { Keep, storeOf, unpack, type Store } from "#/host.ts";
 import { MACHINES, machineIndex } from "#/tuning/index.ts";
 import { clipsForMachine, type ClipItem } from "./clips.ts";
+import { Filming } from "./filming.ts";
 import type { CameraPreset } from "./orbit.ts";
 import { StudioStage } from "./stage.ts";
 
@@ -61,17 +62,22 @@ const boot = $("#boot");
 const stage = new StudioStage(
   $("#view"),
   (text) => (boot.textContent = text === null ? "" : "読み込み中"),
-  ({ frame, total }) => {
+  ({ frame, total, now }) => {
     time.max = String(total);
     time.value = String(frame);
     $("#count").textContent = `${frame}/${total}`;
+    $("#now").hidden = clip.group !== "検査" || !now;
+    if (!now) return;
+    $("#state").textContent = now.state;
+    $("#held").textContent = String(now.at);
+    $("#jump").dataset["held"] = String(now.jump);
   },
   () => {},
   PAPER,
 );
 
 function rank(c: ClipItem): number {
-  return ["基本動作", "武装・格闘", "演出"].indexOf(c.group);
+  return ["検査", "基本動作", "武装・格闘", "演出"].indexOf(c.group);
 }
 
 const struck = (c: ClipItem): boolean => c.kind === "move" || c.kind === "strike";
@@ -268,6 +274,8 @@ for (const b of document.querySelectorAll<HTMLElement>("[data-pace]"))
     stage.setSpeed(Number(b.dataset["pace"]));
     for (const o of document.querySelectorAll<HTMLElement>("[data-pace]")) press(o, o === b);
   };
+const filming = new Filming($("#view"));
+$("#film").onclick = () => void filming.shoot(stage, MACHINES[machine]!.kana, clip.label);
 addEventListener("keydown", (e) => {
   if ((e.target as HTMLElement).closest("textarea, input, button, select")) return;
   if (e.code === "Space") run(!playing);
