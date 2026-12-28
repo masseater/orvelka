@@ -138,15 +138,15 @@ export const cutwater: MachineMotion = {
     },
     poses: scenes(KNIGHT, {
       stand: {
-        yaw: -0.5,
-        waistY: 0.05,
-        chestY: 0.16,
+        yaw: -0.32,
+        waistY: 0.06,
+        chestY: 0.12,
         waistX: 0.02,
-        chestX: -0.13,
-        headX: 0.04,
+        chestX: -0.1,
+        headX: 0.06,
         py: -1.0,
-        ...feet(1.0, 1.95, 1.2, -1.75, 0.08, 0.8),
-        ...armL([-0.05, 0.42, -0.8]),
+        ...feet(0.9, 1.3, 1.0, -1.3, 0.22, 0.5),
+        ...armL([0.02, 0.5, -0.7]),
       },
       walk: {
         pitch: 0.12,
