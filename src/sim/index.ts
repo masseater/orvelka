@@ -15,7 +15,7 @@ export {
   type Hit,
 } from "#/sim/hit/index.ts";
 export { glideOf, rushLimit } from "#/sim/melee/index.ts";
-export { dashCost, landingFrames, lever, rushRate, stepShut, stepTime } from "#/sim/move/index.ts";
+export { dashCost, lever, rushRate, stepShut, stepTime } from "#/sim/move/index.ts";
 export { legOf, planned, replot, spotAt, trace, turnsAt, type Leg } from "#/sim/path/index.ts";
 export {
   LASER_TICK,

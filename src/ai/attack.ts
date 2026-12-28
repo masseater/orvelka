@@ -16,6 +16,7 @@ import {
   startMelee,
 } from "./perform.ts";
 import { framesToHit, isBehindCover, shoots, type Scene } from "./scene.ts";
+import { letsLandingPass } from "./temper.ts";
 import { meleeChoices, noticedOpening, valueOf } from "./value.ts";
 
 function cutsLandingShort(kit: Kit, scene: Scene): boolean {
@@ -98,6 +99,7 @@ export function attack(kit: Kit, scene: Scene): number | undefined {
   const flying = me.state === ST.morph;
   if (mind.followUp && !flying) return doFollowUp(kit, scene);
   const open = noticedOpening(kit, scene);
+  if (!open && scene.opening?.isLanding && letsLandingPass(kit, scene.foe)) return undefined;
   if (
     !open &&
     (mind.nextAttackIn > 0 ||

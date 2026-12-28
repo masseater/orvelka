@@ -1,4 +1,4 @@
-export { CPU, weightsAt, type Weights } from "./cpu.ts";
+export { CPU, type Weights } from "./cpu.ts";
 export { KIND, type Foot, type JetForm } from "./kinds.ts";
 export { leapFrames, leapShare, leapStep, type Leaping } from "./leap.ts";
 export {

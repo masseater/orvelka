@@ -10,7 +10,7 @@ import {
   type Pad,
   type World,
 } from "#/sim/index.ts";
-import { weightsAt } from "#/tuning/index.ts";
+import { CPU, type Weights } from "#/tuning/index.ts";
 import { attack } from "./attack.ts";
 import { leverPad, press } from "./buttons.ts";
 import { swing } from "./chain.ts";
@@ -24,6 +24,7 @@ import { Eyes } from "./notice.ts";
 import { holdCharge, reloadMain } from "./perform.ts";
 import { isInTrouble, readScene, type Moment } from "./scene.ts";
 import { chooseTactic, chooseTarget, tideTurned } from "./tactic.ts";
+import { blameHabit, driftFocus, feelPressure, watchManners } from "./temper.ts";
 import { noteMyHits } from "./wound.ts";
 
 export class Cpu {
@@ -32,7 +33,7 @@ export class Cpu {
   private readonly kit: Kit;
   private eyes: Eyes;
 
-  constructor(slot: number, level: number, seed: number, weights = weightsAt(level)) {
+  constructor(slot: number, level: number, seed: number, weights: Weights = CPU.weights) {
     this.slot = slot;
     this.level = level;
     const own = (seed * 7919 + slot * 104729 + 17) >>> 0 || 1;
@@ -51,16 +52,18 @@ export class Cpu {
     const me = bySlot(world, this.slot);
     if (!me) return NEUTRAL;
     const { kit } = this;
-    const { mind, weights } = kit;
+    const { mind } = kit;
     if (world.halt > 0) {
       mind.haltedFrames++;
       return packPad(me.input as Pad);
     }
     const w = { stage: world.stage, frame: world.frame - mind.haltedFrames };
-    const slowness = 1 + kit.panic * weights.panic.noticesSlower;
-    const seen = this.eyes.watch(world, me, kit.skill, slowness, w.frame);
+    const seen = this.eyes.watch(world, me, kit.skill, kit.slowness, w.frame);
     if (world.over) return NEUTRAL;
     kit.passFrame();
+    driftFocus(kit);
+    feelPressure(kit, me, seen.own);
+    watchManners(kit, w.frame, seen);
     const now: Moment = { w, me, seen };
     noteMyHits(kit, now, world.fighters);
     if (!alive(me)) {
@@ -69,7 +72,10 @@ export class Cpu {
       mind.panic = 0;
       return NEUTRAL;
     }
-    return press(kit, me, isReacting(me) ? actWhileHurt(kit, now) : fight(kit, now));
+    const hurting = isReacting(me);
+    if (hurting && !mind.hurting) blameHabit(kit, w.frame);
+    mind.hurting = hurting;
+    return press(kit, me, hurting ? actWhileHurt(kit, now) : fight(kit, now));
   }
 }
 
@@ -83,6 +89,8 @@ function fight(kit: Kit, now: Moment): number {
     kit.dropPlans();
     mind.plannedPads = answer;
     mind.dodgeCommittedFor = kit.weights.dodge.commitsFor;
+    mind.steppedAt = w.frame;
+    kit.absorb(kit.weights.attention.absorbedByDodge);
   }
   if (mind.plannedPads.length) return mind.plannedPads.shift()!;
   const foe = seen.foes.find((f) => f.slot === aimedAt(me));

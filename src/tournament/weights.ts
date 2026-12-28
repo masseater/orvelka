@@ -1,11 +1,11 @@
 import { readFileSync } from "node:fs";
 import { PLAYS } from "#/ai/index.ts";
-import { weightsAt, type Weights } from "#/tuning/index.ts";
+import { CPU, type Weights } from "#/tuning/index.ts";
 
 export type Tried = Weights & { use: Record<string, number> };
 
-export function weightsOf(text = "", level = 4): Tried {
-  const weights = { ...structuredClone(weightsAt(level)), use: {} } as Tried;
+export function weightsOf(text = ""): Tried {
+  const weights = { ...structuredClone(CPU.weights), use: {} } as Tried;
   const groups = weights as unknown as Record<string, Record<string, number>>;
   const pairs = text
     .split(",")

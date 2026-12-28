@@ -109,6 +109,7 @@ export function autofireFrames(kit: Kit, { loop }: ActionDef): number {
 
 export function perform(kit: Kit, me: Fighter, play: Play): number {
   const { mind } = kit;
+  kit.absorb(kit.weights.attention.absorbedByAttack);
   mind.pauseAfterFiring = Math.round(framesFromSpan(kit.skill.pausesAfterFiring, kit.random()));
   if (play.charged) {
     mind.heldButtons &= ~play.btn;
