@@ -471,7 +471,7 @@ export const STANDING_STAGE = {
   reach: 14.5,
   arc: 70,
   lunge: 1.3,
-  hit: "hardStagger",
+  hit: "heavyStagger",
 } as const;
 
 export const STRING_TOTAL = {

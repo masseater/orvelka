@@ -7,6 +7,7 @@ export {
   SHAPED,
   arrival,
   beamOf,
+  spentAt,
   charges,
   gainOf,
   leaveOf,

@@ -71,10 +71,9 @@ const loft = (w: World, v: Fighter, frames: number): number =>
       Math.max(0, SYSTEM.react.launched.sink * frames - v.y + groundAt(w.stage, v.x, v.z, v.y)),
   ) - SYSTEM.react.launched.sink;
 
-export function suffer(f: Fighter, kind: ReactionKind, bladed = false): void {
+export function suffer(f: Fighter, kind: ReactionKind): void {
   const r = REACTIONS[kind];
-  const held = r.state === "knock" ? (r.ukemi ?? 0) : (bladed && r.bladed) || r.frames;
-  setState(f, ST[r.state], held);
+  setState(f, ST[r.state], r.state === "knock" ? (r.ukemi ?? 0) : r.frames);
   f.reaction = kind;
   f.fall = fallOf(kind);
 }
@@ -251,7 +250,7 @@ export function applyHit(w: World, h: Hit): "miss" | "hit" | "guard" | "deflect"
     v.fall = fall;
     return "hit";
   }
-  suffer(v, h.hit, h.melee && !h.remote);
+  suffer(v, h.hit);
   if (v.state === ST.stagger) {
     const push = h.held ? SYSTEM.react.push.beam : h.push;
     const carry = h.melee || h.held ? 0 : SYSTEM.react.push.carry;

@@ -53,8 +53,8 @@ export function startAction(
   a: ActionDef,
   link: Link = LINK.none,
   penal = false,
-  x = f.input.cmdX,
-  y = f.input.cmdY,
+  x = f.input.ask.x,
+  y = f.input.ask.y,
 ): boolean {
   const slot = ammoSlot(a);
   const stock = actionsOf(spec(f))[slot]?.ammo;

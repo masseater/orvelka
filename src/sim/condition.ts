@@ -1,6 +1,7 @@
-import { CMD, SYSTEM, untechable } from "#/tuning/index.ts";
+import { SYSTEM, untechable } from "#/tuning/index.ts";
+import { NOTHING } from "./ask.ts";
 import { ST, meleeOf, spec, type Fighter } from "./state.ts";
-import { aboutToFire, beams, firesAt } from "./timing.ts";
+import { aboutToFire } from "./timing.ts";
 
 export const isMeleeAct = (f: Fighter): boolean =>
   f.meleeKey !== "" || f.action?.weapon === "melee";
@@ -12,9 +13,7 @@ export function leaveMove(f: Fighter): void {
 }
 
 export const shootsOnTheMove = (f: Fighter): boolean =>
-  f.action?.weapon === "shot" &&
-  f.state !== ST.act &&
-  (aboutToFire(f) || (f.moveFrame >= firesAt(f.action) && !beams(f)));
+  f.action?.weapon === "shot" && f.state !== ST.act;
 
 export function endAction(f: Fighter): void {
   f.action = null;
@@ -24,7 +23,7 @@ export function endAction(f: Fighter): void {
   f.meleePhase = 0;
   f.hitsLanded = 0;
   f.foeFell = 0;
-  f.plannedPress = 0;
+  f.planned = NOTHING;
   f.tracking = 0;
   f.moveTarget = -1;
   f.redLock = 0;
@@ -67,10 +66,8 @@ export const isReacting = (f: Fighter): boolean =>
 export const heartOf = (f: Pick<Fighter, "state"> | undefined): number =>
   f?.state === ST.down ? SYSTEM.body.lying : SYSTEM.body.center;
 
+export const recovering = (f: Fighter): boolean =>
+  f.state === ST.ukemi && f.stateFrame < SYSTEM.react.ukemi.lock;
+
 export const isFree = (f: Fighter): boolean =>
   f.state <= ST.stepEnd || f.state === ST.slide || f.state === ST.ukemi || f.state === ST.morph;
-
-export const noCmd = (f: Fighter): void => {
-  f.input.cmd = CMD.none;
-  f.input.cmdAge = 99;
-};

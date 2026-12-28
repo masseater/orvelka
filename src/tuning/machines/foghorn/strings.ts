@@ -15,7 +15,7 @@ export default strings({
         leave: 9,
         exit: [6, 11, 2],
         dmg: 66,
-        hit: "hardStagger",
+        hit: "heavyStagger",
         launch: [0.2, 0],
       },
       {

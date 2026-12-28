@@ -26,8 +26,9 @@ const KINDS: Record<keyof typeof KIND, string> = {
 
 const FATES: Record<ReactionKind, string> = {
   stagger: "Stagger",
-  hardStagger: "Heavy stagger",
-  kneel: "Crumple",
+  midStagger: "Medium stagger",
+  heavyStagger: "Heavy stagger",
+  kneel: "Pull",
   stun: "Stun",
   hardStun: "Heavy stun",
   burn: "Burn",
