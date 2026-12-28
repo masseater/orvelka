@@ -1,6 +1,6 @@
 # 機体調整の原則
 
-武装、格闘、当たりの値を変える前に読む。原則は持ち主が決める。例外は、機体と理由をここへ書いてから入れる。`src/trials/balance.test.ts` と `src/trials/inertia.test.ts` が、この原則と例外を守る。
+武装、格闘、当たりの値を変える前に読む。ここにあるのは、[AGENTS.md](AGENTS.md) で方針と分けた「原則」で、持ち主が決める。例外は、機体と理由をここへ書いてから入れる。`src/trials/balance.test.ts` と `src/trials/inertia.test.ts` が、この原則と例外を守る。
 
 ## 射撃
 
