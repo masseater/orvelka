@@ -42,6 +42,13 @@ const reachable = (side: Side, { x, y, z }: Vector3): Vector3 => {
 const turnOf = (b: Bone): Quaternion =>
   new Quaternion().setFromRotationMatrix(chain(b, new Matrix4()));
 
+export interface Bow {
+  y: number;
+  waist: number;
+  chest: number;
+  arms: number;
+}
+
 export interface Base {
   x: number;
   y: number;
@@ -83,6 +90,8 @@ export class Body {
   private readonly lie: { back: number; bed: number; face: number; wide: number };
   private readonly ik = { L: legPose(), R: legPose() };
   private readonly fk = { L: legPose(), R: legPose() };
+
+  bow: Bow = { y: 0, waist: 0, chest: 0, arms: 0 };
 
   planted({ x, y, z, yaw }: Base): Matrix4 {
     const root = this.rig.bones["root"]!;
@@ -206,6 +215,8 @@ export class Body {
       p.chestY,
       p.chestZ,
     );
+    this.tilt("waist", this.bow.waist);
+    this.tilt("chest", this.bow.chest);
   }
 
   legs(
@@ -521,6 +532,7 @@ export class Body {
       const x = p[`${k}x`];
       const z = p[`${k}z`] * s;
       this.set(`shoulder${m}`, x, p[`${k}y`], z);
+      this.tilt(`shoulder${m}`, this.bow.arms);
       this.set(`elbow${m}`, clamp(p[`${k}e`], -(this.style.fold ?? FOLD), 0.02), p[`${k}t`] * s, 0);
       this.set(`wrist${m}`, p[`${k}w`], p[`${k}wy`], 0);
       const grip = p[`${k}g`];
@@ -541,6 +553,18 @@ export class Body {
       pad.quaternion.premultiply(back);
       pad.position.sub(joint).applyQuaternion(back).add(joint);
     }
+  }
+
+  private tilt(bone: string, up: number): void {
+    const b = this.rig.bones[bone]!;
+    b.quaternion.premultiply(this.raised(b.parent as Bone, up));
+  }
+
+  raised(within: Bone, up = this.bow.arms): Quaternion {
+    const { y } = this.bow;
+    const inv = this.rig.bones["root"]!.quaternion.clone().multiply(turnOf(within)).invert();
+    const axis = new Vector3(-Math.cos(y), 0, Math.sin(y)).applyQuaternion(inv);
+    return new Quaternion().setFromAxisAngle(axis, up);
   }
 
   private ahead(yaw: number, pitch: number): Vector3 {

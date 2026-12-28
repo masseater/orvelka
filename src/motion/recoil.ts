@@ -21,6 +21,7 @@ export interface Aim {
   body: number;
   lead: number;
   arch: number;
+  toss: number;
   y: number;
   p: number;
   fan: number;
@@ -34,7 +35,18 @@ export const fired = (e: SimEvent, f: Fighter): boolean =>
 
 export class Recoil {
   jolt = 0;
-  readonly aim: Aim = { R: 0, L: 0, trunk: 0, body: 0, lead: 0, arch: 0, y: 0, p: 0, fan: 0 };
+  readonly aim: Aim = {
+    R: 0,
+    L: 0,
+    trunk: 0,
+    body: 0,
+    lead: 0,
+    arch: 0,
+    toss: 0,
+    y: 0,
+    p: 0,
+    fan: 0,
+  };
   readonly knock: Record<Side, number> = { R: 0, L: 0 };
   private readonly kit: Kit;
   private joltV = 0;
@@ -60,6 +72,7 @@ export class Recoil {
     a.lead = a.trunk < 0.05 ? (deed?.lead ?? 0) : a.lead + ((deed?.lead ?? a.lead) - a.lead) * 0.35;
     a.trunk += ((deed?.trunk ?? 0) - a.trunk) * (deed?.trunk ? 0.4 : 0.2);
     a.arch += ((on ? ARCH.aim : ARCH.toss) - a.arch) * 0.3;
+    a.toss += (+!on - a.toss) * 0.3;
     a.body += ((on === "body" ? deed!.trunk : 0) - a.body) * (on ? 0.4 : 0.2);
     if (deed?.trunk) [a.y, a.p] = [sight.y, up];
     else if (deed) [a.y, a.p] = [a.y + wrap(sight.y - a.y) * 0.5, a.p + (up - a.p) * 0.5];

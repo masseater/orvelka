@@ -467,6 +467,7 @@ export class Motion extends Frames {
     const p = { ...this.p };
     add(p, dress.ride(jolt, aim, knock));
     this.bore.twist(p, aim);
+    body.bow = this.bore.bow(p, aim, style);
     const over = Math.max(0, p.waistX + p.chestX - (style.stoop ?? Infinity));
     add(p, { pitch: over, chestX: -over });
     body.settle();
