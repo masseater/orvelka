@@ -1,6 +1,7 @@
 import { Keep, storeOf, unpack, type Store } from "#/host.ts";
 import { MACHINES, machineIndex } from "#/tuning/index.ts";
 import { clipsForMachine, type ClipItem } from "./clips.ts";
+import { Filming } from "./filming.ts";
 import type { CameraPreset } from "./orbit.ts";
 import { StudioStage } from "./stage.ts";
 
@@ -273,6 +274,8 @@ for (const b of document.querySelectorAll<HTMLElement>("[data-pace]"))
     stage.setSpeed(Number(b.dataset["pace"]));
     for (const o of document.querySelectorAll<HTMLElement>("[data-pace]")) press(o, o === b);
   };
+const filming = new Filming($("#view"));
+$("#film").onclick = () => void filming.shoot(stage, MACHINES[machine]!.kana, clip.label);
 addEventListener("keydown", (e) => {
   if ((e.target as HTMLElement).closest("textarea, input, button, select")) return;
   if (e.code === "Space") run(!playing);
