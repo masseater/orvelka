@@ -22,11 +22,25 @@ import {
   plated,
   ribbed3,
   shave,
+  swollen,
   tag,
   through,
   type Cage,
 } from "#/forge/cage.ts";
-import { bay, chain, conduit, grille, on, spaced, studs, works } from "#/forge/fittings.ts";
+import {
+  bay,
+  chain,
+  conduit,
+  grille,
+  on,
+  pinned,
+  seam,
+  skin,
+  slots,
+  spaced,
+  studs,
+  works,
+} from "#/forge/fittings.ts";
 import { tracer } from "#/forge/joinery.ts";
 import { HARD, M, aim, hand, hub, piston } from "#/forge/kit.ts";
 import {
@@ -202,6 +216,22 @@ const layers = (shell: Cage, cuts: readonly Cut[], inks: readonly number[], inne
     ...steps(shell, 0.08, ...cuts).map((q, i) => plated(dye(q, all, inks[i]!), 0.036)),
     core(shell, inner),
   );
+const jacket = (c: Cage, by: number, ink: number, ...cuts: readonly Cut[]): Cage =>
+  chamfered(
+    cuts.reduce((q, p) => shave(q, p), dye(swollen(c, by), all, ink)),
+    0.05,
+    (_, at) =>
+      cuts.some(
+        ([x, y, z, d]) =>
+          Math.abs(x * at[0] + y * at[1] + z * at[2] - d) < 0.002 * Math.hypot(x, y, z),
+      ),
+  );
+const lapped = (
+  c: Cage,
+  ink: number,
+  over: Cut,
+  ...cuts: readonly Cut[]
+): readonly [Cage, Cage] => [jacket(c, 0.14, ink, over, ...cuts), jacket(c, 0.07, ink, ...cuts)];
 const shaft = (r: number, y0: number, y1: number, ink: number = frame): Solid =>
   paint(cyl(r, y0, y1, "y", 0.04), ink);
 const link = (r: number, from: V3, to: V3, ink: number = gun): Solid => {
@@ -373,6 +403,14 @@ function bones(b: Blueprint): void {
       ),
       piston([0.06, -0.45, -0.54], [0.2, -1.72, -0.6], 0.15),
       piston([0.06, -0.45, 0.5], [0.2, -1.72, 0.42], 0.13),
+      conduit(
+        [
+          [-0.36, -0.3, 0.06],
+          [-0.44, -1.0, 0.08],
+          [-0.24, -1.8, -0.04],
+        ],
+        0.1,
+      ),
     ),
     { name: "bone" },
   );
@@ -408,6 +446,15 @@ function bones(b: Blueprint): void {
       link(0.46, [0, 0, 0], [0.2, -5.4, -0.55]),
       piston([0.16, -3.7, 0.44], [0.2, -5.3, -0.0], 0.17),
       sym(piston([0.42, -3.5, -0.72], [0.4, -5.2, -0.98], 0.15)),
+      conduit(
+        [
+          [-0.72, -0.5, -0.2],
+          [-0.98, -1.4, -0.12],
+          [-1.06, -3.0, -0.18],
+          [-0.7, -4.3, -0.32],
+        ],
+        0.13,
+      ),
     ),
     { name: "bone" },
   );
@@ -492,10 +539,18 @@ function hips(b: Blueprint): void {
     ],
     0.05,
   );
-  b.armor("skirtS", layers(pod, [through([0.1, 1, 0.3], [0.5, 0.1, -0.9])], [wine, ash], 0.12), {
-    mat: ash,
-    name: "hip pod",
-  });
+  const lap = [
+    through([0.1, 1, 0.3], [0.5, 0.1, -0.9]),
+    through([0.1, 1, 0.3], [0.5, -1.12, -1.3]),
+  ];
+  b.armor(
+    "skirtS",
+    add(
+      layers(pod, lap, [wine, ash, coal], 0.12),
+      fit(steps(pod, 0.08, ...lap)[1]!, [slots(4, 0.055, 0.2, 0.17, 0.04), [1, -0.2, 0], 0, 0.14]),
+    ),
+    { mat: ash, name: "hip pod" },
+  );
   thruster(b, "skirtS", [0.4, -2.0, -1.84], [0.05, -0.9, -0.42], 0.4, "side");
   const stern = mid(coal, [
     [0.7, 0.34, 0.1],
@@ -519,10 +574,18 @@ function hips(b: Blueprint): void {
     ],
     0.04,
   );
-  b.armor("skirtB", add(plated(stern, 0.03), sym(plated(wing, 0.034))), {
-    mat: coal,
-    name: "stern",
-  });
+  b.armor(
+    "skirtB",
+    add(
+      plated(stern, 0.03),
+      sym(plated(wing, 0.034)),
+      fit(stern, [slots(4, 0.055, 0.17, 0.17), [0, -0.2, -1]]),
+    ),
+    {
+      mat: coal,
+      name: "stern",
+    },
+  );
 }
 
 function chest(b: Blueprint): void {
@@ -538,10 +601,36 @@ function chest(b: Blueprint): void {
     [0.88, -0.42, 0.7],
     [0, -0.42, 1.55],
   ]);
-  b.armor("chest", layers(bow, [through([0, 1, -0.16], [0, 0.98, 2.35])], [wine, coal], 0.18), {
-    mat: wine,
-    name: "bow",
-  });
+  const waterline = [through([0, 1, -0.16], [0, 0.98, 2.35])],
+    [deck, keel] = steps(bow, 0.08, ...waterline);
+  b.armor(
+    "chest",
+    add(
+      layers(bow, waterline, [wine, coal], 0.18),
+      sym(skin(deck!, [0.4, 1, 0.3], wine, 0.17, 0.09)!),
+      sym(
+        fit(deck!, [
+          seam([
+            [-0.9, 0.18],
+            [0.1, 0.18],
+            [0.24, 0.04],
+            [0.8, 0.04],
+          ]),
+          [0.7, 0.1, 0.7],
+        ]),
+      ),
+      sym(
+        fit(keel!, [
+          seam([
+            [-0.8, -0.2],
+            [0.5, -0.2],
+          ]),
+          [0.7, -0.2, 0.7],
+        ]),
+      ),
+    ),
+    { mat: wine, name: "bow" },
+  );
   const wheelhouse = mid(
     coal,
     [
@@ -637,10 +726,31 @@ function chest(b: Blueprint): void {
       0.01,
     ),
   );
+  const [visor, brow] = steps(lip, 0.05, through([0, -0.35, 0.94], [0, 2.38, 0.96])),
+    bill = jacket(
+      visor!,
+      0.08,
+      wine,
+      through([0, 0.35, -0.94], [0, 2.35, 1.09]),
+      through([0, -1, 0], [0, 1.73, 0]),
+    );
   b.armor(
     "chest",
     sym(
-      add(plated(lip, 0.04), plated(side, 0.03), plated(jaw, 0.034), plated(cheek, 0.02), ...slats),
+      add(
+        plated(dye(visor!, all, deep), 0.04),
+        plated(brow!, 0.04),
+        core(lip, 0.1),
+        plated(side, 0.03),
+        skin(brow!, [0, 1, 0.1], wine, 0.16, 0.05),
+        plated(bill, 0.036),
+        pinned(bill, [0, 0.8, 0.5], 0.14),
+        fit(side, [slots(4, 0.055, 0.2, 0.17, 0.04), [1, 0, 0], -0.5, 0]),
+        fit(jaw, [slots(4, 0.055, 0.1, 0.16), [0.1, -0.1, 1], 0.1, 0]),
+        plated(jaw, 0.034),
+        plated(cheek, 0.02),
+        ...slats,
+      ),
     ),
     { mat: coal, name: "intake" },
   );
@@ -702,8 +812,10 @@ function pack(b: Blueprint): void {
     add(
       plated(engine, 0.03),
       opened(trunk, [0, 0.1, -1], [0.36, 0.5], 0.2, 3, 0, 0.04, 0.03),
+      skin(trunk, [0, -0.1, -1], ash, 0.13, 0.05),
       disc(0.34, -1.06, 1.06, [0, 2.5, -1.9], gun),
       ...[-0.8, 0.8].map((x) => disc(0.42, x - 0.09, x + 0.09, [0, 2.5, -1.9], frame)),
+      ...[-0.3, 0, 0.3].map((x) => disc(0.38, x - 0.05, x + 0.05, [0, 2.5, -1.9], frame)),
       sym(
         conduit(
           [
@@ -734,6 +846,8 @@ function pack(b: Blueprint): void {
     0.05,
   );
   const [drum, root0] = steps(cowl, 0.08, through([0, 1, 0.35], [0, -0.55, 0.8]));
+  const along0 = (at: V3, s: number): Cut => through([0, s, 0.35 * s], at),
+    barrel = jacket(drum!, 0.09, wine, along0([0, 0.92, 0.8], -1), along0([0, 1.98, 0.6], 1));
   const crown = shave(
     tower(coal, [
       [2.4, 0.3, 0.34, 0.34, 0.1],
@@ -750,7 +864,15 @@ function pack(b: Blueprint): void {
     sym(
       put(
         add(
-          opened(drum!, [1, 0, 0.6], [0.2, 0.66], 0.2, 3, 0, 0.06, 0.036),
+          opened(drum!, [1, 0, 0.6], [0.2, 0.5], 0.2, 3, 0, 0.62, 0.036),
+          plated(barrel, 0.034),
+          plated(
+            jacket(drum!, 0.14, wine, along0([0, 2.05, 0.6], -1), along0([0, 2.56, 0.6], 1)),
+            0.034,
+          ),
+          skin(barrel, [0, 0, -1], wine, 0.2, 0.05),
+          skin(barrel, [1, 0, 0.6], wine, 0.14, 0.05),
+          pinned(barrel, [0, 0, -1], 0.12),
           plated(dye(root0!, all, coal), 0.036),
           core(cowl, 0.3),
           plated(mouth, 0.03),
@@ -885,11 +1007,15 @@ function helm(b: Blueprint): void {
     ],
     0.03,
   );
-  b.armor("head", add(plated(roof, 0.024), plated(sill, 0.02)), {
-    mat: wine,
-    h: 0.016,
-    name: "bridge",
-  });
+  b.armor(
+    "head",
+    add(plated(roof, 0.024), plated(sill, 0.02), skin(roof, [0, 1, 0], wine, 0.1, 0.04)),
+    {
+      mat: wine,
+      h: 0.016,
+      name: "bridge",
+    },
+  );
   b.armor(
     "head",
     add(
@@ -951,7 +1077,21 @@ function shoulders(b: Blueprint): void {
       [top, body] = steps(c, 0.08, lid(x, 0.5)),
       halves = steps(dye(body!, all, deep), -0.2, through([0, 0, 1], [0, 0, 0]));
     return add(
-      plated(top!, 0.04),
+      plated(dye(top!, all, deep), 0.04),
+      ...steps(
+        jacket(
+          top!,
+          0.1,
+          wine,
+          through([0, 0.424, 0.906], [0, 1.86, 0.96]),
+          through([0, 0.424, -0.906], [0, 1.86, -0.96]),
+          through([-0.872, -0.49, 0], [0.62, 0.98, 0]),
+          through([0.872, 0.49, 0], [x - 0.78, 1.77, 0]),
+          through([0.49, -0.872, 0], [x - 0.62, 1.46, 0]),
+        ),
+        0.09,
+        through([0.872, 0.49, 0], [x - 1.35, 1.45, 0]),
+      ).map((q) => add(plated(q, 0.036), pinned(q, [-0.49, 0.872, 0]))),
       core(c, 0.38),
       ...[1, -1].map((s, i) =>
         opened(halves[i]!, [0, 0, s], [0.5, 0.3], 0.34, 3, -0.1 * s, 0.02, 0.04),
@@ -978,7 +1118,8 @@ function shoulders(b: Blueprint): void {
     flip(
       add(
         shell(2.8),
-        plated(hang, 0.04),
+        ...steps(hang, 0.07, through([0, 1, 0], [0, -2.02, 0])).map((q) => plated(q, 0.04)),
+        core(hang, 0.12),
         ...[0.7, -0.7].map((z) =>
           paint(move(cyl(0.2, -0.16, 0.16, "z", 0.03), 2.06, -0.3, z), steel),
         ),
@@ -987,7 +1128,7 @@ function shoulders(b: Blueprint): void {
     {
       mat: wine,
       name: "right shoulder",
-      marks: [{ ...opposite(tag(hang, [1, 0, 0], "num/k/02", 1.2, 0, 0)), up: [0, 1, 0] }],
+      marks: [{ ...opposite(tag(hang, [1, 0, 0], "num/k/02", 1.1, 0, -0.04)), up: [0, 1, 0] }],
     },
   );
   b.armor(
@@ -1035,11 +1176,25 @@ function prow(b: Blueprint): void {
     [0, 0],
     0.04,
   );
-  b.armor("bow", add(plated(upper, 0.05), plated(lower, 0.044)), {
-    mat: wine,
-    name: "prow",
-    marks: [tag(upper, [1, 0, 0], "num/w/02", 1.8, -0.1, 0.1)],
-  });
+  const [splash, shoe] = steps(lower, 0.09, through([0, 1, 0.3], [0, -3.2, 0.4]));
+  b.armor(
+    "bow",
+    add(
+      plated(dye(upper, all, deep), 0.05),
+      skin(upper, [1, 0, 0], wine, 0.2, 0.13, [[0.2, 0.98, -0.9]], true),
+      skin(upper, [1, 0, 0], wine, 0.2, 0.13, [[-0.2, -0.98, 0.72]], true),
+      skin(upper, [0.6, 0, -1], deep, 0.13, 0.07),
+      fit(upper, [slots(4, 0.07, 0.17, 0.2, 0.05), [1, 0, 0], 0.16, -1.36, 0.13]),
+      plated(splash!, 0.044),
+      plated(swollen(shoe!, 0.05), 0.044),
+      core(lower, 0.14),
+    ),
+    {
+      mat: wine,
+      name: "prow",
+      marks: [tag(upper, [1, 0, 0], "num/w/02", 1.7, -0.1, 0.55)],
+    },
+  );
   b.armor(
     "bow",
     add(
@@ -1085,7 +1240,10 @@ function arm(b: Blueprint): void {
     ],
     0.04,
   );
-  b.armor("shoulder", plated(sleeve, 0.03), { mat: coal, name: "upper arm" });
+  b.armor("shoulder", add(plated(sleeve, 0.03), skin(sleeve, [1, 0.1, 0], coal, 0.1, 0.06)), {
+    mat: coal,
+    name: "upper arm",
+  });
   const shell = cage(
     wine,
     [
@@ -1126,10 +1284,24 @@ function arm(b: Blueprint): void {
     ],
     0.05,
   );
+  const wrist = through([0, 1, -0.4], [0, -1.6, 0]),
+    [sleeve0, cuff] = steps(shell, 0.08, wrist),
+    [mail, sheath] = lapped(
+      sleeve0!,
+      wine,
+      through([0, -1, 0.4], [0, -0.52, 0]),
+      through([0, 1, -0.4], [0, 0.42, 0]),
+      through([0, -1, 0.4], [0, -1.42, 0]),
+    );
   b.armor(
     "elbow",
     add(
-      layers(shell, [through([0, 1, -0.4], [0, -1.6, 0])], [wine, coal], 0.12),
+      layers(shell, [wrist], [deep, coal], 0.12),
+      plated(mail, 0.036),
+      plated(sheath, 0.036),
+      pinned(mail, [0.4, 0, 1]),
+      pinned(mail, [0.4, 0, -1]),
+      fit(cuff!, [slots(4, 0.055, 0.15, 0.17), [1, 0, 0], 0, 0.04]),
       plated(under, 0.034),
       paint(move(cyl(0.62, -0.1, 0.1, "y", 0.03), 0.06, -2.5, 0.12), ash),
     ),
@@ -1137,6 +1309,19 @@ function arm(b: Blueprint): void {
       mat: wine,
       name: "forearm",
     },
+  );
+  b.frame(
+    "elbow",
+    conduit(
+      [
+        [-0.52, 0.2, 0.12],
+        [-0.86, -0.4, 0.14],
+        [-0.92, -1.4, 0.08],
+        [-0.7, -2.4, 0.06],
+      ],
+      0.11,
+    ),
+    { name: "hose" },
   );
   b.frame(
     "elbowL",
@@ -1174,10 +1359,26 @@ function thigh(b: Blueprint): void {
     [-1.2, 0.64, 0.2, 0.94, 0.24, 0.1, -0.05],
     [0.2, 0.52, 0.2, 0.74, 0.2, 0.06, -0.05],
   ]);
+  const garter = through([0, 1, 0.4], [0, -1.74, 1.1]),
+    [plate, stock] = steps(shell, 0.08, garter),
+    [tasset, cuisse] = lapped(
+      plate!,
+      wine,
+      through([0, -1, -0.4], [0, -0.78, 1.1]),
+      through([0, 1, 0.1], [0, 0.12, 0]),
+      through([0, -1, -0.4], [0, -1.56, 1.1]),
+      through([-1, 0, 0], [-0.42, 0, 0]),
+    );
   b.armor(
     "hip",
     add(
-      layers(shell, [through([0, 1, 0.4], [0, -1.74, 1.1])], [wine, coal], 0.12),
+      layers(shell, [garter], [deep, coal], 0.12),
+      plated(cuisse, 0.036),
+      fit(stock!, [slots(3, 0.055, 0.16, 0.17), [1, 0, 0]]),
+      plated(tasset, 0.036),
+      fit(cuisse, [slots(3, 0.055, 0.12, 0.15), [0.8, 0, 0.6], -0.08, 0.36]),
+      pinned(tasset, [0.8, 0, 0.6], 0.14),
+      pinned(tasset, [1, 0, 0], 0.14),
       plated(chamfered(back, 0.04), 0.03),
       disc(0.6, 1.04, 1.22, [0, -0.06, 0], ash),
       disc(0.42, 1.2, 1.34, [0, -0.06, 0], gun),
@@ -1224,8 +1425,9 @@ function shin(b: Blueprint): void {
       sym(
         add(
           plated(ear, 0.03),
-          disc(0.36, 1.2, 1.32, [0, -0.08, 0.12], gun),
-          disc(0.17, 1.3, 1.42, [0, -0.08, 0.12], steel),
+          disc(0.44, 1.2, 1.3, [0, -0.08, 0.12], frame),
+          disc(0.34, 1.28, 1.32, [0, -0.08, 0.12], dark),
+          disc(0.2, 1.28, 1.44, [0, -0.08, 0.12], steel),
         ),
       ),
     ),
@@ -1255,7 +1457,29 @@ function shin(b: Blueprint): void {
     "knee",
     add(
       plated(dye(top!, all, coal), 0.034),
-      plated(plate!, 0.04),
+      plated(dye(plate!, all, deep), 0.04),
+      ...[1, -1].map((s) => {
+        const [greave, sock] = steps(
+          jacket(
+            plate!,
+            0.11,
+            wine,
+            through([-s, -0.0345 * s, 0], [0.08 + 0.22 * s, -2.1, 0]),
+            through([0, 1, 0.5], [0, -1.78, 1.3]),
+            through([0, -1, -0.5], [0, -4.17, 1.3]),
+            through([0, 0, -1], [0, 0, -0.1]),
+          ),
+          0.1,
+          through([0, 1, 0.5], [0, -3.4, 1.3]),
+        );
+        return add(
+          plated(greave!, 0.036),
+          plated(sock!, 0.036),
+          pinned(greave!, [0.7 * s, 0, 0.72]),
+        );
+      }),
+      link(0.105, [0.085, -1.96, 1.4], [0.163, -4.1, 1.33], steel),
+      link(0.14, [0.085, -1.96, 1.39], [0.104, -2.5, 1.37], gun),
       plated(dye(hem!, all, ash), 0.034),
       core(main, 0.16),
     ),
@@ -1294,13 +1518,16 @@ function shin(b: Blueprint): void {
     [-0.02, 0.06],
     0.05,
   );
-  const bands = [through([0, 1, 0.25], [0, -4.5, -0.5])],
-    [face, foot0] = steps(pod, 0.08, ...bands);
+  const bands = [through([0, 1, 0.25], [0, -2.2, -0.5]), through([0, 1, 0.25], [0, -4.5, -0.5])],
+    [cowl, face, foot0] = steps(pod, 0.08, ...bands);
   b.armor(
     "knee",
     add(
-      opened(face!, [1, 0, 0], [0.4, 0.86], 0.28, 0, -0.1, 0.1, 0.04),
+      plated(dye(swollen(cowl!, 0.04), all, wine), 0.04),
+      pinned(swollen(cowl!, 0.04), [1, 0, 0]),
+      opened(face!, [1, 0, 0], [0.4, 0.7], 0.28, 0, -0.1, 0, 0.04),
       plated(dye(foot0!, all, ash), 0.036),
+      fit(foot0!, [slots(5, 0.06, 0.19, 0.18, 0.05), [1, 0, 0], 0.1, 0]),
       core(pod, 0.2),
       disc(0.2, 0.8, 1.3, [0, -1.9, -0.5], steel),
       disc(0.2, 0.9, 1.3, [0, -4.4, -0.6], steel),
@@ -1340,6 +1567,7 @@ function foot(b: Blueprint): void {
     add(
       plated(block, 0.03),
       plated(guard, 0.03),
+      sym(fit(guard, [slots(3, 0.05, 0.1, 0.15), [0.5, 0.7, 0.5], 0.06, 0])),
       plated(
         mid(
           steel,
@@ -1372,7 +1600,10 @@ function foot(b: Blueprint): void {
     [0, -0.02],
     0.05,
   );
-  b.armor("ankle", sym(plated(fender, 0.04)), { mat: coal, name: "fender" });
+  b.armor("ankle", sym(add(plated(fender, 0.04), skin(fender, [1, 0, 0], coal, 0.12, 0.07))), {
+    mat: coal,
+    name: "fender",
+  });
   b.frame(
     "ankle",
     sym(
@@ -1504,6 +1735,17 @@ export function sword(b: Blueprint, away = 0): void {
     at(
       add(
         plated(rail, 0.024),
+        ...[1, -1].map((s) =>
+          fit(rail, [
+            seam([
+              [-2.4, 0],
+              [2.4, 0],
+            ]),
+            [s, 0, 0],
+            0.6 * s,
+            0,
+          ]),
+        ),
         ...blocks.map((q) => plated(q, 0.024)),
         plated(housing, 0.026),
         ...[1, -1].map((s) => fit(housing, [grille(0.5, 0.17, 7, 2), [s, 0, 0], -0.1 * s, 0])),

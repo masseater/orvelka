@@ -79,6 +79,116 @@ export const on = (s: Solid, ...[c, pick, u = 0, v = 0, out = 0]: Spot): Solid =
   return lie(s, seat(c, pick, u, v, out));
 };
 
+const clipped = (line: Line, [x, z, far]: Side): V2[] =>
+  line.flatMap((p, i) => {
+    const q = line[(i + 1) % line.length]!,
+      a = p[0] * x + p[1] * z - far,
+      b = q[0] * x + q[1] * z - far;
+    const hit: V2[] =
+      a * b < 0
+        ? [[p[0] + ((q[0] - p[0]) * a) / (a - b), p[1] + ((q[1] - p[1]) * a) / (a - b)]]
+        : [];
+    return a <= 0 ? [p, ...hit] : hit;
+  });
+const spread = (line: Line, by: number): V2[] =>
+  line.filter((p, i) => {
+    const q = line[(i + line.length - 1) % line.length]!;
+    return Math.hypot(p[0] - q[0], p[1] - q[1]) > by;
+  });
+export const skin = (
+  c: Cage,
+  pick: V3,
+  ink: number,
+  w: number,
+  t = 0.08,
+  cuts: readonly Side[] = [],
+  held = false,
+): Solid | null => {
+  const far = 40,
+    all: V2[] = [
+      [-far, -far],
+      [far, -far],
+      [far, far],
+      [-far, far],
+    ],
+    line = spread(
+      [...sides(rimOf(c, pick)).map(([x, z, d]): Side => [x, z, d - w]), ...cuts].reduce(
+        clipped,
+        all,
+      ),
+      0.04,
+    );
+  return line.length > 2 ? lie(applique(line, ink, t, held), seat(c, pick)) : null;
+};
+
+const grown = (line: Line, by: number): V2[] => {
+  const span = (k: 0 | 1): { mid: number; scale: number } => {
+    const lo = Math.min(...line.map((q) => q[k])),
+      hi = Math.max(...line.map((q) => q[k]));
+    return { mid: (lo + hi) / 2, scale: 1 + (2 * by) / (hi - lo) };
+  };
+  const [x, z] = [span(0), span(1)];
+  return line.map(([u, v]) => [x.mid + (u - x.mid) * x.scale, z.mid + (v - z.mid) * z.scale]);
+};
+
+const applique = (line: Line, ink: number, t: number, held: boolean): Solid =>
+  add(
+    fine(paint(extrude(poly(grown(line, 0.045)), "y", -0.03, 0.014), dark), MIDDLE),
+    fine(paint(extrude(poly(line), "y", -0.03, t, 0.03), ink), ALWAYS),
+    held && pins(spread(grown(line, -0.17), 0.3), t),
+  );
+const pins = (at: Line, y: number): Solid | null =>
+  at.length
+    ? fine(
+        add(
+          paint(add(...at.map(([x, z]) => move(cyl(0.075, -0.03, 0.01), x, y, z))), dark),
+          paint(add(...at.map(([x, z]) => move(cyl(0.045, -0.03, 0.024), x, y, z))), gun),
+        ),
+        NEAR,
+      )
+    : null;
+export const pinned = (c: Cage, pick: V3, by = 0.16): Solid | null => {
+  const s = pins(spread(grown(rimOf(c, pick), -by), 0.3), 0);
+  return s && lie(s, seat(c, pick));
+};
+export const seam = (line: Line, w = 0.05): Solid =>
+  fine(
+    paint(
+      add(
+        ...line.slice(1).map((q, i) => {
+          const p = line[i]!,
+            l = Math.hypot(q[0] - p[0], q[1] - p[1]),
+            u = ((q[0] - p[0]) / l) * (w / 2),
+            v = ((q[1] - p[1]) / l) * (w / 2);
+          return extrude(
+            poly([
+              [p[0] - u - v, p[1] - v + u],
+              [p[0] - u + v, p[1] - v - u],
+              [q[0] + u + v, q[1] + v - u],
+              [q[0] + u - v, q[1] + v + u],
+            ]),
+            "y",
+            -0.02,
+            0.012,
+          );
+        }),
+      ),
+      dark,
+    ),
+    MIDDLE,
+  );
+export const slots = (n: number, w: number, l: number, pitch: number, lean = 0): Solid =>
+  add(
+    ...spaced(n, [(-(n - 1) * pitch) / 2, 0], [((n - 1) * pitch) / 2, 0]).map(([x]) =>
+      seam(
+        [
+          [x - lean, -l],
+          [x + lean, l],
+        ],
+        w,
+      ),
+    ),
+  );
 export const tile = (w: number, l: number, k: number): V2[] => [
   [-w + k, -l],
   [w - k, -l],
