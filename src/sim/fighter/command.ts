@@ -131,7 +131,6 @@ export function command(w: World, f: Fighter): void {
     f.guardGain = 0;
     const b = basis(w, f);
     f.yaw = atan2(b.fx, b.fz);
-    f.vy = 0;
     return;
   }
   if (cmd === CMD.step) {

@@ -230,7 +230,8 @@ export function updateAction(w: World, f: Fighter, hits: Hit[]): void {
           const dy = m.y - f.y;
           const dz = m.z - f.z;
           const d = Math.max(0.01, len3(dx, dy, dz));
-          const v = d < SYSTEM.glide.ally.stop ? 0 : g.speed;
+          const { stop, ease } = SYSTEM.glide.ally;
+          const v = clamp((d - stop) * ease, 0, g.speed);
           f.vx = (dx / d) * v;
           f.vz = (dz / d) * v;
           f.vy = (dy / d) * v + g.lift;
@@ -299,6 +300,7 @@ export function updateAction(w: World, f: Fighter, hits: Hit[]): void {
         f.vy = Math.max(
           -Math.max(
             SYSTEM.move.toGround.sink,
+            -f.vy * SYSTEM.move.stopSink,
             left > 0 ? (f.y - groundAt(w.stage, f.x, f.z, f.y)) / left : 0,
           ),
           f.vy - SYSTEM.move.toGround.gravity,

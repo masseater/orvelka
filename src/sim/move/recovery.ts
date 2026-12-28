@@ -35,8 +35,10 @@ export function doUkemi(w: World, f: Fighter): void {
   f.ukemi = low ? (still ? UKEMI.kneel : UKEMI.slide) : still ? UKEMI.spot : UKEMI.leap;
   f.dirX = lx;
   f.dirZ = lz;
-  f.vx = lx * speed;
-  f.vz = lz * speed;
+  if (!still) {
+    f.vx = lx * speed;
+    f.vz = lz * speed;
+  }
   f.vy = low ? Math.min(0, f.vy) : q.leap.lift;
   emit(w, "ukemi", f, f.ukemi);
 }

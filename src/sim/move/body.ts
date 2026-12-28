@@ -1,4 +1,4 @@
-import { atan2, clamp, cos, sin, turnTo } from "#/math.ts";
+import { atan2, clamp, cos, len2, sin, turnTo } from "#/math.ts";
 import { noCmd, setState } from "#/sim/condition.ts";
 import { slipOut, toss } from "#/sim/hit/index.ts";
 import { BTN } from "#/sim/input.ts";
@@ -10,7 +10,7 @@ import { basis, lever, turnToTarget } from "./bearing.ts";
 import { HOP, driftInAir, underCeiling } from "./jump.ts";
 import { land, landingFrames, toNeutral } from "./landing.ts";
 import { doUkemi, lie, stand } from "./recovery.ts";
-import { drag, legs, speedRate, spend } from "./speed.ts";
+import { coast, drag, legs, speedRate, spend } from "./speed.ts";
 import { cutHoming, stepLeft, stride } from "./step.ts";
 
 export function updateBody(w: World, f: Fighter): void {
@@ -27,7 +27,9 @@ export function updateBody(w: World, f: Fighter): void {
       f.boost = SYSTEM.boostMax;
       f.skipsLeft = m.skip?.times ?? 0;
       const v = g.walk * rate;
-      const grip = f.stepRest > 0 && !steered ? SYSTEM.step.endLoss / g.ride : SYSTEM.move.walkGrip;
+      const stops =
+        f.stepRest > 0 && !steered ? SYSTEM.step.endLoss / g.ride : SYSTEM.move.walkGrip;
+      const grip = len2(f.vx, f.vz) > v ? Math.min(stops, SYSTEM.inertia.lose.land) : stops;
       f.vx += (lx * v - f.vx) * grip;
       f.vz += (lz * v - f.vz) * grip;
       if (steered) f.yaw = turnTo(f.yaw, atan2(lx, lz), g.turn * SYSTEM.move.walkTurn);
@@ -107,8 +109,11 @@ export function updateBody(w: World, f: Fighter): void {
       break;
     }
     case ST.dashEnd: {
-      drag(f, halting(g, f.stateFrame, f.stateLength));
-      f.vy = -SYSTEM.move.dashEndSink * f.stateFrame;
+      coast(f, halting(g, f.stateFrame, f.stateLength));
+      f.vy =
+        f.vy > 0
+          ? underCeiling(f, f.vy - SYSTEM.lift.releaseLoss)
+          : Math.max(-climbOf(m, f.mode).sink, f.vy - SYSTEM.move.dashEndSink);
       if (f.stateFrame >= f.stateLength) setState(f, ST.fall);
       break;
     }
@@ -143,7 +148,7 @@ export function updateBody(w: World, f: Fighter): void {
       break;
     }
     case ST.stepEnd: {
-      drag(f, 1 - SYSTEM.step.endLoss / g.ride);
+      coast(f, 1 - SYSTEM.step.endLoss / g.ride);
       f.vy = -SYSTEM.step.sink * f.stateFrame;
       if (f.stateFrame >= f.stateLength) setState(f, ST.fall);
       break;
@@ -159,7 +164,7 @@ export function updateBody(w: World, f: Fighter): void {
       break;
     }
     case ST.guard: {
-      drag(f, SYSTEM.drag.guard);
+      coast(f, SYSTEM.drag.guard);
       f.vy *= SYSTEM.sink.guard;
       const active = f.stateFrame < f.stateLength - SYSTEM.react.guardEnd;
       if (
@@ -184,7 +189,8 @@ export function updateBody(w: World, f: Fighter): void {
     }
     case ST.recoil:
     case ST.burst: {
-      drag(f, SYSTEM.drag.recoil);
+      if (f.state === ST.burst) coast(f, SYSTEM.drag.recoil);
+      else drag(f, SYSTEM.drag.recoil);
       f.vy *= SYSTEM.sink.recoil;
       if (f.stateFrame >= f.stateLength) toNeutral(f);
       break;
@@ -244,8 +250,7 @@ export function updateBody(w: World, f: Fighter): void {
         f.grounded = 0;
         emit(w, "jump", f, 3);
       } else if (f.grounded) {
-        f.vx = 0;
-        f.vz = 0;
+        drag(f, SYSTEM.drag.down);
         f.vy = 0;
       } else f.vy -= climbOf(m, f.mode).gravity;
       if (f.stateFrame >= f.stateLength) {

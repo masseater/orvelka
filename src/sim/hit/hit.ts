@@ -247,8 +247,9 @@ export function applyHit(w: World, h: Hit): "miss" | "hit" | "guard" | "deflect"
   if (v.state === ST.stagger) {
     if (h.melee && !h.remote) v.stateLength += SYSTEM.react.bladeHolds;
     const push = h.held ? SYSTEM.react.push.beam : h.push;
-    v.vx = h.dirX * push;
-    v.vz = h.dirZ * push;
+    const carry = h.melee || h.held ? 0 : SYSTEM.react.push.carry;
+    v.vx = v.vx * carry + h.dirX * push;
+    v.vz = v.vz * carry + h.dirZ * push;
     if (h.melee && h.lift >= SYSTEM.melee.liftsFrom) v.grounded = 0;
     v.vy = h.melee && !v.grounded ? h.lift : 0;
     return "hit";

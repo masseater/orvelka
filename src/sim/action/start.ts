@@ -44,10 +44,7 @@ export function foeOutsideArc(w: World, f: Fighter, a: ActionDef): boolean {
     a.arc ?? SYSTEM.lock.sideArc,
   );
 }
-export function stopInPlace(f: Fighter): void {
-  setState(f, ST.act);
-  f.vy *= SYSTEM.move.stopLift;
-}
+export const stopInPlace = (f: Fighter): void => setState(f, ST.act);
 
 export function startAction(
   w: World,
