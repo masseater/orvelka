@@ -74,6 +74,7 @@ export default rules({
   spShot: laser({
     start: 46,
     total: 126,
+    aimTurn: 1,
     dmg: 23,
     ammo: { max: 1, reload: 900 },
     radius: 10,

@@ -62,8 +62,8 @@ export default rules({
     b: lance({
       start: 24,
       total: 50,
-      aimTurn: 6,
-      leads: 0.85,
+      aimTurn: 1.5,
+      leads: 0.4,
       dmg: 80,
       ammo: { max: 5, reload: 54, mode: "hand" },
       speed: 10.5,
