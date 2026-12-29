@@ -1,4 +1,5 @@
 import { sub, unit, type V2, type V3 } from "#/vec.ts";
+import { along } from "./armour.ts";
 import { rimOf, seat, shave, through, type Cage } from "./cage.ts";
 import { lie } from "./joinery.ts";
 import { M, aim } from "./kit.ts";
@@ -274,6 +275,14 @@ export const conduit = (
       MIDDLE,
     ),
   );
+export const shaft = (r: number, y0: number, y1: number, ink: number = frame): Solid =>
+  paint(cyl(r, y0, y1, "y", 0.04), ink);
+export const link = (r: number, from: V3, to: V3, ink: number = gun): Solid => {
+  const d = sub(to, from);
+  return along(paint(cyl(r, 0, Math.hypot(...d), "y", 0.03), ink), unit(d), [0, 0, 1], from);
+};
+export const disc = (r: number, x0: number, x1: number, at: V3, ink: number): Solid =>
+  paint(move(cyl(r, x0, x1, "x", 0.03), ...at), ink);
 export const chain = (from: V3, to: V3, n: number, r: number, ink: number = steel): Solid => {
   const d = sub(to, from);
   return fine(
@@ -283,7 +292,7 @@ export const chain = (from: V3, to: V3, n: number, r: number, ink: number = stee
           const t = (i + 0.5) / n,
             at: V3 = [from[0] + d[0] * t, from[1] + d[1] * t, from[2] + d[2] * t],
             l = Math.hypot(...d) / n;
-          const link = tube(
+          const loop = tube(
             [
               [r * 0.6, -l * 0.62, 0],
               [r * 0.6, l * 0.62, 0],
@@ -293,7 +302,7 @@ export const chain = (from: V3, to: V3, n: number, r: number, ink: number = stee
             ],
             r * 0.26,
           );
-          return aim(link, unit(d), at, undefined, i % 2 ? 90 : 0);
+          return aim(loop, unit(d), at, undefined, i % 2 ? 90 : 0);
         }),
       ),
       ink,

@@ -3,8 +3,10 @@ import {
   along,
   burner,
   core,
+  jacket,
   opposite,
   rod,
+  sheet,
   steps,
   tower,
   twin,
@@ -31,10 +33,13 @@ import {
   bay,
   chain,
   conduit,
+  disc,
   grille,
+  link,
   on,
   pinned,
   seam,
+  shaft,
   skin,
   slots,
   spaced,
@@ -186,45 +191,10 @@ const bowed = (ink: number, rake: number, rows: readonly Row[], bevel = 0.05): C
     ),
     bevel,
   );
-const sheet = (
-  ink: number,
-  line: readonly V2[],
-  [a, b]: V2,
-  slim = 0.84,
-  drift: V2 = [0, 0],
-  bevel = 0.03,
-): Cage => {
-  const mean = (k: 0 | 1): number => line.reduce((n, q) => n + q[k], 0) / line.length,
-    [cz, cy] = [mean(0), mean(1)];
-  return chamfered(
-    hull(
-      [
-        ...line.map(([z, y]): V3 => [a, y, z]),
-        ...line.map(([z, y]): V3 => [
-          b,
-          cy + (y - cy) * slim + drift[1],
-          cz + (z - cz) * slim + drift[0],
-        ]),
-      ],
-      ink,
-    ),
-    bevel,
-  );
-};
 const layers = (shell: Cage, cuts: readonly Cut[], inks: readonly number[], inner = 0.14): Solid =>
   add(
     ...steps(shell, 0.08, ...cuts).map((q, i) => plated(dye(q, all, inks[i]!), 0.036)),
     core(shell, inner),
-  );
-const jacket = (c: Cage, by: number, ink: number, ...cuts: readonly Cut[]): Cage =>
-  chamfered(
-    cuts.reduce((q, p) => shave(q, p), dye(swollen(c, by), all, ink)),
-    0.05,
-    (_, at) =>
-      cuts.some(
-        ([x, y, z, d]) =>
-          Math.abs(x * at[0] + y * at[1] + z * at[2] - d) < 0.002 * Math.hypot(x, y, z),
-      ),
   );
 const lapped = (
   c: Cage,
@@ -232,14 +202,6 @@ const lapped = (
   over: Cut,
   ...cuts: readonly Cut[]
 ): readonly [Cage, Cage] => [jacket(c, 0.14, ink, over, ...cuts), jacket(c, 0.07, ink, ...cuts)];
-const shaft = (r: number, y0: number, y1: number, ink: number = frame): Solid =>
-  paint(cyl(r, y0, y1, "y", 0.04), ink);
-const link = (r: number, from: V3, to: V3, ink: number = gun): Solid => {
-  const d = sub(to, from);
-  return along(paint(cyl(r, 0, Math.hypot(...d), "y", 0.03), ink), unit(d), [0, 0, 1], from);
-};
-const disc = (r: number, x0: number, x1: number, at: V3, ink: number): Solid =>
-  paint(move(cyl(r, x0, x1, "x", 0.03), ...at), ink);
 type Fit = readonly [s: Solid, pick: V3, u?: number, v?: number, out?: number];
 const fit = (c: Cage, ...list: readonly Fit[]): Solid =>
   add(...list.map(([s, pick, u = 0, v = 0, out = 0]) => on(s, c, pick, u, v, out)));
