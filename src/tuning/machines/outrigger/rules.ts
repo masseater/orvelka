@@ -1,4 +1,4 @@
-import { bolt, laser, mine, ram, rules, shell, shift, torpedo } from "#/tuning/language/index.ts";
+import { bolt, drone, laser, mine, rules, shell, torpedo } from "#/tuning/language/index.ts";
 
 export default rules({
   cost: 2000,
@@ -27,7 +27,7 @@ export default rules({
   cpu: { range: [102, 178], melee: 0.12, high: 0.3, hop: 0.36, fly: 0.74 },
   modes: {
     base: { speed: 1, dashes: 6 },
-    away: { speed: 0.95, dashes: 6, legs: { veer: 1, halt: 0.7, stride: 0.85, turn: 3 } },
+    away: { speed: 1.06, dashes: 6 },
   },
   main: {
     base: bolt({
@@ -43,11 +43,10 @@ export default rules({
     away: bolt({
       start: 15,
       total: 34,
-      dmg: 56,
-      away: [30, 11, 4],
+      dmg: 64,
+      from: [0, 11, 3],
       use: { for: "poke", at: [20, 225], weight: 5 },
-      loop: { from: 15, to: 31, swap: true },
-      arc: 120,
+      arc: 80,
     }),
   },
   sub: {
@@ -73,11 +72,31 @@ export default rules({
       use: { for: "poke", at: [40, 225], weight: 1.9 },
     }),
   },
-  spShot: shift({
-    start: 8,
-    total: 24,
-    use: { for: "power", at: [60, 400], weight: 0.67 },
-    mode: { toggle: true },
+  spShot: drone({
+    start: 10,
+    total: 30,
+    n: 2,
+    each: {
+      from: [
+        [-5.9, 8, 10.6],
+        [5.9, 8, 10.6],
+      ],
+      delay: [46, 86],
+    },
+    ammo: { max: 1, reload: 480 },
+    mode: { set: "away", frames: 420, recall: true },
+    look: "float",
+    speed: 4.4,
+    home: 0,
+    seek: 32,
+    life: 430,
+    every: 80,
+    shots: 5,
+    child: { shot: "bolt", dmg: 32, speed: 5.5, home: 0.1, corr: 0.14, down: 0.8, life: 30 },
+    weapon: "special",
+    face: "keep",
+    use: { for: "setup", at: [40, 225], weight: 2.4 },
+    without: ["hp"],
     fore: laser({
       start: 30,
       total: 88,
@@ -90,21 +109,33 @@ export default rules({
       down: 0.35,
       twin: true,
       from: [5.9, 8, 10.6],
-      away: [30, 11, 4],
+      docks: true,
       yaw: -9,
       use: { for: "punish", at: [50, 225], weight: 2.4 },
     }),
   }),
-  spMelee: ram({
-    start: 14,
+  spMelee: shell({
+    start: 12,
     total: 46,
-    ammo: { max: 1, reload: 300 },
+    opens: 20,
+    dmg: 42,
+    ammo: { max: 1, reload: 420 },
+    speed: 6,
+    home: 0,
+    radius: 2.4,
+    life: 6,
+    blast: 9,
+    corr: 0.2,
+    down: 1.5,
+    hit: "float",
+    twin: true,
     weapon: "special",
     cost: 500,
-    use: { for: "ward", at: [0, 20], weight: 3 },
-    slip: "skid",
-    armor: { from: 1, to: 20 },
-    blow: { active: 6, total: 46, reach: 20, down: 2, dmg: 74 },
+    docks: true,
+    face: "snap",
+    armor: { from: 1, to: 12 },
+    glide: { from: 12, to: 34, speed: 3.4, toward: "away", lift: 0.6 },
+    use: { for: "ward", at: [0, 34], weight: 3 },
   }),
   chargeShot: shell({
     start: 16,
@@ -115,7 +146,7 @@ export default rules({
     radius: 1.6,
     down: 2.5,
     twin: true,
-    away: [30, 11, 4],
+    docks: true,
     blast: 5,
     use: { for: "punish", at: [40, 225], weight: 2.2 },
   }),
@@ -132,6 +163,7 @@ export default rules({
     from: [18, 11, 4],
     step: { from: [2, 0, 0] },
     slip: "plant",
+    docks: true,
     armor: { from: 1, to: 28 },
     noDash: true,
     fire: [

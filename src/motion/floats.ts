@@ -57,7 +57,6 @@ const SLUNG = { out: 1 / 6, home: 1 / 8, short: 2.4, pinch: 1.35 };
 const ROUND = { out: 1.4, up: 0.8 };
 const NEAR = 9;
 const SLIDE = 1.5;
-const THROW = 4;
 const HULL = 3.5;
 
 const struck = (f: Fighter, foe: Fighter, aside: number): Vector3 => {
@@ -175,7 +174,6 @@ export class Floats implements Reacher {
       (a && MIGHT[a.id])
     )
       return false;
-    if (a?.id === "outrigger.spshot") return f.mode === 1 || f.moveFrame >= THROW;
     return f.mode === 1;
   }
 
@@ -197,7 +195,7 @@ export class Floats implements Reacher {
     this.docked = [];
     this.left = [];
     const sent = this.sent(f);
-    const firing = !!f.action?.spawns?.some((s) => s.away) || f.action?.id === "outrigger.super";
+    const firing = f.action?.id === "outrigger.super";
     if (!still) {
       this.t += 1 / 60;
       this.wide = jumped ? STATION.wide : mix(this.wide, this.reach(f), 0.24);

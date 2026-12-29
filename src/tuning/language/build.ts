@@ -184,14 +184,12 @@ function volleyOf(m: Told, word: string, o: Bag, start: number, minor = true): S
           mid = ways > 1 ? k - (ways - 1) / 2 : i - (n - 1) / 2;
         const [x, y, z] =
             own["from"] ?? (one["from"] ?? m.gun).map((v: number, a: number) => v + i * walk[a]!),
-          away = own["away"] ?? one["away"],
           yaw = own["yaw"] ?? one["yaw"];
         const f: Bag = {
           ...one,
           ...Object.fromEntries(Object.entries(grow).map(([q, v]) => [q, (one[q] ?? 0) + i * v])),
           ...own,
           from: own["from"] ? [x + mid * row, y, z] : [side * (x + mid * row), y, z],
-          ...(away ? { away: own["away"] ?? [side * away[0], away[1], away[2]] } : {}),
           ...(own["yaw"] !== undefined
             ? { yaw: yaw + mid * fan }
             : fan || turn || yaw !== undefined
@@ -206,7 +204,6 @@ function volleyOf(m: Told, word: string, o: Bag, start: number, minor = true): S
           ...(f["over"] === undefined ? {} : { over: f["over"] }),
           at: (f["at"] ?? start) + i * gap,
           from: f["from"],
-          ...(f["away"] ? { away: f["away"] } : {}),
           ...angles,
           ...(f["place"] ? { place: f["place"] } : {}),
           shot: bulletOf(m, word, f, minor),

@@ -81,6 +81,7 @@ export type Look =
   | "drone"
   | "laser"
   | "lens"
+  | "float"
   | "dart"
   | "needle"
   | "spear"
@@ -176,7 +177,6 @@ export interface Spawn {
   over?: number;
   at: number;
   from: [number, number, number];
-  away?: [number, number, number];
   yaw?: number;
   pitch?: number;
   nose?: number;
@@ -291,7 +291,15 @@ export interface ActionDef {
   barrier?: { from: number; to: number; around?: boolean; dome?: number; split?: ShotSpec };
   armor?: { from: number; to: number };
   counter?: { from: number; to: number };
-  mode?: { set?: number; toggle?: boolean; wind?: number; release?: number; frames?: number };
+  mode?: {
+    set?: number;
+    toggle?: boolean;
+    wind?: number;
+    release?: number;
+    frames?: number;
+    recall?: boolean;
+  };
+  docks?: boolean;
   aid?: { boost: number; ammo: number };
   loop?: { from: number; to: number; least?: number; max?: number; swap?: boolean };
   dive?: {

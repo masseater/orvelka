@@ -1,6 +1,7 @@
 import { atan2, outsideCone } from "#/math.ts";
 import { cancelRate } from "#/sim/cancel.ts";
 import { endAction, floored, retire, setState } from "#/sim/condition.ts";
+import { recall } from "#/sim/form.ts";
 import { startLoading } from "#/sim/magazine.ts";
 import { aimAt, aimStraight, lever, spend, toGoal } from "#/sim/move/index.ts";
 import { bearing, goalOf, lockOn } from "#/sim/shots/index.ts";
@@ -74,6 +75,7 @@ export function startAction(
   const timesInRow =
     link === LINK.route && (f.action?.id ?? f.restOf) === a.id ? f.timesInRow + 1 : 1;
   endAction(f);
+  if (a.docks) recall(w, f);
   f.action = a;
   f.moveFrame = 0;
   f.timesInRow = timesInRow;

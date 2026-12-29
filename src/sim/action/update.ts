@@ -1,6 +1,7 @@
 import { atan2, clamp, cos, len2, len3, sin, turnTo } from "#/math.ts";
 import { callAssists, echoShots } from "#/sim/assist.ts";
 import { alive, isReacting, retire } from "#/sim/condition.ts";
+import { takeForm } from "#/sim/form.ts";
 import { swingHit, type Hit } from "#/sim/hit/index.ts";
 import { PRESS, gripped } from "#/sim/input.ts";
 import { regainAmmo } from "#/sim/magazine.ts";
@@ -67,9 +68,7 @@ function switchMode(w: World, f: Fighter, a: ActionDef): void {
   const q = a.mode!;
   const form = formAfter(a, f.mode);
   if (form === f.mode && q.set === undefined) return;
-  f.modeLeft = (q.frames ?? 0) * (q.release ? f.mode : 1);
-  f.mode = form;
-  emit(w, "mode", f, form);
+  takeForm(w, f, form, (q.frames ?? 0) * (q.release ? f.mode : 1));
 }
 
 function kickBack(f: Fighter, kick: number, yaw: number): void {

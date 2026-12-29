@@ -5,7 +5,7 @@ import { SIGNS, signOf } from "./signs.ts";
 const FAN = Math.PI / 30;
 const FLANK = Math.PI / 5;
 const STAYS = 60;
-const MANY: ReadonlySet<Look> = new Set(["tracer", "dart"]);
+const MANY: ReadonlySet<Look> = new Set(["tracer", "dart", "float"]);
 const SETTLED: ReadonlySet<Look> = new Set(["mine", "wall", "fog", "pool", "surf", "pulse"]);
 const HUGE: Partial<Record<Look, number>> = {
   laser: 6,
@@ -85,7 +85,7 @@ function volley(a: ActionDef): readonly Stroke[] {
   const set = kind === "mine" || kind === "wall" || (kind === "drone" && !speed);
   const stays =
     shape !== "fan" && (!!leave || (set && life >= STAYS && !SETTLED.has(look) && !lens));
-  const roams = kind === "drone" && speed > 0 && !!child;
+  const roams = kind === "drone" && speed > 0 && !!child && look !== "float";
   const drifts = shape === "one" && a.glide?.toward === "lever";
   const low = stays || drifts;
   const base = look === "lance" && pierce ? SKEWER : SIGNS[look === "hook" && slow ? "tow" : look];
