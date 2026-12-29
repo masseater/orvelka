@@ -61,7 +61,7 @@ const LEANT = 8 * RAD;
 const HUGGING = { from: 40, full: 22, level: 14, lag: 0.03 };
 const FOUND = 12 * RAD;
 const PASSED = 100 * RAD;
-const ASIDE = 20;
+const CROSSED = 34;
 const SHELL = 5;
 const EDGE = 0.82;
 const PULL = { most: 1.7, out: 0.14, back: 0.03 };
@@ -263,6 +263,7 @@ export class Follow {
   private span = BACK;
   private side = 1;
   private gap = 0;
+  private spun = 0;
   private was: { x: number; y: number; z: number } | null = null;
   private adrift = 0;
   private watched = -1;
@@ -296,6 +297,7 @@ export class Follow {
     ear: { x: number; y: number; z: number } = f,
   ): void {
     const turn = swing(this.cur, this.dial) - swing(this.prev, this.past);
+    this.spun = wrap(this.cur.yaw - this.prev.yaw) + turn;
     this.prev = { ...this.cur };
     this.past = { ...this.dial };
     const c = this.cur;
@@ -342,7 +344,7 @@ export class Follow {
       this.prev = { ...c };
     }
     this.gap = wrap(yaw - c.yaw);
-    if (Math.abs(this.dial.orbit) > ASIDE || this.cue?.orbit || this.cue?.duet) this.swap();
+    this.swap();
     const { gap } = this;
     c.yaw +=
       poised(f) *
@@ -518,7 +520,6 @@ export class Follow {
     if (!next && this.mine.holds && !looksAway(f)) next = this.cue;
     if (next !== this.cue) {
       if (next) {
-        if (next.orbit || next.duet) this.swap();
         if (Math.abs(this.dial.orbit) < 4 || this.dial.on < 0.02 || next.ease === 0) {
           this.side = this.free(stage, f, t, next);
           const to = (next.orbit ?? 0) * this.side;
@@ -546,11 +547,15 @@ export class Follow {
   private swap(): void {
     if (this.seeking || Math.abs(this.gap) < PASSED) return;
     const { off } = this;
-    this.gap = wrap(this.gap + Math.PI);
-    const by = off + this.gap - swing(this.cur, this.dial);
-    for (const s of [this.cur, this.prev]) s.yaw -= by;
-    this.wind(by / RAD);
     this.side = Math.sign(off) || this.side;
+    for (const s of [this.cur, this.prev]) {
+      s.yaw += this.gap;
+      s.lean = this.side * Math.abs(s.lean);
+    }
+    this.wind((off - swing(this.cur, this.dial)) / RAD);
+    this.gap = 0;
+    this.rate.orbit = this.spun / RAD;
+    if (!this.cue) this.span = Math.max(this.span, CROSSED);
   }
 
   private wind(by: number): void {
@@ -566,8 +571,9 @@ export class Follow {
       return;
     }
     const line = c.yaw + this.gap;
-    if (duet.live) duet.tick(stage, f, t, poised(f));
-    else duet.start(stage, f, t, line, this.beside(f), this.off);
+    const { live } = duet;
+    if (!duet.held) duet.hold(stage, f, t, line, this.beside(f), this.off);
+    if (live) duet.tick(stage, f, t, poised(f));
     const was = this.prev.yaw + swing(this.prev, past);
     const [x, turn] = spring(wrap(was - duet.yaw), rate.orbit * RAD, this.span, poised(f));
     const off = wrap(duet.yaw + x - line);

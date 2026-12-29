@@ -80,28 +80,33 @@ export class Duet {
   private prev: State = this.cur;
   private partner = -1;
   live = false;
+  held = false;
 
   get yaw(): number {
     return this.cur.yaw;
   }
 
-  start(stage: Stage, a: Fighter, b: Fighter, line: number, first: number, off: number): void {
+  hold(stage: Stage, a: Fighter, b: Fighter, line: number, first: number, off: number): void {
     const wide = clamp(Math.abs(off), SQUARE.open, SQUARE.most);
     const yaw = (side: number): number => line + side * wide;
     const side = freer(first, CLEAR, (q) => open(stage, a, b, yaw(q)));
     this.partner = b.slot;
-    this.cur = { yaw: yaw(side), ...centre(a, b), wide: 0, tall: 0, own: spot(a), foe: spot(b) };
+    this.held = true;
+    this.cur = { ...this.cur, yaw: yaw(side) };
+    if (this.live) return;
+    Object.assign(this.cur, centre(a, b), { own: spot(a), foe: spot(b) });
     this.fit(1);
     this.prev = this.cur;
     this.live = true;
   }
 
   drop(): void {
-    this.live = false;
+    this.live = this.held = false;
   }
 
   tick(stage: Stage, a: Fighter, target: Fighter | undefined, pace: number): void {
     this.prev = this.cur;
+    this.held &&= target !== undefined;
     const own = spot(a);
     const foe =
       target?.slot === this.partner ? spot(target) : carried(this.cur.foe, this.cur.own, own);
