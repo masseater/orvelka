@@ -46,6 +46,7 @@ export class Hud implements Billing {
   private turn = 0;
   threats: Threat[] = [];
   hints: readonly Hint[] = [];
+  lift = 0;
   heading: Heading | null = null;
   names: Record<number, string> = {};
   squads: readonly string[] | null = null;
@@ -280,7 +281,7 @@ export class Hud implements Billing {
       long: b.sayLong(text, 20),
     }));
     const wide = parts.reduce((a, q) => a + q.lead + q.long + 28, 16);
-    const y = vh * 0.75;
+    const y = Math.min(vh * 0.75, vh - this.lift - 50);
     let x = vw / 2 - wide / 2;
     b.slab(x, y, wide, 44, alpha(INK, 0.86));
     x += 26;

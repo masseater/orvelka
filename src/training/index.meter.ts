@@ -1,8 +1,21 @@
-import { ALERT, BURST, Brush, GOLD, INK, SALT, SEA, SIDE, alpha } from "#/lettering/index.ts";
-import { ST, isReacting, stageOf, stageTiming, type Fighter } from "#/sim/index.ts";
+import { ALERT, BURST, Brush, GOLD, INK, ROSE, SALT, SEA, SIDE, alpha } from "#/lettering/index.ts";
+import {
+  ST,
+  isReacting,
+  stageOf,
+  stageTiming,
+  armsOf,
+  type Arms,
+  type Fighter,
+} from "#/sim/index.ts";
 import { words } from "#/words.ts";
 
 export type Phase = "free" | "start" | "active" | "end" | "land" | "hurt" | "safe" | "move";
+
+export interface Cell {
+  phase: Phase;
+  arms: Arms;
+}
 
 const SHOWN = 4;
 const NAMES = words(
@@ -14,6 +27,8 @@ const NAMES = words(
     hurt: "のけぞり",
     safe: "無敵",
     move: "移動",
+    none: "武装不可",
+    some: "キャンセル可",
   },
   {
     start: "Startup",
@@ -23,9 +38,11 @@ const NAMES = words(
     hurt: "Hitstun",
     safe: "Invincible",
     move: "Moving",
+    none: "No weapons",
+    some: "Cancels",
   },
 );
-const COLOR: Record<Phase, string> = {
+const COLOR: Record<Phase | Arms, string> = {
   free: alpha(SALT, 0.14),
   start: GOLD,
   active: ALERT,
@@ -34,12 +51,20 @@ const COLOR: Record<Phase, string> = {
   hurt: BURST[0],
   safe: SEA,
   move: alpha(SALT, 0.54),
+  none: ROSE,
+  some: alpha(ROSE, 0.45),
+  any: alpha(SALT, 0.14),
 };
-const LEGEND = Object.entries(NAMES) as [Phase, string][];
+const LEGEND = Object.entries(NAMES) as [keyof typeof NAMES, string][];
 const TALL = 26;
-const GAP = 5;
+const LANE = 20;
+const SEAM = 2;
+const ROW = TALL + SEAM + LANE;
+const GAP = 7;
 const FOOT = 42;
 const DIGIT = 11;
+const MARK = 20;
+const LEAST = 8;
 
 export function phaseOf(f: Fighter): Phase {
   if (f.invincibleLeft > 0 || f.yellowLock > 0) return "safe";
@@ -59,7 +84,10 @@ export function phaseOf(f: Fighter): Phase {
   return "free";
 }
 
-export const meterTall = (rows: number): number => rows * (TALL + GAP) - GAP + FOOT;
+export const cellOf = (f: Fighter): Cell => ({ phase: phaseOf(f), arms: armsOf(f) });
+export const idle = ({ phase, arms }: Cell): boolean => phase === "free" && arms === "any";
+
+export const meterTall = (rows: number): number => rows * (ROW + GAP) - GAP + FOOT;
 
 export interface Ruler {
   x: number;
@@ -69,28 +97,44 @@ export interface Ruler {
   at?: number;
 }
 
-export function drawMeter(
+function drawRuns<K extends string>(
   b: Brush,
-  rows: readonly (readonly Phase[])[],
-  { x, y, cells, wide, at }: Ruler,
+  row: readonly K[],
+  { x, y, wide }: Ruler,
+  { tall, ink, bare, color }: { tall: number; ink: string; bare: K; color: (k: K) => string },
 ): void {
+  let from = 0;
+  row.forEach((k, i) => {
+    b.g.fillStyle = color(k);
+    b.g.fillRect(x + i * wide, y, wide - Math.min(1, wide / 8), tall);
+    if (row[i + 1] === k) return;
+    const long = i + 1 - from;
+    const n = String(long);
+    if (k !== bare && long * wide > n.length * DIGIT + 8)
+      b.figure(n, x + (i + 1) * wide - 4, y + (tall + 18) / 2, 26, ink, { align: "right" });
+    from = i + 1;
+  });
+}
+
+export function drawMeter(b: Brush, rows: readonly (readonly Cell[])[], ruler: Ruler): void {
+  const { x, y, cells, wide, at } = ruler;
   const long = cells * wide;
-  const foot = y + rows.length * (TALL + GAP) - GAP;
+  const foot = y + rows.length * (ROW + GAP) - GAP;
   b.slab(x - 22, y - 10, long + 34, meterTall(rows.length), alpha(INK, 0.88));
   rows.forEach((row, i) => {
-    const top = y + i * (TALL + GAP);
-    row.forEach((p, k) => {
-      b.g.fillStyle = COLOR[p];
-      b.g.fillRect(x + k * wide, top, wide - Math.min(1, wide / 8), TALL);
-    });
-    let from = 0;
-    row.forEach((p, k) => {
-      if (row[k + 1] === p) return;
-      const n = String(k + 1 - from);
-      if (p !== "free" && (k + 1 - from) * wide > n.length * DIGIT + 8)
-        b.figure(n, x + (k + 1) * wide - 4, top + 22, 26, INK, { align: "right" });
-      from = k + 1;
-    });
+    const top = y + i * (ROW + GAP);
+    drawRuns(
+      b,
+      row.map((c) => c.phase),
+      { ...ruler, y: top },
+      { tall: TALL, ink: INK, bare: "free", color: (k) => COLOR[k] },
+    );
+    drawRuns(
+      b,
+      row.map((c) => c.arms),
+      { ...ruler, y: top + TALL + SEAM },
+      { tall: LANE, ink: SALT, bare: "any", color: (k) => COLOR[k] },
+    );
   });
   if (at !== undefined && at >= 0) {
     const mid = x + (at + 0.5) * wide - 0.5;
@@ -99,10 +143,15 @@ export function drawMeter(
     b.g.fillStyle = SALT;
     b.g.fillRect(mid - 2, y - 7, 4, foot - y + 14);
   }
-  const each = long / LEGEND.length;
+  const said = LEGEND.map(([, name]) => b.sayLong(name, 18));
+  const bare = long - LEGEND.length * MARK;
+  const pinch = Math.min(1, bare / (said.reduce((a, n) => a + n, 0) + LEGEND.length * LEAST));
+  const apart = (bare - said.reduce((a, n) => a + n * pinch, 0)) / LEGEND.length;
+  let left = x;
   LEGEND.forEach(([p, name], k) => {
-    const left = x + k * each;
+    const room = said[k]! * pinch;
     b.slab(left, foot + 9, 11, 13, COLOR[p]);
-    b.say(name, left + 20, foot + 22, 18, SALT, { room: each - 24 });
+    b.say(name, left + MARK, foot + 22, 18, SALT, { room });
+    left += MARK + room + apart;
   });
 }
