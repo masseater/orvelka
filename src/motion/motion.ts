@@ -16,6 +16,7 @@ import {
 import { SYSTEM } from "#/tuning/index.ts";
 import { Body } from "./body.ts";
 import { Bore } from "./bore.ts";
+import { joined, stiffen } from "./chassis.ts";
 import { Clearance } from "./clearance.ts";
 import { Contact } from "./contact.ts";
 import { Davits } from "./davits.ts";
@@ -467,9 +468,12 @@ export class Motion extends Frames {
     const p = { ...this.p };
     add(p, dress.ride(jolt, aim, knock));
     this.bore.twist(p, aim);
-    body.bow = this.bore.bow(p, aim, style);
+    const { chassis } = style;
+    const bow = this.bore.bow(p, aim, style);
+    body.bow = chassis ? joined(bow, chassis) : bow;
     const over = Math.max(0, p.waistX + p.chestX - (style.stoop ?? Infinity));
     add(p, { pitch: over, chestX: -over });
+    if (chassis) stiffen(p, chassis, dress.thud);
     body.settle();
     body.torso(p, dress.thud);
     const touches = contact.close(p, this.felt.held);

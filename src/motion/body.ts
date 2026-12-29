@@ -463,7 +463,10 @@ export class Body {
         this.ik[m],
       );
       const thigh = new Vector3(0, -1, 0).applyQuaternion(this.ik[m].hip);
-      const over = Math.asin(clamp(thigh.z, -1, 1)) + Math.max(0, thigh.y) - THIGH;
+      const over =
+        Math.asin(clamp(thigh.z, -1, 1)) +
+        Math.max(0, thigh.y) -
+        (this.style.chassis?.thigh ?? THIGH);
       if (over > 0) lift = Math.max(lift, over * leg.thigh * 1.3 * s.k);
     }
     pelvis.position.y += Math.min(1.6, lift);
