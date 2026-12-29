@@ -2,6 +2,7 @@ import { clamp } from "#/math.ts";
 import { mix } from "#/motion/index.ts";
 import { segmentHit, type Fighter } from "#/sim/index.ts";
 import type { Stage } from "#/tuning/index.ts";
+import { freer } from "./aside.ts";
 
 const RAD = Math.PI / 180;
 const TURN = Math.PI;
@@ -10,13 +11,14 @@ const PULL = 0.45;
 const BODY = { wide: 10, tall: 11 };
 const ROOM = { x: 0.8, y: 0.8 };
 const LEAST = 46;
-const SQUARE = { least: 58 * RAD, most: 92 * RAD };
+const SQUARE = { least: 58 * RAD, open: 74 * RAD, most: 92 * RAD };
 const PACE = { out: 3.4 * RAD, back: 2.4 * RAD };
 const FAR = 5;
 const SLACK = 5;
 const SIDE = 6;
+const CLEAR = 0.8;
 
-export const DUET = { fov: 46, rise: 11 * RAD, side: 74 * RAD, apart: 130 };
+export const DUET = { fov: 46, rise: 11 * RAD, apart: 130 };
 
 const wrap = (a: number): number => a - Math.round(a / (TURN * 2)) * TURN * 2;
 
@@ -49,6 +51,21 @@ const carried = (foe: Spot, was: Spot, own: Spot): Spot => ({
   z: foe.z + own.z - was.z,
 });
 
+function open(stage: Stage, a: Spot, b: Spot, yaw: number): number {
+  const o = centre(a, b);
+  const flat = Math.cos(DUET.rise) * LEAST;
+  const hit = segmentHit(
+    stage,
+    o.x,
+    o.y + 4,
+    o.z,
+    o.x - Math.sin(yaw) * flat,
+    o.y + 4 + Math.sin(DUET.rise) * LEAST,
+    o.z - Math.cos(yaw) * flat,
+  );
+  return hit < 0 ? 1 : hit;
+}
+
 export class Duet {
   private cur: State = {
     yaw: 0,
@@ -68,24 +85,12 @@ export class Duet {
     return this.cur.yaw;
   }
 
-  static open(stage: Stage, a: Fighter, b: Fighter, yaw: number): number {
-    const o = centre(a, b);
-    const flat = Math.cos(DUET.rise) * LEAST;
-    const hit = segmentHit(
-      stage,
-      o.x,
-      o.y + 4,
-      o.z,
-      o.x - Math.sin(yaw) * flat,
-      o.y + 4 + Math.sin(DUET.rise) * LEAST,
-      o.z - Math.cos(yaw) * flat,
-    );
-    return hit < 0 ? 1 : hit;
-  }
-
-  start(yaw: number, a: Fighter, b: Fighter): void {
+  start(stage: Stage, a: Fighter, b: Fighter, line: number, first: number, off: number): void {
+    const wide = clamp(Math.abs(off), SQUARE.open, SQUARE.most);
+    const yaw = (side: number): number => line + side * wide;
+    const side = freer(first, CLEAR, (q) => open(stage, a, b, yaw(q)));
     this.partner = b.slot;
-    this.cur = { yaw, ...centre(a, b), wide: 0, tall: 0, own: spot(a), foe: spot(b) };
+    this.cur = { yaw: yaw(side), ...centre(a, b), wide: 0, tall: 0, own: spot(a), foe: spot(b) };
     this.fit(1);
     this.prev = this.cur;
     this.live = true;
@@ -95,7 +100,7 @@ export class Duet {
     this.live = false;
   }
 
-  tick(a: Fighter, target: Fighter | undefined, pace: number): void {
+  tick(stage: Stage, a: Fighter, target: Fighter | undefined, pace: number): void {
     this.prev = this.cur;
     const own = spot(a);
     const foe =
@@ -107,13 +112,19 @@ export class Duet {
     for (const k of ["x", "y", "z"] as const) c[k] += (o[k] - c[k]) * near;
     const [dx, dz] = [foe.x - own.x, foe.z - own.z];
     if (Math.hypot(dx, dz) > FAR) {
-      const off = wrap(Math.atan2(dx, dz) - c.yaw);
+      const line = Math.atan2(dx, dz);
+      const off = wrap(c.yaw - line);
       const wide = Math.abs(off);
-      const turn =
-        wide > SQUARE.most
-          ? Math.min(PACE.back, (wide - SQUARE.most) * 0.1)
-          : -Math.min(PACE.out, Math.max(0, SQUARE.least - wide) * 0.14);
-      c.yaw = wrap(c.yaw + (off < 0 ? -1 : 1) * turn * pace);
+      const side = off > 0 ? 1 : -1;
+      const seen = (yaw: number): number => open(stage, own, foe, yaw);
+      if (wide > SQUARE.most) {
+        const to = c.yaw - side * Math.min(PACE.back, (wide - SQUARE.most) * 0.1) * pace;
+        if (seen(to) >= seen(c.yaw)) c.yaw = wrap(to);
+      } else if (wide < SQUARE.least) {
+        const way = freer(side, CLEAR, (q) => seen(line + q * SQUARE.least));
+        const left = SQUARE.least - way * side * wide;
+        c.yaw = wrap(c.yaw + way * Math.min(PACE.out, left * 0.14) * pace);
+      }
     }
     this.cur = c;
     this.fit(0);
