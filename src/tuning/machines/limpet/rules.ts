@@ -208,6 +208,6 @@ export default rules({
         feed: "main",
       }),
     },
-    shot: { press: "main", to: barnacle({ start: 11, total: 44, dmg: 102, from: [3.4, 8, 6] }) },
+    shot: { press: "main", to: barnacle({ start: 11, total: 44, dmg: 102, from: [-3.4, 8, 6] }) },
   },
 });

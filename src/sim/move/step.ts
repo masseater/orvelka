@@ -3,7 +3,7 @@ import { isMeleeAct, leaveMove, setState, shootsOnTheMove } from "#/sim/conditio
 import { legsOf } from "#/sim/legs.ts";
 import { ST, burstOf, emit, spec, type Fighter, type World } from "#/sim/state.ts";
 import { reaimsEachShot } from "#/sim/timing.ts";
-import { SYSTEM } from "#/tuning/index.ts";
+import { SYSTEM, aimTurnOf } from "#/tuning/index.ts";
 import { aimAt, basis } from "./bearing.ts";
 import { legs, speedRate, spend } from "./speed.ts";
 
@@ -19,7 +19,7 @@ export function cutHoming(w: World, f: Fighter): void {
   for (const o of w.fighters) {
     if (o.team === f.team || o.moveTarget !== f.slot || !o.tracking || reaimsEachShot(o)) continue;
     o.tracking = 0;
-    if (o.action?.aimTurn === undefined) aimAt(o, f);
+    if (!o.action || aimTurnOf(o.action) === Infinity) aimAt(o, f);
   }
   for (const q of w.assists)
     if (q.team !== f.team && q.target === f.slot && q.spec.style === "rush") q.tracking = 0;

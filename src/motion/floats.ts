@@ -189,7 +189,7 @@ export class Floats implements Reacher {
     w: World,
     f: Fighter,
     { heft, sling = [] }: Slung,
-    { ahead, heat }: { ahead: number; heat: number },
+    { ahead, heat, way }: { ahead: number; heat: number; way: Vector3 | null },
     still: boolean,
     jumped: boolean,
   ): void {
@@ -214,7 +214,12 @@ export class Floats implements Reacher {
           slung: true,
           aside: sling.length > 1 ? -SIDE[x.side] * SLUNG.pinch : 0,
         });
-      this.station(w, f, x, firing || x.slung, still, jumped);
+      this.station(w, f, x, {
+        firing: firing || x.slung,
+        still,
+        jumped,
+        line: firing ? way : null,
+      });
       if (still) continue;
       x.rockV += clamp(da, -2.4, 2.4) * 0.85 * lag - clamp(dy, -2.4, 2.4) * 0.7 * lag;
       [x.rock, x.rockV] = settle(x.rock, x.rockV, 6.4 * lag, 0.24);
@@ -260,9 +265,12 @@ export class Floats implements Reacher {
     w: World,
     f: Fighter,
     x: Wing,
-    firing: boolean,
-    still: boolean,
-    jumped: boolean,
+    {
+      firing,
+      still,
+      jumped,
+      line,
+    }: { firing: boolean; still: boolean; jumped: boolean; line: Vector3 | null },
   ): void {
     if (still && !jumped) return;
     const foe = w.fighters.find((o) => o.slot === aimedAt(f) && alive(o));
@@ -294,7 +302,8 @@ export class Floats implements Reacher {
         Math.hypot(q.x - mouth.x, q.z - mouth.z) < NEAR,
     );
     if (beam) way.set(beam.vx, beam.vy, beam.vz).normalize();
-    x.look.slerp(heading(way, x.bank), jumped ? 1 : beam ? 0.9 : 0.3);
+    else if (line) way.copy(line).normalize();
+    x.look.slerp(heading(way, x.bank), jumped ? 1 : beam ? 0.9 : line ? 0.6 : 0.3);
     const goal = mouth.sub(x.mouth.clone().applyQuaternion(x.look));
     if (jumped) {
       x.off.set(0, 0, 0);

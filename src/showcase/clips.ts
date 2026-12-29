@@ -1,4 +1,5 @@
 import { strike } from "#/bench/index.catalog.ts";
+import type { RouteName } from "#/gunnery/index.routes.ts";
 import type { ShowName } from "#/motion/index.ts";
 import { ST, type Fighter, type World } from "#/sim/index.ts";
 import { close, parse } from "#/trials/index.ts";
@@ -9,6 +10,7 @@ import {
   REACTIONS,
   derived,
   isMelee,
+  trained,
   type Fall,
   type MoveCard,
   type ReactionKind,
@@ -29,6 +31,7 @@ export interface ClipItem {
   card?: MoveCard;
   dist: number;
   supportsAir: boolean;
+  flees?: RouteName;
 }
 
 const jumpHeldAfter = (
@@ -117,6 +120,7 @@ const SHOW_CLIPS: readonly ClipItem[] = [
   },
 ];
 
+export const REST = 160;
 const LEVER: Record<string, string> = {
   "5": "レバーなし",
   "8": "前",
@@ -282,6 +286,34 @@ const tagOf = (c: MoveCard): string => {
   return c.key.toUpperCase();
 };
 
+const CHASED: ReadonlySet<MoveCard["weapon"]> = new Set(["main", "spShot", "chargeShot"]);
+const FLED: readonly RouteName[] = ["右", "真上", "真下", "背後左"];
+
+const chases = (cards: readonly MoveCard[]): ClipItem[] =>
+  cards
+    .filter(
+      (c) =>
+        CHASED.has(c.weapon) &&
+        !derived(c) &&
+        !c.fly &&
+        !isMelee(c.def) &&
+        c.def.spawns?.some(trained),
+    )
+    .flatMap((card) =>
+      FLED.map((flees): ClipItem => ({
+        id: `check.aim.${card.id}.${flees}`,
+        group: "検査",
+        label: `敵が${flees}へ ${card.def.label}`,
+        tag: "AIM",
+        total: card.weapon === "chargeShot" ? 170 : 120,
+        kind: "move",
+        card,
+        dist: 70,
+        supportsAir: false,
+        flees,
+      })),
+    );
+
 export function clipsForMachine(machine: number): ClipItem[] {
   const cards = [...CARDS.values()]
     .filter((c) => c.machine === machine)
@@ -307,7 +339,14 @@ export function clipsForMachine(machine: number): ClipItem[] {
       supportsAir: !card.fly,
     };
   });
-  return [...CHECK_CLIPS, ...SHOW_CLIPS, ...BASIC_CLIPS, zunda(machine), ...moves];
+  return [
+    ...CHECK_CLIPS,
+    ...chases(cards),
+    ...SHOW_CLIPS,
+    ...BASIC_CLIPS,
+    zunda(machine),
+    ...moves,
+  ];
 }
 
 export function buildClipWords(
@@ -330,7 +369,8 @@ export function buildClipWords(
     me.burstLeft = 900;
     me.superUsed = 0;
   }
-  return parse(`${up} ${openMove(me, card)} 5*160`);
+  const held = card.weapon === "chargeShot" || card.weapon === "chargeMelee";
+  return parse(`${held && !air ? "" : up} ${openMove(me, card)} 5*${REST}`);
 }
 
 export function applyClipStrike(

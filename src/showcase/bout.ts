@@ -1,4 +1,5 @@
 import { open } from "#/bench/index.catalog.ts";
+import { flee, hover } from "#/gunnery/index.routes.ts";
 import {
   NEUTRAL,
   bySlot,
@@ -10,7 +11,7 @@ import {
 } from "#/sim/index.ts";
 import { phaseOf, type Phase } from "#/training/index.meter.ts";
 import type { Stage } from "#/tuning/index.ts";
-import { applyClipStrike, buildClipWords, type ClipItem } from "./clips.ts";
+import { REST, applyClipStrike, buildClipWords, type ClipItem } from "./clips.ts";
 
 export interface Setting {
   machine: number;
@@ -55,7 +56,12 @@ export function stepClip(
   air: boolean,
 ): void {
   const [me, foe] = w.fighters as [Fighter, Fighter];
-  stepWorld(w, [words[frame] ?? NEUTRAL, NEUTRAL, NEUTRAL, NEUTRAL]);
+  const step = (): void => stepWorld(w, [words[frame] ?? NEUTRAL, NEUTRAL, NEUTRAL, NEUTRAL]);
+  if (clip.flees) {
+    const n = Math.max(0, frame - words.length + REST);
+    if (!n) hover(me, clip.flees);
+    flee(foe, clip.flees, n, step);
+  } else step();
   applyClipStrike(clip, w, me, frame, air);
   me.hp = me.hpMax;
   foe.hp = foe.hpMax;
