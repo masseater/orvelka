@@ -1,5 +1,5 @@
 import { finale, stance, under } from "#/camera/board-kit.ts";
-import { charge, cut, HEAVY, RAM, wide, type Make, type Tweak } from "#/camera/cue-kit.ts";
+import { RAM, cut, type Make, type Tweak } from "#/camera/cue-kit.ts";
 import type { MachineCues } from "#/camera/machine-cues.ts";
 
 const whip =
@@ -20,14 +20,6 @@ const whip =
   ];
 
 export const davit: MachineCues = {
-  shots: {
-    sub: wide({ dolly: 1.1 }),
-    spshot: wide({ rise: 5, dolly: 1.14 }),
-    "spshot.back": wide(),
-    spmelee: charge(),
-    "spmelee.side": wide({ dolly: 1.12 }),
-    cs: wide({ dolly: 1.1 }),
-  },
   boards: {
     super: ({ start }) => ({
       cuts: [
@@ -68,7 +60,6 @@ export const davit: MachineCues = {
   },
   bouts: {
     n: { each: cut({ dolly: 0.92 }) },
-    b: HEAVY,
     d: RAM,
     slam: { each: whip(), last: whip({ to: 50 }) },
   },

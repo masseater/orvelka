@@ -17,7 +17,6 @@ const AXES = ["x", "y", "z"] as const;
 const PRESS = 0.32;
 const REGRIP = 14;
 const SCRAPE = 0.1;
-const DRAW = 6;
 const UP = new Vector3(0, 1, 0);
 const DETOUR: Record<Side, Vector3> = {
   R: new Vector3(-0.6, 0.35, 0.7),
@@ -163,8 +162,7 @@ export class Grasp {
       name = "side";
     else if (state === ST.rise || state === ST.fall || state === ST.burst) name = "lift";
     else if (state === ST.act && f.grounded) name = "side";
-    else if (state === ST.dash && this.kit.style.surf && f.grounded && f.stateFrame < DRAW)
-      name = "side";
+    else if (state === ST.dash && this.kit.style.surf && this.holds.R.now.d.z > 0) name = "side";
     return carryHold(this.kit.style, name);
   }
 

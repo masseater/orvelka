@@ -1,6 +1,6 @@
 import { TAU, clamp } from "#/math.ts";
 import { ST, stepTime } from "#/sim/index.ts";
-import type { Grip } from "#/tuning/index.ts";
+import { SYSTEM, type Grip } from "#/tuning/index.ts";
 import { flat, recover, rise } from "./downed.ts";
 import { ease, mix, play, type Key } from "./keyframes.ts";
 import {
@@ -139,7 +139,8 @@ const push = (p: Pose, c: Ctx): Plan => {
   p.sailBack += -0.08 + fwd * 0.4 * k;
   p.heat = 1;
   return {
-    foot: c.from.grounded && c.stateFrame < 4 ? "plant" : "free",
+    foot:
+      c.from.grounded && c.stateFrame < 4 ? (c.s.surf && c.speed > 1 ? "ride" : "plant") : "free",
     stiff: c.stateFrame < 9 ? 34 : 16,
     arms: c.stateFrame < 9 ? 24 : 13,
     pace: 8,
@@ -237,52 +238,36 @@ const sink = (p: Pose, c: Ctx): Plan => {
   return { foot: "free", stiff: 13, arms: 10, pace: 8, slack: 9, look: 1, limp: 0 };
 };
 
-const BOUND = { first: 13, long: 38 };
+const SKIM = 1.5;
 
 const surf = (
   p: Pose,
-  c: Ctx,
-  { sink: low, leap, ride, swell }: NonNullable<Style["surf"]>,
+  { stateFrame, drop }: Ctx,
+  { kick, ride }: NonNullable<Style["surf"]>,
   burst: number,
   veer: number,
 ): Plan => {
-  const { stateFrame } = c;
   play(
     p,
     [
-      [0, low],
-      [4, low],
-      [9, over(leap, 1.06)],
-      [13, leap],
-      [21, ride],
+      [0, kick],
+      [9, kick],
+      [24, ride],
     ],
     stateFrame,
-  );
-  const ran = (stateFrame - BOUND.first) / BOUND.long;
-  const u = ran - Math.floor(ran);
-  const nose = Math.cos(u * Math.PI);
-  add(
-    p,
-    {
-      py: 2.1 * 4 * u * (1 - u),
-      pitch: -0.13 * nose,
-      headX: 0.1 * nose,
-      roll: 0.05 * Math.sin(ran * Math.PI),
-    },
-    swell * ease((stateFrame - BOUND.first) / 6),
   );
   p.roll -= veer * 0.45;
   p.waistZ += veer * 0.14;
   p.heat = 0.7 + burst * 0.3;
   return {
-    foot: "ride",
-    stiff: stateFrame < 5 ? 62 : stateFrame < 13 ? 40 : 26,
+    key: "surf",
+    foot: drop < SKIM ? "ride" : "free",
+    stiff: 26,
     arms: stateFrame < 13 ? 24 : 16,
     pace: 8,
     slack: 9,
     look: 1,
     limp: 0,
-    slam: ran > 0 && u < 1 / BOUND.long,
   };
 };
 
@@ -300,7 +285,7 @@ const dash = (p: Pose, c: Ctx): Plan => {
   const a = Math.sin(stateFrame * 0.13);
   const b = Math.sin(stateFrame * 0.13 - 0.9);
   const veer = clamp(c.veer, -0.9, 0.9);
-  if (c.s.surf && c.f.grounded) return surf(p, c, c.s.surf, burst, veer);
+  if (c.s.surf && c.drop < SYSTEM.move.crawl.hug) return surf(p, c, c.s.surf, burst, veer);
   if (c.s.hover && c.f.grounded) {
     put(p, SKI);
     add(p, {

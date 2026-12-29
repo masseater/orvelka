@@ -3,17 +3,12 @@ import { CARDS, beamOf, derived, isMelee, type ActionDef, type MeleeDef } from "
 import {
   ABOVE,
   BLAST,
-  CHOP,
-  both,
   crush,
   cut,
   duet,
   finish,
-  flank,
-  leap,
   loft,
   pass,
-  press,
   rally,
   reveal,
   sever,
@@ -62,64 +57,44 @@ const chosen = (d: MeleeDef, i: number): Make | undefined => {
 
 export const rooted = (d: ActionDef): boolean => d.move === "stop" && beamOf(d) !== undefined;
 
+export const hops = (d: ActionDef | MeleeDef): boolean =>
+  isMelee(d) ? leapt(d.stages[0]!) && !derived(CARDS.get(d.id)!) : d.dive !== undefined;
+
 const LONGEST_RUN = 200;
-const circles = (d: MeleeDef): boolean => d.around[0] > 0 && !d.brace;
-const runIn = (d: MeleeDef): CameraCue[] =>
-  d.brace
-    ? reveal()({ start: d.brace + 6, total: LONGEST_RUN }, 0)
-    : circles(d)
-      ? flank()({ start: 0, total: LONGEST_RUN }, 0)
-      : [];
+const runIn = ({ brace }: MeleeDef): CameraCue[] =>
+  brace ? reveal()({ start: brace + 6, total: LONGEST_RUN }, 0) : [];
+
+const SETTLE = 18;
+const landed = (cues: CameraCue[], contact: number): CameraCue[] =>
+  cues
+    .filter((c) => c.to > contact)
+    .map((c) => ({ ...c, hit: true, ease: Math.max(c.ease ?? 0, SETTLE) }));
 
 const awaited = (cues: CameraCue[], contact: number): CameraCue[] =>
   cues.every((c) => c.hit)
     ? [{ ...cues[0]!, hit: false, from: 0, to: contact + 6 }, ...cues]
     : cues;
 
-const sided = (d: MeleeDef, stages: CameraCue[][]): CameraCue[][] => {
-  const beside = BOUTS[d.id]?.beside;
-  if (!beside) return stages;
-  const { start } = d.stages[0]!;
-  const lead: CameraCue = {
-    from: 0,
-    to: start + 2,
-    ease: start,
-    orbit: 56,
-    dolly: 0.72,
-    rise: -6,
-    focus: 0.4,
-  };
-  return stages.map((cues, i) =>
-    [...cues, ...(i || cues.some((c) => !c.hit) ? [] : [lead])].map((c) => ({ ...c, beside })),
-  );
-};
-
-function made(d: ActionDef | MeleeDef): (readonly CameraCue[])[] {
-  if (isMelee(d))
-    return sided(d, [
-      ...d.stages.map((s, i) => {
-        const cues = (chosen(d, i) ?? natural(d, i))(s, i);
-        return [
-          ...(i || !circles(d)
-            ? []
-            : flank({ to: s.start + s.active, ease: 12, orbit: 30, slide: 4 })(s, i)),
-          ...(i === d.stages.length - 1 ? awaited(cues, s.start) : cues),
-        ];
-      }),
-      runIn(d),
-    ]);
-  const card = CARDS.get(d.id);
-  const own =
-    SHOTS[d.id] ??
-    (d.dive
-      ? both(leap(), CHOP)
-      : rooted(d)
-        ? steer()
-        : card && derived(card) && d.weapon === "shot"
-          ? press()
-          : undefined);
-  return [own?.(d, 0) ?? []];
+function bout(d: MeleeDef): CameraCue[][] {
+  const { beside } = BOUTS[d.id] ?? {};
+  return d.stages.map((s, i) => {
+    const cues = (chosen(d, i) ?? natural(d, i))(s, i);
+    const due = !i
+      ? landed(cues, s.start)
+      : i === d.stages.length - 1
+        ? awaited(cues, s.start)
+        : cues;
+    return beside ? due.map((c) => ({ ...c, beside })) : due;
+  });
 }
+
+function shot(d: ActionDef): CameraCue[] {
+  const cues = (SHOTS[d.id] ?? (rooted(d) ? steer() : undefined))?.(d, 0) ?? [];
+  return d.blow && CARDS.get(d.id)?.weapon !== "super" ? landed(cues, d.blow.start) : cues;
+}
+
+const made = (d: ActionDef | MeleeDef): (readonly CameraCue[])[] =>
+  hops(d) ? [] : isMelee(d) ? [...bout(d), runIn(d)] : [shot(d)];
 
 const MADE = new WeakMap<ActionDef | MeleeDef, (readonly CameraCue[])[]>();
 

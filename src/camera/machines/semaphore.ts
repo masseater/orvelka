@@ -1,19 +1,9 @@
 import { finale, stance, under } from "#/camera/board-kit.ts";
-import { both, charge, duet, finish, pose, wide, facing } from "#/camera/cue-kit.ts";
+import { duet, facing, finish } from "#/camera/cue-kit.ts";
 import type { MachineCues } from "#/camera/machine-cues.ts";
 
 export const semaphore: MachineCues = {
-  shots: {
-    sub: wide({ rise: -5 }),
-    "sub.side": wide(),
-    "sub.back": wide(),
-    spshot: wide({ rise: 4 }),
-    spmelee: wide({ dolly: 1.08 }),
-    "spmelee.fore": both(charge(), finish({ orbit: 44 })),
-    "spshot.back": pose({ ease: 12, dolly: 0.82, orbit: 24, rise: -7 }),
-    cs: wide({ rise: -5 }),
-    again: wide({ dolly: 1.2 }),
-  },
+  shots: { "spmelee.fore": finish({ orbit: 44 }) },
   boards: {
     super: ({ start }) => ({
       cuts: [
