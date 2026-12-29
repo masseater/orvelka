@@ -2,6 +2,7 @@ import { clamp } from "#/math.ts";
 import { legOf, meleeOf, planned, type Fighter } from "#/sim/index.ts";
 import type { MeleeDef } from "#/tuning/index.ts";
 
+const BETTER = 0.15;
 const RUN_UP = 30;
 const CATCH = 0.08;
 const FASTEST = 0.15;
@@ -31,6 +32,11 @@ function turnsOf(d: MeleeDef): readonly number[] {
   const turns = d.stages.map((_, i) => swept(d, i));
   TURNS.set(d, turns);
   return turns;
+}
+
+export function freer(side: number, clear: number, open: (side: number) => number): number {
+  const seen = open(side);
+  return seen < clear && open(-side) > seen + BETTER ? -side : side;
 }
 
 export function openSide(f: Fighter, held: number): number {
