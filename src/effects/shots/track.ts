@@ -66,8 +66,15 @@ export function gearOf({ phases }: ShotSpec, age: number): Gear | null {
   };
 }
 
+function startOf(s: Shot): Vector3 {
+  const [from, at] = [new Vector3(s.prevX, s.prevY, s.prevZ), new Vector3(s.x, s.y, s.z)];
+  const rooted = s.spec.kind === "laser" || s.spec.look === "ray";
+  const stepped = Math.abs(from.distanceTo(at) - Math.hypot(s.vx, s.vy, s.vz)) < STILL;
+  return stepped && !rooted ? from : at;
+}
+
 export function trackOf(s: Shot, off: Vector3, nth: number): Track {
-  const p = new Vector3(s.x, s.y, s.z);
+  const p = startOf(s);
   return {
     id: s.id,
     source: s.source,
@@ -85,7 +92,7 @@ export function trackOf(s: Shot, off: Vector3, nth: number): Track {
     after: s.mirroredLength,
     turn: new Vector3(s.prevX, s.prevY, s.prevZ),
     v: new Vector3(s.vx, s.vy, s.vz),
-    pts: [],
+    pts: [{ x: p.x + off.x, y: p.y + off.y, z: p.z + off.z, run: 0 }],
     off,
     roll: 0,
     dying: 0,
@@ -116,6 +123,7 @@ export const burning = ({ spec, age }: Aged): number =>
   Math.max(0.01, Math.min(1, age / 10, (spec.life - age) / 26));
 export const shone = ({ spec, age }: Aged): number =>
   Math.max(0.05, Math.min(1, 0.3 + age / 9, (spec.life - age) / 8));
+export const grown = ({ age }: Pick<Shot, "age">): number => Math.min(1, 0.35 + age / 10);
 export const cladding = ({ spec, on }: Pick<Track, "spec" | "on">): boolean =>
   on >= 0 && spec.kind === "wall";
 export const sized = ({ spec, age }: Pick<Track, "spec" | "age">): number =>

@@ -9,7 +9,7 @@ import {
   type Fighter,
   type World,
 } from "#/sim/index.ts";
-import { phaseOf, type Phase } from "#/training/index.meter.ts";
+import { cellOf, type Cell } from "#/training/index.meter.ts";
 import type { Stage } from "#/tuning/index.ts";
 import { REST, applyClipStrike, buildClipWords, type ClipItem } from "./clips.ts";
 
@@ -69,15 +69,15 @@ export function stepClip(
     me.ammo = me.ammo.map((n) => Math.max(1, n));
 }
 
-export function phasesOf(at: Setting, clip: ClipItem, air: boolean): [Phase[], Phase[]] {
-  const rows: [Phase[], Phase[]] = [[], []];
+export function phasesOf(at: Setting, clip: ClipItem, air: boolean): [Cell[], Cell[]] {
+  const rows: [Cell[], Cell[]] = [[], []];
   if (clip.kind === "show") return rows;
   const w = openWorld(at);
   const slots = w.fighters.map((f) => f.slot);
   const words = takePlaces(w, clip, air);
   for (let t = 0; t < clip.total; t++) {
     stepClip(w, clip, words, t, air);
-    rows.forEach((row, i) => row.push(phaseOf(bySlot(w, slots[i]!)!)));
+    rows.forEach((row, i) => row.push(cellOf(bySlot(w, slots[i]!)!)));
   }
   return rows;
 }
