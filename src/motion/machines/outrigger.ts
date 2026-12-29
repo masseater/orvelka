@@ -201,7 +201,6 @@ export const outrigger: MachineMotion = {
         headX: -0.08,
         ...arms([0.35, 0.75, -0.7], [0.35, 0.75, -0.7]),
       },
-      aim: "body",
       kick: 1.4,
       legs: "none",
     },

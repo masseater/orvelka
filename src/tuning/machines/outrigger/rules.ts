@@ -45,6 +45,8 @@ export default rules({
       total: 34,
       dmg: 64,
       from: [0, 11, 3],
+      aimUp: 45,
+      aimDown: 40,
       use: { for: "poke", at: [20, 225], weight: 5 },
       arc: 80,
     }),
@@ -134,7 +136,7 @@ export default rules({
     docks: true,
     face: "snap",
     armor: { from: 1, to: 12 },
-    glide: { from: 12, to: 34, speed: 3.4, toward: "away", lift: 0.6 },
+    glide: { from: 12, to: 25, speed: 2.8, toward: "away", lift: 1 },
     use: { for: "ward", at: [0, 34], weight: 3 },
   }),
   chargeShot: shell({

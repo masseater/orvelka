@@ -28,7 +28,7 @@ const SNIPES: Record<string, number> = {
   "kedge.main.b": 2,
 };
 const STREAMS = ["ballast.main", "ballast.main.aft", "ballast.main.light", "kedge.main.a"];
-const VOLLEYS = ["outrigger.main", "outrigger.main.away", "skipjack.main"];
+const VOLLEYS = ["outrigger.main", "skipjack.main"];
 const UNBROKEN = ["ballast b", "capstan melee", "halyard b", "halyard melee"];
 const WOVEN = [
   "cutwater spMelee",

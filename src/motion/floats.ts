@@ -2,19 +2,19 @@ import { Matrix4, Quaternion, Vector3, type Bone } from "three/webgpu";
 import { clamp } from "#/math.ts";
 import { share, type MechModel } from "#/mech/index.ts";
 import {
-  ST,
   aimedAt,
   alive,
+  bySlot,
   detachedAt,
   surfaceAt,
   type Fighter,
+  type Shot,
   type World,
 } from "#/sim/index.ts";
 import type { Base, Body } from "./body.ts";
 import { ease, mix, settle } from "./keyframes.ts";
 import type { Heft, Reacher, Rim, Slung } from "./lead.ts";
 import { SIDE, chain, type Side } from "./leg.ts";
-import { MIGHT } from "./melee-poses.ts";
 import type { Pose } from "./pose.ts";
 
 interface Wing {
@@ -52,7 +52,8 @@ const INWARD = 0.17;
 const OUTWARD = 0.34;
 const STATION = { wide: 30, high: 11, fore: 4 };
 const OUT = 1 / 14;
-const HOME = 1 / 12;
+const HOME = { brisk: 12, calm: 34, pace: 7 };
+const PREY = "outrigger.spshot";
 const SLUNG = { out: 1 / 6, home: 1 / 8, short: 2.4, pinch: 1.35 };
 const ROUND = { out: 1.4, up: 0.8 };
 const NEAR = 9;
@@ -162,19 +163,17 @@ export class Floats implements Reacher {
       : { bone: `@float${side}`, root: [x, y + 4.6, 0], tip: [x, y - 0.3, 0] };
   }
 
-  private sent(f: Fighter): boolean {
+  private spread(f: Fighter): boolean {
     const a = f.action;
-    if (a?.id === "outrigger.super")
-      return f.mode === 1 || (f.moveFrame >= 13 && f.moveFrame < a.total - 20);
-    if (
-      f.fold > 0 ||
-      f.meleeKey ||
-      f.state === ST.enter ||
-      a?.id === "outrigger.shot" ||
-      (a && MIGHT[a.id])
-    )
-      return false;
-    return f.mode === 1;
+    return a?.id === "outrigger.super" && f.moveFrame >= 13 && f.moveFrame < a.total - 20;
+  }
+
+  private home(f: Fighter, x: Wing): number {
+    if (x.slung) return SLUNG.home;
+    const far = Math.hypot(x.goal.x - f.x, x.goal.y - f.y, x.goal.z - f.z);
+    return (
+      1 / (f.action || f.meleeKey ? HOME.brisk : clamp(far / HOME.pace, HOME.brisk, HOME.calm))
+    );
   }
 
   private reach(f: Fighter): number {
@@ -194,17 +193,22 @@ export class Floats implements Reacher {
     this.heft = heft ?? {};
     this.docked = [];
     this.left = [];
-    const sent = this.sent(f);
+    const spread = this.spread(f);
     const firing = f.action?.id === "outrigger.super";
+    const hunters = w.shots.filter(
+      (s) => !s.dead && s.owner === f.slot && s.source === PREY && s.spec.kind === "drone",
+    );
     if (!still) {
       this.t += 1 / 60;
       this.wide = jumped ? STATION.wide : mix(this.wide, this.reach(f), 0.24);
     }
     const [da, dy] = [ahead - this.pace.ahead, f.vy - this.pace.vy];
     this.pace = { ahead, vy: f.vy };
-    for (const x of this.list) {
+    for (const [i, x] of this.list.entries()) {
       const lag = x.side === "L" ? 0.88 : 1.12;
       const out = sling.includes(x.side);
+      const hunter = hunters[i];
+      const sent = spread || !!hunter;
       if (jumped)
         Object.assign(x, { rock: 0, rockV: 0, kick: 0, kickV: 0, k: +sent, slung: false });
       if (out)
@@ -212,19 +216,21 @@ export class Floats implements Reacher {
           slung: true,
           aside: sling.length > 1 ? -SIDE[x.side] * SLUNG.pinch : 0,
         });
-      this.station(w, f, x, {
-        firing: firing || x.slung,
-        still,
-        jumped,
-        line: firing ? way : null,
-      });
+      if (hunter) this.stalk(w, x, hunter, still, jumped);
+      else if (spread || x.slung || !x.k)
+        this.station(w, f, x, {
+          firing: firing || x.slung,
+          still,
+          jumped,
+          line: firing ? way : null,
+        });
       if (still) continue;
       x.rockV += clamp(da, -2.4, 2.4) * 0.85 * lag - clamp(dy, -2.4, 2.4) * 0.7 * lag;
       [x.rock, x.rockV] = settle(x.rock, x.rockV, 6.4 * lag, 0.24);
       x.rock = clamp(x.rock, -0.5, 0.5);
       [x.kick, x.kickV] = settle(x.kick, x.kickV, 15, 0.6);
       const was = x.k;
-      x.k = clamp(x.k + (out ? SLUNG.out : sent ? OUT : x.slung ? -SLUNG.home : -HOME), 0, 1);
+      x.k = clamp(x.k + (out ? SLUNG.out : sent ? OUT : -this.home(f, x)), 0, 1);
       if (!was && x.k > 0) this.left.push(x.side);
       if (was > 0 && !x.k) {
         this.docked.push(x.side);
@@ -247,7 +253,7 @@ export class Floats implements Reacher {
         ? 1.9
         : /laser/.test(e.s)
           ? 1.2
-          : /torpedo/.test(e.s)
+          : /torpedo|float/.test(e.s)
             ? 0
             : 1;
       x.kickV += 26 * big;
@@ -257,6 +263,20 @@ export class Floats implements Reacher {
 
   private at(x: Wing): Vector3 {
     return x.k > 0.5 ? x.goal : new Vector3().setFromMatrixPosition(x.bone.matrixWorld);
+  }
+
+  private stalk(w: World, x: Wing, s: Shot, still: boolean, jumped: boolean): void {
+    if (still && !jumped) return;
+    const prey = bySlot(w, s.target);
+    const way = prey
+      ? new Vector3(prey.x - s.x, prey.y + 9.5 - s.y, prey.z - s.z).normalize()
+      : new Vector3(Math.sin(s.length), 0, Math.cos(s.length));
+    x.look.slerp(heading(way, x.bank), jumped ? 1 : 0.4);
+    const drift = s.vx * way.z - s.vz * way.x;
+    x.bank += (clamp(drift * 0.3, -0.7, 0.7) - x.bank) * 0.14;
+    x.off.set(0, 0, 0);
+    x.v.set(0, 0, 0);
+    x.goal.set(s.x, s.y, s.z).sub(x.mouth.clone().applyQuaternion(x.look));
   }
 
   private station(

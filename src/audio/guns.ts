@@ -8,6 +8,7 @@ export const GUNS: Record<string, SoundName> = {
   "davit|claw": "fling",
   "outrigger|bolt": "battery",
   "outrigger|lance": "cannon",
+  "outrigger|float": "drone",
   "capstan|lance": "solenoid",
   "bollard|lance": "broadside",
   "kedge|lance": "longgun",
