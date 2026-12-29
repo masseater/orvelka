@@ -16,7 +16,7 @@ import {
   type MoveKey,
   type When,
 } from "#/tuning/index.ts";
-import { fixed, restingFrom } from "./condition.ts";
+import { busy, fixed, isFree, recovering, restingFrom } from "./condition.ts";
 import { ST, burstOf, meleeOf, spec, type Fighter } from "./state.ts";
 import { closes, firesAt, missed, reached } from "./timing.ts";
 
@@ -117,4 +117,23 @@ export function forkLive(f: Fighter, b: Fork): boolean {
 
 export function forkOpen(f: Fighter, b: Fork): boolean {
   return (b.until === undefined || f.moveFrame <= b.until) && reached(f, b.when ?? "hit");
+}
+
+const ESCAPES: ReadonlySet<string> = new Set<Escape>(["step", "jump", "morph"]);
+
+export type Arms = "any" | "some" | "none";
+
+export function armsOf(f: Fighter): Arms {
+  if (
+    (!isFree(f) && f.state !== ST.act) ||
+    recovering(f) ||
+    (f.state === ST.step && f.stateFrame < SYSTEM.input.stepHold)
+  )
+    return "none";
+  if (!busy(f)) return "any";
+  if (fixed(f)) return "none";
+  const linked = spec(f).routes.some(([, , list]) =>
+    list.some((k) => !ESCAPES.has(k) && routeOpen(f, k)),
+  );
+  return linked || burstRouteOpen(f, "main") || burstRouteOpen(f, "melee") ? "some" : "none";
 }

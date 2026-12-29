@@ -1,5 +1,5 @@
 import { Brush } from "#/lettering/index.ts";
-import { drawMeter, meterTall, type Phase } from "#/training/index.meter.ts";
+import { drawMeter, idle, meterTall, type Cell } from "#/training/index.meter.ts";
 
 const LONG = 880;
 const SIDE = 40;
@@ -18,7 +18,7 @@ export class Glass {
   draw(
     { width, height }: { width: number; height: number },
     ratio: number,
-    rows: readonly (readonly Phase[])[],
+    rows: readonly (readonly Cell[])[],
     at: number,
   ): number {
     const { canvas, brush } = this;
@@ -26,7 +26,7 @@ export class Glass {
     if (canvas.height !== height) canvas.height = height;
     brush.g.setTransform(1, 0, 0, 1, 0, 0);
     brush.g.clearRect(0, 0, width, height);
-    if (!rows.some((row) => row.some((p) => p !== "free"))) return 0;
+    if (!rows.some((row) => row.some((c) => !idle(c)))) return 0;
     const s = Math.max(Math.min(height / 1080, width / 1380), LEAST * ratio);
     brush.g.setTransform(s, 0, 0, s, 0, 0);
     const long = Math.min(width / s - SIDE * 2, LONG);
