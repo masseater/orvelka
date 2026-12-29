@@ -15,7 +15,7 @@ import {
   type MoveKey,
   type When,
 } from "#/tuning/index.ts";
-import { fixed } from "./condition.ts";
+import { fixed, restingFrom } from "./condition.ts";
 import { ST, burstOf, meleeOf, spec, type Fighter } from "./state.ts";
 import { closes, firesAt, missed, reached } from "./timing.ts";
 
@@ -28,9 +28,10 @@ export const leverOf = (x: number, y: number): Lever | undefined =>
   x !== 0 ? "side" : y > 0 ? "fore" : y < 0 ? "back" : undefined;
 
 function routeHolds(f: Fighter, to: MoveKey | Escape, holds: (when: When) => boolean): boolean {
-  const from = moveKey(f);
-  if (to === from && f.action?.inRow !== undefined && f.timesInRow >= f.action.inRow) return false;
-  const root = f.action && finishes(CARDS.get(f.action.id)!) ? from : trunk(from);
+  const a = f.action ?? restingFrom(f);
+  const from = a ? CARDS.get(a.id)!.key : moveKey(f);
+  if (to === from && a?.inRow !== undefined && f.timesInRow >= a.inRow) return false;
+  const root = a && finishes(CARDS.get(a.id)!) ? from : trunk(from);
   let some = false;
   for (const [key, when, list, mode] of spec(f).routes) {
     if (key !== from && key !== root) continue;
@@ -52,7 +53,8 @@ export const routeLive = (f: Fighter, to: MoveKey | Escape): boolean =>
 
 export function burstRouteOpen(f: Fighter, press: string): boolean {
   const b = burstOf(f);
-  if (!b || f.action?.weapon !== "shot" || f.moveFrame < firesAt(f.action)) return false;
+  if (!b || (!restingFrom(f) && (f.action?.weapon !== "shot" || f.moveFrame < firesAt(f.action))))
+    return false;
   return press === "melee"
     ? b.shotToMelee
     : b.shotChain && (press === "main" || press === "sub" || press === "spShot");
@@ -63,8 +65,9 @@ function cutKeysOf(f: Fighter): CutKey[] {
   if (f.state === ST.getUp) return f.rainbow ? ["popUp"] : [];
   if (f.state === ST.guard) return ["guard"];
   if (f.state === ST.ukemi) return ["ukemi"];
-  const key = moveKey(f);
-  return [key, trunk(key), f.action?.assist ? "assist" : (f.action?.weapon ?? "melee")] as CutKey[];
+  const a = f.action ?? restingFrom(f);
+  const key = a ? CARDS.get(a.id)!.key : moveKey(f);
+  return [key, trunk(key), a?.assist ? "assist" : (a?.weapon ?? "melee")] as CutKey[];
 }
 
 export function cutOpen(f: Fighter, a: ActionDef): boolean {

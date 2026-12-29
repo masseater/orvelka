@@ -308,6 +308,7 @@ export interface ActionDef {
   noDash?: boolean;
   rehome?: boolean;
   inRow?: number;
+  rest?: number;
   cuts?: Cuts;
   lever?: Partial<Record<Lever, ActionDef>>;
 }

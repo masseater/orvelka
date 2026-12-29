@@ -48,6 +48,7 @@ export {
   heartOf,
   helpless,
   isReacting,
+  busy,
   limp,
   setState,
   usesSuper,

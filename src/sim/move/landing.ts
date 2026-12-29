@@ -1,5 +1,5 @@
 import { len2 } from "#/math.ts";
-import { endAction, helpless, setState } from "#/sim/condition.ts";
+import { endAction, helpless, retire, setState } from "#/sim/condition.ts";
 import { groundAt } from "#/sim/stage.ts";
 import { ST, emit, spec, type Fighter, type World } from "#/sim/state.ts";
 import { allReleased } from "#/sim/timing.ts";
@@ -82,7 +82,7 @@ export function meetGround(w: World, f: Fighter): void {
       if (f.state === ST.slide) setState(f, ST.dashEnd, SYSTEM.move.dashEnd);
       else if (f.state === ST.ground || f.state === ST.land) setState(f, ST.fall);
       else if (f.state === ST.act && f.action && allReleased(f.action, f.moveFrame)) {
-        endAction(f);
+        retire(f);
         setState(f, ST.fall);
       }
     } else f.y = floor;

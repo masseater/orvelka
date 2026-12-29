@@ -36,6 +36,7 @@ import {
   MOVING_STAGE,
   PARTS_AFTER,
   RAM_BLOW,
+  MAIN_HOLD,
   MAIN_REST,
   ROUTES_BY_KIND,
   ROUTES_FOR_ALL,
@@ -363,10 +364,9 @@ export function actionOf(
       : []),
     ...roundsOf(m, fire, start),
   ];
-  const settled =
-    group === "main" || name === "fly.main"
-      ? spentAt({ start, spawns } as ActionDef) + MAIN_REST
-      : 0;
+  const main = group === "main" || name === "fly.main",
+    spent = spentAt({ start, spawns } as ActionDef),
+    long = main ? Math.max(total, spent + MAIN_HOLD) : total;
   const lever = Object.fromEntries(
     Object.entries({ fore, side, back })
       .filter(([, v]) => v)
@@ -383,7 +383,8 @@ export function actionOf(
     green: charging ? "keep" : "turn",
     ...rest,
     start,
-    total: Math.max(total, settled),
+    total: long,
+    ...(main ? { rest: Math.max(0, spent + MAIN_REST - long) } : {}),
     ...(ammo
       ? {
           ammo: {

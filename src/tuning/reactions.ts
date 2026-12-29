@@ -16,7 +16,7 @@ interface Thrown {
 }
 
 const TABLE = {
-  stagger: { name: "よろけ", state: "stagger", frames: 28, launch: [0.55, 0] },
+  stagger: { name: "よろけ", state: "stagger", frames: 30, launch: [0.55, 0] },
   midStagger: { name: "中よろけ", state: "stagger", frames: 42, launch: [0.5, 0.1] },
   heavyStagger: { name: "大よろけ", state: "stagger", frames: 56, launch: [0.5, 0.1] },
   kneel: { name: "引き寄せ", state: "stun", frames: 54, launch: [0, 0], draws: true },

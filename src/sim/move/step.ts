@@ -42,7 +42,7 @@ export function startStep(w: World, f: Fighter): void {
   spend(f, SYSTEM.boost.step);
   const b = basis(w, f);
   const l = Math.max(1, len2(x, y));
-  if (!shootsOnTheMove(f)) leaveMove(f);
+  if ((f.action || f.meleeKey) && !shootsOnTheMove(f)) leaveMove(f);
   setState(f, ST.step);
   f.dirX = (b.fx * y + b.rx * x) / l;
   f.dirZ = (b.fz * y + b.rz * x) / l;
