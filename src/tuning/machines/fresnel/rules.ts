@@ -187,7 +187,7 @@ export default rules({
     ["main", "last", ["spShot"]],
     ["sub", "fire", ["main", "spShot", "spMelee"]],
     ["spShot.side", "fire", ["main", "sub", "spMelee"]],
-    ["spMelee", "fire", ["main", "sub", "spShot"]],
+    ["spMelee", "fire", ["sub", "spShot"]],
     ["chargeShot", "fire", ["sub", "spMelee"]],
     ["chargeMelee", "fire", ["main", "sub", "spShot", "spMelee"]],
   ],

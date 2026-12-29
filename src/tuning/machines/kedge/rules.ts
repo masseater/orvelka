@@ -194,6 +194,7 @@ export default rules({
   }),
   routes: [
     ["main", 26, ["main"], "a"],
+    ["main.n", "last", ["spMelee"]],
     ["sub", "fire", ["main"], "a"],
     ["sub", "fire", ["spShot", "spMelee"]],
     ["spShot", "fire", ["sub"]],

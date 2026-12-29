@@ -238,7 +238,9 @@ export default rules({
   },
   routes: [
     ["main", "fire", ["melee"], "reverse"],
+    ["main.n", "fire", ["spShot"]],
     ["sub", "fire", ["main", "sub", "spShot", "spMelee", "morph"]],
+    ["sub.back", "never", ["main.n"]],
     ["spShot", "fire", ["main", "sub", "spMelee"]],
     ["spMelee", "fire", ["main", "melee", "spShot", "morph"]],
     ["chargeShot", "fire", ["spMelee", "morph"]],
