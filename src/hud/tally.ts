@@ -6,7 +6,8 @@ export interface Dealt {
   age: number;
 }
 
-export const LINGER = 56;
+export const LINGER = 176;
+const FRESH = 56;
 
 export class Tally {
   private readonly onFoe = new Map<number, Dealt & { ended: boolean }>();
@@ -25,9 +26,9 @@ export class Tally {
   }
 
   shown(target: number): Dealt | undefined {
-    const fresh = [...this.onFoe].filter(([, d]) => d.age <= LINGER);
-    return (
-      fresh.find(([slot]) => slot === target) ?? fresh.toSorted(([, a], [, b]) => a.age - b.age)[0]
-    )?.[1];
+    const own = this.onFoe.get(target);
+    if (own && own.age <= FRESH) return own;
+    const [last] = [...this.onFoe.values()].toSorted((a, b) => a.age - b.age);
+    return last && last.age <= LINGER ? last : undefined;
   }
 }
