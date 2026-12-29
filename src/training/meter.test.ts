@@ -4,7 +4,7 @@ import { parse, rig } from "#/trials/index.ts";
 import { MAIN_REST, machineIndex } from "#/tuning/index.ts";
 import { cellOf } from "./index.meter.ts";
 
-const PRESSES = ["5A", "5S", "5X", "5Z", "5B", "6B", "2B"].map((k) => parse(k)[0]!);
+const PRESSES = ["5A", "5S", "5X", "6X", "2X", "5Z", "5B", "6B", "2B"].map((k) => parse(k)[0]!);
 const SCRIPTS = {
   何もしない: "5*20",
   メイン: "5A 5*110",
@@ -52,11 +52,11 @@ describe("フレームメーターの武装の段", () => {
       }
     },
   );
-  test("メインを撃ち切ってから、武装不可が間隔の長さだけ続く", () => {
+  test("メインを撃ち切ってから、武装の制限が間隔の長さだけ続く", () => {
     let [left, last] = [0, 0];
     watched("cutwater", SCRIPTS["メイン"], (arms, w) => {
       last = w.events.some((e) => e.t === "shoot" && e.a === 0) ? 1 : last + 1;
-      if (arms === "none") left = last;
+      if (arms !== "any") left = last;
     });
     expect(left).toBe(MAIN_REST);
   });
