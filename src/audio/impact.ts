@@ -32,8 +32,11 @@ export const whirled = (source: string, stage: number): boolean => !!strikeOn(so
 export const lapped = (source: string, stage: number): boolean =>
   strikeOn(source, stage)?.drill !== "bore";
 export const moored = (source: string, stage: number): boolean => !!strikeOn(source, stage)?.moor;
+export const pressed = (source: string, stage: number): boolean =>
+  !!strikeOn(source, stage)?.pointblank;
 
 const swung = (id: string, stage: number): Impact => {
+  if (pressed(id, stage)) return "scorch";
   const edge = edgeOf(id, stage);
   return (edge ? edge !== "bash" : EDGED.has(id.split(".")[0]!)) ? "cut" : "bash";
 };

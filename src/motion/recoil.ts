@@ -11,6 +11,7 @@ const BOTH = ["L", "R"] as const;
 const DT = 1 / 60;
 const REACH = 16;
 const TURRET = 0.36;
+const KICKED = 7.5;
 const ARCH = { aim: 0.2, toss: 0.6 };
 const UP = new Vector3(0, 1, 0);
 
@@ -50,6 +51,7 @@ export class Recoil {
   readonly knock: Record<Side, number> = { R: 0, L: 0 };
   private readonly kit: Kit;
   private joltV = 0;
+  private due = 0;
   private readonly knockV: Record<Side, number> = { R: 0, L: 0 };
   private turret = 0;
 
@@ -77,7 +79,12 @@ export class Recoil {
     if (deed?.trunk) [a.y, a.p] = [sight.y, up];
     else if (deed) [a.y, a.p] = [a.y + wrap(sight.y - a.y) * 0.5, a.p + (up - a.p) * 0.5];
     a.fan += ((deed?.fan ?? 0) - a.fan) * 0.5;
+    const move = `${rig.model.id}.${f.meleeKey}`;
+    if (w.events.some((e) => e.t === "hit" && e.b === f.slot && e.s === move))
+      this.due = (deed?.kick ?? 0) * KICKED;
     if (still) return;
+    this.joltV += this.due;
+    this.due = 0;
     const swing =
       rig.bones["weightA"] && folded === 1 && f.action?.spawns
         ? clamp(sight.y, -TURRET, TURRET)
@@ -93,7 +100,7 @@ export class Recoil {
     if (kick)
       for (const e of w.events)
         if (fired(e, f)) {
-          const hit = (kick * 7.5) / Math.sqrt(volley);
+          const hit = (kick * KICKED) / Math.sqrt(volley);
           this.joltV += style.twin ? hit * 0.4 : hit;
           if (style.twin)
             this.knockV[

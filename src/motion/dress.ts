@@ -15,6 +15,10 @@ const UPRIGHT = -2;
 const DIPPED = 0.95;
 const SWIVEL = 0.4;
 const LENS = 0.8;
+const TOW = { back: 0.62, drop: 0.85, side: 0.62, shot: 1.1, from: 0.5, over: 1.5, wide: 2.2 };
+const TOWED = [34, 0.55] as const;
+const FACED = { back: 1.7, drop: 1.05, side: 0.5 };
+const WAYS = ["back", "drop", "side"] as const;
 const HORN = { up: 0.7, down: 0.6, side: 0.35 };
 const Y = new Vector3(0, 1, 0);
 const LINES: readonly (readonly string[])[] = [
@@ -67,6 +71,8 @@ export class Dress {
   private climb = 0;
   private reel = 0;
   private furl = 0;
+  private readonly tow = { back: 0, drop: 0, side: 0 };
+  private readonly towV = { back: 0, drop: 0, side: 0 };
   private readonly drift: Record<string, Quaternion> = {};
   private readonly lines: Line[] = [];
   private readonly flags: Partial<Record<Side, Flag>> = {};
@@ -98,6 +104,7 @@ export class Dress {
 
   reset(): void {
     for (const k of ["x", "y", "z"] as const) this.pace[k] = this.pull[k] = this.sway[k] = 0;
+    for (const k of WAYS) this.tow[k] = this.towV[k] = 0;
     for (const m of BOTH) if (this.flags[m]) this.flags[m]!.tip = null;
     for (const n in this.drift) delete this.drift[n];
   }
@@ -125,6 +132,16 @@ export class Dress {
     }
     [this.thud, this.thudV] = settle(this.thud, this.thudV, 27 * heavy, 0.42);
     this.climb += (clamp((vy - 0.2) * 2.5, 0, 1) - this.climb) * 0.2;
+    const lag = {
+      back: TOW.back * ease((ahead - TOW.from) / TOW.over),
+      drop: TOW.drop * this.climb,
+      side: TOW.side * clamp(side / TOW.wide, -1, 1),
+    };
+    for (const k of WAYS) {
+      const [off, v] = settle(this.tow[k] - lag[k], this.towV[k], ...TOWED);
+      this.tow[k] = lag[k] + off;
+      this.towV[k] = v;
+    }
     this.t += DT;
   }
 
@@ -214,13 +231,20 @@ export class Dress {
         ),
       );
     }
-    if (bones["lens"])
+    if (bones["lens"]) {
+      const { drop, side } = this.tow;
+      const back = this.tow.back + Math.max(0, jolt) * TOW.shot;
+      body.set("yoke", -back - drop, 0, side);
       body.set(
         "lens",
-        clamp(-p.pitch * 0.5 - p.chestX * 0.5 - aim.p * aim.R, -LENS, LENS) + sz * 0.2,
-        sx * 0.25,
+        clamp(-p.pitch * 0.5 - p.chestX * 0.5 - aim.p * aim.R, -LENS, LENS) +
+          sz * 0.2 +
+          back * FACED.back +
+          drop * FACED.drop,
+        sx * 0.25 - side * FACED.side,
         t * 0.12 + jolt * 0.6,
       );
+    }
     if (bones["rack"]) body.set("rack", 0.16 + sz * 0.18, 0, sx * 0.25);
     if (bones["shell"]) body.set("shell", this.furl * 0.45 + sz * 0.08 - sy * 0.08, 0, sx * 0.06);
     if (bones["stalkL"]) {

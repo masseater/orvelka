@@ -3,8 +3,9 @@ import { armored, bySlot, groundAt, isReacting, weigh, type Fighter } from "#/si
 import type { Grip } from "#/tuning/index.ts";
 import type { Voice } from "./bank.ts";
 import { weight } from "./fighters.ts";
+import { barrel } from "./guns.ts";
 import type { Hearing, Told } from "./hearing.ts";
-import { clutches, impactOf, moored } from "./impact.ts";
+import { clutches, impactOf, moored, pressed } from "./impact.ts";
 import type { SoundName } from "./names.ts";
 
 const PLATE = { rate: 1.32, gain: 0.72 };
@@ -48,7 +49,9 @@ export class Blows {
     const light = size === "light";
     const [fresh, louder] = [desk.once(`hit${e.a}`, 0.03), heavy && desk.once(`deep${e.a}`, 0.03)];
     if (!fresh && !louder) return;
-    const kind = impactOf(e.s, bySlot(w, e.b)?.meleeStage ?? 0, shot);
+    const stage = bySlot(w, e.b)?.meleeStage ?? 0;
+    const kind = impactOf(e.s, stage, shot);
+    if (!shot && pressed(e.s, stage)) h.say(barrel(e.s, "beam"), e, ours ? "key" : "far");
     const burnt =
       shot?.kind === "laser" && kind === "scorch" && desk.lasts(`burn${e.a}`, 0.15) && !heavy;
     const edge = !shot && (kind === "cut" || kind === "bash");
@@ -84,7 +87,7 @@ export class Blows {
       if (ours && edge && mass > BLOW.least)
         h.say("crush", e, blow, { gain: dull * BLOW.body * mass });
     }
-    if (!shot && moored(e.s, bySlot(w, e.b)?.meleeStage ?? 0) && desk.once(`links${e.b}`, HOLD.gap))
+    if (!shot && moored(e.s, stage) && desk.once(`links${e.b}`, HOLD.gap))
       h.say("links", e, blow, { rate: weight(bySlot(w, e.b)), gain: TETHER });
     this.grasp(h, it);
   }

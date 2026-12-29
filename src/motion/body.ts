@@ -33,8 +33,8 @@ for (const o of Object.values(ELBOW)) o.out.addScaledVector(o.way, -o.out.dot(o.
 const elbowOf = (way: Vector3, s: 1 | -1): Vector3 =>
   ELBOW[s].out.clone().applyQuaternion(new Quaternion().setFromUnitVectors(ELBOW[s].way, way));
 
-const reachable = (side: Side, { x, y, z }: Vector3): Vector3 => {
-  const out = clamp(Math.atan2(x, z) * SIDE[side], -SWING.in, SWING.out) * SIDE[side];
+const reachable = (side: Side, { x, y, z }: Vector3, inner = SWING.in): Vector3 => {
+  const out = clamp(Math.atan2(x, z) * SIDE[side], -inner, SWING.out) * SIDE[side];
   const up = clamp(Math.atan2(y, Math.hypot(x, z)), -SWING.up, SWING.up);
   return new Vector3(Math.sin(out) * Math.cos(up), Math.sin(up), Math.cos(out) * Math.cos(up));
 };
@@ -598,7 +598,7 @@ export class Body {
     const inv = turnOf(b["chest"]!).invert();
     const turn = new Quaternion().setFromUnitVectors(
       now.applyQuaternion(inv),
-      reachable(side, this.ahead(yaw, pitch)),
+      reachable(side, this.ahead(yaw, pitch), this.style.inner),
     );
     b[`shoulder${side}`]!.quaternion.premultiply(new Quaternion().slerp(turn, k));
   }
