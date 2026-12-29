@@ -1,0 +1,1 @@
+export{t as film}from"./film-C58I4ENP.js";
