@@ -97,6 +97,7 @@ export default rules({
   spMelee: drone({
     start: 18,
     total: 46,
+    opens: 25,
     ammo: { max: 2, reload: 480, mode: "each" },
     speed: 2.6,
     radius: 4,

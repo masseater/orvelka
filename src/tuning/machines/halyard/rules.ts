@@ -123,6 +123,7 @@ export default rules({
     side: call({
       start: 8,
       total: 32,
+      opens: 17,
       ammo: { max: 2, reload: 520 },
       use: { for: "poke", at: [30, 150], weight: 3.4 },
       assist: {
@@ -154,6 +155,7 @@ export default rules({
     base: shift({
       start: 8,
       total: 22,
+      opens: 15,
       ammo: { max: 1, reload: 1020, start: 0 },
       use: { for: "power", at: [60, 400], weight: 1.6 },
       mode: { set: "sail", frames: 720 },

@@ -61,6 +61,7 @@ export default rules({
   spShot: fin({
     start: 14,
     total: 42,
+    opens: 20,
     dmg: 33,
     n: 5,
     ammo: { max: 1, reload: 560 },
@@ -92,6 +93,7 @@ export default rules({
     back: shift({
       start: 8,
       total: 24,
+      opens: 14,
       ammo: { max: 1, reload: 150 },
       use: { for: "setup", at: [0, 125], weight: 2.6 },
     }),
