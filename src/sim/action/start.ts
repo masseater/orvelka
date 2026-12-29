@@ -2,11 +2,11 @@ import { atan2, outsideCone } from "#/math.ts";
 import { cancelRate } from "#/sim/cancel.ts";
 import { endAction, floored, retire, setState } from "#/sim/condition.ts";
 import { recall } from "#/sim/form.ts";
-import { startLoading } from "#/sim/magazine.ts";
+import { isLoaded, startLoading } from "#/sim/magazine.ts";
 import { aimAt, aimStraight, lever, spend, toGoal } from "#/sim/move/index.ts";
 import { bearing, goalOf, lockOn } from "#/sim/shots/index.ts";
-import { ST, ammoSlot, bySlot, emit, spec, type Fighter, type World } from "#/sim/state.ts";
-import { CARDS, SYSTEM, actionsOf, beamOf, type ActionDef, type Green } from "#/tuning/index.ts";
+import { ST, bySlot, emit, spec, type Fighter, type World } from "#/sim/state.ts";
+import { CARDS, SYSTEM, beamOf, type ActionDef, type Green } from "#/tuning/index.ts";
 
 export const LINK = { none: 0, route: 1, cut: 2, fork: 3, swap: 4 } as const;
 export type Link = (typeof LINK)[keyof typeof LINK];
@@ -61,9 +61,7 @@ export function startAction(
   x = f.input.ask.x,
   y = f.input.ask.y,
 ): boolean {
-  const slot = ammoSlot(a);
-  const stock = actionsOf(spec(f))[slot]?.ammo;
-  if ((stock && f.ammo[slot]! < 1) || (f.boost <= 0 && a.cost && a.weapon === "special")) {
+  if (!isLoaded(f, a) || (f.boost <= 0 && a.cost && a.weapon === "special")) {
     emit(w, "empty", f);
     return false;
   }
@@ -75,7 +73,7 @@ export function startAction(
   const timesInRow =
     link === LINK.route && (f.action?.id ?? f.restOf) === a.id ? f.timesInRow + 1 : 1;
   endAction(f);
-  if (a.docks) recall(w, f);
+  if (a.docks === "call") recall(w, f);
   f.action = a;
   f.moveFrame = 0;
   f.timesInRow = timesInRow;

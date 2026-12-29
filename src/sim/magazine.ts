@@ -7,9 +7,15 @@ import {
   type MoveKey,
 } from "#/tuning/index.ts";
 import { isFree } from "./condition.ts";
+import { undocked } from "./form.ts";
 import { ST, ammoSlot, burstOf, emit, spec, type Fighter, type World } from "./state.ts";
 
 const magazineAt = (f: Fighter, k: number): Magazine | undefined => actionsOf(spec(f))[k]?.ammo;
+
+export const isLoaded = (f: Fighter, a: ActionDef): boolean => {
+  const k = ammoSlot(a);
+  return !undocked(f, a) && (magazineAt(f, k) === undefined || f.ammo[k]! >= 1);
+};
 
 export const needsLoading = (f: Fighter, a: ActionDef): boolean => {
   const k = ammoSlot(a);

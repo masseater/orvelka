@@ -299,7 +299,7 @@ export interface ActionDef {
     frames?: number;
     recall?: boolean;
   };
-  docks?: boolean;
+  docks?: "call" | "wait";
   aid?: { boost: number; ammo: number };
   loop?: { from: number; to: number; least?: number; max?: number; swap?: boolean };
   dive?: {

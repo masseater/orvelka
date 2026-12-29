@@ -74,7 +74,7 @@ export default rules({
     look: "claw",
     twin: true,
     speed: 4.2,
-    seek: 26,
+    seek: 40,
     delay: 30,
     shots: 2,
     every: 26,

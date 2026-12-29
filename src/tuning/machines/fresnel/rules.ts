@@ -73,7 +73,7 @@ export default rules({
         from: [8, 16, 4],
         look: "lens",
         shots: 3,
-        seek: 42,
+        seek: 56,
         park: 48,
         relay: ["main", "chargeShot"],
         child: { shot: "beam", dmg: 38, home: 0.3, corr: 0.2, down: 1.2 },
