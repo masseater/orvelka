@@ -282,7 +282,6 @@ export const ENGLISH: Record<string, Record<string, string>> = {
   },
   outrigger: {
     main: "Alternating Guns",
-    "main.away": "Hull Gun",
     sub: "Pincer Torpedoes",
     spshot: "Clinging Floats",
     "spshot.fore": "Pincer Beams",

@@ -469,7 +469,7 @@ const Mode = Schema.Struct({
   release: opt(Form, "撃つ間だけ、この形態になる"),
   frames: opt(Frame, "続くコマ数。省くと、次に変えるまで"),
   recall: flag(
-    "腕の武装を敵の所へ送り出している形態。時間が切れるか、ダウンするか、変形、格闘、docks の技を出すと、送り出した drone ごと戻る",
+    "腕の武装を敵の所へ送り出している形態。時間が切れるか、ダウンするか、変形、格闘、docks が call の技を出すと、送り出した drone ごと戻る",
   ),
 }).annotate({ identifier: "Mode", description: "形態を変える" });
 const Loop = Schema.Struct({
@@ -534,7 +534,10 @@ const more = {
   ground: flag("空中で出すと、地面へ降りる"),
   loop: opt(Loop),
   mode: opt(Mode),
-  docks: flag("送り出した腕の武装を呼び戻してから出す"),
+  docks: opt(
+    oneOf("call", "wait"),
+    "送り出す腕の武装を使う技。call は呼び戻してから出す。wait は戻るまで出せない",
+  ),
   aid: opt(
     Schema.Struct({
       boost: says(num, "相方のブーストが戻る割合"),

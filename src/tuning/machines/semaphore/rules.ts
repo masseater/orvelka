@@ -124,7 +124,7 @@ export default rules({
     radius: 1.8,
     life: 480,
     look: "flare",
-    seek: 40,
+    seek: 54,
     every: 14,
     relay: ["sub", "sub.side", "sub.back", "again", "chargeShot"],
     child: { shot: "flare", dmg: 28, speed: 1.8, home: 1.6 },

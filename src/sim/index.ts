@@ -63,6 +63,7 @@ export {
   usesSuper,
 } from "./condition.ts";
 export { createFighter, createWorld } from "./create.ts";
+export { undocked } from "./form.ts";
 export {
   BTN,
   chargesOf,
@@ -76,7 +77,7 @@ export {
   type Pad,
 } from "./input.ts";
 export { climbOf, dashSpeed, glideSpeed, legsOf, type Climb } from "./legs.ts";
-export { needsLoading } from "./magazine.ts";
+export { isLoaded, needsLoading } from "./magazine.ts";
 export { cloneWorld, hashWorld } from "./snapshot.ts";
 export { groundAt, hillHeight, segmentHit, surfaceAt, without } from "./stage.ts";
 export { holdsOut } from "./respawn.ts";

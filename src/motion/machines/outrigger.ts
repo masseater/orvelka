@@ -195,15 +195,6 @@ export const outrigger: MachineMotion = {
       kick: 1.1,
       legs: "none",
     },
-    "main.away": {
-      ready: {
-        ...lean(0.12),
-        headX: -0.08,
-        ...arms([0.35, 0.75, -0.7], [0.35, 0.75, -0.7]),
-      },
-      kick: 1.4,
-      legs: "none",
-    },
     "fly.main": { ready: {}, legs: "none" },
     shot: jab("gunR+gunL", "both", {
       kick: 2,

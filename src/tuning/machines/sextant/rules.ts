@@ -53,7 +53,7 @@ export default rules({
       until: "stun",
       twin: true,
       from: [4, 18, -2],
-      seek: 34,
+      seek: 48,
       delay: 44,
       shots: 2,
       child: { shot: "beam", dmg: 24 },
@@ -157,7 +157,7 @@ export default rules({
     n: 8,
     gap: 1,
     speed: 9,
-    seek: 22,
+    seek: 32,
     until: "stun",
     each: {
       from: [

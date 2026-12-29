@@ -12,6 +12,9 @@ const senderOf = (f: Fighter): ActionDef | undefined =>
     ? actionsOf(spec(f)).find((a) => a?.mode?.recall && a.mode.set === f.mode)
     : undefined;
 
+export const undocked = (f: Fighter, a: ActionDef): boolean =>
+  a.docks === "wait" && senderOf(f) !== undefined;
+
 export function recall(w: World, f: Fighter): void {
   const sender = senderOf(f);
   if (!sender) return;

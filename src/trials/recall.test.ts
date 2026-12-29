@@ -30,7 +30,11 @@ function send(id: string): Sent {
 describe.each(senders.map((c) => [c.id, c] as const))("%s で送り出した物は", (id, card) => {
   const def = card.def as ActionDef;
   const others = [...CARDS.values()].filter(
-    (c) => c.machine === card.machine && (c.def as ActionDef).docks && c.weapon !== "super",
+    (c) =>
+      c.machine === card.machine && (c.def as ActionDef).docks === "call" && c.weapon !== "super",
+  );
+  const held = [...CARDS.values()].filter(
+    (c) => c.machine === card.machine && (c.def as ActionDef).docks === "wait",
   );
 
   test("動く敵のそばに付いて回る", () => {
@@ -53,6 +57,16 @@ describe.each(senders.map((c) => [c.id, c] as const))("%s で送り出した物�
     expect(me.mode).toBe(0);
     expect(hunters()).toEqual([]);
     expect(me.reload[card.slot]).not.toBe(spent);
+  });
+
+  test.each(held.map((c) => [c.def.label, c] as const))("戻るまで %s は撃てない", (_, c) => {
+    const { r, me, hunters } = send(id);
+    r.play([`${enter(me, c)} 5*20`]);
+    expect(me.action).toBeNull();
+    expect(hunters()).toHaveLength(def.spawns!.length);
+    r.play([`5*${me.modeLeft + 2}`]);
+    r.play([enter(me, c)]);
+    expect(me.action?.id).toBe(c.id);
   });
 
   test("ダウンすると戻る", () => {
