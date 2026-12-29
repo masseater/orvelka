@@ -65,6 +65,7 @@ export interface Strike {
   trick?: Trick | "none";
   poise?: boolean;
   reap?: boolean;
+  pointblank?: number;
   wake?: number;
   reel?: Reeling;
   sling?: "one" | "both";

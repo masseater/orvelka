@@ -373,6 +373,7 @@ const FLUNG = 6;
 const PAIR = ["L", "R"] as const;
 const WHIRLED = 10;
 const JABBED = 4;
+const BLAST = 3;
 const ROLL = 3.5;
 
 function fly(p: Pose, o: Setting, low: number, up: number): void {
@@ -430,9 +431,9 @@ interface Bout {
 }
 
 function bout(S: Strike, T: MeleeStage, t: number, before: Strike | null): Bout {
-  const { next } = S;
+  const { next, pointblank: laid = 0 } = S;
   const { every = 0 } = T;
-  if (!next) return { S, T, t, before };
+  if (!next) return { S, T: { ...T, start: T.start - laid }, t, before };
   const turn = T.start + every / 2;
   if (t < turn) return { S, T: { ...T, active: JABBED }, t, before };
   return {
@@ -479,7 +480,8 @@ function strike(
   const g = o.f.grounded === 1;
   const long = T.active > 8;
   const pierce = !S.arc && !S.arcL && !S.sweep;
-  const round = !!S.turns && !S.sling && (long || (S.tool === "fistR" && T.start >= 9));
+  const laid = S.pointblank ?? 0;
+  const round = !!S.turns && !S.sling && !laid && (long || (S.tool === "fistR" && T.start >= 9));
   const s0 = Math.max(1.6, T.start - (S.swing ?? (pierce ? 6 : 5)));
   const every = T.every ?? 4;
   const strides = S.drill === "stride" ? (T.hits ?? 1) : 1;
@@ -490,7 +492,7 @@ function strike(
       : T.start + every * (strides - 1) + (pierce ? 1.2 : 4.4);
   const tw = Math.max(1, s0 * 0.62);
   const kick = kicks(S);
-  const press = S.press ?? 0;
+  const press = (S.press ?? 0) + laid;
   const prey =
     press && o.live && o.mark ? o.live.clone().setY(Math.min(o.live.y, o.mark.y)) : o.mark;
   const close = o.mark ? nearness(o.mark, S) : 0;
@@ -683,6 +685,7 @@ function strike(
   if (S.sling && t > T.start - FLUNG && t < T.start + 1.5)
     out.sling = S.sling === "both" ? PAIR : [S.tool === "fistL" ? "L" : "R"];
   if (S.lash) out.lash = lash(p, t, T, S.tool === "fistR" ? 1 : -1);
+  if (laid) out.kick = BLAST;
   p.sailBack += 0.35;
   p.sailUp += 0.15;
   p.sail = 0.35 + 0.5 * p.sail;

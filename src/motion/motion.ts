@@ -17,6 +17,7 @@ import { SYSTEM } from "#/tuning/index.ts";
 import { Body } from "./body.ts";
 import { Bore } from "./bore.ts";
 import { joined, stiffen } from "./chassis.ts";
+import { Cannon } from "./cannon.ts";
 import { Clearance } from "./clearance.ts";
 import { Contact } from "./contact.ts";
 import { Davits } from "./davits.ts";
@@ -84,6 +85,7 @@ export class Motion extends Frames {
   readonly floats: Floats | null;
   readonly davits: Davits | null;
   readonly winch: Winch | null;
+  readonly cannon: Cannon | null;
   readonly grown: Reacher | null;
   readonly flight = new Flight();
   private readonly dress: Dress;
@@ -128,7 +130,8 @@ export class Motion extends Frames {
     this.floats = bones["floatL"] ? new Floats(this.body) : null;
     this.davits = bones["davitL"] ? new Davits(this.body) : null;
     this.winch = bones["barrel"] ? new Winch(this.body) : null;
-    this.grown = this.lead ?? this.floats;
+    this.cannon = bones["slide"] ? new Cannon(this.body) : null;
+    this.grown = this.lead ?? this.floats ?? this.cannon;
     const kit: Kit = {
       rig,
       style: this.style,
@@ -154,7 +157,7 @@ export class Motion extends Frames {
     const holding = (...names: string[]): boolean => names.some((n) => n in this.body.rest);
     this.bare = {
       L: !holding("gunL", "pole", "floatL"),
-      R: !holding("gun", "floatR") && (!!this.style.swap || !holding("blade")),
+      R: !holding("gun", "slide", "floatR") && (!!this.style.swap || !holding("blade")),
     };
     this.capture(true);
   }
@@ -330,6 +333,7 @@ export class Motion extends Frames {
     if (felt.held <= 1) {
       this.jab.hitch(hands, jumped);
       this.contact.hitch(hands, deed?.key ?? "", jumped);
+      this.cannon?.tick(this.contact.pressed("fistR"), jumped);
     }
     this.firm = hands.firm;
     this.lay = jumped
@@ -493,6 +497,7 @@ export class Motion extends Frames {
     this.palms.press(floor);
     dress.wear(p, f, jolt, aim);
     this.lead?.guns(knock);
+    this.cannon?.pose(jolt);
     this.lead?.hang(this.now, floor, still, jumped);
     this.floats?.pose(p, aim, this.limp);
     this.winch?.pose(this.now, still, jumped);
@@ -526,6 +531,7 @@ export class Motion extends Frames {
   }
 
   private support(p: Pose): void {
+    if (this.cannon && p.hold > 0.02) return this.cannon.brace(ease(p.hold));
     const { model, bones } = this.rig;
     const fore = model.muzzles["fore"] ?? (this.style.fore && { bone: "gun", at: this.style.fore });
     if (p.hold > 0.02 && fore)

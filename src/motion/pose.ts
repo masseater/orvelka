@@ -217,6 +217,7 @@ export interface Style {
   squat?: number;
   cant?: number;
   grasp?: number;
+  inner?: number;
   sling?: { at: readonly [number, number, number]; turn: readonly [number, number, number] };
   fore?: readonly [number, number, number];
   wield?: Wield;

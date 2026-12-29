@@ -200,7 +200,7 @@ export default rules({
         dmg: 116,
         speed: 7.8,
         from: [2.6, 13, 8],
-        glide: { from: 1, to: 22, speed: 2.4, toward: "away", lift: 0.7 },
+        glide: { from: 12, to: 33, speed: 2.4, toward: "away", lift: 0.7 },
       }),
     },
   },

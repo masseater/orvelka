@@ -26,6 +26,7 @@ export interface Act {
   cant?: number;
   slip?: number;
   jab?: string;
+  pierce?: boolean;
   pump?: number;
   hand?: boolean;
   late?: number;

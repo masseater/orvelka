@@ -134,6 +134,10 @@ export class Contact {
     if (jumped) this.step.set(0, 0, 0);
   }
 
+  pressed(tool: Tool): number {
+    return this.meet.tool === tool ? this.meet.k : 0;
+  }
+
   close(p: Pose, held: number): Touch[] {
     const { step } = this;
     const { body } = this.kit;
