@@ -56,10 +56,29 @@ const jumpHeldAfter = (
   };
 };
 
+const PASS = "8C 8 8C 8*8 8B";
+
+const passThen = (id: string, next: string, move: string): ClipItem => {
+  const script = `5*6 ${PASS} 5*5 5B 5*5 5B 5*14 ${move} 5*90`;
+  return {
+    id: `check.pass.${id}`,
+    group: "検査",
+    label: `BD格から${next}`,
+    tag: "CAMERA",
+    total: parse(script).length,
+    kind: "script",
+    script,
+    dist: 47,
+    supportsAir: false,
+  };
+};
+
 const CHECK_CLIPS: readonly ClipItem[] = [
   jumpHeldAfter("staggerJump", "stagger", "", 90),
   jumpHeldAfter("staggerJumpAir", "stagger", "空中", 90),
   jumpHeldAfter("knockJump", "knock", "", 125),
+  passThen("back", "後ろBD", "2C 2 2C*40"),
+  passThen("again", "BD格", PASS),
 ];
 
 const SHOW_CLIPS: readonly ClipItem[] = [
