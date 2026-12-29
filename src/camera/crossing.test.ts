@@ -20,9 +20,11 @@ class Watch {
   private readonly t: Fighter;
   private head = 0;
   private lost = 0;
+  private facing = 0;
   turned = 0;
   most = 0;
   unseen = 0;
+  mirrored = 0;
   far = 0;
   walled = 0;
 
@@ -37,7 +39,7 @@ class Watch {
   }
 
   release(): void {
-    this.turned = this.most = 0;
+    this.turned = this.most = this.facing = this.mirrored = 0;
   }
 
   play(script: string): void {
@@ -57,6 +59,10 @@ class Watch {
     const foe = new Vector3(t.x, t.y + CORE, t.z).project(camera);
     this.lost = foe.z < 1 && Math.max(Math.abs(foe.x), Math.abs(foe.y)) < 1 ? 0 : this.lost + 1;
     this.unseen = Math.max(this.unseen, this.lost);
+    const [dx, dz] = [t.x - f.x, t.z - f.z];
+    const across = Math.abs(wrap(this.head - Math.atan2(dx, dz) * DEG)) > 115;
+    this.facing = across && Math.hypot(dx, dz) > 8 ? this.facing + 1 : 0;
+    this.mirrored = Math.max(this.mirrored, this.facing);
     const own = new Vector3(f.x, f.y + CORE, f.z);
     const eye = camera.position;
     this.far = Math.max(this.far, eye.distanceTo(own));
@@ -127,6 +133,41 @@ test.each(paired.map(named))(
         const watch = new Watch(r);
         watch.play(`${enter(r.w.fighters[0]!, c)}${MASH.repeat(22)}`);
         expect({ dist, room, walled: watch.walled > 25 }).toEqual({ dist, room, walled: false });
+      }
+  },
+);
+
+test.each(dashes.map(named))(
+  "%s のBD格を、当てた後や空振りの後にもう一度出しても、カメラが回りすぎない",
+  (_, c) => {
+    for (const { dodged = 0, more = 0, wait } of [
+      { more: 2, wait: 14 },
+      { more: 5, wait: 14 },
+      { dodged: 999, wait: 40 },
+    ]) {
+      const r = against(c, 40);
+      r.w.fighters[1]!.invincibleLeft = dodged;
+      const dash = enter(r.w.fighters[0]!, c);
+      const watch = new Watch(r);
+      watch.play(`${dash}${MASH.repeat(more)} 5*${wait} ${dash} 5*60`);
+      expect({ dodged, more, over: watch.most > 200 }).toEqual({ dodged, more, over: false });
+    }
+  },
+);
+
+test.each(paired.map(named))(
+  "%s のBD格からもう一度BD格を出しても、カメラが敵の側から見返さない",
+  (_, c) => {
+    for (const wait of [2, 6, 14, 24])
+      for (let more = 0; more <= 8; more++) {
+        const r = against(c, 30);
+        const dash = enter(r.w.fighters[0]!, c);
+        const watch = new Watch(r);
+        watch.play(`${dash}${MASH.repeat(more)} 5*${wait}`);
+        watch.release();
+        watch.play(`${dash} 5*60`);
+        const back = watch.mirrored > 10;
+        expect({ wait, more, back }).toEqual({ wait, more, back: false });
       }
   },
 );
