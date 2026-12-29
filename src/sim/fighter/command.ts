@@ -197,14 +197,6 @@ export function command(w: World, f: Fighter): Verdict {
     return "done";
   }
   if (slip) f.boost = Math.min(SYSTEM.boostMax, f.boost + (f.action?.cost ?? 0));
-  const thin =
-    waits &&
-    !slip &&
-    !cut &&
-    cmd !== CMD.main &&
-    a.weapon === "shot" &&
-    f.burstLeft === 0 &&
-    !a.spawns?.every((s) => s.shot.kind === "drone");
-  startAction(w, f, a, waits && !slip ? (cut ? LINK.cut : LINK.route) : LINK.none, thin);
+  startAction(w, f, a, slip ? LINK.swap : !waits ? LINK.none : cut ? LINK.cut : LINK.route);
   return "done";
 }

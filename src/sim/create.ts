@@ -51,7 +51,7 @@ export function createFighter(slot: number, s: Slot, stage: Stage): Fighter {
     aimX: 0,
     aimY: 0,
     aimZ: 0,
-    cancelPenalty: 0,
+    cancelRate: 1,
     turnedAround: 0,
     firesAnyway: 0,
     side: 1,

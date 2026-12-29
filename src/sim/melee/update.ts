@@ -86,7 +86,7 @@ export function updateMelee(w: World, f: Fighter, hits: Hit[]): void {
   if (leg) followPath(w, f, d, leg, at, past);
   else stepIn(w, f, d, s, scale, at, past);
   for (const q of s.spawns ?? [])
-    if (f.moveFrame === at + q.at) fire(w, f, q, d.id, 1, goalOf(w, f));
+    if (f.moveFrame === at + q.at) fire(w, f, q, d.id, f.cancelRate, goalOf(w, f));
   if (
     s.reach > 0 &&
     f.moveFrame >= at &&
@@ -99,7 +99,8 @@ export function updateMelee(w: World, f: Fighter, hits: Hit[]): void {
       ? { x: f.aimX, y: f.aimY, z: f.aimZ, yaw: atan2(f.aimX - f.x, f.aimZ - f.z) }
       : f;
     if (f.moveFrame === at || s.hits) cleave(w, from, s, { by: f.slot, source: d.id }, scale);
-    if (swingHit(w, from, f, finalHitOf(f, s, at), hits, d.id, scale, s.far)) f.hitsLanded++;
+    if (swingHit(w, from, f, finalHitOf(f, s, at), hits, d.id, f.cancelRate, scale, s.far))
+      f.hitsLanded++;
   }
   f.foeFell = f.hitsLanded > 0 && targetIsFloored(w, f) ? 1 : 0;
   if (

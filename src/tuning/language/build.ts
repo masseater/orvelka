@@ -620,6 +620,7 @@ export function machine(
     counterShot,
     morph,
     routes = [],
+    rates,
     branches,
     rally,
     ...rest
@@ -758,6 +759,7 @@ export function machine(
     crawler,
     treads,
     routes: [...table, ...lone],
+    ...(rates ? { rates: rates.map(([a, b, rate]) => [keyOf(a), keyOf(b), rate]) } : {}),
     branches: Object.entries(forks).flatMap(branch),
     actions: {
       ...Object.fromEntries(SHAPED.map((slot) => [slot, formed(slot, arms[slot])])),

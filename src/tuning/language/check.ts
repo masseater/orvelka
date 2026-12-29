@@ -108,6 +108,10 @@ function links(s: Sheet): Problem[] {
       ...lost(keys, "rules", ["routes", i, 0], from),
       ...to.flatMap((k, j) => lost(keys, "rules", ["routes", i, 2, j], k)),
     ]),
+    ...(s.rules.rates ?? []).flatMap(([from, to], i) => [
+      ...lost(keys, "rules", ["rates", i, 0], from),
+      ...lost(keys, "rules", ["rates", i, 1], to),
+    ]),
     ...everywhere(s).flatMap(([file, k, v, path]) =>
       k === "feed"
         ? lost(made, file, path, v)

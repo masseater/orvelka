@@ -183,6 +183,10 @@ export const Rules = Schema.TaggedStruct("rules", {
     Schema.Array(Schema.Tuple([Key, When, Schema.Array(Key), opt(Form)])),
     "共通のつなぎと違うところ。元の技、時機、次の技、形態",
   ),
+  rates: opt(
+    Schema.Array(Schema.Tuple([Key, Key, Rate])),
+    "キャンセル補正を変えるつなぎ。元の技、次の技、次の技の威力に掛ける倍率。補正を掛けないなら 1",
+  ),
   branches: opt(branches),
 });
 export const Strings = Schema.TaggedStruct("strings", {

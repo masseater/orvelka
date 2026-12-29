@@ -133,7 +133,7 @@ export function updateAction(w: World, f: Fighter, hits: Hit[]): void {
     if (f.moveFrame === s.at || (quick && f.moveFrame === s.at + 1)) {
       const { goal: g, yaw } = aimFor(w, f, s);
       f.yaw = yaw;
-      fire(w, f, s, a.id, f.cancelPenalty ? SYSTEM.damage.cancelRate : 1, g);
+      fire(w, f, s, a.id, f.cancelRate, g);
       if (s === a.spawns![0]) {
         const live = goalOf(w, f, Infinity);
         echoShots(w, f, a.id, live);
@@ -199,7 +199,7 @@ export function updateAction(w: World, f: Fighter, hits: Hit[]): void {
   ) {
     if ((slam && diving) || blow.hits || was < blow.start)
       cleave(w, f, blow, { by: f.slot, source: a.id });
-    if (swingHit(w, f, f, finalHitOf(f, blow, blow.start), hits, a.id)) {
+    if (swingHit(w, f, f, finalHitOf(f, blow, blow.start), hits, a.id, f.cancelRate)) {
       f.hitsLanded++;
       if (blow.hits) f.tracking = 1;
     }

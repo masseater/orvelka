@@ -24,12 +24,16 @@ export function moveKey(f: Fighter): string {
   return def ? CARDS.get(def.id)!.key : "";
 }
 
+const lastMove = (f: Fighter): { last: ActionDef | null; from: string } => {
+  const last = f.action ?? restingFrom(f);
+  return { last, from: last ? CARDS.get(last.id)!.key : moveKey(f) };
+};
+
 export const leverOf = (x: number, y: number): Lever | undefined =>
   x !== 0 ? "side" : y > 0 ? "fore" : y < 0 ? "back" : undefined;
 
 function routeHolds(f: Fighter, to: MoveKey | Escape, holds: (when: When) => boolean): boolean {
-  const a = f.action ?? restingFrom(f);
-  const from = a ? CARDS.get(a.id)!.key : moveKey(f);
+  const { last: a, from } = lastMove(f);
   if (to === from && a?.inRow !== undefined && f.timesInRow >= a.inRow) return false;
   const root = a && finishes(CARDS.get(a.id)!) ? from : trunk(from);
   let some = false;
@@ -51,6 +55,16 @@ export const routeLive = (f: Fighter, to: MoveKey | Escape): boolean =>
     (when) => (when !== "hit" && when !== "last") || (!missed(f) && (when === "hit" || closes(f))),
   );
 
+export function cancelRate(f: Fighter, to: string): number {
+  const { from } = lastMove(f);
+  if (!from) return 1;
+  if (from === to) return f.cancelRate;
+  const own = spec(f).rates?.find(
+    ([a, b]) => (a === from || a === trunk(from)) && (b === to || b === trunk(to)),
+  );
+  return own?.[2] ?? SYSTEM.damage.cancelRate;
+}
+
 export function burstRouteOpen(f: Fighter, press: string): boolean {
   const b = burstOf(f);
   if (!b || (!restingFrom(f) && (f.action?.weapon !== "shot" || f.moveFrame < firesAt(f.action))))
@@ -65,8 +79,7 @@ function cutKeysOf(f: Fighter): CutKey[] {
   if (f.state === ST.getUp) return f.rainbow ? ["popUp"] : [];
   if (f.state === ST.guard) return ["guard"];
   if (f.state === ST.ukemi) return ["ukemi"];
-  const a = f.action ?? restingFrom(f);
-  const key = a ? CARDS.get(a.id)!.key : moveKey(f);
+  const { last: a, from: key } = lastMove(f);
   return [key, trunk(key), a?.assist ? "assist" : (a?.weapon ?? "melee")] as CutKey[];
 }
 

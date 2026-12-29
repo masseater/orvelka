@@ -438,6 +438,7 @@ export interface MachineSpec {
   modes: Mode[];
   charge: { shot: number; melee: number };
   routes: readonly Route[];
+  rates?: readonly (readonly [from: MoveKey, to: MoveKey, rate: number])[];
   branches: readonly Branch[];
   actions: Record<Shaped, ActionDef[]> & {
     chargeShot: ActionDef;

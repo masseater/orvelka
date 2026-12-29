@@ -1,4 +1,5 @@
 import { atan2, outsideCone } from "#/math.ts";
+import { cancelRate } from "#/sim/cancel.ts";
 import { endAction, floored, retire, setState } from "#/sim/condition.ts";
 import { startLoading } from "#/sim/magazine.ts";
 import { aimAt, aimStraight, lever, spend, toGoal } from "#/sim/move/index.ts";
@@ -6,7 +7,7 @@ import { bearing, goalOf, lockOn } from "#/sim/shots/index.ts";
 import { ST, ammoSlot, bySlot, emit, spec, type Fighter, type World } from "#/sim/state.ts";
 import { CARDS, SYSTEM, actionsOf, beamOf, type ActionDef, type Green } from "#/tuning/index.ts";
 
-export const LINK = { none: 0, route: 1, cut: 2, fork: 3 } as const;
+export const LINK = { none: 0, route: 1, cut: 2, fork: 3, swap: 4 } as const;
 export type Link = (typeof LINK)[keyof typeof LINK];
 type Held = Pick<Fighter, "moveTarget" | "redLock" | "tracking">;
 
@@ -15,6 +16,11 @@ export const lockOf = (f: Fighter): Held => ({
   redLock: f.redLock,
   tracking: f.tracking,
 });
+
+export function rateOf(f: Fighter, to: string, link: Link): number {
+  if (link === LINK.none) return 1;
+  return link === LINK.fork || link === LINK.swap ? f.cancelRate : cancelRate(f, to);
+}
 
 export function lockIn(w: World, f: Fighter, link: Link, was: Held, green: Green): void {
   const old = link === LINK.route || link === LINK.fork ? bySlot(w, was.moveTarget) : undefined;
@@ -51,7 +57,6 @@ export function startAction(
   f: Fighter,
   a: ActionDef,
   link: Link = LINK.none,
-  penal = false,
   x = f.input.ask.x,
   y = f.input.ask.y,
 ): boolean {
@@ -65,6 +70,7 @@ export function startAction(
   const [lx, lz] =
     lean || link === LINK.fork || a.weapon === "melee" ? lever(w, f, x, y) : lever(w, f);
   const was = lockOf(f);
+  f.cancelRate = rateOf(f, CARDS.get(a.id)!.key, link);
   const timesInRow =
     link === LINK.route && (f.action?.id ?? f.restOf) === a.id ? f.timesInRow + 1 : 1;
   endAction(f);
@@ -73,7 +79,6 @@ export function startAction(
   f.timesInRow = timesInRow;
   f.idsBeforeMove = f.idsIssued;
   if (link !== LINK.fork) f.side = lean === "side" && x < 0 ? -1 : 1;
-  f.cancelPenalty = penal ? 1 : 0;
   lockIn(w, f, link, was, a.green);
   const aim = bearing(f, goalOf(w, f));
   const turned = foeOutsideArc(w, f, a);
@@ -104,4 +109,4 @@ export function refill(w: World, f: Fighter, a: ActionDef): void {
 }
 
 export const rebound = (w: World, f: Fighter, a: ActionDef): boolean =>
-  startAction(w, f, a, LINK.none, false, f.input.x, f.input.y);
+  startAction(w, f, a, LINK.swap, f.input.x, f.input.y);

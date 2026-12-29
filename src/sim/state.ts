@@ -114,7 +114,7 @@ export interface Fighter {
   aimX: number;
   aimY: number;
   aimZ: number;
-  cancelPenalty: number;
+  cancelRate: number;
   turnedAround: number;
   firesAnyway: number;
   side: number;
@@ -241,6 +241,7 @@ export interface Assist {
   stateFrame: number;
   gone: "" | "done" | "broken" | "lost";
   shots: number;
+  rate: number;
 }
 
 export type SimEvent = {
