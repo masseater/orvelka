@@ -114,6 +114,7 @@ export function facts(films: Films): HTMLTableElement {
   const { now, dash, plan } = films;
   const all = dash ? [now, dash, plan] : [now, plan];
   const rows: [string, string, (f: (typeof all)[number]) => number][] = [
+    ["与えたダメージ", "", (f) => f.dmg],
     ["つながったダメージ", "", (f) => f.best],
     ["動けるまで", "コマ", (f) => f.free],
     ["着地", "コマ", (f) => f.land],

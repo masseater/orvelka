@@ -2,8 +2,8 @@ import { PHASES, TINTS, type Phase } from "#/training/index.meter.ts";
 import { el, shape } from "./dom.ts";
 import type { Film } from "./film.ts";
 
-const [TOP, BAR, UNDER, FOOT] = [33, 20, 21, 4];
-const UPPER = 14;
+const [TOP, BAR, UNDER, FOOT] = [37, 20, 21, 4];
+const UPPER = 19;
 const HALF = 9;
 const ROW = TOP + BAR + UNDER + FOOT;
 const HEAD = 100;

@@ -33,6 +33,7 @@ const PACES = [
   [0.5, "2分の1"],
   [0.2, "5分の1"],
 ] as const;
+const WIDEST = 110;
 const SHELF = "routes";
 const WAIT = 700;
 
@@ -48,6 +49,7 @@ let duel: Duel | null = null;
 let store: Store | null = null;
 let said: Record<string, Said> = {};
 let saving = 0;
+let picked = false;
 
 const keep = new Keep<State>("routes", () => ({ card: card.id, tab, said }));
 const strip = new Strip();
@@ -102,7 +104,10 @@ function tools(): void {
       key(
         name,
         (duel?.eye ?? "side") === eye,
-        again(() => duel?.look(eye)),
+        again(() => {
+          picked = true;
+          duel?.look(eye);
+        }),
         i ? "" : "apart",
       ),
     ),
@@ -169,7 +174,12 @@ async function open(next: Card): Promise<void> {
   tools();
   heads();
   keep.remember();
+  await play();
+}
+
+async function play(): Promise<void> {
   if (!duel) return;
+  if (!picked) duel.eye = card.scene.far > WIDEST ? "game" : "side";
   const load = $("#load");
   await duel.show(pair(), long(), (part) => {
     $("#boot").hidden = part === 1;
@@ -280,6 +290,7 @@ keep.boot((had) => {
   const asked = location.hash.slice(1) as Tab;
   tab = asked in TABS ? asked : had && had.tab in TABS ? had.tab : "route";
   films = filmsOf(card);
+  machine = card.scene.machine;
   turn(tab);
   void open(card);
   void share();
@@ -287,7 +298,7 @@ keep.boot((had) => {
     (raised) => {
       duel = raised;
       duel.moved = (at) => strip.point(at);
-      return open(card);
+      return play();
     },
     (e: unknown) =>
       ($("#boot").textContent = `読み込めなかった: ${e instanceof Error ? e.message : String(e)}`),
