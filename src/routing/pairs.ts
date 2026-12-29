@@ -1,4 +1,4 @@
-import { CARDS, MACHINES, trunk, type MoveCard, type MoveKey } from "#/tuning/index.ts";
+import { CARDS, MACHINES, namesOf, type MoveCard, type MoveKey } from "#/tuning/index.ts";
 
 export const cardsOf = (machine: number): MoveCard[] =>
   [...CARDS.values()].filter(
@@ -28,10 +28,10 @@ export function pairsOf(machine: number): Pair[] {
     return nexts.flatMap((b) => {
       const hit = m.routes.filter(
         ([from, , to, mode]) =>
-          (from === a.key || from === trunk(a.key)) &&
+          namesOf(a.key).includes(from) &&
           (mode === undefined || a.mode < 0 || a.mode === mode) &&
           (mode === undefined || b.mode < 0 || b.mode === mode) &&
-          [b.key, trunk(b.key)].some((k) => to.includes(k as MoveKey)),
+          namesOf(b.key).some((k) => to.includes(k as MoveKey)),
       );
       if (!hit.length || hit.some(([, w]) => w === "never") || a === b) return [];
       if (!agree(a, b)) return [];

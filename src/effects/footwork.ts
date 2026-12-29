@@ -2,7 +2,7 @@ import type { Group, Vector3 } from "three/webgpu";
 import { clamp } from "#/math.ts";
 import type { Actor } from "#/motion/index.ts";
 import { lin, type V } from "#/render/index.ts";
-import { ST, meleeOf, spec, type Fighter, type World } from "#/sim/index.ts";
+import { ST, groundAt, meleeOf, spec, type Fighter, type World } from "#/sim/index.ts";
 import type { Foot } from "#/tuning/index.ts";
 import { gain, xyz } from "#/vec.ts";
 import { wash } from "./boat.ts";
@@ -20,6 +20,8 @@ const MIRE: V = lin(0xf2a900);
 const SLIP: V = lin(0x18b39a);
 
 const AFTERGLOW = 0.5;
+
+const GRAZE = { from: 9, reach: 1.3 };
 const IMPACT: Partial<Record<Fighter["reaction"], number>> = {
   slam: 1.6,
   bounce: 1.35,
@@ -444,7 +446,42 @@ export class Footwork {
     if (f.state === ST.morph) wash(this.kit, w, f, a);
     else if ((f.state === ST.dash && f.stateFrame > 2) || soaring(f) || plunging(f) || lunging(f))
       this.rush(w, f);
+    this.graze(w, f, a);
     this.evasion(w, f);
+  }
+
+  private graze(w: World, f: Fighter, a: Actor): void {
+    if (
+      !a.motion.style.surf ||
+      f.state !== ST.dash ||
+      f.grounded !== 1 ||
+      f.stateFrame < GRAZE.from
+    )
+      return;
+    const { kit } = this;
+    const { stage } = w;
+    a.place(w, f, 1);
+    const [x, y, z] = xyz(a.point("blade"));
+    const g = groundAt(stage, x, z, f.y + 3);
+    if (y - g > GRAZE.reach) return;
+    const v = pace(f);
+    const way: V = [(-f.vx / v) * 0.5, 0.5, (-f.vz / v) * 0.5];
+    if (kit.wet([x, g, z])) {
+      if (w.frame % 2 === 0)
+        kit.spume([x, g + 0.3, z], 1, { stage, way, speed: 0.9, size: 1.1, life: 22 });
+      return;
+    }
+    kit.sparks([x, g + 0.15, z], 2, 1, { way, spread: 0.35, life: 15, size: 0.1, floor: g });
+    if (w.frame % 3 === 0)
+      kit.puffs([x, g, z], 1, {
+        stage,
+        size: 1.3,
+        speed: 0.1,
+        alpha: 0.5,
+        life: 26,
+        up: 0.05,
+        ring: 0.4,
+      });
   }
 
   hover(w: World, f: Fighter, g: number): void {

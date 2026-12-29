@@ -52,9 +52,9 @@ function lacking(film: Film, full: Film): Film {
 }
 
 const BRIDGE = 6;
-const viaDash = ([first, next, ...rest]: readonly Beat[]): Beat[] => [
+const viaDash = ([first, next, ...rest]: readonly Beat[], on: "fire" | "last"): Beat[] => [
   first!,
-  { do: "dash", on: "fire" },
+  { do: "dash", on },
   { ...next!, on: BRIDGE },
   ...rest,
 ];
@@ -65,18 +65,25 @@ export interface Films {
   plan: Film;
 }
 
-export function filmsOf(card: Card, dodge: Dodge | undefined): Films {
+export function filmsOf(card: Card, dodge?: Dodge, rate?: number): Films {
+  const { from, to, changes } = card;
   const scene: Scene = { ...card.scene, ...(dodge && { dodge }) };
-  const rule = card.changes.length ? ruleOf(scene.machine, card.changes) : null;
+  const rates = rate === undefined ? [] : ([[from, to, rate]] as const);
+  const rule = changes.length || rates.length ? ruleOf(scene.machine, changes, rates) : null;
   if (card.sort !== "add") {
     const now = filmOf("今", scene, null);
     return { now, dash: null, plan: lacking(filmOf("案", scene, rule, now.words), now) };
   }
   const plan = filmOf("案", scene, rule);
+  const last = card.changes.some((c) => c.when === "last");
   return {
     plan,
     now: lacking(filmOf("今", scene, null, plan.words), plan),
-    dash: filmOf("今、BD を挟む", { ...scene, beats: viaDash(scene.beats) }, null),
+    dash: filmOf(
+      "今、BD を挟む",
+      { ...scene, beats: viaDash(scene.beats, last ? "last" : "fire") },
+      null,
+    ),
   };
 }
 

@@ -82,6 +82,17 @@ nav {
   margin-left: 14px;
 }
 
+#pick select {
+  min-height: var(--tall);
+  margin-left: 8px;
+  padding: 0 12px;
+  border: 0;
+  background: var(--deep);
+  color: var(--salt);
+  font: inherit;
+  font-weight: 800;
+}
+
 header {
   padding: 8px 20px;
   display: flex;
@@ -326,6 +337,12 @@ td {
 .face dt {
   color: var(--dim);
 }
+.rates {
+  align-items: center;
+}
+.rates span {
+  margin-right: 10px;
+}
 .memo {
   height: 42px;
   padding: 9px 12px;
@@ -371,21 +388,6 @@ footer {
 }
 .wide {
   overflow-x: auto;
-}
-.pairs .sum {
-  margin-bottom: 18px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 34px;
-}
-.sum b,
-.nums b {
-  margin: 0 6px;
-  font: italic 900 32px/1 var(--figure);
-}
-.sum i {
-  font-style: normal;
-  color: var(--dim);
 }
 .pairs table {
   border-spacing: 3px;
@@ -433,105 +435,85 @@ footer {
   text-decoration: line-through;
 }
 
-.scales p {
-  max-width: 68em;
-  margin-bottom: 6px;
+.gains h2 {
+  max-width: 34em;
+  font-size: 24px;
+  line-height: 1.4;
 }
-.scale {
+.gains .note {
+  margin: 8px 0 16px;
+}
+.chip {
+  display: inline-block;
+  width: 18px;
+  height: 10px;
+  margin: 0 6px 0 18px;
+  background: #6a6f80;
+}
+.chip.will {
+  background: var(--leaf);
+}
+.chip.top {
+  background: var(--gold);
+}
+.gains table {
   width: 100%;
-  min-width: 860px;
-  margin-top: 12px;
+  min-width: 940px;
+  table-layout: fixed;
 }
-.scale thead th {
-  padding: 4px 10px;
+.gains thead td {
+  width: 118px;
+}
+.gains thead th {
+  padding: 0 24px 6px 0;
+  font-size: 18px;
+  font-weight: 800;
+  vertical-align: bottom;
+}
+.gains small {
+  display: block;
   color: var(--dim);
   font-size: 12px;
-  white-space: nowrap;
+  font-weight: 600;
 }
-.scale thead .right {
-  text-align: right;
-}
-.scale .cost th {
-  padding-top: 14px;
+.gains .cost th {
+  padding: 18px 0 4px;
   font: italic 900 34px/1 var(--figure);
 }
-.scale td,
-.scale th {
-  padding: 3px 10px;
-  white-space: nowrap;
-}
-.scale th {
+.gains tbody th {
+  padding-top: 8px;
   font-weight: 800;
+  vertical-align: top;
 }
-.scale .num {
-  text-align: right;
-  font: italic 900 22px/1 var(--figure);
+.gains tbody td {
+  padding: 4px 24px 8px 0;
+  vertical-align: top;
 }
-.scale .num.now {
-  font-size: 30px;
+.gains td b {
+  font: italic 900 26px/1.1 var(--figure);
 }
-.scale .bars {
-  position: relative;
-  width: 46%;
-  padding: 5px 0;
+.gains td .will {
+  color: var(--leaf);
 }
-.bar {
-  display: flex;
+.gains .top b:last-of-type {
+  color: var(--gold);
+}
+.bars {
+  display: grid;
   gap: 2px;
 }
-.bar span {
-  height: 24px;
-  padding: 0 6px;
-  overflow: hidden;
-  background: var(--mid);
-  font-size: 12px;
-  line-height: 24px;
-  text-overflow: ellipsis;
-}
-.bar .free {
-  background: repeating-linear-gradient(102deg, #4a4e5c 0 5px, var(--mid) 5px 10px);
-}
-.bar.will {
-  margin-top: 2px;
-}
-.bar.will span {
+.bars i {
   height: 6px;
+  background: #6a6f80;
+}
+.bars .will {
   background: var(--leaf);
-  font-size: 0;
 }
-.edge {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 3px;
-  background: var(--salt);
-}
-.scale .from {
+.gains td p {
+  margin-top: 3px;
   color: var(--dim);
   font-size: 12px;
-}
-
-.way {
-  padding: 20px 0 16px;
-  border-bottom: 1px solid var(--mid);
-}
-.way h2 {
-  font-size: 22px;
-}
-.way .strip {
-  margin: 8px 0;
-}
-.nums {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 28px;
-}
-.used {
-  color: var(--dim);
-}
-.used b {
-  margin-left: 10px;
-  color: var(--salt);
+  line-height: 1.4;
 }
 
 #page .rule {

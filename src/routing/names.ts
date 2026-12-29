@@ -9,6 +9,7 @@ const PRESS: Record<string, string> = {
   spMelee: "特殊格闘",
   melee: "格闘",
   chargeShot: "射撃を溜めて離す",
+  chargeMelee: "格闘を溜めて離す",
   dash: "ダッシュ",
   jump: "ジャンプ",
 };
@@ -26,27 +27,21 @@ export const labelOf = (machine: number, key: string): string =>
 
 export const SORTS: Record<Sort, string> = {
   add: "つながるはずなのに、つながらない",
-  stay: "つながってよいが、降りられすぎる",
-  cut: "つながるのに、不自然",
+  cut: "つながるのに、噛み合わない",
   hit: "空振りでもつながってしまう",
-  load: "弾数がなく、使い放題になる",
   keep: "今あるルート",
 };
 export const TURNS: Record<Sort, string> = {
   add: "つなげる",
-  stay: "つなげたまま、足を止めて落ちない",
   cut: "つなげない",
   hit: "当たった時だけつなげる",
-  load: "弾数を2発にし、1発7.5秒で戻す",
   keep: "そのまま残す",
 };
 export const SIGNS: Record<Sort, string> = {
   keep: "残す",
   add: "足す",
-  stay: "落ちない",
   cut: "消す",
   hit: "命中時",
-  load: "弾数",
 };
 export const DODGES: Record<Dodge, string> = {
   stand: "動かない",

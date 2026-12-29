@@ -6,7 +6,7 @@ import {
   leaveOf,
   shapesOf,
   spentAt,
-  trunk,
+  namesOf,
   type ActionDef,
   type AssistSpec,
   type Branch,
@@ -36,6 +36,7 @@ import {
   MOVING_STAGE,
   PARTS_AFTER,
   RAM_BLOW,
+  MAIN_HOLD,
   MAIN_REST,
   ROUTES_BY_KIND,
   ROUTES_FOR_ALL,
@@ -183,14 +184,12 @@ function volleyOf(m: Told, word: string, o: Bag, start: number, minor = true): S
           mid = ways > 1 ? k - (ways - 1) / 2 : i - (n - 1) / 2;
         const [x, y, z] =
             own["from"] ?? (one["from"] ?? m.gun).map((v: number, a: number) => v + i * walk[a]!),
-          away = own["away"] ?? one["away"],
           yaw = own["yaw"] ?? one["yaw"];
         const f: Bag = {
           ...one,
           ...Object.fromEntries(Object.entries(grow).map(([q, v]) => [q, (one[q] ?? 0) + i * v])),
           ...own,
           from: own["from"] ? [x + mid * row, y, z] : [side * (x + mid * row), y, z],
-          ...(away ? { away: own["away"] ?? [side * away[0], away[1], away[2]] } : {}),
           ...(own["yaw"] !== undefined
             ? { yaw: yaw + mid * fan }
             : fan || turn || yaw !== undefined
@@ -205,7 +204,6 @@ function volleyOf(m: Told, word: string, o: Bag, start: number, minor = true): S
           ...(f["over"] === undefined ? {} : { over: f["over"] }),
           at: (f["at"] ?? start) + i * gap,
           from: f["from"],
-          ...(f["away"] ? { away: f["away"] } : {}),
           ...angles,
           ...(f["place"] ? { place: f["place"] } : {}),
           shot: bulletOf(m, word, f, minor),
@@ -363,10 +361,9 @@ export function actionOf(
       : []),
     ...roundsOf(m, fire, start),
   ];
-  const settled =
-    group === "main" || name === "fly.main"
-      ? spentAt({ start, spawns } as ActionDef) + MAIN_REST
-      : 0;
+  const main = group === "main" || name === "fly.main",
+    spent = spentAt({ start, spawns } as ActionDef),
+    long = main ? Math.max(total, spent + MAIN_HOLD) : total;
   const lever = Object.fromEntries(
     Object.entries({ fore, side, back })
       .filter(([, v]) => v)
@@ -383,7 +380,8 @@ export function actionOf(
     green: charging ? "keep" : "turn",
     ...rest,
     start,
-    total: Math.max(total, settled),
+    total: long,
+    ...(main ? { rest: Math.max(0, spent + MAIN_REST - long) } : {}),
     ...(ammo
       ? {
           ammo: {
@@ -619,6 +617,7 @@ export function machine(
     counterShot,
     morph,
     routes = [],
+    rates,
     branches,
     rally,
     ...rest
@@ -721,7 +720,7 @@ export function machine(
           ([from, when, list, form]) =>
             form === undefined &&
             when !== "last" &&
-            (from === key || from === trunk(key)) &&
+            namesOf(key).includes(from) &&
             (list as readonly string[]).includes(to),
         ) ||
         Object.values(forks).some(
@@ -729,7 +728,7 @@ export function machine(
             b["press"] === to && [b, ...(b["also"] ?? [])].some((q: Bag) => q["from"]?.includes(k)),
         );
     const barred = routes.flatMap(([from, when, to]) =>
-        when === "never" && [k, trunk(key)].includes(from) ? to.map(keyOf) : [],
+        when === "never" && [k, ...namesOf(key)].includes(from) ? to.map(keyOf) : [],
       ),
       open = SWINGS.map(keyOf).filter((q) => !barred.includes(q));
     const to = ROUTE_AFTER_ONE_HIT[1]
@@ -757,6 +756,7 @@ export function machine(
     crawler,
     treads,
     routes: [...table, ...lone],
+    ...(rates ? { rates: rates.map(([a, b, rate]) => [keyOf(a), keyOf(b), rate]) } : {}),
     branches: Object.entries(forks).flatMap(branch),
     actions: {
       ...Object.fromEntries(SHAPED.map((slot) => [slot, formed(slot, arms[slot])])),

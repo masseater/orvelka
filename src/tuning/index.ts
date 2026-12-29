@@ -13,6 +13,7 @@ export {
   leaveOf,
   swarms,
   swerve,
+  namesOf,
   trunk,
   windup,
   type ActionDef,
@@ -43,7 +44,6 @@ export {
   type Route,
   type ShotSpec,
   type Spawn,
-  type Stand,
   type Weapon,
   type When,
 } from "./moves.ts";

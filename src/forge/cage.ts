@@ -155,6 +155,43 @@ export function shave(c: Cage, [a, b, k, d]: Plane, ink?: number): Cage {
   };
 }
 
+export const flush = (c: Cage, least = 0.985): Cage => {
+  const area = c.f.map((f): V3 =>
+      spots(c, f).reduce<V3>(
+        (a, p, i, all) => plus(a, cross(p, all[(i + 1) % all.length]!)),
+        [0, 0, 0],
+      ),
+    ),
+    beside = new Map<string, number>(),
+    joined = c.f.map((_, i) => i);
+  const head = (i: number): number => (joined[i] === i ? i : head(joined[i]!));
+  const edges = c.f.flatMap((f, i) =>
+    f.loop.map((a, k): [string, string, number] => {
+      const b = f.loop[(k + 1) % f.loop.length]!;
+      return [`${a},${b}`, `${b},${a}`, i];
+    }),
+  );
+  for (const [there, , i] of edges) beside.set(there, i);
+  for (const [, back, i] of edges) {
+    const j = beside.get(back);
+    if (j !== undefined && dot(unit(area[i]!), unit(area[j]!)) > least) joined[head(i)] = head(j);
+  }
+  const reach = (pick: (...v: number[]) => number, by: number): V3 =>
+    [0, 1, 2].map((k) => pick(...c.p.map((q) => q[k]!)) + by) as unknown as V3;
+  return [...Map.groupBy(c.f.keys(), head).values()].reduce(
+    (out, list) => {
+      const n = unit(list.reduce<V3>((a, i) => plus(a, area[i]!), [0, 0, 0])),
+        on = [...new Set(list.flatMap((i) => c.f[i]!.loop))];
+      return shave(
+        out,
+        [n[0], n[1], n[2], on.reduce((a, i) => a + dot(n, c.p[i]!) / on.length, 0)],
+        c.f[list[0]!]!.ink,
+      );
+    },
+    block(reach(Math.min, -1), reach(Math.max, 1)),
+  );
+};
+
 export const through = (n: V3, at: V3): Plane => [n[0], n[1], n[2], dot(n, at)];
 
 type Edge = readonly [u: number, v: number, keel?: number];
@@ -291,6 +328,14 @@ export const seat = (
   const fore = unit(plus(way, n, -dot(way, n))),
     down = cross(n, fore);
   return { at: plus(plus(plus(mean(p), down, u), fore, v), n, out), n, fore, down };
+};
+
+export const rimOf = (c: Cage, pick: V3, u = 0, v = 0): V2[] => {
+  const s = seat(c, pick, u, v);
+  return spots(c, c.f[chosen(c, pick)[0]!]!).map((p): V2 => {
+    const d = sub(p, s.at);
+    return [dot(d, s.down), dot(d, s.fore)];
+  });
 };
 
 export const corners = (c: Cage, pick: V3, w: number): { at: V3; n: V3; fore: V3; down: V3 }[] => {

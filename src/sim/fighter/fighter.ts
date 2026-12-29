@@ -2,6 +2,7 @@ import { updateAction } from "#/sim/action/index.ts";
 import { fulfil, settle } from "#/sim/ask.ts";
 import { alive, isFree, isReacting } from "#/sim/condition.ts";
 import { pickTarget } from "#/sim/create.ts";
+import { recall, wearForm } from "#/sim/form.ts";
 import { breakStand, type Hit } from "#/sim/hit/index.ts";
 import { BTN } from "#/sim/input.ts";
 import { reloadAll } from "#/sim/magazine.ts";
@@ -61,10 +62,8 @@ export function stepFighter(w: World, f: Fighter, hits: Hit[]): boolean {
     if (f.fold === SYSTEM.morph.foldFrames) emit(w, "morph", f, 0);
     f.fold--;
   }
-  if (f.modeLeft > 0 && --f.modeLeft === 0) {
-    f.mode = 0;
-    emit(w, "mode", f, 0);
-  }
+  if (f.state === ST.knock || f.state === ST.down) recall(w, f);
+  wearForm(w, f);
   if (f.burstLeft > 0) {
     f.burstLeft--;
     if (f.burstLeft === 0) emit(w, "burstEnd", f);
@@ -98,6 +97,7 @@ export function stepFighter(w: World, f: Fighter, hits: Hit[]): boolean {
   if (f.boost <= 0 && !f.grounded && isFree(f)) f.airborneOver++;
   if (f.airborneOver < SYSTEM.move.overheatPenalty) answer(w, f);
   runNext(w, f);
+  if (f.restLeft > 0) f.restLeft--;
   updateBody(w, f);
   if (f.stepRest > 0 && f.state !== ST.step)
     f.stepRest =

@@ -28,8 +28,15 @@ const SNIPES: Record<string, number> = {
   "kedge.main.b": 2,
 };
 const STREAMS = ["ballast.main", "ballast.main.aft", "ballast.main.light", "kedge.main.a"];
-const VOLLEYS = ["outrigger.main", "outrigger.main.away", "skipjack.main"];
+const VOLLEYS = ["outrigger.main", "skipjack.main"];
 const UNBROKEN = ["ballast b", "capstan melee", "halyard b", "halyard melee"];
+const WOVEN = [
+  "cutwater spMelee",
+  "cutwater sub",
+  "fresnel spShot",
+  "outrigger spShot.fore",
+  "semaphore sub",
+];
 
 const shot = (c: MoveCard): ActionDef => c.def as ActionDef;
 const shots = [...CARDS.values()].filter((c) => !isMelee(c.def) && c.def.spawns);
@@ -186,7 +193,7 @@ describe("当たりの原則", () => {
     return me;
   };
   test("よろけの長さは段階だけで決まり、射撃でも格闘でも同じ", () => {
-    const steps = { stagger: 28, midStagger: 42, heavyStagger: 56 } as const;
+    const steps = { stagger: 30, midStagger: 42, heavyStagger: 56 } as const;
     for (const [kind, frames] of Object.entries(steps))
       for (const melee of [true, false]) {
         const me = hurt(kind as keyof typeof steps, melee);
@@ -205,7 +212,10 @@ describe("つなぎの原則", () => {
   test("メインは、単発も連射も照射も、撃ち切ってから次の武装まで同じ間隔が空く", () => {
     const all = shots.filter((c) => c.weapon === "main");
     expect(all.some((c) => c.fly)).toBe(true);
-    for (const c of all) expect(shot(c).total - spentAt(shot(c)), c.def.id).toBe(MAIN_REST);
+    for (const c of all) {
+      const { total, rest = 0 } = shot(c);
+      expect(total + rest - spentAt(shot(c)), c.def.id).toBe(MAIN_REST);
+    }
   });
   test.each(mains.map((c) => [c.def.id, c] as const))(
     "%s は、撃ち切った後にステップやジャンプをしても、間隔が明けるまで次の武装を出せない",
@@ -235,7 +245,28 @@ describe("つなぎの原則", () => {
     expect(burns(STEP)).toBeGreaterThan(0);
     expect(burns(STEP)).toBe(burns("5*6"));
   });
-  test("メインから直接キャンセルできるのは、例外に挙げた機体だけ", () => {
+  test.each(["fresnel.main", "kedge.main.a"])(
+    "%s は、撃っている間に敵が射角の外へ出たら、足を止めて振り向き、敵へ撃ち続ける",
+    (id) => {
+      const c = CARDS.get(id)!;
+      const ends = (way: string): { turned: number; state: number; hits: number } => {
+        const r = rig([c.machine, null, 0, null], { dist: 80 });
+        const me = r.w.fighters[0]!;
+        const seen = { turned: 0, state: -1, hits: 0 };
+        r.play([`4*20 4A 4*${shot(c).start} ${way}*24`], 0, () => {
+          if (!me.action) return;
+          seen.turned = me.turnedAround;
+          seen.state = me.state;
+          seen.hits += r.w.events.some((e) => e.t === "hit") ? 1 : 0;
+        });
+        return seen;
+      };
+      expect(ends("4")).toMatchObject({ turned: 0, state: ST.ground });
+      expect(ends("2")).toMatchObject({ turned: 1, state: ST.act });
+      expect(ends("2").hits).toBe(ends("4").hits);
+    },
+  );
+  test("メインから直接キャンセルできるのは、書き出したつなぎだけ", () => {
     const direct = MACHINES.flatMap((m) =>
       m.routes.flatMap(([from, when, to]) =>
         trunk(from) === "main" && when !== "never"
@@ -243,7 +274,7 @@ describe("つなぎの原則", () => {
           : [],
       ),
     );
-    expect(direct.sort()).toEqual(UNBROKEN);
+    expect(direct.sort()).toEqual([...UNBROKEN, ...WOVEN].sort());
   });
   test("メインを撃ち続けても、ステップやジャンプを挟んでも、メインにも格闘にもつながらない", () => {
     const felling = (c: MoveCard): boolean => shot(c).spawns!.some((s) => s.shot.hit === "float");

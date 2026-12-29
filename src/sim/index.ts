@@ -48,6 +48,7 @@ export {
   heartOf,
   helpless,
   isReacting,
+  busy,
   limp,
   setState,
   usesSuper,
@@ -95,6 +96,7 @@ export { plunge, rouseIn } from "./thrown.ts";
 export {
   allReleased,
   firesAt,
+  opensFrom,
   firesOnRelease,
   isBlowOnly,
   isHeavyStage,

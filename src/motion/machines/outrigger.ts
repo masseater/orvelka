@@ -197,15 +197,11 @@ export const outrigger: MachineMotion = {
     },
     "main.away": {
       ready: {
-        ...lean(0.06),
-        headX: -0.06,
-        ...arms([-1.5, 0.1, -0.1], [-0.34, 0.86, -1.05]),
-        rg: -0.2,
-        lg: 0.4,
+        ...lean(0.12),
+        headX: -0.08,
+        ...arms([0.35, 0.75, -0.7], [0.35, 0.75, -0.7]),
       },
-      aim: "R",
-      bend: 0.28,
-      hand: true,
+      kick: 1.4,
       legs: "none",
     },
     "fly.main": { ready: {}, legs: "none" },
@@ -244,6 +240,16 @@ export const outrigger: MachineMotion = {
       kick: 0.6,
       legs: "wide",
       shake: 0.7,
+    },
+    spmelee: {
+      ready: { ...lean(0.42), headX: -0.3, py: -1.6 },
+      fire: { ...lean(-0.34), headX: 0.08, pz: -1.4 },
+      aim: "both",
+      bend: 0.6,
+      kick: 3.4,
+      climb: 0.9,
+      legs: "brace",
+      slip: 0.5,
     },
     cs: {
       ready: { ...lean(0.02), headX: 0 },
@@ -495,16 +501,6 @@ export const outrigger: MachineMotion = {
         },
       }),
     ],
-  },
-  might: {
-    spmelee: {
-      strike: on(FIST.whirl, {
-        heft: BEAMS,
-        both: { ...wide, ...RIGID },
-        wind: { py: -3.4 },
-        hit: { py: -1.6, ...armR([-0.2, 1.45, -0.05]), ...armL([-0.2, 1.45, -0.05]) },
-      }),
-    },
   },
   shows: (p) => ({
     enter: {

@@ -1,4 +1,4 @@
-import { allReleased, BTN, dashCost, routeOpen, spec, ST } from "#/sim/index.ts";
+import { allReleased, BTN, busy, dashCost, routeOpen, spec, ST } from "#/sim/index.ts";
 import { keepsShining } from "./beam.ts";
 import { BOOK, FLYING_BOOK, MELEE_STARTS, PLAYS, type MeleeStart, type Play } from "./book.ts";
 import { burstOrSuper } from "./burst.ts";
@@ -74,7 +74,7 @@ export function doFollowUp(kit: Kit, scene: Scene): number | undefined {
   const { mind } = kit;
   if (mind.followUp === "melee") {
     const c = MELEE_STARTS[me.machine]!.find((q) => q.key === (scene.distance > 40 ? "f" : "n"))!;
-    if (me.action && !routeOpen(me, "melee")) return undefined;
+    if (busy(me) && !routeOpen(me, "melee")) return undefined;
     mind.followUp = "";
     return scene.redLock &&
       !scene.foe.untouchable &&
@@ -84,7 +84,7 @@ export function doFollowUp(kit: Kit, scene: Scene): number | undefined {
       : undefined;
   }
   const play = PLAYS.get(mind.followUp)!;
-  if (me.action && (keepsShining(kit, scene) || !routeOpen(me, play.key))) return undefined;
+  if (busy(me) && (keepsShining(kit, scene) || !routeOpen(me, play.key))) return undefined;
   mind.followUp =
     me.action === play.def && me.timesInRow + 1 < (play.def.inRow ?? 0) ? play.def.id : "";
   if (

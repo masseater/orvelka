@@ -4,6 +4,7 @@ import {
   applyHit,
   cloneWorld,
   createWorld,
+  opensFrom,
   packPad,
   setState,
   stepWorld,
@@ -136,9 +137,8 @@ export function opensAt(when: When, c: MoveCard): number {
   const a = c.def as ActionDef;
   if (typeof when === "number") return when;
   if (when === "start") return 1;
-  return when === "last"
-    ? Math.max(a.start, ...(a.spawns ?? []).map((s) => s.at))
-    : (a.spawns?.[0]?.at ?? a.start);
+  if (when === "fire") return opensFrom(a);
+  return Math.max(opensFrom(a), ...(a.spawns ?? []).map((s) => s.at));
 }
 
 export function struck(

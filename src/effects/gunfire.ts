@@ -31,6 +31,7 @@ const QUIET = new Set<Look>([
   "wall",
   "mine",
   "lens",
+  "float",
   "dart",
   "fog",
   "barnacle",

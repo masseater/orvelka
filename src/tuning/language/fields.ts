@@ -67,6 +67,7 @@ const Look = oneOf(
   "drone",
   "laser",
   "lens",
+  "float",
   "dart",
   "needle",
   "spear",
@@ -264,7 +265,6 @@ const bullet = {
 const aim = {
   at: opt(Frame, "撃つコマ。省くと start"),
   from: opt(V3, "砲口。省くと機体の gun。over のときは、敵の位置からのずれ"),
-  away: opt(V3, "腕が離れている形態での砲口"),
   yaw: opt(num, "横へ外す角度(度)。正は左。左右を入れ替えると逆になる"),
   pitch: opt(num, "上へ外す角度(度)"),
   nose: opt(num, "砲が機首から振れる限り(度)"),
@@ -468,6 +468,9 @@ const Mode = Schema.Struct({
   wind: opt(Form, "この形態まで、1段ずつ上げる"),
   release: opt(Form, "撃つ間だけ、この形態になる"),
   frames: opt(Frame, "続くコマ数。省くと、次に変えるまで"),
+  recall: flag(
+    "腕の武装を敵の所へ送り出している形態。時間が切れるか、ダウンするか、変形、格闘、docks の技を出すと、送り出した drone ごと戻る",
+  ),
 }).annotate({ identifier: "Mode", description: "形態を変える" });
 const Loop = Schema.Struct({
   from: Frame,
@@ -518,6 +521,10 @@ const more = {
     int,
     "撃った瞬間から、同じボタンを押し直して続けられる数。3 なら3連射。2発目からは、あいだにステップされても狙い直す",
   ),
+  opens: opt(
+    Frame,
+    "ここからほかの武装へキャンセルできる。技の動きが出切ったコマを書く。省くと、弾が出るコマか、当たり始めるコマ",
+  ),
   evade: opt(Span, "敵の誘導を切るコマ"),
   armor: opt(Span, "撃たれても斬られてもよろけないコマ"),
   counter: opt(Span, "格闘を受けると返し技を出すコマ"),
@@ -527,6 +534,7 @@ const more = {
   ground: flag("空中で出すと、地面へ降りる"),
   loop: opt(Loop),
   mode: opt(Mode),
+  docks: flag("送り出した腕の武装を呼び戻してから出す"),
   aid: opt(
     Schema.Struct({
       boost: says(num, "相方のブーストが戻る割合"),

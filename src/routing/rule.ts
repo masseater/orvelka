@@ -1,7 +1,7 @@
 import balance from "../../BALANCE.md?raw";
 import { el } from "./dom.ts";
 
-const TITLE = "## 武装から武装へのキャンセル";
+const TITLES = ["## つなぎ\n", "## 方針：つなぎの強さ\n"];
 
 const cells = (line: string): string[] =>
   line
@@ -28,8 +28,9 @@ function table(lines: string[]): HTMLElement {
 }
 
 export function ruleView(): HTMLElement {
-  const text = balance.slice(balance.indexOf(TITLE)).split("\n## ")[0]!;
-  const blocks = text.split(/\n\n+/).map((b) => b.trim());
+  const blocks = TITLES.flatMap((title) =>
+    balance.slice(balance.indexOf(title)).split("\n## ")[0]!.split(/\n\n+/),
+  ).map((b) => b.trim());
   return el(
     "section",
     "rule",

@@ -86,6 +86,7 @@ describe("機体の定義の書き方", () => {
     ["名前のない技", (s) => delete s.words.moves.rush, "words moves"],
     ["名前だけの技", (s) => (s.words.moves.rash = ["総帆斬り"]), "words moves.rash"],
     ["ない技へのつなぎ", (s) => (s.rules.routes[0][2][1] = "spShott"), "rules routes.0.2.1"],
+    ["ない技への補正", (s) => (s.rules.rates = [["sub", "spShott", 1]]), "rules rates.0.1"],
     [
       "ない技からの派生",
       (s) => (s.strings.branches.rush.from = ["n", "x"]),

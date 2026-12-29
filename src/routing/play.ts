@@ -9,20 +9,14 @@ import {
   type World,
 } from "#/sim/index.ts";
 import { enter, parse, press } from "#/trials/index.ts";
-import {
-  MACHINES,
-  actionsOf,
-  type ActionDef,
-  type MoveCard,
-  type MoveKey,
-} from "#/tuning/index.ts";
+import { MACHINES, type ActionDef, type MoveCard, type MoveKey } from "#/tuning/index.ts";
 import type { Rule } from "./change.ts";
 import { cardsOf } from "./pairs.ts";
 
 export type Dodge = "stand" | "walk" | "step" | "dash" | "flee" | "guard" | "shoot";
 export interface Beat {
   do: MoveKey | "dash" | "jump";
-  on?: "fire" | "hit" | "calm" | number;
+  on?: "fire" | "last" | "hit" | "calm" | number;
   mash?: true;
 }
 export interface Scene {
@@ -67,22 +61,12 @@ const tapOf = (key: MoveKey): number => parse(press(key))[0]!;
 export function under<T>(machine: number, rule: Rule | null, go: () => T): T {
   if (!rule) return go();
   const m = MACHINES[machine]!;
-  const { routes, stands } = m;
-  const back = rule.loads.map(([key, ammo]) => {
-    const a = actionsOf(m)[cardsOf(machine).find((c) => c.key === key)!.slot]!;
-    const had = a.ammo;
-    a.ammo = ammo;
-    return (): void => {
-      if (had) a.ammo = had;
-      else delete a.ammo;
-    };
-  });
-  Object.assign(m, { routes: rule.routes, stands: rule.stands });
+  const { routes, rates } = m;
+  Object.assign(m, rule);
   try {
     return go();
   } finally {
-    back.forEach((undo) => undo());
-    Object.assign(m, { routes, stands });
+    Object.assign(m, { routes, rates });
   }
 }
 
@@ -93,6 +77,7 @@ const calm = (f: Fighter): boolean =>
   f.state !== ST.dash;
 const firstAct = (a: ActionDef): number =>
   Math.min(a.spawns?.[0]?.at ?? a.start, a.glide?.from ?? 999, a.start);
+const lastAct = (a: ActionDef): number => a.spawns?.at(-1)?.at ?? firstAct(a);
 
 export const openWorld = (machine: number): World =>
   createWorld({
@@ -108,6 +93,7 @@ class Hand {
   private fresh = true;
   private struck = false;
   private fired = false;
+  private spent = false;
   private wait = 0;
   private mashing = false;
   readonly marks: Run["marks"] = [];
@@ -130,7 +116,7 @@ class Hand {
     const ripe =
       typeof on === "number"
         ? this.wait++ >= on
-        : { fire: this.fired, hit: this.struck, calm: calm(me) }[on];
+        : { fire: this.fired, last: this.spent, hit: this.struck, calm: calm(me) }[on];
     if (!ripe) return N;
     if (now.do === "dash" || now.do === "jump") {
       this.next();
@@ -158,9 +144,11 @@ class Hand {
         this.next();
       }
     }
-    if (id && id !== had && !(me.meleeKey && had.startsWith(BLADES)))
+    const winding = this.beat === 0 && charged(this.cardOf(now?.do ?? "", me.mode));
+    if (id && id !== had && !winding && !(me.meleeKey && had.startsWith(BLADES)))
       this.marks.push({ at: i, what: me.action?.label ?? "格闘" });
     this.fired ||= me.action ? me.moveFrame >= firstAct(me.action) : me.meleePhase > 0;
+    this.spent ||= me.action ? me.moveFrame >= lastAct(me.action) : this.fired;
     this.struck ||= w.events.some((e) => e.t === "hit" && e.b === me.slot);
   }
 
@@ -177,7 +165,7 @@ class Hand {
     this.mashing = this.s.beats[this.beat]?.mash ?? false;
     this.beat++;
     this.fresh = true;
-    this.fired = this.struck = false;
+    this.fired = this.spent = this.struck = false;
     this.wait = 0;
   }
 }

@@ -11,7 +11,7 @@ import {
   type Shot,
   type World,
 } from "#/sim/state.ts";
-import { SYSTEM, trains, type Cling, type ShotSpec, type Spawn } from "#/tuning/index.ts";
+import { SYSTEM, trained, trains, type Cling, type ShotSpec, type Spawn } from "#/tuning/index.ts";
 import type { V3 } from "#/vec.ts";
 import { finalDart, headStart, isCurling, leapOver } from "./flight.ts";
 import {
@@ -24,7 +24,7 @@ import {
   preyAt,
   type Goal,
 } from "./goal.ts";
-import { shinesOnTheMove, spawnAt, swings, trainGun, withinNose } from "./muzzle.ts";
+import { shinesOnTheMove, spawnAt, trainGun, withinNose } from "./muzzle.ts";
 
 export const turnsBody = (f: Fighter, sp: Spawn): boolean =>
   sp.shot.kind === "laser" &&
@@ -46,7 +46,7 @@ interface Gun {
 function gunOf(w: World, f: Fighter, sp: Spawn, g: Goal, unit?: Pose): Gun {
   const side = unit ? 1 : f.side;
   const off = { yawOff: (sp.yaw ?? 0) * side, pitchOff: sp.pitch ?? 0 };
-  if (!unit && g.live && swings(f, sp)) {
+  if (!unit && g.live && trained(sp)) {
     const gun = trainGun(w, f, sp, g);
     return { ...gun, ...off, body: turnsBody(f, sp) ? gun.yaw : f.yaw };
   }

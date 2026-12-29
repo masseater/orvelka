@@ -8,10 +8,12 @@ export type Answer = "now" | "plan";
 export interface Said {
   answer?: Answer;
   memo?: string;
+  rate?: number;
 }
 const REACH = 90;
 const TILT = 0.04;
 const FLING = 160;
+const RATES = [0.6, 0.7, 0.8, 0.9, 1];
 const ANSWERS: readonly (readonly [Answer, string])[] = [
   ["now", "今のまま"],
   ["plan", "案にする"],
@@ -20,7 +22,9 @@ const ANSWERS: readonly (readonly [Answer, string])[] = [
 export class Deck {
   answered: (answer: Answer) => void = () => {};
   wrote: (memo: string) => void = () => {};
+  rated: (rate: number) => void = () => {};
   private readonly face = el("article", "face");
+  private readonly rates = el("div", "rates");
   private readonly memo = el("textarea", "memo");
   private readonly keys = ANSWERS.map(([id, name]) => key(name, false, () => this.throw(id), id));
   private readonly answers = el("div", "answers", ...this.keys);
@@ -30,7 +34,9 @@ export class Deck {
     this.memo.placeholder = "メモ";
     this.memo.setAttribute("aria-label", "メモ");
     this.memo.oninput = () => this.wrote(this.memo.value);
-    box.append(this.face, this.memo, this.answers);
+    this.rates.setAttribute("role", "group");
+    this.rates.setAttribute("aria-label", "キャンセル補正");
+    box.append(this.face, this.rates, this.memo, this.answers);
     this.face.onpointerdown = (e) => {
       if (this.answers.hidden) return;
       this.from = e.clientX;
@@ -51,11 +57,19 @@ export class Deck {
     };
   }
 
+  rate(now: number): void {
+    this.rates.replaceChildren(
+      el("span", "", "キャンセル補正"),
+      ...RATES.map((r) => key(String(r), r === now, () => this.rated(r))),
+    );
+  }
+
   show(card: Card, said: Said | undefined, place: string): void {
     const { machine, beats } = card.scene;
     const row = (name: string, text: string | undefined): HTMLElement[] =>
       text ? [el("dt", "", name), el("dd", "", text)] : [];
     this.answers.hidden = card.sort === "keep";
+    this.rates.hidden = card.sort === "cut";
     this.face.replaceChildren(
       el("p", "sort", el("span", "", SORTS[card.sort]), el("span", "place", place)),
       el("h2", "", labelOf(machine, card.from), el("i", "", "→"), labelOf(machine, card.to)),

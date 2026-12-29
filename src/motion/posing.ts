@@ -90,6 +90,7 @@ export interface Plan {
   slack: number;
   look: number;
   limp: number;
+  slam?: boolean;
 }
 
 export const put = (p: Pose, o: Part, k = 1): void => {

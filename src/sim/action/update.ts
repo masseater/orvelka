@@ -1,6 +1,7 @@
 import { atan2, clamp, cos, len2, len3, sin, turnTo } from "#/math.ts";
 import { callAssists, echoShots } from "#/sim/assist.ts";
-import { alive, endAction, isReacting } from "#/sim/condition.ts";
+import { alive, isReacting, retire } from "#/sim/condition.ts";
+import { takeForm } from "#/sim/form.ts";
 import { swingHit, type Hit } from "#/sim/hit/index.ts";
 import { PRESS, gripped } from "#/sim/input.ts";
 import { regainAmmo } from "#/sim/magazine.ts";
@@ -18,16 +19,7 @@ import {
   toGoal,
   toNeutral,
 } from "#/sim/move/index.ts";
-import {
-  LASER_TICK,
-  aimFor,
-  bearing,
-  facesFoe,
-  fire,
-  goalOf,
-  lockOn,
-  relay,
-} from "#/sim/shots/index.ts";
+import { aimFor, bearing, facesFoe, fire, goalOf, lockOn, relay } from "#/sim/shots/index.ts";
 import { groundAt } from "#/sim/stage.ts";
 import { ST, allyOf, ammoSlot, bySlot, emit, spec, type Fighter, type World } from "#/sim/state.ts";
 import { finalHitOf, firesAt } from "#/sim/timing.ts";
@@ -38,8 +30,8 @@ import {
   SYSTEM,
   actionsOf,
   aimTurnOf,
-  beamOf,
   formAfter,
+  spentAt,
   type ActionDef,
   type MeleeStage,
   type MoveKey,
@@ -76,9 +68,7 @@ function switchMode(w: World, f: Fighter, a: ActionDef): void {
   const q = a.mode!;
   const form = formAfter(a, f.mode);
   if (form === f.mode && q.set === undefined) return;
-  f.modeLeft = (q.frames ?? 0) * (q.release ? f.mode : 1);
-  f.mode = form;
-  emit(w, "mode", f, form);
+  takeForm(w, f, form, (q.frames ?? 0) * (q.release ? f.mode : 1));
 }
 
 function kickBack(f: Fighter, kick: number, yaw: number): void {
@@ -106,11 +96,6 @@ function warnOfBlow(w: World, f: Fighter, a: ActionDef, blow: MeleeStage, was: n
   emit(w, "swing", f, left, a.id);
 }
 
-function firstBlow(a: ActionDef): number {
-  const beam = beamOf(a);
-  return beam ? beam.at + (beam.shot.every ?? LASER_TICK) : a.start;
-}
-
 export function updateAction(w: World, f: Fighter, hits: Hit[]): void {
   const a = f.action!;
   const was = f.moveFrame;
@@ -127,7 +112,7 @@ export function updateAction(w: World, f: Fighter, hits: Hit[]): void {
     f.ammo[slot]!--;
   if (a.loop && f.moveFrame >= a.loop.to && was < a.loop.to && loopsAgain(w, f, a))
     f.moveFrame = a.loop.from;
-  if (was < firstBlow(a) && !f.turnedAround && f.state !== ST.land && foeOutsideArc(w, f, a)) {
+  if (was < spentAt(a) && !f.turnedAround && f.state !== ST.land && foeOutsideArc(w, f, a)) {
     f.turnedAround = 1;
     stopInPlace(f);
   }
@@ -147,7 +132,7 @@ export function updateAction(w: World, f: Fighter, hits: Hit[]): void {
     if (f.moveFrame === s.at || (quick && f.moveFrame === s.at + 1)) {
       const { goal: g, yaw } = aimFor(w, f, s);
       f.yaw = yaw;
-      fire(w, f, s, a.id, f.cancelPenalty ? SYSTEM.damage.cancelRate : 1, g);
+      fire(w, f, s, a.id, f.cancelRate, g);
       if (s === a.spawns![0]) {
         const live = goalOf(w, f, Infinity);
         echoShots(w, f, a.id, live);
@@ -213,7 +198,7 @@ export function updateAction(w: World, f: Fighter, hits: Hit[]): void {
   ) {
     if ((slam && diving) || blow.hits || was < blow.start)
       cleave(w, f, blow, { by: f.slot, source: a.id });
-    if (swingHit(w, f, f, finalHitOf(f, blow, blow.start), hits, a.id)) {
+    if (swingHit(w, f, f, finalHitOf(f, blow, blow.start), hits, a.id, f.cancelRate)) {
       f.hitsLanded++;
       if (blow.hits) f.tracking = 1;
     }
@@ -321,7 +306,7 @@ export function updateAction(w: World, f: Fighter, hits: Hit[]): void {
   }
   if (f.moveFrame >= a.total || (f.firesAnyway && f.moveFrame >= firesAt(a))) {
     const back = f.state === ST.act;
-    endAction(f);
+    retire(f);
     if (back) toNeutral(f);
   }
 }

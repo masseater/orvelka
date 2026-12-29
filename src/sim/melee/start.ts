@@ -1,10 +1,12 @@
 import { atan2, clamp, cos, len2, sin } from "#/math.ts";
-import { LINK, lockIn, lockOf, startAction, type Link } from "#/sim/action/index.ts";
+import { LINK, lockIn, lockOf, rateOf, startAction, type Link } from "#/sim/action/index.ts";
 import { endAction, limp, setState } from "#/sim/condition.ts";
+import { recall } from "#/sim/form.ts";
 import { toGoal } from "#/sim/move/index.ts";
 import { goalOf } from "#/sim/shots/index.ts";
 import { ST, bySlot, emit, spec, type Fighter, type World } from "#/sim/state.ts";
 import {
+  CARDS,
   SYSTEM,
   isMelee,
   swerve,
@@ -46,7 +48,9 @@ export function startRush(w: World, f: Fighter, key: string, d: MeleeDef, link: 
   const side = f.input.ask.x;
   const caught = f.hitsLanded > 0;
   const was = lockOf(f);
+  f.cancelRate = rateOf(f, CARDS.get(d.id)!.key, link);
   endAction(f);
+  recall(w, f);
   f.meleeKey = key;
   f.meleeSide = side;
   f.input.rootX = f.input.x === side ? side : 0;

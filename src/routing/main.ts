@@ -1,18 +1,17 @@
 import { Keep, storeOf, unpack, type Store } from "#/host.ts";
-import { MACHINES } from "#/tuning/index.ts";
+import { MACHINES, SYSTEM, namesOf } from "#/tuning/index.ts";
 import { Deck, paintFacts, type Said } from "./deck.ts";
-import { $, key } from "./dom.ts";
+import { $, el, key } from "./dom.ts";
 import { Duel, type Eye } from "./duel.ts";
 import { filmsOf, lengthOf, type Film, type Films } from "./film.ts";
 import { DODGES } from "./names.ts";
-import { payView } from "./pay.ts";
 import { PLANS, type Card, type Plan } from "./plan.ts";
 import type { Dodge } from "./play.ts";
 import { ruleView } from "./rule.ts";
 import { Strip, legend } from "./strip.ts";
-import { pairsView, scaleView } from "./table.ts";
+import { gainsView, pairsView } from "./table.ts";
 
-type Tab = "route" | "pairs" | "scale" | "pay" | "rule";
+type Tab = "route" | "pairs" | "gains" | "rule";
 interface State {
   card: string;
   tab: Tab;
@@ -21,8 +20,7 @@ interface State {
 const TABS: Record<Tab, string> = {
   route: "ルート",
   pairs: "全部の組",
-  scale: "物差し",
-  pay: "払わせ方",
+  gains: "強さ",
   rule: "基準",
 };
 const EYES: readonly (readonly [Eye, string])[] = [
@@ -44,6 +42,7 @@ let card: Card = cards[0]!;
 let tab: Tab = "route";
 let dodge: Dodge | undefined;
 let bridged = false;
+let machine = card.scene.machine;
 let films: Films;
 let duel: Duel | null = null;
 let store: Store | null = null;
@@ -53,7 +52,14 @@ let saving = 0;
 const keep = new Keep<State>("routes", () => ({ card: card.id, tab, said }));
 const strip = new Strip();
 const deck = new Deck($("#deck"));
-const planOf = (c: Card): Plan => PLANS.find((p) => p.machine === c.scene.machine)!;
+const plan = (): Plan => PLANS.find((p) => p.machine === machine)!;
+const left = (): number => cards.filter((c) => !said[c.id]?.answer).length;
+const rateOf = ({ id, from, to, scene }: Card): number =>
+  said[id]?.rate ??
+  MACHINES[scene.machine]!.rates?.find(
+    ([a, b]) => namesOf(from).includes(a) && namesOf(to).includes(b),
+  )?.[2] ??
+  SYSTEM.damage.cancelRate;
 const pair = (): [Film, Film] => [(bridged && films.dash) || films.now, films.plan];
 
 function save(more: Said, wait: number): void {
@@ -141,7 +147,8 @@ const all = (): Film[] => [films.now, films.dash, films.plan].filter((f): f is F
 const long = (): number => lengthOf(all());
 
 function shoot(): void {
-  films = filmsOf(card, dodge);
+  films = filmsOf(card, dodge, said[card.id]?.rate);
+  deck.rate(rateOf(card));
   strip.show(all(), long());
   paintFacts(films);
   duel?.swap(pair(), long());
@@ -152,12 +159,11 @@ async function open(next: Card): Promise<void> {
   dodge = undefined;
   bridged = false;
   $("#kept").textContent = "";
-  const { cards: mine } = planOf(card);
-  const done = mine.filter((c) => said[c.id]?.answer).length;
-  const place =
-    card.sort === "keep" ? "" : `${mine.indexOf(card) + 1}/${mine.length}　判定 ${done}`;
-  deck.show(card, said[card.id], place);
-  films = filmsOf(card, dodge);
+  machine = card.scene.machine;
+  const place = card.sort === "keep" ? "" : `残り ${left()}枚`;
+  deck.show(card, said[card.id], `${MACHINES[machine]!.name}　${place}`);
+  deck.rate(rateOf(card));
+  films = filmsOf(card, dodge, said[card.id]?.rate);
   strip.show(all(), long());
   paintFacts(films);
   tools();
@@ -178,13 +184,24 @@ const step = (by: number): void => {
 };
 
 function heads(): void {
+  const costs = [...new Set(PLANS.map((p) => MACHINES[p.machine]!.cost))];
+  const option = (p: Plan): HTMLElement => {
+    const open = p.cards.filter((c) => !said[c.id]?.answer).length;
+    const o = el("option", "", `${MACHINES[p.machine]!.name}${open ? `　残り ${open}枚` : ""}`);
+    o.value = String(p.machine);
+    o.selected = p.machine === machine;
+    return o;
+  };
   $("#machines").replaceChildren(
-    ...PLANS.map((p) =>
-      key(MACHINES[p.machine]!.name, p === planOf(card), () => {
-        void open(p.cards.find((c) => !said[c.id]?.answer) ?? p.cards[0]!);
-        turn(tab === "pairs" ? "pairs" : "route");
-      }),
-    ),
+    ...costs.map((cost) => {
+      const g = el(
+        "optgroup",
+        "",
+        ...PLANS.filter((p) => MACHINES[p.machine]!.cost === cost).map(option),
+      );
+      g.label = String(cost);
+      return g;
+    }),
   );
   $("#tabs").replaceChildren(
     ...(Object.entries(TABS) as [Tab, string][]).map(([id, name]) =>
@@ -196,17 +213,17 @@ function heads(): void {
 function turn(to: Tab): void {
   tab = to;
   if (location.hash !== `#${to}`) history.replaceState(null, "", `#${to}`);
+  if (to === "route" && machine !== card.scene.machine) machine = card.scene.machine;
   $("#stage").hidden = to !== "route";
   $("#page").hidden = to === "route";
-  $("#machines").hidden = to !== "route" && to !== "pairs";
+  $("#pick").hidden = to !== "route" && to !== "pairs";
   const views: Record<Exclude<Tab, "route">, () => HTMLElement> = {
     pairs: () =>
-      pairsView(planOf(card), (c) => {
+      pairsView(plan(), (c) => {
         turn("route");
         void open(c);
       }),
-    scale: scaleView,
-    pay: payView,
+    gains: gainsView,
     rule: ruleView,
   };
   if (to !== "route") {
@@ -222,6 +239,17 @@ deck.answered = (answer) => {
   step(1);
 };
 deck.wrote = (memo) => save({ memo }, WAIT);
+deck.rated = (rate) => {
+  save({ rate }, 0);
+  shoot();
+};
+$<HTMLSelectElement>("#machines").onchange = (e) => {
+  machine = Number((e.target as HTMLSelectElement).value);
+  const { cards: mine } = plan();
+  const next = mine.find((c) => !said[c.id]?.answer) ?? mine[0];
+  if (next) void open(next);
+  turn(next && tab !== "pairs" ? "route" : "pairs");
+};
 strip.scrub = (at) => {
   if (!duel) return;
   duel.still = true;
@@ -240,6 +268,7 @@ async function share(): Promise<void> {
       said = { ...said, ...had };
       if (had[card.id] && document.activeElement?.tagName !== "TEXTAREA")
         deck.mark(had[card.id]!.answer);
+      heads();
     },
     () => ($("#kept").textContent = "前の判定を読めなかった"),
   );
@@ -247,10 +276,10 @@ async function share(): Promise<void> {
 
 keep.boot((had) => {
   said = had?.said ?? {};
-  card = cards.find((c) => c.id === had?.card) ?? card;
+  card = cards.find((c) => c.id === had?.card) ?? cards.find((c) => !said[c.id]?.answer) ?? card;
   const asked = location.hash.slice(1) as Tab;
-  tab = asked in TABS ? asked : (had?.tab ?? "route");
-  films = filmsOf(card, dodge);
+  tab = asked in TABS ? asked : had && had.tab in TABS ? had.tab : "route";
+  films = filmsOf(card);
   turn(tab);
   void open(card);
   void share();
