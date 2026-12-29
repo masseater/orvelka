@@ -71,14 +71,8 @@ export class Stand {
     else {
       this.feet.step(mode, ground, { L: put("L"), R: put("R") }, WALK, plan.pace, plan.slack);
       this.marks = this.feet.marks;
-      if (plan.slam)
-        for (const side of BOTH) {
-          const { x, y, z } = this.feet.s.sole[side];
-          this.marks.push({ side, hard: 0.6, x, y, z });
-        }
       this.scrape = this.feet.s.scrape;
-      const tread = style.gait.bob * (style.chassis?.tread ?? 1);
-      for (const m of this.marks) this.dress.stamp((m.hard > 0.5 ? 9 : 2.2) * tread);
+      this.dress.stamp(2.2 * this.marks.length * style.gait.bob * (style.chassis?.tread ?? 1));
     }
     for (const s of BOTH) {
       const loose = mode === "free" || step === (s === "L" ? 1 : 2);

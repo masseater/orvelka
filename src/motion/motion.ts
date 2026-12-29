@@ -312,7 +312,7 @@ export class Motion extends Frames {
       ? 0
       : heading.near + (this.contact.orbit(deed, heading.near) - heading.near) * 0.5;
     this.extras(w, f, goal, deed, plan);
-    const cut = felt.cuts(f, deed?.key ?? "", enters);
+    const cut = felt.cuts(f, (deed ?? plan).key ?? "", enters);
     const frozen = still && !hurting && f.state !== ST.down;
     this.posed = frozen && felt.held > 2;
     springs.age(cut, (touched && f.state === ST.land) || f.state === ST.step, still);

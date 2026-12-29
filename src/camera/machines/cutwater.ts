@@ -1,18 +1,4 @@
-import {
-  both,
-  burst,
-  charge,
-  crush,
-  cut,
-  duet,
-  finish,
-  leap,
-  loft,
-  snipe,
-  wide,
-  type Make,
-  type Tweak,
-} from "#/camera/cue-kit.ts";
+import { crush, cut, duet, finish, loft, type Make, type Tweak } from "#/camera/cue-kit.ts";
 import type { MachineCues } from "#/camera/machine-cues.ts";
 
 const BLADE = 1;
@@ -20,23 +6,7 @@ const circling = (o: Tweak = {}): Make =>
   duet({ hit: false, ease: 10, dolly: 0.8, rise: -6, fov: -3, ...o });
 
 export const cutwater: MachineCues = {
-  shots: {
-    sub: snipe({ dolly: 0.88, orbit: 6, fov: -4 }),
-    spshot: wide({ dolly: 1.2, rise: -5 }),
-    "spshot.back": wide(),
-    "spshot.side": wide(),
-    spmelee: charge(),
-    "spmelee.side": charge({ dolly: 0.94, rise: -3 }),
-    cs: burst(),
-    cm: both(
-      charge({ to: 60, ease: 14, orbit: 76, dolly: 0.86, rise: -10, fov: 0, beside: BLADE }),
-      finish({ ease: 10, orbit: 78, dolly: 0.74, rise: -12, roll: 5, beside: BLADE }),
-    ),
-    b: both(
-      leap({ orbit: 44, beside: BLADE }),
-      finish({ ease: 8, orbit: 74, dolly: 0.82, rise: -10, hang: 0.5, beside: BLADE }),
-    ),
-  },
+  shots: { cm: finish({ orbit: 78, dolly: 0.74, rise: -12, roll: 5, beside: BLADE }) },
   bouts: {
     n: {
       beside: BLADE,

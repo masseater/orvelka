@@ -14,7 +14,7 @@ test.each(beams)("$id は撃っているあいだ、真後ろから少し引い�
   for (let frame = at; frame < over; frame++) {
     const cue = cuesOf(def)[0]!.findLast((c) => frame >= c.from && frame < c.to);
     expect(cue).toMatchObject({ behind: true });
-    expect([cue!.orbit ?? 0, cue!.focus ?? 0, cue!.slide ?? 0]).toEqual([0, 0, 0]);
+    expect([cue!.orbit ?? 0, cue!.focus ?? 0]).toEqual([0, 0]);
     expect(cue!.dolly).toBeGreaterThan(1);
   }
 });

@@ -1,28 +1,9 @@
 import { finale, stance, under } from "#/camera/board-kit.ts";
-import {
-  both,
-  burst,
-  charge,
-  cut,
-  finish,
-  KIT,
-  pose,
-  wide,
-  tilt,
-  afar,
-  ABOVE,
-} from "#/camera/cue-kit.ts";
+import { ABOVE, afar, cut, finish, tilt } from "#/camera/cue-kit.ts";
 import type { MachineCues } from "#/camera/machine-cues.ts";
 
 export const ballast: MachineCues = {
-  shots: {
-    sub: wide({ dolly: 1.12 }),
-    spshot: pose({ ...KIT, orbit: -18 }),
-    "spshot.back": burst(),
-    spmelee: both(charge(), finish({ orbit: 48 })),
-    cs: burst(),
-    "fly.melee": wide({ dolly: 1.12 }),
-  },
+  shots: { spmelee: finish({ orbit: 48 }) },
   boards: {
     super: ({ start }) => ({
       cuts: [
