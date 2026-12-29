@@ -101,11 +101,13 @@ const other = (n: Side): Side => (n === "L" ? "R" : "L");
 export class Feet {
   readonly reach: number;
   readonly stride: number;
+  readonly high: number;
   s = feetState();
   marks: FootMark[] = [];
-  constructor(reach: number, stride: number) {
+  constructor(reach: number, stride: number, high = 1.7) {
     this.reach = reach;
     this.stride = stride;
+    this.high = high;
   }
 
   private place(g: Ground, r: Rest, n: Side, ahead = 0): { x: number; z: number; yaw: number } {
@@ -315,7 +317,7 @@ export class Feet {
         if (u < SWING) {
           if (!t.on) this.depart(n, 1, 1.5, 0.35);
           t.hard = 0.35;
-          t.high = 1.7;
+          t.high = this.high;
           const p = this.place(g, rest[n], n, (SWING - u) / beat);
           p.x += vx * over * full;
           p.z += vz * over * full;
