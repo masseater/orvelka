@@ -8,6 +8,7 @@ import {
   SYSTEM,
   derived,
   isMelee,
+  namesOf,
   reachOf,
   spentAt,
   trains,
@@ -31,11 +32,35 @@ const STREAMS = ["ballast.main", "ballast.main.aft", "ballast.main.light", "kedg
 const VOLLEYS = ["outrigger.main", "skipjack.main"];
 const UNBROKEN = ["ballast b", "capstan melee", "halyard b", "halyard melee"];
 const WOVEN = [
+  "ballast spMelee",
+  "ballast sub",
+  "bollard spMelee.n",
+  "bollard spShot.n",
+  "bollard sub",
+  "capstan spShot",
   "cutwater spMelee",
   "cutwater sub",
+  "davit spMelee.n",
+  "davit sub",
+  "fender spMelee.side",
+  "fender sub",
+  "fid spMelee.n",
+  "fid sub",
+  "foghorn spShot",
   "fresnel spShot",
+  "halyard spShot.side",
+  "halyard sub.n",
+  "harpoon spMelee",
+  "harpoon spShot.n",
+  "kedge spMelee",
+  "limpet spMelee.n",
+  "limpet sub.n",
   "outrigger spShot.fore",
   "semaphore sub",
+  "sextant spMelee.back",
+  "sextant sub.n",
+  "skipjack spShot.side",
+  "skipjack sub.n",
 ];
 
 const shot = (c: MoveCard): ActionDef => c.def as ActionDef;
@@ -223,9 +248,17 @@ describe("つなぎの原則", () => {
       const written = MACHINES[c.machine]!.routes.flatMap(([from, when, to]) =>
         trunk(from) === "main" && when !== "never" ? to : [],
       );
-      const presses = Object.entries({ sub: "5S", spShot: "6X", spMelee: "5Z", melee: "5B" });
+      const sided = [...CARDS.values()].some(
+        (q) => q.machine === c.machine && q.key === "spShot.side",
+      );
+      const presses = Object.entries({
+        sub: "5S",
+        [sided ? "spShot.side" : "spShot"]: "6X",
+        spMelee: "5Z",
+        melee: "5B",
+      });
       for (const [key, press] of presses) {
-        if (written.some((k) => k === key)) continue;
+        if (written.some((k) => namesOf(key).includes(k))) continue;
         for (const escape of ["", STEP, LEAP])
           expect(waits(c, escape, press), `${escape} ${press}`).toBeGreaterThanOrEqual(MAIN_REST);
         expect(waits(c, DASH, press), press).toBeLessThan(MAIN_REST / 2);
