@@ -98,6 +98,7 @@ export function stepFighter(w: World, f: Fighter, hits: Hit[]): boolean {
   if (f.boost <= 0 && !f.grounded && isFree(f)) f.airborneOver++;
   if (f.airborneOver < SYSTEM.move.overheatPenalty) answer(w, f);
   runNext(w, f);
+  if (f.restLeft > 0) f.restLeft--;
   updateBody(w, f);
   if (f.stepRest > 0 && f.state !== ST.step)
     f.stepRest =

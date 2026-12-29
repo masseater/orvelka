@@ -1,5 +1,5 @@
 import { atan2, outsideCone } from "#/math.ts";
-import { endAction, floored, setState } from "#/sim/condition.ts";
+import { endAction, floored, retire, setState } from "#/sim/condition.ts";
 import { startLoading } from "#/sim/magazine.ts";
 import { aimAt, aimStraight, lever, spend, toGoal } from "#/sim/move/index.ts";
 import { bearing, goalOf, lockOn } from "#/sim/shots/index.ts";
@@ -34,7 +34,7 @@ function releaseStance(f: Fighter): void {
 
 export function foeOutsideArc(w: World, f: Fighter, a: ActionDef): boolean {
   if (a.move !== "free" || a.face !== "arc") return false;
-  const g = goalOf(w, f);
+  const g = goalOf(w, f, Infinity);
   const beam = beamOf(a);
   return outsideCone(
     f.yaw,
@@ -65,7 +65,8 @@ export function startAction(
   const [lx, lz] =
     lean || link === LINK.fork || a.weapon === "melee" ? lever(w, f, x, y) : lever(w, f);
   const was = lockOf(f);
-  const timesInRow = link === LINK.route && f.action?.id === a.id ? f.timesInRow + 1 : 1;
+  const timesInRow =
+    link === LINK.route && (f.action?.id ?? f.restOf) === a.id ? f.timesInRow + 1 : 1;
   endAction(f);
   f.action = a;
   f.moveFrame = 0;
@@ -97,7 +98,7 @@ export function startAction(
 }
 
 export function refill(w: World, f: Fighter, a: ActionDef): void {
-  endAction(f);
+  retire(f);
   if (f.state === ST.act) releaseStance(f);
   startLoading(w, f, a);
 }

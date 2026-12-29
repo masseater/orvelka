@@ -406,7 +406,8 @@ export const FORK_BULLET = {
   life: 16,
 } as const;
 
-export const MAIN_REST = 30;
+export const MAIN_HOLD = 30;
+export const MAIN_REST = 56;
 export const SLOT = {
   main: { weapon: "shot", move: "free", face: "arc" },
   sub: { weapon: "shot", move: "stop", slip: "flow", face: "follow" },

@@ -12,12 +12,14 @@ import {
 } from "#/sim/cancel.ts";
 import {
   alive,
+  busy,
   endAction,
   fixed,
   isFree,
   isMeleeAct,
   isReacting,
   recovering,
+  restingFrom,
   setState,
 } from "#/sim/condition.ts";
 import { ARM, PRESS, joined } from "#/sim/input.ts";
@@ -152,8 +154,9 @@ export function command(w: World, f: Fighter): Verdict {
     startJump(w, f);
     return "done";
   }
-  const busy = f.action !== null || f.meleeKey !== "";
-  const press = busy ? PRESS[cmd] : undefined;
+  const engaged = f.action !== null || f.meleeKey !== "";
+  const waits = busy(f);
+  const press = engaged ? PRESS[cmd] : undefined;
   const x = cmd === CMD.melee && stillLeaning(f) ? 0 : ask.x;
   const b = press && forkFor(f, press, x, ask.y);
   if (b && forkLive(f, b)) return plan(f, { ...ask, x });
@@ -166,19 +169,25 @@ export function command(w: World, f: Fighter): Verdict {
       return f.meleeStage + 1 < meleeOf(f)!.stages.length && !targetIsFloored(w, f)
         ? plan(f, CHAIN)
         : afterPlanned(w, f);
-    if (busy && (still || !canCancel(f, cmd, to)))
+    if (waits && (still || !canCancel(f, cmd, to)))
       return isStriking(f) && !missed(f) ? insteadOfPlanned(f) : "bound";
-    startMelee(w, f, busy ? LINK.route : LINK.none);
+    startMelee(w, f, waits ? LINK.route : LINK.none);
     return "done";
   }
   if (!a) return "done";
   const spent = needsLoading(f, a);
-  const slip = busy && !cut && slipped(f, a);
+  const last = f.action ?? restingFrom(f);
+  const slip = engaged && !cut && slipped(f, a);
   const to = CARDS.get(a.id)!.key as MoveKey;
-  const open = !busy || slip || (cut ? cutOpen(f, a) : canCancel(f, cmd, to));
+  const open = !waits || slip || (cut ? cutOpen(f, a) : canCancel(f, cmd, to));
   if (
     !open &&
-    !(spent && f.action && ammoSlot(f.action) === ammoSlot(a) && allReleased(f.action, f.moveFrame))
+    !(
+      spent &&
+      last &&
+      ammoSlot(last) === ammoSlot(a) &&
+      (!f.action || allReleased(last, f.moveFrame))
+    )
   ) {
     if (cut || fixed(f) || !isStriking(f)) return "bound";
     return routeLive(f, to) ? insteadOfPlanned(f) : afterPlanned(w, f);
@@ -189,13 +198,13 @@ export function command(w: World, f: Fighter): Verdict {
   }
   if (slip) f.boost = Math.min(SYSTEM.boostMax, f.boost + (f.action?.cost ?? 0));
   const thin =
-    busy &&
+    waits &&
     !slip &&
     !cut &&
     cmd !== CMD.main &&
     a.weapon === "shot" &&
     f.burstLeft === 0 &&
     !a.spawns?.every((s) => s.shot.kind === "drone");
-  startAction(w, f, a, busy && !slip ? (cut ? LINK.cut : LINK.route) : LINK.none, thin);
+  startAction(w, f, a, waits && !slip ? (cut ? LINK.cut : LINK.route) : LINK.none, thin);
   return "done";
 }

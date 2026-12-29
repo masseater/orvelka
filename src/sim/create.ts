@@ -80,6 +80,8 @@ export function createFighter(slot: number, s: Slot, stage: Stage): Fighter {
     slowLeft: 0,
     rounds: 0,
     timesInRow: 0,
+    restOf: "",
+    restLeft: 0,
     ammo: [],
     reload: [],
     loading: 0,

@@ -1,7 +1,7 @@
-import { SYSTEM, untechable } from "#/tuning/index.ts";
+import { CARDS, SYSTEM, untechable, type ActionDef } from "#/tuning/index.ts";
 import { NOTHING } from "./ask.ts";
 import { ST, meleeOf, spec, type Fighter } from "./state.ts";
-import { aboutToFire } from "./timing.ts";
+import { aboutToFire, firesAt } from "./timing.ts";
 
 export const isMeleeAct = (f: Fighter): boolean =>
   f.meleeKey !== "" || f.action?.weapon === "melee";
@@ -15,7 +15,27 @@ export function leaveMove(f: Fighter): void {
 export const shootsOnTheMove = (f: Fighter): boolean =>
   f.action?.weapon === "shot" && f.state !== ST.act;
 
+export function retire(f: Fighter): void {
+  const a = f.action;
+  const fired = a?.rest !== undefined && f.moveFrame >= firesAt(a) && !f.firesAnyway;
+  const [id, left] = !a
+    ? [f.restOf, f.restLeft]
+    : fired
+      ? [a.id, a.total - f.moveFrame + a.rest!]
+      : ["", 0];
+  endAction(f);
+  f.restOf = left > 0 ? id : "";
+  f.restLeft = Math.max(0, left);
+}
+
+export const restingFrom = (f: Fighter): ActionDef | null =>
+  f.restLeft > 0 ? (CARDS.get(f.restOf)!.def as ActionDef) : null;
+export const busy = (f: Fighter): boolean =>
+  f.action !== null || f.meleeKey !== "" || f.restLeft > 0;
+
 export function endAction(f: Fighter): void {
+  f.restOf = "";
+  f.restLeft = 0;
   f.action = null;
   f.moveFrame = 0;
   f.meleeKey = "";
