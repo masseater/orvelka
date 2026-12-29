@@ -135,8 +135,9 @@ export class Dress {
   ): Part {
     const { x, y, z } = this.sway;
     const calm = 1 - 0.7 * Math.max(aim.R, aim.L);
-    const r = 1 - aim.R;
-    const l = 1 - aim.L;
+    const slack = this.body.style.chassis?.slack ?? 1;
+    const r = (1 - aim.R) * slack;
+    const l = (1 - aim.L) * slack;
     return {
       py: Math.min(0, y) * 1.6 - jolt * 1.1,
       pz: -jolt * 2.4,
