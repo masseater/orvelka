@@ -15,7 +15,7 @@ function fork(w: World, f: Fighter, b: Fork, x: number, y: number): void {
   const { to } = b;
   if (!isMelee(to)) {
     if (needsLoading(f, to)) refill(w, f, to);
-    else startAction(w, f, to, LINK.fork, false, x, y);
+    else startAction(w, f, to, LINK.fork, x, y);
     return;
   }
   const side = x || (to.stages[0]!.path ? 0 : f.meleeKey ? f.meleeSide : f.side);

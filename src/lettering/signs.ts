@@ -40,6 +40,12 @@ export const SIGNS: Record<Sign, readonly Stroke[]> = {
   drone: [solid("M0 -8L8 0L0 8L-8 0Z"), line("M-15 -6V6M15 -6V6", 3.4)],
   laser: MARKS.laser,
   lens: [line("M0 -14Q11 0 0 14Q-11 0 0 -14Z", 3.4), line("M-15 0H-9M9 0H15", 3)],
+  float: [
+    solid("M-17 -7L-7 0L-17 7Z"),
+    solid("M17 -7L7 0L17 7Z"),
+    solid(ring(0, 0, 3.8)),
+    line("M0 -14V-9M0 9V14", 3),
+  ],
   dart: [
     solid("M-12 -9L-1 -7L-7 -2Z"),
     solid("M1 1L13 2L6 9Z"),

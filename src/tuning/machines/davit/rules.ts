@@ -69,6 +69,7 @@ export default rules({
   spShot: drone({
     start: 14,
     total: 38,
+    opens: 20,
     ammo: { max: 1, reload: 700 },
     look: "claw",
     twin: true,

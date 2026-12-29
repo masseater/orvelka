@@ -105,6 +105,7 @@ export { plunge, rouseIn } from "./thrown.ts";
 export {
   allReleased,
   firesAt,
+  opensFrom,
   firesOnRelease,
   isBlowOnly,
   isHeavyStage,

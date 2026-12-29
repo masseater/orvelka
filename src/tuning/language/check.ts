@@ -98,7 +98,14 @@ function names(s: Sheet): Problem[] {
 }
 function links(s: Sheet): Problem[] {
   const made = new Set(movesOf(s).flatMap(({ name }) => [name, name.split(".")[0]!])),
-    keys = new Set([...made, "melee", "step", "jump", ...(s.rules.morph ? ["morph"] : [])]),
+    keys = new Set([
+      ...made,
+      ...SHAPED.map((k) => `${k}.n`),
+      "melee",
+      "step",
+      "jump",
+      ...(s.rules.morph ? ["morph"] : []),
+    ]),
     gains = new Set([...made, "melee", "block"]);
   const lost = (known: ReadonlySet<string>, file: keyof Sheet, path: Path, k: string): Problem[] =>
     known.has(k) ? [] : [bad(file, path, `${k} という技はない`)];
@@ -107,6 +114,10 @@ function links(s: Sheet): Problem[] {
     ...(s.rules.routes ?? []).flatMap(([from, , to], i) => [
       ...lost(keys, "rules", ["routes", i, 0], from),
       ...to.flatMap((k, j) => lost(keys, "rules", ["routes", i, 2, j], k)),
+    ]),
+    ...(s.rules.rates ?? []).flatMap(([from, to], i) => [
+      ...lost(keys, "rules", ["rates", i, 0], from),
+      ...lost(keys, "rules", ["rates", i, 1], to),
     ]),
     ...everywhere(s).flatMap(([file, k, v, path]) =>
       k === "feed"
@@ -185,6 +196,8 @@ function order(s: Sheet): Problem[] {
         : [];
     return [
       ...late("start", "total"),
+      ...late("start", "opens"),
+      ...late("opens", "total"),
       ...late("sight", "start"),
       ...late("from", "to"),
       ...late("least", "max"),

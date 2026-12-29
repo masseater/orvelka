@@ -27,6 +27,8 @@ export type Button = "main" | "sub" | "spShot" | "spMelee" | "melee";
 export type MeleeKey = "n" | "f" | "s" | "b" | "d";
 export type MoveKey = Weapon | `${Weapon}.${string}` | "melee" | `melee.${string}`;
 export const trunk = (key: string): string => key.split(".")[0]!;
+export const namesOf = (key: string): readonly string[] =>
+  key.includes(".") ? [key, trunk(key)] : [key, `${key}.n`];
 export type Escape = "step" | "jump" | "morph";
 
 export type When = "start" | "fire" | "last" | "hit" | "never" | number;
@@ -79,6 +81,7 @@ export type Look =
   | "drone"
   | "laser"
   | "lens"
+  | "float"
   | "dart"
   | "needle"
   | "spear"
@@ -174,7 +177,6 @@ export interface Spawn {
   over?: number;
   at: number;
   from: [number, number, number];
-  away?: [number, number, number];
   yaw?: number;
   pitch?: number;
   nose?: number;
@@ -289,7 +291,15 @@ export interface ActionDef {
   barrier?: { from: number; to: number; around?: boolean; dome?: number; split?: ShotSpec };
   armor?: { from: number; to: number };
   counter?: { from: number; to: number };
-  mode?: { set?: number; toggle?: boolean; wind?: number; release?: number; frames?: number };
+  mode?: {
+    set?: number;
+    toggle?: boolean;
+    wind?: number;
+    release?: number;
+    frames?: number;
+    recall?: boolean;
+  };
+  docks?: boolean;
   aid?: { boost: number; ammo: number };
   loop?: { from: number; to: number; least?: number; max?: number; swap?: boolean };
   dive?: {
@@ -308,6 +318,7 @@ export interface ActionDef {
   noDash?: boolean;
   rehome?: boolean;
   inRow?: number;
+  opens?: number;
   rest?: number;
   cuts?: Cuts;
   lever?: Partial<Record<Lever, ActionDef>>;
@@ -438,6 +449,7 @@ export interface MachineSpec {
   modes: Mode[];
   charge: { shot: number; melee: number };
   routes: readonly Route[];
+  rates?: readonly (readonly [from: MoveKey, to: MoveKey, rate: number])[];
   branches: readonly Branch[];
   actions: Record<Shaped, ActionDef[]> & {
     chargeShot: ActionDef;

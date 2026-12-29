@@ -28,7 +28,7 @@ import {
   collapses,
   derived,
   isMelee,
-  trunk,
+  namesOf,
   type ActionDef,
   type HitKind,
   type MoveCard,
@@ -200,9 +200,7 @@ export function exercise(machine: number, look: Look): void {
   }
   for (const [from, when, to, mode] of MACHINES[machine]!.routes) {
     for (const c of cards.filter(
-      (q) =>
-        (q.key === from || trunk(q.key) === from) &&
-        (mode === undefined || q.mode < 0 || q.mode === mode),
+      (q) => namesOf(q.key).includes(from) && (mode === undefined || q.mode < 0 || q.mode === mode),
     )) {
       for (const key of to.filter((k) => k !== "jump")) {
         const name = `${c.id} > ${key}`;

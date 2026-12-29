@@ -8,7 +8,7 @@ import {
   isMelee,
   leapFrames,
   swarms,
-  trunk,
+  namesOf,
   type ActionDef,
   type Aim,
   type Button,
@@ -219,17 +219,17 @@ export const PLAYS: ReadonlyMap<string, Play> = new Map(
   [...CARDS.values()].flatMap((c): [string, Play][] => {
     const { def } = c;
     if (isMelee(def) || c.weapon === "counter") return [];
-    const next = new Set(
-      MACHINES[c.machine]!.routes.filter(
-        ([from, when]) => when !== "never" && (from === c.key || from === trunk(c.key)),
-      ).flatMap(([, , to]) => to as string[]),
-    );
+    const rows = MACHINES[c.machine]!.routes.filter(([from]) => namesOf(c.key).includes(from));
+    const reaching = (shut: boolean): ReadonlySet<string> =>
+      new Set(rows.flatMap(([, when, to]) => ((when === "never") === shut ? to : [])));
+    const [next, barred] = [reaching(false), reaching(true)];
     const links = [...CARDS.values()]
       .filter(
         (q) =>
           q.machine === c.machine &&
           !["counter", "super", "branch"].includes(q.weapon) &&
-          (next.has(q.key) || (q.weapon !== "melee" && next.has(q.weapon))),
+          (next.has(q.key) || (q.weapon !== "melee" && next.has(q.weapon))) &&
+          !namesOf(q.key).some((k) => barred.has(k)),
       )
       .map((q) => q.id);
     if (next.has("melee")) links.push("melee");

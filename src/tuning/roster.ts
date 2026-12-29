@@ -20,6 +20,7 @@ import {
 import {
   LEVERS,
   SHAPED,
+  namesOf,
   trunk,
   type ActionDef,
   type Branch,
@@ -339,13 +340,16 @@ export function fallsOf(machine: number, mode = 0): [MoveCard, MoveCard][] {
   return list("stop", mode).flatMap((from) => {
     const next = formAfter(from.def as ActionDef, mode);
     const rows = MACHINES[machine]!.routes.filter(
-      ([key, , , only]) =>
-        (key === from.key || key === trunk(from.key)) && (only === undefined || only === next),
+      ([key, , , only]) => namesOf(from.key).includes(key) && (only === undefined || only === next),
     );
     return list("free", next)
       .filter((to) => {
         const whens = rows
-          .filter(([, , keys]) => keys.includes(to.key as MoveKey))
+          .filter(([, when, keys]) =>
+            when === "never"
+              ? keys.some((k) => namesOf(to.key).includes(k))
+              : keys.includes(to.key as MoveKey),
+          )
           .map(([, when]) => when);
         return (
           to.weapon !== "branch" &&

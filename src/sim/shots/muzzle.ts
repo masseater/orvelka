@@ -2,7 +2,7 @@ import { atan2, clamp, cos, len2, len3, mixv, sin, wrap } from "#/math.ts";
 import { alive } from "#/sim/condition.ts";
 import { segmentHit } from "#/sim/stage.ts";
 import { allyOf, type Fighter, type Pose, type World } from "#/sim/state.ts";
-import { SYSTEM, reachOf, trained, type Spawn } from "#/tuning/index.ts";
+import { SYSTEM, reachOf, type Spawn } from "#/tuning/index.ts";
 import type { V3 } from "#/vec.ts";
 import { segToBody, segToPole } from "./collide.ts";
 import { bearing, levelOf, preyAt, type Goal } from "./goal.ts";
@@ -12,10 +12,6 @@ export function muzzle(o: Pose, from: Readonly<V3>): V3 {
   const c = cos(o.yaw);
   return [o.x - c * from[0] + s * from[2], o.y + from[1], o.z + s * from[0] + c * from[2]];
 }
-
-export const isDetached = (f: Fighter, sp: Spawn): boolean => sp.away !== undefined && f.mode === 1;
-export const muzzleOffset = (f: Fighter, sp: Spawn): Readonly<V3> =>
-  isDetached(f, sp) ? sp.away! : sp.from;
 
 export function detachedAt(
   w: World,
@@ -72,7 +68,7 @@ export function spawnAt(
   side: number,
   g: Goal,
 ): { at: V3; yaw: number } {
-  const [right, up, front] = muzzleOffset(f, sp);
+  const [right, up, front] = sp.from;
   const from: V3 = [right * side, up, front];
   if (sp.place === "ally") {
     const m = allyOf(w, f);
@@ -94,12 +90,11 @@ export function spawnAt(
     };
   }
   return {
-    at: isDetached(f, sp) ? detachedAt(w, f, from, g) : clearMuzzle(w, f, o, from),
+    at: clearMuzzle(w, f, o, from),
     yaw: o.yaw,
   };
 }
 
-export const swings = (f: Fighter, sp: Spawn): boolean => trained(sp) && !isDetached(f, sp);
 export const shinesOnTheMove = (f: Fighter, sp: Spawn): boolean =>
   sp.shot.kind === "laser" && f.action?.move === "free" && !f.turnedAround;
 

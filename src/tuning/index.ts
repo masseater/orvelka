@@ -13,6 +13,7 @@ export {
   leaveOf,
   swarms,
   swerve,
+  namesOf,
   trunk,
   windup,
   type ActionDef,

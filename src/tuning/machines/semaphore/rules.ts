@@ -44,6 +44,7 @@ export default rules({
     base: bolt({
       start: 14,
       total: 44,
+      opens: 22,
       dmg: 46,
       n: 3,
       gap: 7,
@@ -115,6 +116,7 @@ export default rules({
   spShot: drone({
     start: 14,
     total: 40,
+    opens: 22,
     n: 3,
     gap: 4,
     ammo: { max: 1, reload: 660 },
@@ -147,6 +149,7 @@ export default rules({
     fore: ram({
       start: 18,
       total: 62,
+      opens: 30,
       ammo: { max: 1, reload: 540 },
       weapon: "special",
       cost: 700,
@@ -229,12 +232,15 @@ export default rules({
     noDash: true,
   }),
   routes: [
-    ["sub", "fire", ["main", "melee", "spShot", "spMelee"]],
+    ["main", "fire", ["sub"]],
+    ["sub", "fire", ["melee", "spShot", "spMelee"]],
+    ["sub.side", "fire", ["main"]],
+    ["sub.side", "never", ["spMelee.n"]],
+    ["sub.back", "never", ["spMelee.n"]],
     ["spShot", "fire", ["sub", "spMelee"]],
-    ["spShot.back", "fire", ["main"]],
     ["spMelee", "start", ["step"]],
     ["spMelee", "fire", ["main", "sub", "spShot", "melee"]],
-    ["chargeShot", "fire", ["main", "sub", "spShot", "spMelee"]],
+    ["chargeShot", "fire", ["sub", "spShot", "spMelee"]],
   ],
   branches: {
     shot: {

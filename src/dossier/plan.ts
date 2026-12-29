@@ -1,4 +1,13 @@
-import { armsOf, cutBars, kinsOf, opensAt, type Arm, type Exit, type Link } from "#/links.ts";
+import {
+  armsOf,
+  cutBars,
+  kinsOf,
+  opensAt,
+  strikesAt,
+  type Arm,
+  type Exit,
+  type Link,
+} from "#/links.ts";
 import { PUSH, WAY } from "#/menu/index.ts";
 import {
   CARDS,
@@ -204,7 +213,12 @@ const sized = (list: readonly Chip[], k: number): Chip[] =>
   list.map((c) => ({ ...c, k, w: c.w * k }));
 const late = (l: Link): string =>
   typeof l.when === "number" ? `${l.when}Fから` : l.when === "hit" ? "当てて" : "";
-const shotAt = (l: Link): string => (l.when === "last" ? "撃ち切って" : late(l));
+const shotAt = (def: ActionDef, l: Link): string =>
+  l.when === "last"
+    ? "撃ち切って"
+    : l.when === "fire" && def.opens !== undefined
+      ? `${def.opens}Fから`
+      : late(l);
 const swungAt = (l: Link): string =>
   l.when === "start"
     ? "出してすぐ"
@@ -304,7 +318,7 @@ function paceOf(machine: number, arms: readonly Arm[], { fire, edge }: Frame): n
       FRAME,
       ...arms.flatMap((a) => {
         const def = a.cards[0]!.def as ActionDef;
-        const wind = opensAt(def, "fire");
+        const wind = strikesAt(def);
         const early = startsIn(machine, a);
         const { name, until } = headOf(machine, a, arms);
         const taken = early.length ? until + total(sized(early, LEAST)) : SIZE.label + name + CLEAR;
@@ -325,7 +339,7 @@ function trackOf(
   { fire, edge }: Frame,
 ): Track {
   const def = a.cards[0]!.def as ActionDef;
-  const wind = opensAt(def, "fire");
+  const wind = strikesAt(def);
   const from = fire - wind * pace;
   const { until, ...head } = headOf(machine, a, arms);
   const early = startsIn(machine, a);
@@ -339,7 +353,7 @@ function trackOf(
     .filter((l) => l.when !== "start")
     .map((l) => chipOf(machine, a, l))
     .sort(byExit);
-  const rest = [...Map.groupBy(all, (c) => shotAt(c.link))].sort(
+  const rest = [...Map.groupBy(all, (c) => shotAt(def, c.link))].sort(
     (p, q) => opensAt(def, p[1][0]!.link.when) - opensAt(def, q[1][0]!.link.when),
   );
   const lead = (text: string): number => (text ? wide(text) * SIZE.note + GAP : 0);

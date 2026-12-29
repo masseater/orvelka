@@ -11,6 +11,7 @@ import { scorch } from "./scorch.ts";
 import { STILL, burning, shone, sized, type Track } from "./track.ts";
 
 const SMOKE: V = [0.62, 0.58, 0.53];
+const CUE = 14;
 
 export function kindle(kit: Kit, t: Track): void {
   const { dir, now, team } = t;
@@ -109,6 +110,29 @@ export function shed(kit: Kit, w: World, s: Shot, t: Track): void {
           vel: [kit.r(0.03), 0.13, kit.r(0.03)],
           lift: 0.002,
           from: 5,
+        });
+      return;
+    }
+    case "float": {
+      const { delay = 0, every = 40, shots = 1 } = s.spec;
+      const due = s.age < delay ? delay - s.age : every - ((s.age - delay) % every);
+      if (s.hits >= shots || due > CUE) return;
+      const k = 1 - due / CUE;
+      glows.add(GLOW.orb, {
+        at,
+        size: 1.2 + 2.6 * k,
+        color: sides.tone(s.team, 2 + 4 * k, 0.4),
+        life: 2,
+        alpha: 0.9,
+      });
+      if (due === CUE)
+        glows.add(GLOW.ring, {
+          at,
+          size: 7,
+          grow: -0.36,
+          color: sides.tone(s.team, 2.4),
+          life: CUE,
+          spin: 0,
         });
       return;
     }
