@@ -2,6 +2,7 @@ import { clamp } from "#/math.ts";
 import type { V } from "#/render/index.ts";
 import { HEAD, LINE, type Knot } from "../strokes.ts";
 import { thinned, type Flight, type Sign } from "./flight.ts";
+import { grown } from "./track.ts";
 
 const SOOTY: V = [0.24, 0.21, 0.19];
 const COMET = { wide: 1.4, long: 3.2, lag: 0.55 };
@@ -9,6 +10,7 @@ const COMET = { wide: 1.4, long: 3.2, lag: 0.55 };
 const old = ({ run, t }: Flight, k: Knot): number =>
   (run - k.run) / Math.max(1, t.spec.speed) + t.dying;
 const lasting = (f: Flight, k: Knot): number => clamp(1 - old(f, k) / f.keep, 0, 1);
+const neck = ({ t }: Flight, k: Knot): number => grown({ age: k.run / Math.max(1, t.spec.speed) });
 
 function comet({ kit, t, p, floor, fade, side }: Flight, size: number): void {
   const wide = Math.max(size, floor * 1.35) * COMET.wide;
@@ -43,12 +45,14 @@ const smokeSign = (style: SmokeStyle): Sign => ({
       (_, k) =>
         Math.max(
           floor * style.minFloor,
-          (style.baseW + style.growW * Math.min(1, old(f, k) / style.growT) ** 0.6) * big,
+          (style.baseW + style.growW * Math.min(1, old(f, k) / style.growT) ** 0.6) *
+            big *
+            neck(f, k),
         ),
       (_, k) => lasting(f, k) * style.alphaScale * Math.min(1, f.path.length / 4),
       (_, k) => Math.max(0, 1 - old(f, k) / style.hotT),
     );
-    comet(f, style.headScale * big);
+    comet(f, style.headScale * big * grown(t));
   },
 });
 
