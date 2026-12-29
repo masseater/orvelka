@@ -222,6 +222,9 @@ function order(s: Sheet): Problem[] {
       ...(path.at(-2) === "stages" && v.total !== undefined && v.start + (v.active ?? 0) > v.total
         ? [bad(file, [...path, "total"], `当たり終わる前に${v.total}コマで終わる`)]
         : []),
+      ...(path.at(-2) === "stages" && v.backfire >= v.start
+        ? [bad(file, [...path, "backfire"], `段の始まりより前になる。${v.start - 1}以下で書く`)]
+        : []),
       ...(path.at(-2) === "stages" && !v.way
         ? ["spot", "via", "exit", "by", "speed"]
             .filter((q) => v[q] !== undefined)

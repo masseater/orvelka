@@ -27,8 +27,8 @@ export const allReleased = (a: ActionDef, af: number): boolean =>
   af > Math.max(spentAt(a), a.glide?.to ?? 0, a.blow ? a.blow.start + a.blow.active : 0);
 
 const meleeTempo = (f: Fighter): number => (f.burstLeft > 0 ? SYSTEM.melee.burstTempo : 1);
-export const strikeFrame = (f: Fighter, s: MeleeStage): number =>
-  Math.round(s.start * meleeTempo(f));
+export const strikeFrame = (f: Fighter, { start }: Pick<MeleeStage, "start">): number =>
+  Math.round(start * meleeTempo(f));
 
 export function stageTiming(f: Fighter): { at: number; link: number; past: number; end: number } {
   const s = stageOf(f)!;

@@ -234,7 +234,7 @@ export const outrigger: MachineMotion = {
     },
     spmelee: {
       ready: { ...lean(0.42), headX: -0.3, py: -1.6 },
-      fire: { ...lean(-0.34), headX: 0.08, pz: -1.4 },
+      fire: { ...lean(-0.34), headX: 0.08 },
       aim: "both",
       bend: 0.6,
       kick: 3.4,
@@ -244,7 +244,7 @@ export const outrigger: MachineMotion = {
     },
     cs: {
       ready: { ...lean(0.02), headX: 0 },
-      fire: { ...lean(-0.3), headX: -0.05, pz: -1.2 },
+      fire: { ...lean(-0.3), headX: -0.05 },
       aim: "both",
       bend: 0.75,
       kick: 2.6,

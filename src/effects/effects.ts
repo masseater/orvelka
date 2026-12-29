@@ -188,6 +188,7 @@ export class Effects {
       const f = bySlot(w, a.slot)!;
       telegraph(kit, w, f, a, actors, eye);
       if (f.state !== ST.dead) this.dress(w, f, a, eye);
+      this.pointblank.vent(f, a, alpha);
       this.sand.draw(a.slot, alpha);
     }
     this.pillars.draw(alpha);
@@ -210,6 +211,9 @@ export class Effects {
         return this.gunfire.fire(w, e, f, actor);
       case "load":
         if (f && actor && e.v) this.gunfire.rammed(w, f, actor, e.s);
+        return;
+      case "backfire":
+        if (f && actor) this.pointblank.backfire(w, f, actor);
         return;
       case "seek":
         return seek(kit, w, e);

@@ -128,7 +128,11 @@ export class Body {
 
   local(v: Vector3): Vector3 {
     const root = this.rig.bones["root"]!;
-    return v.clone().sub(root.position).applyQuaternion(root.quaternion.clone().invert());
+    return this.aligned(v.clone().sub(root.position));
+  }
+
+  aligned(v: Vector3): Vector3 {
+    return v.clone().applyQuaternion(this.rig.bones["root"]!.quaternion.clone().invert());
   }
 
   private along(bone: string): [number, number] {

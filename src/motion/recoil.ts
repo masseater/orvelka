@@ -12,6 +12,7 @@ const DT = 1 / 60;
 const REACH = 16;
 const TURRET = 0.36;
 const KICKED = 7.5;
+const BACKFIRE = 3;
 const ARCH = { aim: 0.2, toss: 0.6 };
 const UP = new Vector3(0, 1, 0);
 
@@ -52,11 +53,22 @@ export class Recoil {
   private readonly kit: Kit;
   private joltV = 0;
   private due = 0;
+  private astern = false;
+  private held = false;
   private readonly knockV: Record<Side, number> = { R: 0, L: 0 };
   private turret = 0;
 
   constructor(kit: Kit) {
     this.kit = kit;
+  }
+
+  get lean(): number {
+    return this.astern ? 0 : this.jolt;
+  }
+
+  get twist(): number {
+    const { L, R } = this.aim;
+    return this.held || this.kit.style.wield?.always ? 0 : this.lean * (L - R);
   }
 
   tick(
@@ -80,8 +92,16 @@ export class Recoil {
     else if (deed) [a.y, a.p] = [a.y + wrap(sight.y - a.y) * 0.5, a.p + (up - a.p) * 0.5];
     a.fan += ((deed?.fan ?? 0) - a.fan) * 0.5;
     const move = `${rig.model.id}.${f.meleeKey}`;
-    if (w.events.some((e) => e.t === "hit" && e.b === f.slot && e.s === move))
-      this.due = (deed?.kick ?? 0) * KICKED;
+    this.astern &&= !!f.meleeKey;
+    this.held = !!f.action?.spawns?.some(({ shot }) => shot.kind === "laser");
+    if (deed?.kick && w.events.some((e) => e.t === "hit" && e.b === f.slot && e.s === move)) {
+      this.due = deed.kick * KICKED;
+      this.astern = false;
+    }
+    if (w.events.some((e) => e.t === "backfire" && e.a === f.slot)) {
+      this.due = BACKFIRE * KICKED;
+      this.astern = true;
+    }
     if (still) return;
     this.joltV += this.due;
     this.due = 0;

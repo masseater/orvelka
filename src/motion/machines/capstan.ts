@@ -270,7 +270,7 @@ export const capstan: MachineMotion = {
     },
     cs: {
       ready: { ...lean(0.16) },
-      fire: { ...lean(-0.3), pz: -1.4 },
+      fire: lean(-0.3),
       aim: "R",
       two: true,
       bend: 0.95,

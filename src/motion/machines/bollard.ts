@@ -107,7 +107,6 @@ export const bollard: MachineMotion = {
     gunBody: true,
     aimWrist: 0,
     knee: 1.7,
-    squat: 6,
     astride: [0.4, 1.2],
     carry: {
       ...armR([-0.2, 0.42, -0.75]),
@@ -159,7 +158,6 @@ export const bollard: MachineMotion = {
         ...lean(0.02),
         pitch: 0.02,
         headX: -0.1,
-        pz: -0.4,
         ...arms([-0.5, 0.9, -0.6], [-0.5, 0.9, -0.6]),
       },
       aim: "body",

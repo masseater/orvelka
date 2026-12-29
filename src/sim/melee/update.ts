@@ -14,7 +14,7 @@ import {
 import { legOf } from "#/sim/path/index.ts";
 import { fire, goalOf } from "#/sim/shots/index.ts";
 import { bySlot, emit, meleeOf, spec, type Fighter, type World } from "#/sim/state.ts";
-import { finalHitOf, stageTiming } from "#/sim/timing.ts";
+import { finalHitOf, stageTiming, strikeFrame } from "#/sim/timing.ts";
 import { cleave } from "#/sim/walls.ts";
 import {
   CMD,
@@ -82,6 +82,8 @@ export function updateMelee(w: World, f: Fighter, hits: Hit[]): void {
   const { at, past, end } = stageTiming(f);
   if (s.reach > 0 && f.moveFrame === Math.max(1, at - SYSTEM.melee.swing.warn))
     emit(w, "swing", f, at - f.moveFrame, d.id);
+  if (s.backfire && f.moveFrame === strikeFrame(f, { start: s.start - s.backfire }))
+    emit(w, "backfire", f, 0, d.id);
   const leg = legOf(d, f.meleeStage);
   if (leg) followPath(w, f, d, leg, at, past);
   else stepIn(w, f, d, s, scale, at, past);

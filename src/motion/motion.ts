@@ -14,6 +14,7 @@ import {
   type World,
 } from "#/sim/index.ts";
 import { SYSTEM } from "#/tuning/index.ts";
+import { Anchor } from "./anchor.ts";
 import { Body } from "./body.ts";
 import { Bore } from "./bore.ts";
 import { joined, stiffen } from "./chassis.ts";
@@ -102,6 +103,7 @@ export class Motion extends Frames {
   private readonly contact: Contact;
   private readonly jab: Jab;
   private readonly recoil: Recoil;
+  private readonly anchor = new Anchor();
   private readonly stand: Stand;
   private readonly palms: Palms;
   private readonly holster: Holster;
@@ -315,6 +317,7 @@ export class Motion extends Frames {
       ? 0
       : heading.near + (this.contact.orbit(deed, heading.near) - heading.near) * 0.5;
     this.extras(w, f, goal, deed, plan);
+    this.anchor.tick(goal, deed, f.grounded === 1);
     const cut = felt.cuts(f, (deed ?? plan).key ?? "", enters);
     const frozen = still && !hurting && f.state !== ST.down;
     this.posed = frozen && felt.held > 2;
@@ -347,6 +350,7 @@ export class Motion extends Frames {
     stand.tick(w, f, goal, plan, {
       mode: deed?.foot ?? plan.foot,
       step: deed?.step,
+      span: deed?.span,
       jumped,
       frozen: felt.held > 1,
       floor,
@@ -422,8 +426,6 @@ export class Motion extends Frames {
   }
 
   private extras(w: World, f: Fighter, p: Pose, deed: Deed | null, plan: Plan): void {
-    if (f.grounded && deed?.aim && this.recoil.jolt > 0)
-      add(p, { pz: -1.2, pitch: -0.1, py: -(this.style.squat ?? 0) }, this.recoil.jolt);
     if (f.burstLeft > 0) p.heat = Math.max(p.heat, 0.7);
     if (f.mode === 1 && this.rig.model.id === "halyard") {
       p.sail = Math.max(p.sail, 0) + 0.55;
@@ -470,7 +472,7 @@ export class Motion extends Frames {
     const { aim, jolt, knock } = recoil;
     const b = this.rig.bones;
     const p = { ...this.p };
-    add(p, dress.ride(jolt, aim, knock));
+    add(p, dress.ride(recoil.lean, aim, knock, recoil.twist));
     this.bore.twist(p, aim);
     const { chassis } = style;
     const bow = this.bore.bow(p, aim, style);

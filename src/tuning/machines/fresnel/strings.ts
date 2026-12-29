@@ -61,6 +61,7 @@ export default strings({
       {
         way: "back",
         start: 13,
+        backfire: 6,
         spot: [0, 8, 0],
         exit: [0, 29, 29],
         by: 14,
@@ -77,6 +78,7 @@ export default strings({
       {
         way: "through",
         start: 16,
+        backfire: 8,
         via: [[-8, 0, 38, 10]],
         spot: [0, 8, 2],
         exit: [0, -46, 4.5],

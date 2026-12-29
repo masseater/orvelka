@@ -19,6 +19,7 @@ const TOW = { back: 0.62, drop: 0.85, side: 0.62, shot: 1.1, from: 0.5, over: 1.
 const TOWED = [34, 0.55] as const;
 const FACED = { back: 1.7, drop: 1.05, side: 0.5 };
 const WAYS = ["back", "drop", "side"] as const;
+const BUCK = { waist: 0.2, chest: 0.42, head: 0.48, twist: 0.36, tossed: 0.75 };
 const HORN = { up: 0.7, down: 0.6, side: 0.35 };
 const Y = new Vector3(0, 1, 0);
 const LINES: readonly (readonly string[])[] = [
@@ -145,21 +146,19 @@ export class Dress {
     this.t += DT;
   }
 
-  ride(
-    jolt: number,
-    aim: Record<Side, number>,
-    arm: Record<Side, number> = { R: jolt, L: jolt },
-  ): Part {
+  ride(jolt: number, aim: Aim, arm: Record<Side, number>, twist: number): Part {
     const { x, y, z } = this.sway;
     const calm = 1 - 0.7 * Math.max(aim.R, aim.L);
     const slack = this.body.style.chassis?.slack ?? 1;
     const r = (1 - aim.R) * slack;
     const l = (1 - aim.L) * slack;
+    const lean = jolt * mix(1, BUCK.tossed, aim.toss);
     return {
-      py: Math.min(0, y) * 1.6 - jolt * 1.1,
-      pz: -jolt * 2.4,
-      waistX: (z * 0.2 - y * 0.16) * calm - jolt * 0.14,
-      chestX: (z * 0.36 - y * 0.3) * calm - jolt * 0.32,
+      py: Math.min(0, y) * 1.6,
+      waistX: (z * 0.2 - y * 0.16) * calm - lean * BUCK.waist,
+      chestX: (z * 0.36 - y * 0.3) * calm - lean * BUCK.chest,
+      waistY: twist * BUCK.twist * 0.4,
+      chestY: twist * BUCK.twist * 0.6,
       chestZ: -x * 0.36 * calm,
       waistZ: -x * 0.18 * calm,
       rx: -z * 0.8 * r,
@@ -171,7 +170,7 @@ export class Dress {
       sailBack: -z * 0.9 + jolt * 0.8,
       sailUp: y * 1.4,
       skirt: Math.abs(z) * 0.5 + Math.max(0, y) * 0.8,
-      headX: (y * 0.25 - z * 0.2) * calm + jolt * 0.35,
+      headX: (y * 0.25 - z * 0.2) * calm + lean * BUCK.head,
     };
   }
 

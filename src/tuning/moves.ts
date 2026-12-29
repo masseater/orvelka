@@ -230,6 +230,7 @@ export interface MeleeStage {
     Pick<MeleeStage, "dmg" | "down" | "hit" | "launch" | "stop" | "freeze" | "grip" | "fells">
   >;
   leave?: number;
+  backfire?: number;
   path?: Path;
   far?: true;
   spawns?: Spawn[];
