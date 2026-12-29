@@ -237,7 +237,7 @@ const sink = (p: Pose, c: Ctx): Plan => {
   return { foot: "free", stiff: 13, arms: 10, pace: 8, slack: 9, look: 1, limp: 0 };
 };
 
-const SWELL = { first: 15, long: 34, lag: 0.7 };
+const BOUND = { first: 13, long: 38 };
 
 const surf = (
   p: Pose,
@@ -251,50 +251,38 @@ const surf = (
     p,
     [
       [0, low],
-      [2.6, low],
-      [7.5, over(leap, 1.08)],
-      [11, leap],
-      [19, ride],
+      [4, low],
+      [9, over(leap, 1.06)],
+      [13, leap],
+      [21, ride],
     ],
     stateFrame,
   );
-  const on = swell * ease((stateFrame - 11) / 8);
-  const at = ((stateFrame - SWELL.first) / SWELL.long) * TAU;
-  const lift = Math.sin(at) + 0.28 * Math.sin(at * 2);
-  const nose = Math.cos(at) + 0.56 * Math.cos(at * 2);
-  const late = Math.sin(at - SWELL.lag);
+  const ran = (stateFrame - BOUND.first) / BOUND.long;
+  const u = ran - Math.floor(ran);
+  const nose = Math.cos(u * Math.PI);
   add(
     p,
     {
-      py: 0.95 * lift,
-      pitch: -0.11 * nose,
-      waistX: -0.05 * lift,
-      chestX: -0.06 * late,
-      headX: 0.09 * nose,
-      roll: 0.05 * Math.sin(at / 2),
-      yaw: 0.05 * Math.sin(at / 2 + 0.6),
-      lx: 0.16 * late,
-      lz: 0.14 * late,
-      le: -0.12 * late,
-      Lz: 0.35 * nose,
-      Lp: -0.12 * Math.max(0, nose),
-      Rp: 0.1 * Math.max(0, -nose),
-      twirl: -0.1 * late,
-      skirt: 0.12 * late,
+      py: 2.1 * 4 * u * (1 - u),
+      pitch: -0.13 * nose,
+      headX: 0.1 * nose,
+      roll: 0.05 * Math.sin(ran * Math.PI),
     },
-    on,
+    swell * ease((stateFrame - BOUND.first) / 6),
   );
   p.roll -= veer * 0.45;
   p.waistZ += veer * 0.14;
   p.heat = 0.7 + burst * 0.3;
   return {
     foot: "ride",
-    stiff: stateFrame < 12 ? 42 : 26,
-    arms: stateFrame < 12 ? 24 : 16,
+    stiff: stateFrame < 5 ? 62 : stateFrame < 13 ? 40 : 26,
+    arms: stateFrame < 13 ? 24 : 16,
     pace: 8,
     slack: 9,
     look: 1,
     limp: 0,
+    slam: ran > 0 && u < 1 / BOUND.long,
   };
 };
 
@@ -430,11 +418,12 @@ const brake = (p: Pose, c: Ctx): Plan => {
 
 const glide = (p: Pose, c: Ctx, { x, z }: Way, k: number, sunk: number): void => {
   const g = c.f.grounded === 1;
+  const list = c.s.chassis?.list ?? 1;
   if (g) put(p, c.s.poses.stand);
   add(
     p,
     {
-      roll: -x * (g ? 0.26 : 0.36),
+      roll: -x * (g ? 0.26 * list : 0.36),
       pitch: z * (z > 0 ? 0.32 : 0.22),
       waistZ: x * 0.06,
       chestZ: x * 0.1,
@@ -444,7 +433,7 @@ const glide = (p: Pose, c: Ctx, { x, z }: Way, k: number, sunk: number): void =>
     },
     k,
   );
-  if (g) p.py -= 1.5 * c.size * sunk;
+  if (g) p.py -= 1.5 * c.size * sunk * list;
   add(p, { rz: 0.16, lz: 0.16, sail: 0.4, sailUp: 0.2, sailBack: z * 0.3 }, Math.abs(k));
 };
 

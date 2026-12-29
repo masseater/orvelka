@@ -179,6 +179,20 @@ export interface Gait {
   high: number;
 }
 
+export interface Chassis {
+  trunk: number;
+  depth: number;
+  lean: number;
+  cant: number;
+  give: number;
+  slack: number;
+  tread: number;
+  nod: number;
+  lift: number;
+  list: number;
+  thigh: number;
+}
+
 export interface Style {
   leg: number;
   arm: number;
@@ -189,6 +203,7 @@ export interface Style {
   gunBody: boolean;
   aimWrist: number;
   gait: Gait;
+  chassis?: Chassis;
   knee?: number;
   astride?: readonly [fore: number, aft: number];
   fold?: number;
