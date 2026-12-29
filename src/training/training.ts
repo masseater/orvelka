@@ -16,7 +16,7 @@ import { techOf } from "#/techniques.ts";
 import { CARDS, REACTIONS, SYSTEM, type ReactionKind } from "#/tuning/index.ts";
 import { words } from "#/words.ts";
 import { defaultTraining, type TrainingOptions } from "./dummy.ts";
-import { drawMeter, phaseOf, type Phase } from "./index.meter.ts";
+import { cellOf, drawMeter, idle, meterTall, type Cell } from "./index.meter.ts";
 
 const pad = (x: -1 | 0 | 1, y: -1 | 0 | 1, btn = 0): number => packPad({ x, y, btn });
 
@@ -48,6 +48,7 @@ const lasting = (kind: ReactionKind): string => {
   return `${fateOf(kind)} ${ends}`;
 };
 const WIDE = 8;
+const FOOT = 115;
 const TABLE = { x: 348, wide: 308, tall: 36, top: 206 } as const;
 
 export class Training {
@@ -60,7 +61,7 @@ export class Training {
   private clock = 0;
   private cpu: Cpu;
   private readonly log = new KeyLog();
-  private rows: Phase[][] = [[], []];
+  private rows: Cell[][] = [[], []];
   private quiet = 0;
   private hurt: Fighter["reaction"] = "";
   private held: number = defaultTraining().hull;
@@ -69,6 +70,10 @@ export class Training {
     this.me = me;
     this.foe = foe;
     this.cpu = new Cpu(foe, this.options.level, SEED);
+  }
+
+  get lift(): number {
+    return this.options.stun ? FOOT + meterTall(2) + 10 : 0;
   }
 
   toggleRecord(): void {
@@ -163,12 +168,12 @@ export class Training {
     this.hurt = foe.reaction || this.hurt;
     w.gauge[0] = SYSTEM.teamGauge;
     w.gauge[1] = SYSTEM.teamGauge;
-    const p = [phaseOf(me), phaseOf(foe)] as const;
-    if (p[0] === "free" && p[1] === "free") this.quiet++;
+    const now = [me, foe].map(cellOf);
+    if (now.every(idle)) this.quiet++;
     else this.quiet = 0;
     if (this.quiet < 20)
       this.rows.forEach((r, i) => {
-        r.push(p[i]!);
+        r.push(now[i]!);
         if (r.length > PAST) r.shift();
       });
   }
@@ -195,7 +200,7 @@ export class Training {
     drawMeter(
       b,
       this.rows.map((r) => r.slice(-cells)),
-      { x, y: vh - 214, cells, wide: WIDE },
+      { x, y: vh - FOOT - meterTall(2), cells, wide: WIDE },
     );
   }
 

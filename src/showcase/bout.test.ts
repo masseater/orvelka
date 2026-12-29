@@ -17,8 +17,8 @@ describe("硬直の帯", () => {
 
   test("被弾の検査では、当たったコマからのけぞりになる", () => {
     const { clip, rows } = traced("check.staggerJump");
-    expect(rows[0].indexOf("hurt")).toBe(clip.strikeAt);
-    expect(rows[1]).not.toContain("hurt");
+    expect(rows[0].findIndex((c) => c.phase === "hurt")).toBe(clip.strikeAt);
+    expect(rows[1].some((c) => c.phase === "hurt")).toBe(false);
   });
 
   test("演出には帯が無い", () => {

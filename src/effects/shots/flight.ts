@@ -1,4 +1,4 @@
-import type { Vector3 } from "three/webgpu";
+import { MathUtils, type Vector3 } from "three/webgpu";
 import { clamp } from "#/math.ts";
 import type { V } from "#/render/index.ts";
 import type { Kit } from "../kit.ts";
@@ -9,6 +9,7 @@ import type { Track } from "./track.ts";
 
 const SPENT = { tone: 0.5, wide: 0.6 };
 const LEAST = 0.0052;
+const LENS = { gone: 6, whole: 16 };
 const TINT = 0.22;
 
 export interface Sign {
@@ -32,6 +33,8 @@ export interface Flight {
 }
 
 export const leastAt = (p: Vector3, eye: Vector3): number => p.distanceTo(eye) * LEAST;
+export const offLens = (floor: number): number =>
+  MathUtils.smoothstep(floor / LEAST, LENS.gone, LENS.whole);
 
 export const sideOf = (
   { sides }: Kit,

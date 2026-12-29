@@ -89,7 +89,9 @@ const sided = (d: MeleeDef, stages: CameraCue[][]): CameraCue[][] => {
     rise: -6,
     focus: 0.4,
   };
-  return stages.map((cues, i) => [...cues, ...(i ? [] : [lead])].map((c) => ({ ...c, beside })));
+  return stages.map((cues, i) =>
+    [...cues, ...(i || cues.some((c) => !c.hit) ? [] : [lead])].map((c) => ({ ...c, beside })),
+  );
 };
 
 function made(d: ActionDef | MeleeDef): (readonly CameraCue[])[] {
