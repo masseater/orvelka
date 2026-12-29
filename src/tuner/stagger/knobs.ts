@@ -6,8 +6,8 @@ const reactions = REACTIONS as Record<Held, { frames: number }>;
 const react = SYSTEM.react as { rapidRenews: number };
 const MAINS = [...CARDS.values()].flatMap(({ def, weapon }) =>
   weapon === "main" && !isMelee(def) && def.spawns
-    ? def.total - spentAt(def) === MAIN_REST
-      ? [def]
+    ? def.total + def.rest! - spentAt(def) === MAIN_REST
+      ? [[def, def.total - spentAt(def)] as const]
       : []
     : [],
 );
@@ -39,12 +39,15 @@ export const SHEET = sheet(
           "rest",
           "メインの後の間隔",
           "コマ",
-          [10, 60, 1],
+          [10, 90, 1],
           {
             get: () => rest,
             set: (v) => {
               rest = v!;
-              for (const def of MAINS) def.total = spentAt(def) + rest;
+              for (const [def, hold] of MAINS) {
+                def.total = spentAt(def) + Math.min(hold, rest);
+                def.rest = Math.max(0, rest - hold);
+              }
             },
           },
           same,
@@ -92,7 +95,7 @@ export const SHEET = sheet(
       presets: [
         { name: "変える前", at: { base: 46, mid: 60, heavy: 74, rest: 19 } },
         { name: "よろけをさらに短く", at: { base: 24 } },
-        { name: "間隔をさらに長く", at: { rest: 40 } },
+        { name: "間隔をさらに長く", at: { rest: 70 } },
       ],
     },
   ],

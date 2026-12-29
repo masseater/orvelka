@@ -1,6 +1,7 @@
 import { clamp, len2 } from "#/math.ts";
 import {
   BTN,
+  busy,
   burstOf,
   burstRouteOpen,
   ORDER,
@@ -82,8 +83,7 @@ function baseValueOf(
     return 0;
   if (play.charged ? !isCharged(me, play.btn) : play.weapon === "main" && isCharged(me, BTN.shot))
     return 0;
-  if (me.action && !linked && !routeOpen(me, play.key) && !burstRouteOpen(me, play.weapon))
-    return 0;
+  if (busy(me) && !linked && !routeOpen(me, play.key) && !burstRouteOpen(me, play.weapon)) return 0;
   if (def.cost && me.boost < def.cost * 1.3) return 0;
   const inRange = scene.distance >= play.near && scene.distance <= play.far;
   const foeIsDown = scene.foe.untouchable === 1 || scene.foe.state === ST.down;
@@ -318,7 +318,7 @@ export function meleeChoices(kit: Kit, scene: Scene, open: Opening | null): Weig
     scene.foeBehindCover ||
     Math.abs(scene.foe.y - me.y) > 24 ||
     isCharged(me, BTN.melee) ||
-    (me.action && !routeOpen(me, "melee") && !burstRouteOpen(me, "melee"))
+    (busy(me) && !routeOpen(me, "melee") && !burstRouteOpen(me, "melee"))
   )
     return bag;
   const W = kit.weights.melee;
