@@ -80,7 +80,6 @@ export const jab = (muzzle: string, side: "R" | "L" | "both", o: Partial<Act> = 
     ...lean(-0.05),
     pitch: 0.04,
     headX: -0.08,
-    pz: -0.3,
     ...(side === "R" ? armL([0.35, 0.9, -0.6]) : side === "L" ? armR([0.8, 0.6, -0.6]) : {}),
     ...o.fire,
   },

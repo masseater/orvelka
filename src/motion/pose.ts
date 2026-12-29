@@ -214,7 +214,6 @@ export interface Style {
   dome?: boolean;
   prop?: number;
   stoop?: number;
-  squat?: number;
   cant?: number;
   grasp?: number;
   inner?: number;

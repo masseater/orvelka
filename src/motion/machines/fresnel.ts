@@ -69,6 +69,77 @@ const PRESS: Strike = {
   },
 };
 
+const HURLED: Part = {
+  yaw: 0.3,
+  waistY: -0.12,
+  chestY: -0.4,
+  waistX: -0.22,
+  chestX: -0.3,
+  pitch: -0.42,
+  headX: 0.45,
+  headY: 0.2,
+  py: 0.4,
+  pz: -1.2,
+  ...legs([-0.35, 0.1, 0.9, 0.08], [1.95, 0.04, 0.5, 0.04]),
+  Lx: 0.4,
+  Lz: -0.2,
+  ...armR([2.1, 0.3, -0.05]),
+  ...armL([-0.3, 0.4, -1.7]),
+};
+const UPWARD: Strike = {
+  tool: "legR",
+  lead: "L",
+  flip: -1,
+  at: [0, 10],
+  wind: {
+    ...twist(-0.6, 0.7),
+    pitch: 0.3,
+    headX: -0.7,
+    headY: 0.35,
+    py: -3.8,
+    ...legs([1.1, 1.75, 0.3, 0.1], [-0.6, 0.12, 0.5, 0.1]),
+    Lx: 0.5,
+    Lz: 2.4,
+    ...armR([-0.13, 0.32, -0.05]),
+    ...armL([-0.6, 0.3, -1.7]),
+  },
+  hit: HURLED,
+  after: HURLED,
+};
+
+const THROWN: Part = {
+  yaw: -0.85,
+  waistY: -0.2,
+  chestY: -0.25,
+  roll: 0.3,
+  pitch: -0.2,
+  headY: 1,
+  py: 0.4,
+  pz: -2.4,
+  ...legs([0.6, 0.04, 0.1, 0.96], [-0.54, 0.2, 0.9, 1.1]),
+  ...armR([-0.4, 2, -0.05]),
+  ...armL([-0.5, 0.15, -2]),
+};
+const ONWARD: Strike = {
+  tool: "legL",
+  lead: "R",
+  taut: 4,
+  wind: {
+    yaw: -0.55,
+    waistY: -0.25,
+    chestY: -0.3,
+    waistX: 0.1,
+    chestX: 0.15,
+    headY: 0.9,
+    py: -0.4,
+    ...legs([2, 2.1, 0, 0.1], [-0.15, 0.2, 0.9, 0.4]),
+    ...armR([0.6, 1, -0.05]),
+    ...armL([-0.5, 0.15, -2]),
+  },
+  hit: THROWN,
+  after: THROWN,
+};
+
 export const fresnel: MachineMotion = {
   style: {
     leg: 8.4,
@@ -198,7 +269,7 @@ export const fresnel: MachineMotion = {
     },
     cs: {
       ready: { ...BRACED },
-      fire: { ...lean(-0.3), pz: -1.2 },
+      fire: lean(-0.3),
       ...BRACE,
       kick: 2.3,
       climb: 0.85,
@@ -229,8 +300,8 @@ export const fresnel: MachineMotion = {
       on(mirrored(FIST.round), { swing: 4, hit: { py: -1.6 } }),
       on(PRESS, { turns: 1, wind: { py: -0.4 } }),
     ],
-    b: [FIST.high],
-    d: [FIST.flying],
+    b: [UPWARD],
+    d: [ONWARD],
     lift: [
       on(FIST.push, {
         wind: {

@@ -13,8 +13,9 @@ import { along } from "./lines.ts";
 const TAIL = 5;
 const LEAST = 3;
 const KEPT = 0.7;
-const FAR = 64;
-const WIDE = 2.5;
+const PIERCING = { far: 64, wide: 2.5, bore: 1 };
+const PUSHING = { far: 24, wide: 3.4, bore: 1.35 };
+const VENT = { life: 9, far: 24, wide: 3.6, bright: 1.15 };
 const CORE = 0.42;
 const THICK = 5.6;
 const SPIN = 0.137;
@@ -28,6 +29,8 @@ interface Lance {
   from: V;
   way: V;
   team: number;
+  far: number;
+  wide: number;
   held: number;
   t: number;
 }
@@ -93,6 +96,7 @@ export function muzzled(
 export class Pointblank {
   private readonly kit: Kit;
   private list: Lance[] = [];
+  private vents: { slot: number; team: number; t: number }[] = [];
 
   constructor(kit: Kit) {
     this.kit = kit;
@@ -104,6 +108,43 @@ export class Pointblank {
     const { shot } = weigh(w, e);
     if (!f || !actor || !(shot ? laid(f) : strikeOn(e.s, f.meleeStage)?.pointblank))
       return undefined;
+    return this.flare(w, f, actor, PIERCING, !shot);
+  }
+
+  backfire(w: World, f: Fighter, actor: Actor): void {
+    this.flare(w, f, actor, PUSHING, true);
+    this.vents.push({ slot: f.slot, team: f.team, t: 0 });
+  }
+
+  vent({ slot }: Fighter, actor: Actor, alpha: number): void {
+    const { beams, sides } = this.kit;
+    for (const o of this.vents) {
+      if (o.slot !== slot) continue;
+      const left = clamp(1 - (o.t + alpha) / VENT.life, 0, 1) ** 0.6;
+      const mouth = actor.point("gun");
+      const way = mouth
+        .clone()
+        .sub(actor.point("gun", [0, 1, 0]))
+        .normalize();
+      beams.jet(
+        mouth,
+        way,
+        VENT.wide * left,
+        VENT.far * left,
+        sides.tone(o.team, VENT.bright),
+        o.t,
+        slot,
+      );
+    }
+  }
+
+  private flare(
+    w: World,
+    f: Fighter,
+    actor: Actor,
+    { far, wide, bore }: typeof PIERCING,
+    loud: boolean,
+  ): V {
     const { kit } = this;
     const { team } = f;
     actor.place(w, f, 1);
@@ -115,15 +156,15 @@ export class Pointblank {
         .normalize(),
     );
     const from = xyz(mouth);
-    this.list.push({ from, way, team, held: Math.max(LEAST, f.hitstop), t: 0 });
-    if (!shot) muzzled(kit, w.stage, { p: from, way, big: 1.6, team }, false);
+    this.list.push({ from, way, team, far, wide, held: Math.max(LEAST, f.hitstop), t: 0 });
     const out = along(from, way, THICK);
-    for (const [far, size, grow, life] of RINGS)
+    if (loud) muzzled(kit, w.stage, { p: from, way, big: 1.6, team }, false);
+    for (const [ahead, size, grow, life] of RINGS)
       kit.glows.add(GLOW.disc, {
-        at: along(out, way, far),
+        at: along(out, way, ahead),
         normal: way,
-        size,
-        grow,
+        size: size * bore,
+        grow: grow * bore,
         color: kit.sides.tone(team, 1.9, 0.25),
         alpha: 0.95,
         life,
@@ -152,16 +193,17 @@ export class Pointblank {
 
   tick(): void {
     this.list = this.list.filter((o) => ++o.t < o.held + TAIL);
+    this.vents = this.vents.filter((o) => ++o.t < VENT.life);
   }
 
   draw(alpha: number): void {
     const { columns, beams, sides } = this.kit;
-    for (const { from, way, team, held, t } of this.list) {
+    for (const { from, way, team, far, wide: girth, held, t } of this.list) {
       const age = t + alpha;
       const left =
         1 - (1 - KEPT) * Math.min(1, age / held) - KEPT * clamp((age - held) / TAIL, 0, 1);
-      const to = along(from, way, FAR * Math.min(1, (age + 1) / 2.5));
-      const wide = WIDE * (1 + 0.55 * Math.exp(-age / 2.5)) * left ** 0.8;
+      const to = along(from, way, far * Math.min(1, (age + 1) / 2.5));
+      const wide = girth * (1 + 0.55 * Math.exp(-age / 2.5)) * left ** 0.8;
       columns.put(from, to, wide, sides.tone(team, 1.45, 0.12), 0.25 + left, WEAVE.straight, SPIN);
       beams.put(
         from,
@@ -177,5 +219,6 @@ export class Pointblank {
 
   clear(): void {
     this.list = [];
+    this.vents = [];
   }
 }

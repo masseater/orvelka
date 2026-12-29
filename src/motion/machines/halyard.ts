@@ -248,7 +248,7 @@ export const halyard: MachineMotion = {
     },
     cs: {
       ready: { ...SUPPORT, sail: 0.35 },
-      fire: { ...lean(-0.3), pz: -1.2 },
+      fire: lean(-0.3),
       aim: "R",
       two: true,
       kick: 2.4,

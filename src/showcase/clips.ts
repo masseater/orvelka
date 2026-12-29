@@ -58,20 +58,32 @@ const jumpHeldAfter = (
 
 const PASS = "8C 8 8C 8*8 8B";
 
-const passThen = (id: string, next: string, move: string): ClipItem => {
-  const script = `5*6 ${PASS} 5*5 5B 5*5 5B 5*14 ${move} 5*90`;
-  return {
-    id: `check.pass.${id}`,
-    group: "検査",
-    label: `BD格から${next}`,
-    tag: "CAMERA",
-    total: parse(script).length,
-    kind: "script",
-    script,
-    dist: 47,
-    supportsAir: false,
-  };
-};
+const played = (
+  id: string,
+  label: string,
+  tag: string,
+  dist: number,
+  script: string,
+): ClipItem => ({
+  id: `check.${id}`,
+  group: "検査",
+  label,
+  tag,
+  total: parse(script).length,
+  kind: "script",
+  script,
+  dist,
+  supportsAir: false,
+});
+
+const passThen = (id: string, next: string, move: string): ClipItem =>
+  played(
+    `pass.${id}`,
+    `BD格から${next}`,
+    "CAMERA",
+    47,
+    `5*6 ${PASS} 5*5 5B 5*5 5B 5*14 ${move} 5*90`,
+  );
 
 const CHECK_CLIPS: readonly ClipItem[] = [
   jumpHeldAfter("staggerJump", "stagger", "", 90),
@@ -79,6 +91,10 @@ const CHECK_CLIPS: readonly ClipItem[] = [
   jumpHeldAfter("knockJump", "knock", "", 125),
   passThen("back", "後ろBD", "2C 2 2C*40"),
   passThen("again", "BD格", PASS),
+  played("recoil.sub", "歩いてサブ射撃", "RECOIL", 80, "8*30 5S 5*80"),
+  played("recoil.spshot", "歩いて特殊射撃", "RECOIL", 80, "8*30 5X 5*110"),
+  played("miss.b", "後格の空振り", "MISS", 160, "5*6 2B 5*90"),
+  played("miss.d", "BD格の空振り", "MISS", 320, `5*6 ${PASS} 5*90`),
 ];
 
 const SHOW_CLIPS: readonly ClipItem[] = [

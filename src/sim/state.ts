@@ -257,6 +257,7 @@ export type SimEvent = {
     | "jump"
     | "land"
     | "swing"
+    | "backfire"
     | "clash"
     | "down"
     | "forced"
