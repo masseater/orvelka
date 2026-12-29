@@ -7,7 +7,6 @@ import {
   dent,
   dye,
   hull,
-  paired,
   planesOf,
   plated,
   ribbed3,
@@ -28,8 +27,6 @@ const { eye, gun, steel } = M;
 
 export const cage = (ink: number, points: readonly V3[], w = 0.06): Cage =>
   chamfered(hull(points, ink), w);
-export const mid = (ink: number, points: readonly V3[], w = 0.06): Cage =>
-  cage(ink, paired(points), w);
 const cut8 = (w: number, f: number, r: number, k: number, x = 0, z = 0): V2[] =>
   (
     [
@@ -145,9 +142,40 @@ export const lit = (slot: Parameters<typeof slit>, ...spot: Parameters<typeof se
   lie(slit(...slot), seat(...spot));
 export const vent = (slot: Parameters<typeof louvre>, ...spot: Parameters<typeof seat>): Solid =>
   lie(louvre(...slot), seat(...spot));
-export const jet = (c: Cage, pick: V3, r: number, u = 0, v = 0): Solid => {
-  const s = seat(c, pick, u, v, -0.12);
-  return aim(bell(r, r * 1.3, { petals: 6, hoops: 1 }), [-s.n[0], -s.n[1], -s.n[2]], s.at);
+export const jacket = (c: Cage, by: number, ink: number, ...cuts: readonly Cut[]): Cage =>
+  chamfered(
+    cuts.reduce((q, p) => shave(q, p), dye(swollen(c, by), all, ink)),
+    0.05,
+    (_, at) =>
+      cuts.some(
+        ([x, y, z, d]) =>
+          Math.abs(x * at[0] + y * at[1] + z * at[2] - d) < 0.002 * Math.hypot(x, y, z),
+      ),
+  );
+export const sheet = (
+  ink: number,
+  line: readonly V2[],
+  [a, b]: V2,
+  slim = 0.84,
+  drift: V2 = [0, 0],
+  bevel = 0.03,
+): Cage => {
+  const mean = (k: 0 | 1): number => line.reduce((n, q) => n + q[k], 0) / line.length,
+    [cz, cy] = [mean(0), mean(1)];
+  return chamfered(
+    hull(
+      [
+        ...line.map(([z, y]): V3 => [a, y, z]),
+        ...line.map(([z, y]): V3 => [
+          b,
+          cy + (y - cy) * slim + drift[1],
+          cz + (z - cz) * slim + drift[0],
+        ]),
+      ],
+      ink,
+    ),
+    bevel,
+  );
 };
 export const core = (c: Cage, by = 0.09, ink: number = gun): Solid =>
   plated(dye(swollen(c, -by), all, ink), 0);
