@@ -1,4 +1,4 @@
-import { arms, jab, lean } from "#/motion/action-kit.ts";
+import { arms, jab, lean, type Act } from "#/motion/action-kit.ts";
 import type { MachineMotion } from "#/motion/machine-motion.ts";
 import {
   BASE,
@@ -18,6 +18,22 @@ import {
 import { armL, armR, feet, legs } from "#/motion/pose.ts";
 import { KNIGHT, scenes } from "#/motion/scenes.ts";
 import { FOREVER, HIP, at, hold } from "#/motion/show-kit.ts";
+
+const HURL: Act = {
+  ready: {
+    ...lean(-0.2, -1.5),
+    pitch: -0.05,
+    ...arms([-1.35, 0.35, -0.95, -1.35, 0.9, -1.5], [-1.2, 0.25, -0.5, -0.1]),
+  },
+  fire: {
+    ...lean(0.65, 1.5),
+    pitch: 0.2,
+    ...arms([-1.45, 0.05, -0.05, 0.75, 0.2, -1.5], [0.9, 0.7, -0.5]),
+    rg: -0.1,
+  },
+  legs: "charge",
+  loose: true,
+};
 
 const FULL_SWING = cut({ tilt: -0.42, from: -2.45, to: 2.35, lead: "R", lean: 0.35, side: 0 });
 
@@ -234,21 +250,8 @@ export const cutwater: MachineMotion = {
       },
       legs: "brace",
     },
-    "spshot.back": {
-      ready: {
-        ...lean(-0.2, -1.5),
-        pitch: -0.05,
-        ...arms([-1.35, 0.35, -0.95, -1.35, 0.9, -1.5], [-1.2, 0.25, -0.5, -0.1]),
-      },
-      fire: {
-        ...lean(0.65, 1.5),
-        pitch: 0.2,
-        ...arms([-1.45, 0.05, -0.05, 0.75, 0.2, -1.5], [0.9, 0.7, -0.5]),
-        rg: -0.1,
-      },
-      legs: "charge",
-      loose: true,
-    },
+    "spshot.back": HURL,
+    toss: HURL,
     "spshot.side": {
       ready: { ...lean(-0.25, 0.3), headX: -0.3, ...armL([-2.95, 0.1, -0.35]), lg: 1.2 },
       fire: { ...lean(0.25, -0.15), headX: -0.1, ...armL([-1.75, 0.35, -1.95, -0.2]), lg: 1.2 },

@@ -9,6 +9,7 @@ import {
 import { meleeOf, stageOf, type Fighter } from "./state.ts";
 
 export const firesAt = (a: ActionDef): number => a.spawns?.[0]?.at ?? a.start;
+export const opensFrom = (a: ActionDef): number => a.opens ?? firesAt(a);
 export const sightedAt = (a: ActionDef): number =>
   a.sight === undefined ? Infinity : firesAt(a) - a.sight;
 export const isBlowOnly = (a: ActionDef): boolean => a.blow !== undefined && !a.spawns;
@@ -63,7 +64,11 @@ export function reached(f: Fighter, when: When): boolean {
   if (when === "hit" || (when === "last" && isBlowOnly(f.action))) return f.hitsLanded > 0;
   return (
     f.moveFrame >=
-    (when === "fire" ? firesAt(f.action) : when === "last" ? spentAt(f.action) : when)
+    (when === "fire"
+      ? opensFrom(f.action)
+      : when === "last"
+        ? Math.max(spentAt(f.action), opensFrom(f.action))
+        : when)
   );
 }
 

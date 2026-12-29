@@ -4,6 +4,7 @@ import {
   finishes,
   forkAt,
   forksOf,
+  namesOf,
   trunk,
   type ActionDef,
   type Button,
@@ -35,12 +36,13 @@ export const leverOf = (x: number, y: number): Lever | undefined =>
 function routeHolds(f: Fighter, to: MoveKey | Escape, holds: (when: When) => boolean): boolean {
   const { last: a, from } = lastMove(f);
   if (to === from && a?.inRow !== undefined && f.timesInRow >= a.inRow) return false;
-  const root = a && finishes(CARDS.get(a.id)!) ? from : trunk(from);
+  const froms = a && finishes(CARDS.get(a.id)!) ? [from] : namesOf(from);
+  const tos = namesOf(to);
   let some = false;
   for (const [key, when, list, mode] of spec(f).routes) {
-    if (key !== from && key !== root) continue;
+    if (!froms.includes(key)) continue;
     if (mode !== undefined && mode !== f.mode) continue;
-    if (!list.some((k) => k === to || k === trunk(to))) continue;
+    if (!list.some((k) => tos.includes(k))) continue;
     if (when === "never") return false;
     some ||= holds(when);
   }
@@ -59,9 +61,7 @@ export function cancelRate(f: Fighter, to: string): number {
   const { from } = lastMove(f);
   if (!from) return 1;
   if (from === to) return f.cancelRate;
-  const own = spec(f).rates?.find(
-    ([a, b]) => (a === from || a === trunk(from)) && (b === to || b === trunk(to)),
-  );
+  const own = spec(f).rates?.find(([a, b]) => namesOf(from).includes(a) && namesOf(to).includes(b));
   return own?.[2] ?? SYSTEM.damage.cancelRate;
 }
 

@@ -46,6 +46,7 @@ export const ENGLISH: Record<string, Record<string, string>> = {
     pass: "Wave Slip",
     reel: "Reel In",
     shot: "Point-Blank Palm",
+    toss: "Charging Throw",
   },
   bollard: {
     main: "Twin Cannons",

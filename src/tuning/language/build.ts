@@ -6,7 +6,7 @@ import {
   leaveOf,
   shapesOf,
   spentAt,
-  trunk,
+  namesOf,
   type ActionDef,
   type AssistSpec,
   type Branch,
@@ -723,7 +723,7 @@ export function machine(
           ([from, when, list, form]) =>
             form === undefined &&
             when !== "last" &&
-            (from === key || from === trunk(key)) &&
+            namesOf(key).includes(from) &&
             (list as readonly string[]).includes(to),
         ) ||
         Object.values(forks).some(
@@ -731,7 +731,7 @@ export function machine(
             b["press"] === to && [b, ...(b["also"] ?? [])].some((q: Bag) => q["from"]?.includes(k)),
         );
     const barred = routes.flatMap(([from, when, to]) =>
-        when === "never" && [k, trunk(key)].includes(from) ? to.map(keyOf) : [],
+        when === "never" && [k, ...namesOf(key)].includes(from) ? to.map(keyOf) : [],
       ),
       open = SWINGS.map(keyOf).filter((q) => !barred.includes(q));
     const to = ROUTE_AFTER_ONE_HIT[1]

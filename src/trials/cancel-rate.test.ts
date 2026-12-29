@@ -93,10 +93,10 @@ describe("キャンセル補正", () => {
     expect(lowers(card(from), card(to))).toBeGreaterThan(0);
   });
   test("つなぎごとに書いた倍率が、一律の倍率より優先される", () => {
-    const [main, sub, wave] = ["main", "sub", "spshot"].map((k) => card(`cutwater.${k}`));
+    const [main, sub, ally] = ["main", "sub", "spshot.side"].map((k) => card(`cutwater.${k}`));
     const m = MACHINES[sub!.machine]!;
-    expect(withRate(m, sub!, wave!, 0.5, () => chain(sub!, wave!)).rate).toBe(0.5);
-    expect(withRate(m, main!, wave!, 0.5, () => chain(sub!, wave!)).rate).toBe(CUT);
+    expect(withRate(m, sub!, ally!, 0.5, () => chain(sub!, ally!)).rate).toBe(0.5);
+    expect(withRate(m, main!, ally!, 0.5, () => chain(sub!, ally!)).rate).toBe(CUT);
   });
   test("BD を挟んでつないだ武装には掛からない", () => {
     const got = chain(card("cutwater.sub"), card("cutwater.main"), DASH);
@@ -106,14 +106,14 @@ describe("キャンセル補正", () => {
     const r = rig([card("cutwater.sub").machine, null, 0, null]);
     const me = r.w.fighters[0]!;
     const rates = new Map<string, number>();
-    r.play([`${press("sub")} ${"5X 5 ".repeat(40)}${"5A 5 ".repeat(40)}`], 0, () => {
+    r.play([`${press("sub")} ${"6X 6 ".repeat(20)}${"5A 5 ".repeat(40)}`], 0, () => {
       me.ammo = me.ammo.map((n) => Math.max(n, 3));
       me.boost = SYSTEM.boostMax;
       if (me.action && !rates.has(me.action.id)) rates.set(me.action.id, me.cancelRate);
     });
     expect(Object.fromEntries(rates)).toEqual({
       "cutwater.sub": 1,
-      "cutwater.spshot": CUT,
+      "cutwater.spshot.side": CUT,
       "cutwater.main": CUT,
     });
   });

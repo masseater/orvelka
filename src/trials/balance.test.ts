@@ -30,6 +30,13 @@ const SNIPES: Record<string, number> = {
 const STREAMS = ["ballast.main", "ballast.main.aft", "ballast.main.light", "kedge.main.a"];
 const VOLLEYS = ["outrigger.main", "outrigger.main.away", "skipjack.main"];
 const UNBROKEN = ["ballast b", "capstan melee", "halyard b", "halyard melee"];
+const WOVEN = [
+  "cutwater spMelee",
+  "cutwater sub",
+  "fresnel spShot",
+  "outrigger spShot.fore",
+  "semaphore sub",
+];
 
 const shot = (c: MoveCard): ActionDef => c.def as ActionDef;
 const shots = [...CARDS.values()].filter((c) => !isMelee(c.def) && c.def.spawns);
@@ -259,7 +266,7 @@ describe("つなぎの原則", () => {
       expect(ends("2").hits).toBe(ends("4").hits);
     },
   );
-  test("メインから直接キャンセルできるのは、例外に挙げた機体だけ", () => {
+  test("メインから直接キャンセルできるのは、書き出したつなぎだけ", () => {
     const direct = MACHINES.flatMap((m) =>
       m.routes.flatMap(([from, when, to]) =>
         trunk(from) === "main" && when !== "never"
@@ -267,7 +274,7 @@ describe("つなぎの原則", () => {
           : [],
       ),
     );
-    expect(direct.sort()).toEqual(UNBROKEN);
+    expect(direct.sort()).toEqual([...UNBROKEN, ...WOVEN].sort());
   });
   test("メインを撃ち続けても、ステップやジャンプを挟んでも、メインにも格闘にもつながらない", () => {
     const felling = (c: MoveCard): boolean => shot(c).spawns!.some((s) => s.shot.hit === "float");

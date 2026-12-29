@@ -27,6 +27,8 @@ export type Button = "main" | "sub" | "spShot" | "spMelee" | "melee";
 export type MeleeKey = "n" | "f" | "s" | "b" | "d";
 export type MoveKey = Weapon | `${Weapon}.${string}` | "melee" | `melee.${string}`;
 export const trunk = (key: string): string => key.split(".")[0]!;
+export const namesOf = (key: string): readonly string[] =>
+  key.includes(".") ? [key, trunk(key)] : [key, `${key}.n`];
 export type Escape = "step" | "jump" | "morph";
 
 export type When = "start" | "fire" | "last" | "hit" | "never" | number;
@@ -308,6 +310,7 @@ export interface ActionDef {
   noDash?: boolean;
   rehome?: boolean;
   inRow?: number;
+  opens?: number;
   rest?: number;
   cuts?: Cuts;
   lever?: Partial<Record<Lever, ActionDef>>;
