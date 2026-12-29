@@ -6,7 +6,7 @@
     <title>キャンセルルートの案</title>
     <meta
       name="claude:search"
-      content="ロボット対戦アクションの武装から武装へのキャンセルルートの案。今の動きと案の動きを、同じ入力で並べて再生し、1つずつ採るかを決める。機体ごとの強さの比較と、調整の基準の案も載せる。"
+      content="ロボット対戦アクションの武装から武装へのキャンセルルートの案。入れる前と今の動きを、同じ入力で並べて再生し、1つずつ残すか戻すかを決める。機体ごとの強さの比較と、調整の基準も載せる。"
     />
     <link
       rel="stylesheet"
@@ -17,15 +17,18 @@
   <body>
     <header>
       <nav id="tabs" aria-label="表示"></nav>
-      <label id="pick">機体 <select id="machines"></select></label>
+      <label id="pick"
+        >機体
+        <select id="machines"></select
+      ></label>
     </header>
     <main id="stage">
-      <section id="duel" aria-label="今と案の動き">
+      <section id="duel" aria-label="前と今の動き">
         <div id="now" class="side">
-          <h2>今</h2>
+          <h2>前</h2>
           <div id="left" role="group"></div>
         </div>
-        <div id="plan" class="side"><h2>案</h2></div>
+        <div id="plan" class="side"><h2>今</h2></div>
         <p id="boot" role="status">読み込み中 <span id="load">0%</span></p>
       </section>
       <section id="reel" aria-label="再生">
@@ -38,8 +41,8 @@
       </section>
       <section id="deck" aria-label="判定"></section>
       <footer>
-        <button id="prev" type="button">前</button>
-        <button id="next" type="button">次</button>
+        <button id="prev" type="button">前のカード</button>
+        <button id="next" type="button">次のカード</button>
         <span id="kept" role="status"></span>
       </footer>
     </main>

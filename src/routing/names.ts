@@ -26,9 +26,9 @@ export const labelOf = (machine: number, key: string): string =>
     : ([...CARDS.values()].find((c) => c.machine === machine && c.key === key)?.def.label ?? key);
 
 export const SORTS: Record<Sort, string> = {
-  add: "今はつながらない",
-  cut: "今はつながる",
-  hit: "今は空振りでもつながる",
+  add: "前はつながらなかった",
+  cut: "前はつながった",
+  hit: "前は空振りでもつながった",
   keep: "今あるルート",
 };
 export const TURNS: Record<Sort, string> = {
@@ -39,8 +39,8 @@ export const TURNS: Record<Sort, string> = {
 };
 export const SIGNS: Record<Sort, string> = {
   keep: "残す",
-  add: "足す",
-  cut: "消す",
+  add: "足した",
+  cut: "消した",
   hit: "命中時",
 };
 export const DODGES: Record<Dodge, string> = {

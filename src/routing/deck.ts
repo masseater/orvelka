@@ -15,8 +15,8 @@ const TILT = 0.04;
 const FLING = 160;
 const RATES = [0.6, 0.7, 0.8, 0.9, 1];
 const ANSWERS: readonly (readonly [Answer, string])[] = [
-  ["now", "今のまま"],
-  ["plan", "案にする"],
+  ["now", "入れる前に戻す"],
+  ["plan", "このまま"],
 ];
 
 export class Deck {
@@ -76,7 +76,7 @@ export class Deck {
       el(
         "dl",
         "",
-        ...row("案", TURNS[card.sort]),
+        ...row("今", TURNS[card.sort]),
         ...row("入力", beats.map(beatOf).join(" → ")),
         ...row("使う場面", card.use),
         ...row("相手の対処", card.foe),
