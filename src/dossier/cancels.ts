@@ -1,4 +1,4 @@
-import { cutAt, linksFrom, opensAt, seam, type Link } from "#/links.ts";
+import { cutAt, linksFrom, opensAt, seam, strikesAt, type Link } from "#/links.ts";
 import {
   CARDS,
   MACHINES,
@@ -40,7 +40,8 @@ function termOf({ def }: MoveCard, when: When): Cancel["term"] {
     if (isMelee(def) || opensAt(def, when) === Infinity) return "close";
     return opensAt(def, when) > opensAt(def, "fire") ? "last" : null;
   }
-  return typeof when === "number" && when > opensAt(def, "fire") ? when : null;
+  if (when === "fire") return isMelee(def) ? null : (def.opens ?? null);
+  return typeof when === "number" && when !== strikesAt(def) ? when : null;
 }
 
 const formsOf = ({ machine, mode }: MoveCard): number =>

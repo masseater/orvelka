@@ -201,7 +201,7 @@
   bottom: 0;
   height: var(--foot);
   display: grid;
-  grid-template: 0.6rem 0.56rem repeat(2, 0.48rem) / auto 1fr auto;
+  grid-template: 0.6rem 0.56rem repeat(2, 0.48rem) / auto auto minmax(0, 1fr);
   align-content: start;
   align-items: center;
   gap: 0.1rem 0.4rem;
@@ -225,6 +225,9 @@
 }
 .dossier .power .fig {
   font-size: 1.28rem;
+}
+.dossier .power small {
+  white-space: nowrap;
 }
 .dossier .strip small {
   color: color-mix(in srgb, var(--salt) 62%, var(--ink));
@@ -250,15 +253,15 @@
   align-items: center;
   gap: 0.08rem;
 }
+.dossier .tags {
+  grid-area: 1 / 3 / span 2;
+  align-self: start;
+  display: grid;
+  gap: 0.1rem;
+}
 .dossier :is(.ways, .traits) {
-  grid-column: 3;
-  justify-self: end;
-}
-.dossier .ways {
-  grid-row: 1;
-}
-.dossier .traits {
-  grid-row: 2;
+  flex-wrap: wrap;
+  justify-content: end;
 }
 .dossier .ways b {
   display: flex;
@@ -313,6 +316,7 @@
   fill: var(--salt);
 }
 .dossier .ruler {
+  --tell: min(var(--lock) + 0.14rem, 100% - 1.7rem);
   position: relative;
   grid-area: 2 / 2 / auto / -1;
   height: 100%;
@@ -342,11 +346,11 @@
 .dossier .ruler > span {
   position: absolute;
   bottom: 0.24rem;
-  left: var(--from);
+  left: min(var(--from), var(--tell) - 2.2rem);
   white-space: nowrap;
 }
 .dossier .ruler > s + span {
-  left: calc(var(--lock) + 0.14rem);
+  left: var(--tell);
 }
 .dossier .ruler .fig {
   margin-left: 0.08rem;
@@ -414,20 +418,40 @@
     --foot: 4.5rem;
   }
   .dossier .strip {
-    grid-template: auto minmax(0.4rem, auto) / auto 1fr;
+    grid-template: auto minmax(0.4rem, auto) / auto minmax(0, 1fr);
     align-content: start;
     gap: 0.12rem 0.4rem;
   }
   .dossier h2 {
     flex-wrap: wrap;
     gap: 0.06rem 0.24rem;
+    font-size: 0.34rem;
     white-space: normal;
     word-break: auto-phrase;
   }
-  .dossier .strip > :is(.ruler, .ways, .traits, dl, .foes, .chain) {
+  .dossier .power .fig {
+    font-size: 1.1rem;
+  }
+  .dossier .ways b {
+    padding: 0.06rem 0.1rem;
+  }
+  .dossier .strip > .beats {
+    row-gap: 0.08rem;
+    flex-wrap: wrap;
+  }
+  .dossier .strip > :is(.ruler, .tags, dl, .foes, .chain) {
     grid-area: auto / 1 / auto / -1;
     justify-self: stretch;
+  }
+  .dossier .strip > :is(.tags, .chain) {
+    display: flex;
     flex-wrap: wrap;
+  }
+  .dossier .tags > p {
+    justify-content: start;
+  }
+  .dossier .chain {
+    gap: 0.14rem 0.24rem;
   }
   .dossier .ruler {
     height: 0.5rem;
