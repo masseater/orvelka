@@ -4,8 +4,8 @@ packages:
 catalogMode: prefer
 
 catalog:
-  "@fontsource-variable/m-plus-1": 5.3.2
-  "@fontsource-variable/sofia-sans-extra-condensed": 5.3.1
+  "@fontsource-variable/m-plus-1": 6.0.1
+  "@fontsource-variable/sofia-sans-extra-condensed": 6.0.1
   "@r_masseater/schema-dsl": 0.1.0
   "@trystero-p2p/nostr": 0.27.0
   "@types/node": 26.6.12
