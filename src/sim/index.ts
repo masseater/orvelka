@@ -32,6 +32,7 @@ export {
   lockOn,
   lockState,
   muzzle,
+  nextChild,
   radiusOf,
   segToBody,
   wallHeight,

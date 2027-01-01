@@ -140,6 +140,7 @@ export interface ShotSpec {
   pierce?: boolean;
   delay?: number;
   child?: ShotSpec;
+  last?: ShotSpec;
   shots?: number;
   hp?: number;
   relay?: string[];

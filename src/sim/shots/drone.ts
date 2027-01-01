@@ -4,7 +4,7 @@ import { segmentHit } from "#/sim/stage.ts";
 import { bySlot, serial, type Fighter, type Shot, type World } from "#/sim/state.ts";
 import { SYSTEM } from "#/tuning/index.ts";
 import { bearing, goalAt } from "./goal.ts";
-import { launch, releaseChild } from "./launch.ts";
+import { launch, nextChild, releaseChild } from "./launch.ts";
 import { lockOn } from "./lock.ts";
 
 export function stepDrone(w: World, s: Shot): void {
@@ -48,7 +48,8 @@ export function stepDrone(w: World, s: Shot): void {
   s.y += s.vy;
   s.z += s.vz;
   const at = s.age - (d.delay ?? 0);
-  if (!d.wary && at >= 0 && at % (d.every ?? 40) === 0 && s.hits < (d.shots ?? 1) && d.child) {
+  const next = nextChild(s);
+  if (!d.wary && at >= 0 && at % (d.every ?? 40) === 0 && s.hits < (d.shots ?? 1) && next) {
     s.hits++;
     const lock = lockOn(w, o, bySlot(w, s.target));
     if (lock.target && alive(lock.target)) {
@@ -56,7 +57,7 @@ export function stepDrone(w: World, s: Shot): void {
       launch(
         w,
         o,
-        d.child,
+        next,
         [s.x, s.y, s.z],
         s.length,
         0,

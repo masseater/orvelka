@@ -85,11 +85,15 @@ export function fire(
   if (sp.shot.kind === "laser") shot.spawnIndex = f.action?.spawns?.indexOf(sp) ?? 0;
 }
 
+export const nextChild = ({ spec: { child, shots = 1 }, hits }: Shot): ShotSpec | undefined =>
+  hits < shots - 1 ? child : (child?.last ?? child);
+
 export function releaseChild(w: World, f: Fighter, s: Shot, g: Goal): void {
   const { child, shots = 1, look, life } = s.spec;
+  const next = nextChild(s)!;
   s.hits++;
   if (g.live) s.length = bearing(s, g);
-  launch(w, f, child!, [s.x, s.y, s.z], s.length, 0, 0, s.source, s.damageRate, g);
+  launch(w, f, next, [s.x, s.y, s.z], s.length, 0, 0, s.source, s.damageRate, g);
   if (s.hits < shots) return;
   if (child!.look === look) s.dead = 1;
   else s.age = Math.max(s.age, life - 20);

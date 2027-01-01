@@ -195,7 +195,11 @@ export class Volleys {
     if (t.body && LANDED.has(t.body) && s.spec.kind === "drone" && s.age < 12)
       thump(this.kit, w, s);
     for (const q of this.tracks.values())
-      if (q.keen > 0 && q.spec.child === s.spec && q.now.distanceTo(t.now) < 12) {
+      if (
+        q.keen > 0 &&
+        [q.spec.child, q.spec.child?.last].includes(s.spec) &&
+        q.now.distanceTo(t.now) < 12
+      ) {
         loose(this.kit, w, s);
         break;
       }
