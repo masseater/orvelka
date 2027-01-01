@@ -180,7 +180,6 @@ export default rules({
     corr: 0.04,
     from: [0, 15, 9],
     bend: 0.3,
-    armor: { from: 1, to: 40 },
     noDash: true,
   }),
   routes: [

@@ -11,6 +11,7 @@ export type { Obstacle } from "./bulk.ts";
 export type { Breakable, Upright } from "./brittle.ts";
 export { dice } from "./dice.ts";
 export { letters, sign, spanOf, type Letter, type Mount } from "./letters.ts";
+export { Lamps } from "./lamps.ts";
 export { LOOKS, type StageLook } from "./looks.ts";
 export { obstaclesIn } from "./obstacle.ts";
 export { quarry } from "./quarry.ts";

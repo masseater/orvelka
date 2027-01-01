@@ -1,7 +1,6 @@
 import { Group, Vector3 } from "three/webgpu";
 import { expect, it } from "vite-plus/test";
-import { LOOKS } from "#/stage/index.ts";
-import { Lamps } from "#/stage/lamps.ts";
+import { LOOKS, Lamps } from "#/stage/index.ts";
 import { STAGES } from "#/tuning/index.ts";
 import { GLOW } from "./glows.ts";
 import { Kit } from "./kit.ts";

@@ -322,12 +322,15 @@ function threatOfShot(s: Shot): Threat {
       };
 }
 
-const foeBeingCutBy = (f: Fighter): number =>
+const foeUnderSuperOf = (w: World, f: Fighter): number =>
+  w.shots.find((s) => !s.dead && s.owner === f.slot && s.source === spec(f).actions.super.id)
+    ?.target ?? -1;
+const foeBeingCutBy = (w: World, f: Fighter): number =>
   usesSuper(f) ||
   (f.hitsLanded + f.meleeStage > 0 && (f.meleeKey !== "" || f.action?.weapon === "melee"))
     ? f.moveTarget
-    : -1;
-const mateOf = (f: Fighter): Mate => ({
+    : foeUnderSuperOf(w, f);
+const mateOf = (w: World, f: Fighter): Mate => ({
   slot: f.slot,
   machine: f.machine,
   x: f.x,
@@ -340,7 +343,7 @@ const mateOf = (f: Fighter): Mate => ({
   hp: f.hp,
   target: f.target,
   order: f.order,
-  cutting: foeBeingCutBy(f),
+  cutting: foeBeingCutBy(w, f),
 });
 
 function turnsByLever({ state, action, input }: Fighter): boolean | undefined {
@@ -490,7 +493,7 @@ export function look(w: World, me: Fighter): View {
   return {
     foes,
     threats,
-    mate: mate && mateOf(mate),
+    mate: mate && mateOf(w, mate),
     foeGauge: w.gauge[(1 - me.team) as 0 | 1],
     own: ownOf(w, me),
   };

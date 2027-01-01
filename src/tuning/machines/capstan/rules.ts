@@ -204,7 +204,6 @@ export default rules({
     corr: 0.03,
     last: { corr: 0.1, hit: "spin", speed: 9.4, radius: 2.2, dmg: 180, home: 0.4, freeze: 14 },
     slip: "plant",
-    armor: { from: 1, to: 30 },
     noDash: true,
   }),
   morph: {
