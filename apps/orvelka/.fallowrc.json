@@ -19,12 +19,17 @@
     "zones": [
       { "name": "module", "autoDiscover": ["src"], "publicFiles": ["index.ts", "index.*.ts"] },
       { "name": "math", "patterns": ["src/math.ts"] },
+      { "name": "syntax", "patterns": ["src/syntax.testing.ts"] },
       { "name": "shared", "patterns": ["src/*.ts"] },
       { "name": "command", "patterns": ["bin/*.ts", "vite.config.ts", "vite.showcase.config.ts"] }
     ],
     "rules": [
       { "from": "module/tuning", "allow": ["math"], "allowTypeOnly": ["shared"] },
-      { "from": "module/sim", "allow": ["math", "module/tuning"], "allowTypeOnly": ["shared"] },
+      {
+        "from": "module/sim",
+        "allow": ["math", "syntax", "module/tuning"],
+        "allowTypeOnly": ["shared"]
+      },
       {
         "from": "module/ai",
         "allow": ["math", "module/tuning", "module/sim"],

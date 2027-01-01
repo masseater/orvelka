@@ -25,7 +25,7 @@ jobs:
         with:
           persist-credentials: true
       - run: for d in "$RUNNER_TOOL_CACHE"/node/26.*/*; do printf '%s\n' "$d" "$d/bin"; done >> "$GITHUB_PATH"
-      - run: npx --yes "pnpm@$(node -p 'require("./package.json").devEngines.packageManager.version')" install --frozen-lockfile
+      - run: npx --yes "$(node -p 'require("./package.json").packageManager')" install --frozen-lockfile
       - run: node_modules/.bin/vp build -c vite.showcase.config.ts
         working-directory: apps/orvelka
       - run: |
