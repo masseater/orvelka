@@ -10,8 +10,7 @@ html {
   font: 800 0.24rem/1.2 var(--body);
   font-feature-settings: "palt";
 }
-.screen[hidden],
-.drawn > :not(.screen) {
+.screen[hidden] {
   display: none;
 }
 .screen :is(ul, ol) {
@@ -271,6 +270,9 @@ html {
 @media (1/1 < aspect-ratio <= 3/2) {
   .strips > ol > :first-child:not([aria-selected="true"]) {
     flex-grow: 1.4;
+  }
+  .strips > ol > :first-child:not([aria-selected="true"]) > b {
+    font-size: min(0.48rem, (100cqw - 100vh * var(--lean) - 0.6rem) / var(--long, 4));
   }
   .strips .wild {
     flex-grow: 1;

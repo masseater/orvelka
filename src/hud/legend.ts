@@ -1,7 +1,7 @@
 import { INK, SALT, alpha, type Brush } from "#/lettering/index.ts";
 import { alive, type Fighter, type World } from "#/sim/index.ts";
 import { words } from "#/words.ts";
-import { gauge } from "./boost.ts";
+import { charging, gauge } from "./boost.ts";
 import { ROUND } from "./chart.ts";
 import { MATE, berth, hoist, roster } from "./forces.ts";
 import { FLAG, FOOT, LEFT } from "./hull.ts";
@@ -13,6 +13,8 @@ const NAMES = words(
     life: "耐久",
     burst: "覚醒",
     boost: "ブースト",
+    dashes: "ダッシュ",
+    charge: "溜め",
     arms: "武装",
     mate: "相方",
     force: "戦力",
@@ -28,6 +30,8 @@ const NAMES = words(
     life: "HP",
     burst: "BURST",
     boost: "BOOST",
+    dashes: "DASHES",
+    charge: "CHARGE",
     arms: "WEAPONS",
     mate: "PARTNER",
     force: "FORCE",
@@ -41,10 +45,16 @@ const NAMES = words(
   },
 );
 const NOTES: Partial<Record<keyof typeof NAMES, string>> = words(
-  { burst: "50で使える", boost: "着地で戻る", force: "撃墜でコスト分減り、0で負け" },
+  {
+    burst: "50で使える",
+    boost: "着地で戻る",
+    dashes: "残り",
+    force: "撃墜でコスト分減り、0で負け",
+  },
   {
     burst: "ready at 50",
     boost: "refills on landing",
+    dashes: "left",
     force: "each loss takes its cost, lose at 0",
   },
 );
@@ -56,6 +66,8 @@ const AWAY = 7;
 const RIM = 12;
 const NAME = 24;
 const NOTE = 18;
+const COUNTED = 90;
+const CHARGED = 112;
 
 export interface Tag {
   key: keyof typeof NAMES;
@@ -102,6 +114,8 @@ export function fixed(
           { key: "life", x: LEFT, y: under } as const,
           { key: "burst", x: FLAG.x, y: under } as const,
           { key: "boost", x: gauge(vw).x, y: under } as const,
+          { key: "dashes", x: gauge(vw).x - 12, y: under - COUNTED, align: "right" } as const,
+          ...(charging(me) ? [{ key: "charge", x: gauge(vw).x, y: under - CHARGED } as const] : []),
         ]
       : []),
     { key: "arms", x: arms[0] + 6, y: under },

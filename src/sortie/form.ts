@@ -3,6 +3,7 @@ import { ROSTER } from "#/mech/index.ts";
 import { ANY } from "#/net/index.ts";
 import type { Slot } from "#/sim/index.ts";
 import { BATTLE_STAGES, BURSTS, CPU, STAGES, type BurstId } from "#/tuning/index.ts";
+import { words } from "#/words.ts";
 import type { Kind, MatchConfig } from "./config.ts";
 import { COURSES } from "./course.ts";
 
@@ -12,7 +13,7 @@ export interface Cast extends Form {
 
 export const PLAYERS = ["me", "mate", "foeA", "foeB"] as const;
 export const WATCHED = ["oneA", "oneB", "twoA", "twoB"] as const;
-export const SQUADS: readonly [string, string] = ["1組", "2組"];
+export const SQUADS = words(["1組", "2組"], ["TEAM 1", "TEAM 2"]);
 export const SPREADS = ["tag", "solo", "pair"] as const satisfies readonly Kind[];
 export type Player = (typeof PLAYERS)[number];
 export type Seat = Player | (typeof WATCHED)[number];

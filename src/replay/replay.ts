@@ -2,6 +2,7 @@ import { between, loose, whole } from "#/loose.ts";
 import { SEATS } from "#/net/index.ts";
 import type { MatchSetup, Slot } from "#/sim/index.ts";
 import { BURSTS, MACHINES, STAGES, type BurstId } from "#/tuning/index.ts";
+import { words } from "#/words.ts";
 import { REV } from "./rev.ts";
 import { LONGEST, unpackWords } from "./words.ts";
 
@@ -69,7 +70,7 @@ export function replayOf(raw: unknown): SavedReplay | null {
   const setup: MatchSetup = { stage: s["stage"], seed: s["seed"], slots: seats as (Slot | null)[] };
   if (typeof s["training"] === "boolean") setup.training = s["training"];
   return {
-    name: typeof d["name"] === "string" ? d["name"].slice(0, 40) : "リプレイ",
+    name: typeof d["name"] === "string" ? d["name"].slice(0, 40) : words("リプレイ", "Replay"),
     at: between(d["at"], 0, 8.64e15, 0),
     setup,
     words: d["words"],

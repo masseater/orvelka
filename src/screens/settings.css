@@ -28,16 +28,16 @@
 }
 .settings .tabs {
   position: absolute;
-  left: -2rem;
+  left: -1.5rem;
   top: var(--top);
-  width: 5.86rem;
+  width: 5.36rem;
   display: grid;
   gap: 0.16rem;
   transform-origin: 0 0;
 }
 .settings .tabs > li {
   height: 0.8rem;
-  padding-left: 3.5rem;
+  padding-left: 3rem;
   animation: from-left var(--enter) var(--glide) backwards;
 }
 .settings .list {

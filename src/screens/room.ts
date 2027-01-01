@@ -203,6 +203,7 @@ export function room(app: App): Page {
           title: "",
           rows: [{ id: "quit", label: SAYS.quit, act: () => app.leave("home") }],
           back: () => app.leave("home"),
+          view: { name: "room", html: () => "" },
         };
       const picked = handsOf(app, party.hands.length);
       const invite: Row = {

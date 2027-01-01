@@ -164,9 +164,8 @@ function regainHtml(capOf: CapOf, regain: Facts["regain"]): string {
 const loadHtml = ({ max, reload, mode }: Magazine): string =>
   cell(SAYS.ammo, figure(max)) + (reload ? cell(SAYS.reload[mode], seconds(reload)) : "");
 
-const factsHeld = (card: MoveCard): Facts => factsOf(card, (takeOf(card)?.bout.forced ?? -1) >= 0);
-
-function cellsHtml(card: MoveCard, f: Facts, capOf: CapOf): string {
+function cellsHtml(card: MoveCard, capOf: CapOf): string {
+  const f = factsOf(card, (takeOf(card)?.bout.forced ?? -1) >= 0);
   const when = (on: unknown, label: string, body: () => string): string =>
     on ? cell(label, body()) : "";
   return `<dl>${[
@@ -184,6 +183,9 @@ function cellsHtml(card: MoveCard, f: Facts, capOf: CapOf): string {
     when(f.along.length, SAYS.along, () =>
       f.along.map((id) => signSvg(CARDS.get(id)!.def)).join(""),
     ),
+    f.traits.length
+      ? `<div><dd class="traits">${f.traits.map((k) => `<b>${SAYS.traits[k]}</b>`).join("")}</dd></div>`
+      : "",
   ].join("")}</dl>`;
 }
 
@@ -198,15 +200,6 @@ function waysHtml(machine: number, card: MoveCard): string {
       return `<b${how ? ' class="on"' : ""}>${SAYS.ways[k]}${how ? termHtml(machine, how) : ""}</b>`;
     })
     .join("")}</p>`;
-}
-
-const traitsHtml = (traits: readonly Trait[]): string =>
-  traits.length
-    ? `<p class="traits">${traits.map((k) => `<b>${SAYS.traits[k]}</b>`).join("")}</p>`
-    : "";
-function detailHtml(machine: number, card: MoveCard, capOf: CapOf): string {
-  const facts = factsHeld(card);
-  return `<div class="tags">${waysHtml(machine, card)}${traitsHtml(facts.traits)}</div>${cellsHtml(card, facts, capOf)}`;
 }
 
 const MORPH = 2;
@@ -225,7 +218,7 @@ export function moveHtml(
     capOf,
     strokes.map((s) => s.press),
     lit,
-  )}${card ? detailHtml(machine, card, capOf) : ""}`;
+  )}${card ? waysHtml(machine, card) + cellsHtml(card, capOf) : ""}`;
 }
 
 export function comboHtml(

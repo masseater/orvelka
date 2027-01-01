@@ -2,21 +2,6 @@ import type { Cue, Intent, Way } from "#/controls/index.ts";
 
 export type Tone = "move" | "ok" | "back" | "go" | "no" | "join" | "ready" | "lost";
 
-export interface Panel {
-  kind: string;
-  html: string;
-}
-
-export interface Grid {
-  heads?: readonly string[];
-  columns: readonly (readonly number[])[];
-  name: (v: number) => string;
-  at: () => number;
-  pick: (v: number) => void;
-  done?: (v: number) => void;
-  hit?: () => number | null;
-}
-
 export interface Gauge {
   at: () => number;
   set: (v: number) => void;
@@ -53,7 +38,6 @@ export interface Row {
   value?: () => string;
   change?: (d: 1 | -1) => void;
   act?: () => void;
-  table?: Grid;
   gauge?: Gauge;
   pick?: Pick;
   entry?: Entry;
@@ -61,10 +45,6 @@ export interface Row {
   tone?: Tone;
   off?: string;
   sure?: string;
-  col?: number;
-  head?: string;
-  apart?: boolean;
-  panel?: () => Panel | null;
   focus?: (byKeys: boolean) => void;
   ways?: Partial<Record<Way, string>>;
   unfolds?: true;
@@ -82,23 +62,15 @@ export interface View {
 export interface Spec {
   title: string;
   rows: Row[];
-  top?: string;
-  body?: string;
-  kind?: "wide" | "room";
-  fine?: boolean;
-  panel?: () => Panel | null;
   back?: (() => void) | null;
-  backLabel?: string;
   start?: () => void;
   heeds?: (go: Intent) => boolean;
-  asking?: () => string | null;
   live?: () => string;
   enter?: () => void;
   more?: () => More | null;
-  all?: string;
   first?: string;
   lines?: () => readonly (readonly string[])[];
-  view?: View;
+  view: View;
 }
 
 export interface Page {
@@ -109,37 +81,20 @@ export interface Page {
 export interface Frame {
   page: Page;
   at: string;
-  cell?: Cell | null;
-}
-
-export interface Hint {
-  on: "move" | "all" | "side" | "ok" | "back";
-  text: string;
-  key?: string;
-  pad?: boolean;
-}
-
-export interface Cell {
-  col: number;
-  line: number;
-  want: number;
-  was: number;
 }
 
 const AGAIN = 350;
-const flat = (t: Grid): number[] => t.columns.flat();
 const fitting = (text: string, letters: string): string =>
   Array.from(
     text.normalize("NFKC"),
     (c) => [c, c.toUpperCase(), c.toLowerCase()].find((x) => letters.includes(x)) ?? "",
   ).join("");
 const plain = (text: string): string => text.normalize("NFC").replace(/\p{C}/gu, "");
-export const turns = (r: Row): boolean => !!(r.change || r.gauge || r.pick || r.table);
+export const turns = (r: Row): boolean => !!(r.change || r.gauge || r.pick);
 
 export class Menu {
   private blip: (k: Tone) => void;
   private stack: Frame[] = [];
-  private lane = 0;
   private aim = { at: "", x: 0 };
   private deaf = -1;
   private now = 0;
@@ -149,7 +104,6 @@ export class Menu {
   private byKeys = true;
   spec: Spec | null = null;
   at = 0;
-  cell: Cell | null = null;
   typing: { caret: number; was: string } | null = null;
   struck = { count: 0, at: 0 };
   armed = false;
@@ -194,16 +148,13 @@ export class Menu {
   }
 
   open(page: Page, at = ""): void {
-    const from = this.stack.at(-1);
-    if (from) from.cell = this.cell;
     this.stack.push({ page, at });
     this.load();
   }
 
-  pop(settled = false): void {
+  pop(): void {
     this.stack.pop();
     this.load();
-    if (!settled && this.row?.table) this.cell = this.stack.at(-1)!.cell ?? null;
   }
 
   to(id: string, at?: string): void {
@@ -216,7 +167,6 @@ export class Menu {
 
   private load(): void {
     this.loads++;
-    this.cell = null;
     this.typing = null;
     this.armed = false;
     this.word = "";
@@ -237,7 +187,6 @@ export class Menu {
   private settle(): void {
     const f = this.stack.at(-1)!;
     f.at = this.row?.id ?? "";
-    this.lane = this.row?.col ?? this.lane;
   }
 
   refresh(at?: string): void {
@@ -254,11 +203,9 @@ export class Menu {
       : seek(first);
     this.at = i >= 0 ? i : Math.max(0, near);
     if (i < 0) {
-      this.cell = null;
       this.typing = null;
       this.armed = false;
     }
-    if (!this.row?.table) this.cell = null;
     if (!this.row?.entry) this.typing = null;
     this.settle();
     this.row?.focus?.(this.byKeys);
@@ -301,7 +248,6 @@ export class Menu {
   private obey({ go, again }: Cue): void {
     if (go === "up" || go === "down" || go === "left" || go === "right") {
       if (this.typing) this.spell(go);
-      else if (this.cell) this.browse(go, again);
       else if (this.spec!.lines && !(turns(this.row!) && (go === "left" || go === "right")))
         this.roam(go, again, this.spec!.lines());
       else if (go === "up" || go === "down") this.step(go === "down" ? 1 : -1, again);
@@ -309,7 +255,7 @@ export class Menu {
     } else if (again) return;
     else if (go === "back") this.back();
     else if (go === "more") this.peek();
-    else if (go === "start" && this.spec!.start && !this.cell && !this.typing) this.launch();
+    else if (go === "start" && this.spec!.start && !this.typing) this.launch();
     else this.ok();
   }
 
@@ -326,11 +272,10 @@ export class Menu {
   }
 
   private go(i: number, loud: boolean): void {
-    if (!this.spec?.rows[i] || (i === this.at && !this.armed && !this.word && !this.cell)) return;
+    if (!this.spec?.rows[i] || (i === this.at && !this.armed && !this.word)) return;
     const moved = i !== this.at;
     this.byKeys = loud;
     this.at = i;
-    this.cell = null;
     this.typing = null;
     this.armed = false;
     this.word = "";
@@ -342,13 +287,12 @@ export class Menu {
 
   private step(d: 1 | -1, again: boolean): void {
     const rows = this.spec!.rows;
-    const lane = rows.flatMap((r, i) => (r.col === undefined || r.col === this.lane ? [i] : []));
-    let n = lane.indexOf(this.at) + d;
-    if (n < 0 || n >= lane.length) {
-      if (again || lane.length < 2) return;
-      n = (n + lane.length) % lane.length;
+    let n = this.at + d;
+    if (n < 0 || n >= rows.length) {
+      if (again || rows.length < 2) return;
+      n = (n + rows.length) % rows.length;
     }
-    this.go(lane[n]!, true);
+    this.go(n, true);
   }
 
   private roam(go: Way, again: boolean, lines: readonly (readonly string[])[]): void {
@@ -379,13 +323,6 @@ export class Menu {
     to(near[best]);
   }
 
-  private aside(d: 1 | -1): void {
-    const rows = this.spec!.rows;
-    const of = (c: number): number[] => rows.flatMap((r, i) => (r.col === c ? [i] : []));
-    const to = of(this.row!.col! + d);
-    if (to.length) this.go(to[Math.min(to.length - 1, of(this.row!.col!).indexOf(this.at))]!, true);
-  }
-
   private turn(d: 1 | -1, again = false): void {
     const r = this.row;
     if (!r) return;
@@ -394,11 +331,7 @@ export class Menu {
       this.blip("no");
       return this.say(r.off);
     }
-    if (!turns(r)) {
-      if (r.col !== undefined && !again) this.aside(d);
-      return;
-    }
-    this.cell = null;
+    if (!turns(r)) return;
     this.armed = false;
     this.word = "";
     if (r.gauge) {
@@ -411,33 +344,8 @@ export class Menu {
       const n = at() + d;
       if (of < 2 || (again && (n < 0 || n >= of))) return;
       set((n + of) % of);
-    } else if (r.table) {
-      const list = flat(r.table);
-      const i = list.indexOf(r.table.at()) + d;
-      if (again && (i < 0 || i >= list.length)) return;
-      const v = list[(i + list.length) % list.length]!;
-      r.table.pick(v);
-      r.table.done?.(v);
     } else if (again) return;
     else r.change!(d);
-    this.blip("move");
-    this.refresh();
-  }
-
-  private browse(go: Way, again: boolean): void {
-    const t = this.row!.table!;
-    const c = this.cell!;
-    const n = go === "left" || go === "right" ? t.columns.length : t.columns[c.col]!.length;
-    const d = go === "right" || go === "down" ? 1 : -1;
-    const side = go === "left" || go === "right";
-    const to = (side ? c.col : c.line) + d;
-    if (n < 2 || (again && (to < 0 || to >= n))) return;
-    const at = (to + n) % n;
-    if (side) {
-      c.col = at;
-      c.line = Math.min(c.want, t.columns[at]!.length - 1);
-    } else c.line = c.want = at;
-    t.pick(t.columns[c.col]![c.line]!);
     this.blip("move");
     this.refresh();
   }
@@ -545,12 +453,6 @@ export class Menu {
       this.blip("no");
       return this.say(r.off);
     }
-    if (this.cell) {
-      this.cell = null;
-      r.table!.done?.(r.table!.at());
-      this.blip("ok");
-      return this.refresh();
-    }
     if (r.entry) {
       const text = r.entry.at();
       this.typing = { caret: Math.min(Array.from(text).length, r.entry.size - 1), was: text };
@@ -573,19 +475,6 @@ export class Menu {
       this.struck = { count: this.struck.count + 1, at: this.at };
       return r.act();
     }
-    if (r.table && flat(r.table).length > 2) {
-      const v = r.table.at();
-      const col = Math.max(
-        0,
-        r.table.columns.findIndex((c) => c.includes(v)),
-      );
-      const line = Math.max(0, r.table.columns[col]!.indexOf(v));
-      this.cell = { col, line, want: line, was: v };
-      this.word = "";
-      this.blip("ok");
-      this.version++;
-      return;
-    }
     if (!r.gauge && !r.looks && turns(r)) this.turn(1);
   }
 
@@ -596,13 +485,6 @@ export class Menu {
       this.row!.entry!.set(this.typing.was);
       this.typing = null;
       this.blip("back");
-      return this.refresh();
-    }
-    if (this.cell) {
-      const { was } = this.cell;
-      this.cell = null;
-      this.blip("back");
-      if (this.row!.table!.at() !== was) this.row!.table!.pick(was);
       return this.refresh();
     }
     if (this.armed) {
@@ -618,7 +500,7 @@ export class Menu {
   }
 
   hover(i: number): void {
-    if (!this.cell && !this.typing && i !== this.at) this.go(i, false);
+    if (!this.typing && i !== this.at) this.go(i, false);
   }
 
   pick(i: number, n: number): void {
@@ -649,62 +531,5 @@ export class Menu {
     g.set(to);
     this.blip("move");
     this.refresh();
-  }
-
-  choose(v: number): void {
-    const t = this.row?.table;
-    if (!t || !flat(t).includes(v)) return;
-    this.cell = null;
-    if (t.at() !== v) t.pick(v);
-    t.done?.(v);
-    this.blip("ok");
-    this.refresh();
-  }
-
-  hints(): Hint[] {
-    const s = this.spec;
-    const r = this.row;
-    if (!s) return [];
-    const quit = s.asking?.();
-    if (quit) return [{ on: "back", text: "やめる", key: quit }];
-    if (this.typing)
-      return [
-        { on: "all", text: "文字と桁", pad: !!r!.entry!.free },
-        ...(!r!.off
-          ? [{ on: "ok" as const, text: "決める" }]
-          : this.filled
-            ? [{ on: "ok" as const, text: "次の桁" }]
-            : []),
-        { on: "back", text: "やめる" },
-      ];
-    if (this.cell)
-      return [
-        { on: "all", text: "選ぶ" },
-        { on: "ok", text: "決める" },
-        { on: "back", text: "やめる" },
-      ];
-    if (this.armed)
-      return [
-        { on: "ok", text: "実行する" },
-        { on: "back", text: "やめる" },
-      ];
-    const out: Hint[] = [];
-    if (s.all) out.push({ on: "all", text: s.all });
-    else if (s.rows.length > 1)
-      out.push({ on: r?.col !== undefined && !turns(r) ? "all" : "move", text: "選ぶ" });
-    if (r?.gauge) out.push({ on: "side", text: "変える" });
-    if (r && (r.entry || (!r.off && (r.act || (turns(r) && !r.gauge && !s.all)))))
-      out.push({
-        on: "ok",
-        text: r.entry
-          ? "文字を入れる"
-          : r.act
-            ? "決める"
-            : r.table && flat(r.table).length > 2
-              ? "一覧"
-              : "切り替える",
-      });
-    if (s.back !== null) out.push({ on: "back", text: s.backLabel ?? "戻る" });
-    return out;
   }
 }

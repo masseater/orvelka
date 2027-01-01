@@ -13,10 +13,7 @@ export interface Beat {
   hold?: number;
 }
 
-const HOW = words(
-  { off: "N", twice: "×2", free: "離す" },
-  { off: "N", twice: "×2", free: "RELEASE" },
-);
+const HOW = words({ twice: "×2", free: "離す" }, { twice: "×2", free: "RELEASE" });
 export { HOW };
 
 type Arrow = readonly [x: number, y: number, turn: number, size: number];
@@ -38,7 +35,12 @@ const ARROWS: Record<Stick, readonly Arrow[]> = {
     [-0.95, -0.1, DOWN, 0.9],
     [0.95, 0.1, UP, 0.9],
   ],
-  off: [],
+  off: [
+    [0, -1.3, DOWN, 0.62],
+    [1.3, 0, LEFT, 0.62],
+    [0, 1.3, UP, 0.62],
+    [-1.3, 0, RIGHT, 0.62],
+  ],
 };
 type Point = readonly [number, number];
 export const arrowsOf = (stick: Stick): readonly (readonly Point[])[] =>
@@ -219,7 +221,6 @@ export class Score {
   }
 
   private stick(stick: Stick): Piece {
-    if (stick === "off") return this.key(HOW.off);
     const k = TALL / 4.6;
     return this.chip(stick === "side" || stick === "guard" ? 56 : 48, (x, y) => {
       for (const points of arrowsOf(stick))

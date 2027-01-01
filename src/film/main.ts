@@ -6,6 +6,7 @@ import { openMp4 } from "#/mp4.ts";
 import type { Studio } from "#/screens/index.ts";
 import { dice } from "#/stage/index.ts";
 import { BATTLE_STAGES, MACHINES, STAGES, machineIndex } from "#/tuning/index.ts";
+import { words } from "#/words.ts";
 import { FPS, cueIn, type Score } from "./edit.ts";
 import { blend } from "./mix.ts";
 import { Reel } from "./reel.ts";
@@ -15,6 +16,10 @@ import { show } from "./show.ts";
 import { roll, tapeOf } from "./tape.ts";
 
 const LOOK = 30;
+const SAYS = words(
+  { failed: "録画できない", browser: "新しい Chrome か Edge で開く" },
+  { failed: "Recording failed", browser: "Open in a recent Chrome or Edge" },
+);
 
 const asked = (): URLSearchParams => new URLSearchParams(location.search);
 const pick = <T extends { id: string }>(key: string, list: readonly T[], spare: number): number => {
@@ -113,6 +118,6 @@ export const film = (): Promise<void> =>
   window.frameElement
     ? filmReplay(window.frameElement as Studio)
     : shoot().catch((e: unknown) => {
-        fatal("録画できない", e, e instanceof RangeError ? [] : ["新しい Chrome か Edge で開く"]);
+        fatal(SAYS.failed, e, e instanceof RangeError ? [] : [SAYS.browser]);
         throw e;
       });

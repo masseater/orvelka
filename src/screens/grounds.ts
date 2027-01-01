@@ -19,7 +19,7 @@ export function grounds(app: App, now: number, set: (stage: number) => void): Pa
         label: stageName(v),
         act: () => {
           set(v);
-          app.menu.pop(true);
+          app.menu.pop();
         },
       })),
       first: `ground:${now}`,

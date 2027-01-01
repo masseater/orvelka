@@ -415,7 +415,6 @@ export function binds(app: App, id: DeviceId): Page {
           Array.from({ length: deep }, (_, y) =>
             rows.filter((_, i) => i % deep === y).map((r) => r.id),
           ),
-        asking: () => devices.waiting && (!pad && devices.waiting.action === "pause" ? "" : "Esc"),
         live: () => `${devices.waiting?.action}${devices.waiting?.left}${devices.padName(id)}`,
         view: {
           name: "binds",

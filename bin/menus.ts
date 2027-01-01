@@ -39,7 +39,6 @@ const SIZES = (process.argv[3] ?? "1280x595,1280x720,1024x768,1920x950,820x1100"
   .split(",")
   .map((s) => s.split("x").map(Number) as [number, number]);
 const KEY = "orvelka.save.v1";
-const BROAD = '"IPAGothic"';
 const MECH = /\.bin$/;
 const EVERYONE = MACHINES.map((_, i) => i);
 const browser = await launch(["--font-render-hinting=full"]);
@@ -139,20 +138,8 @@ async function begin(opened: Opened[], more: Opening = {}) {
       window.orvelka.drive(1, false);
     });
   const faults = async (): Promise<string[]> => {
-    if (await t.page.evaluate(() => !!window.orvelka.shell.menu.spec!.view)) {
-      await settle();
-      return (await t.page.evaluate(auditDrawn)).map((b) => `: ${b}`);
-    }
-    const bad: string[] = [];
-    for (const font of [BROAD, ""]) {
-      await t.page.evaluate((name) => {
-        document.documentElement.style.setProperty("--body", name);
-        dispatchEvent(new Event("resize"));
-      }, font);
-      await settle();
-      for (const b of await t.page.evaluate(audit)) bad.push(`${font && "（全角幅の字）"}: ${b}`);
-    }
-    return bad;
+    await settle();
+    return (await t.page.evaluate(auditDrawn)).map((b) => `: ${b}`);
   };
   return Object.assign(t, {
     settle,
@@ -253,140 +240,6 @@ interface Edges {
   readonly top: number;
   readonly bottom: number;
 }
-
-const audit = (): string[] => {
-  const bad: string[] = [];
-  const box = (e: Element) => e.getBoundingClientRect();
-  const root = document.querySelector("#ui > div")!;
-  const [sheet, panel, fleet, rows, ink] = [".sheet", ".panel", ".fleet", ".rows", ".ink"].map(
-    (s) => root.querySelector(s)!,
-  ) as [Element, Element, Element, Element, Element];
-  const seen = (e: Element) => box(e).width > 0 && box(e).height > 0;
-  const name = (e: Element) => `${e.tagName}「${e.textContent.trim().slice(0, 18)}」`;
-  const text = (e: Element) => {
-    const r = document.createRange();
-    r.selectNodeContents(e);
-    return r.getBoundingClientRect();
-  };
-  for (const e of root.querySelectorAll(".sheet *, .panel *, .fleet *")) {
-    if (!seen(e) || (e.closest("svg") && e.tagName !== "svg")) continue;
-    const r = box(e);
-    const listed = e.closest(".rows");
-    if (
-      r.right > innerWidth + 1 ||
-      r.left < -1 ||
-      (!listed && (r.bottom > innerHeight + 1 || r.top < -1))
-    )
-      bad.push(`窓の外 ${name(e)}`);
-    if (
-      !e.children.length &&
-      e.textContent.trim() &&
-      parseFloat(getComputedStyle(e).fontSize) < 9.5
-    )
-      bad.push(`文字が小さい ${name(e)}`);
-  }
-  const tips = [...root.querySelectorAll(".help span")];
-  if (tips.some((e) => box(e).top > box(tips[0]!).top + 2))
-    bad.push(`操作の案内が折れる ${name(root.querySelector(".help")!)}`);
-  for (const e of panel.querySelectorAll("header b"))
-    if (text(e).height > parseFloat(getComputedStyle(e).fontSize) * 1.8)
-      bad.push(`見出しが折れる ${name(e)}`);
-  if (panel.scrollHeight > panel.clientHeight + 2) bad.push("右の説明が下で切れる");
-  if (panel.scrollWidth > panel.clientWidth + 2) bad.push("右の説明が横で切れる");
-  if (rows.scrollHeight > rows.clientHeight + 2) bad.push("行が収まらない");
-  for (const li of rows.children) {
-    const [b, v] = [li.querySelector("b"), li.querySelector(".value, small")];
-    if (b && v?.textContent && text(b).right > box(v).left + 1)
-      bad.push(`名前と値が重なる ${name(li)}`);
-    if (b && text(b).height > parseFloat(getComputedStyle(b).fontSize) * 2.2)
-      bad.push(`行が折れる ${name(li)}`);
-  }
-  const chart = panel.querySelector(".routes");
-  if (chart) {
-    const glyphs = (e: SVGGraphicsElement): Edges => {
-      const { left, right, top, bottom } = box(e);
-      const half = parseFloat(getComputedStyle(e).fontSize) * e.getScreenCTM()!.a;
-      if (half < 8) bad.push(`図の文字が小さい ${name(e)}`);
-      return {
-        left,
-        right,
-        top: (top + bottom) / 2 - half * 0.45,
-        bottom: (top + bottom) / 2 + half * 0.45,
-      };
-    };
-    const hit = (p: Edges, q: Edges) =>
-      p.right > q.left + 1 && p.left < q.right - 1 && p.bottom > q.top + 1 && p.top < q.bottom - 1;
-    const all = [...chart.querySelectorAll<SVGGraphicsElement>("text, .wind")]
-      .filter((e) => !e.closest(".chip"))
-      .map((e): [string, Edges] => [name(e), e.matches("text") ? glyphs(e) : box(e)]);
-    for (const e of chart.querySelectorAll(".chip")) {
-      const [r, t] = [box(e.querySelector("path")!), glyphs(e.querySelector("text")!)];
-      if (t.left < r.left + 1 || t.right > r.right - 1) bad.push(`札から文字がはみ出す ${name(e)}`);
-      all.push([name(e), r]);
-    }
-    all.forEach(([p, a], i) =>
-      all.slice(i + 1).forEach(([q, b]) => hit(a, b) && bad.push(`図の中で重なる ${p} ${q}`)),
-    );
-    const edge = box(chart);
-    for (const [p, a] of all)
-      if (
-        a.left < edge.left - 1 ||
-        a.right > edge.right + 1 ||
-        a.top < edge.top - 1 ||
-        a.bottom > edge.bottom + 1
-      )
-        bad.push(`図の外 ${p}`);
-    if (
-      box(panel.querySelector("header")!).bottom > edge.top + 1 ||
-      edge.bottom > box(panel.querySelector(".part")!).top + 1
-    )
-      bad.push("図が上下の説明に重なる");
-    for (const e of panel.querySelectorAll(".part li, .part h3 + p, .pace"))
-      if (text(e).bottom > box(root.querySelector(".help")!).top + 1)
-        bad.push(`下の案内に当たる ${name(e)}`);
-    for (const e of panel.querySelectorAll("header p"))
-      if (
-        text(e).bottom > edge.top + 1 ||
-        [...panel.querySelectorAll(".spacing > *")].some((q) => hit(text(e), box(q)))
-      )
-        bad.push(`上の説明が図に当たる ${name(e)}`);
-    if (text(panel.querySelector("h1 span")!).right > box(panel.querySelector("h1 .less")!).left)
-      bad.push(`名前が矢印に当たる ${name(panel.querySelector("h1")!)}`);
-  }
-  const parts = [...sheet.children].filter((e) => seen(e) && e.textContent.trim());
-  parts.forEach((p, i) =>
-    parts
-      .slice(i + 1)
-      .forEach(
-        (q) =>
-          box(p).bottom > box(q).top + 1 &&
-          box(p).top < box(q).bottom - 1 &&
-          bad.push(`上下が重なる ${name(p)} ${name(q)}`),
-      ),
-  );
-  const slant = (parseFloat(getComputedStyle(root.querySelector(".help")!).columnGap) / 2.4) * 12;
-  for (const e of sheet.querySelectorAll("h1, .lead, .rows b, .value, .rows small, kbd, td")) {
-    if (
-      seen(e) &&
-      e.textContent.trim() &&
-      text(e).right > box(ink).right - (text(e).bottom / innerHeight) * slant
-    )
-      bad.push(`地の外へ出る ${name(e)}`);
-  }
-  const cross = (p: Element, q: Element, slack = 0) =>
-    seen(p) &&
-    seen(q) &&
-    p.textContent &&
-    q.textContent &&
-    box(p).right > box(q).left + slack &&
-    box(p).left < box(q).right &&
-    box(p).bottom > box(q).top + 1 &&
-    box(p).top < box(q).bottom - 1;
-  if (cross(fleet, panel, slant)) bad.push("一覧が右の説明に重なる");
-  for (const e of [rows, root.querySelector(".help")])
-    if (cross(e!, fleet)) bad.push(`一覧が左に重なる ${name(e!)}`);
-  return [...new Set(bad)];
-};
 
 const scenes: Scenes<Opened> = {
   async mouse(opened) {
@@ -1760,6 +1613,16 @@ const scenes: Scenes<Opened> = {
               act: () => (code.sent = code.text),
             },
           ],
+          view: {
+            name: "online",
+            html: () =>
+              `<b data-id="make"></b><ol class="code" data-id="code">${[0, 1, 2, 3, 4, 5]
+                .map(
+                  (i) =>
+                    `<li${i === window.orvelka.shell.menu.typing?.caret ? ' class="on"' : ""}>${code.text[i] ?? ""}</li>`,
+                )
+                .join("")}</ol>`,
+          },
         }),
       });
     });
@@ -1956,7 +1819,12 @@ const scenes: Scenes<Opened> = {
     const CURE = "アクセラレーションを有効にする";
     const { chromium } = createRequire("/")("playwright") as typeof import("playwright-core");
     const bare = await chromium.launch({
-      args: ["--disable-gpu", "--disable-3d-apis", "--disable-software-rasterizer"],
+      args: [
+        "--accept-lang=ja-JP",
+        "--disable-gpu",
+        "--disable-3d-apis",
+        "--disable-software-rasterizer",
+      ],
     });
     const page = await bare.newPage();
     await page.goto(URL, { waitUntil: "commit" });
@@ -1977,9 +1845,13 @@ const scenes: Scenes<Opened> = {
   },
 };
 
-for (const size of SIZES)
-  scenes[`layout${size.join("x")}`] = async (opened) => {
-    const t = await begin(opened, { size, init: PADS });
+for (const [size, lang] of SIZES.flatMap((s) => [[s, "ja"] as const, [s, "en"] as const]))
+  scenes[`layout${size.join("x")}${lang === "ja" ? "" : lang}`] = async (opened) => {
+    const t = await begin(opened, {
+      size,
+      init: PADS,
+      query: `?manual&short&seed=11&lang=${lang}`,
+    });
     const found = new Map<string, string[]>();
     let count = 0;
     const look = async (where: string) => {

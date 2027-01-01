@@ -313,7 +313,6 @@ export function replays(app: App): Page {
         ...(playable(now) ? {} : { off: SAYS.old }),
         act: () => app.play(toReplay(now)),
       };
-      const shown = (): SavedReplay => seek(menu.row!.id) ?? now;
       const dockHtml = (r: SavedReplay): string => {
         const { id } = menu.row!;
         const told = acts.find(([, row]) => row.id === id)?.[1];
@@ -345,20 +344,18 @@ export function replays(app: App): Page {
           ? {}
           : {
               start: () => {
-                const r = shown();
-                if (playable(r)) app.play(toReplay(r));
+                app.play(toReplay(now));
               },
             }),
         view: {
           name: `setup replays r${Math.min(3, lines.length)}${tight ? " tight" : ""}`,
           solid: true,
           html: () => {
-            const r = shown();
-            return `${head(siteHtml(r))}
+            return `${head(siteHtml(now))}
 <ol class="roster lean" style="--cols:${cols};--rows:${lines.length}">${save.replays
               .map((x, i) => tileHtml(x, i, x === now, replayId(x) === lit ? lights : 0))
               .join("")}</ol>
-${boutHtml(r, dockHtml(r))}`;
+${boutHtml(now, dockHtml(now))}`;
           },
         },
       };
