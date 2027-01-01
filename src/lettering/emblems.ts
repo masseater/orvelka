@@ -1,5 +1,5 @@
 import { isMelee, type ActionDef, type Look, type MeleeDef } from "#/tuning/index.ts";
-import { pathsOf, strokesSvg, type Seat, type Stroke } from "./marks.ts";
+import { strokesSvg, type Seat, type Stroke } from "./marks.ts";
 import { SIGNS, signOf } from "./signs.ts";
 
 const FAN = Math.PI / 30;
@@ -117,4 +117,3 @@ export function strokesFor(d: ActionDef | MeleeDef): readonly Stroke[] {
 }
 
 export const signSvg = (d: ActionDef | MeleeDef): string => strokesSvg("sign", strokesFor(d));
-export const signPaths = (d: ActionDef | MeleeDef): string => pathsOf(strokesFor(d));

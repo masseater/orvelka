@@ -1,6 +1,6 @@
 export { CUT, SLANT } from "./band.ts";
 export { Brush } from "./brush.ts";
-export { signPaths, signSvg, strokesFor } from "./emblems.ts";
+export { signSvg, strokesFor } from "./emblems.ts";
 export { icon, type Icon } from "./icons.ts";
 export { LOCK, type Mark, type Stroke } from "./marks.ts";
 export { ALERT, BURST, GOLD, INK, NEAR, ROSE, SALT, SEA, SIDE, SIDES, alpha } from "./palette.ts";

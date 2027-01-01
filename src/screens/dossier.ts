@@ -51,6 +51,7 @@ const SAYS = words(
 );
 const SELF = "self";
 const ROUSED = "*";
+const CLOSER = { zoom: 1.3 };
 
 const itemHtml = (id: string, state: string, body: string, power: number): string =>
   `<li data-id="${id}" class="${state}">${body}<i class="fig flat">${power || ""}</i></li>`;
@@ -178,7 +179,7 @@ export function dossier(app: App, { list, at, keys, pick }: Tour): Page {
     if (still || now === played) return;
     played = now;
     reel = new Reel(side.clips(id));
-    app.perform(reel);
+    app.perform(Object.assign(reel, CLOSER));
   };
   const turn = (): void => {
     const id = menu.row!.id;

@@ -10,7 +10,6 @@ const LEAD = 24;
 
 export class Reel {
   readonly world: World;
-  readonly zoom = 1.3;
   private readonly clips: readonly Clip[];
   private take!: Take;
   private at = -1;

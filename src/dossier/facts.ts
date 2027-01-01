@@ -1,4 +1,4 @@
-import { opensAt } from "#/links.ts";
+import { strikesAt } from "#/links.ts";
 import { DEG } from "#/math.ts";
 import { dashSpeed, legsOf, shotsOf } from "#/sim/index.ts";
 import {
@@ -129,7 +129,7 @@ export function factsOf(c: MoveCard, felled = false): Facts {
     ammo,
     regain: Object.entries(ammo?.regain ?? {}).flatMap(([k, n]) => (n ? [[k, n]] : [])),
     charge: held ? m.charge[held] : 0,
-    fire: opensAt(def, "fire"),
+    fire: strikesAt(def),
     far: isMelee(def) && !c.forks.length ? Math.max(windup(def), def.stretch) : 0,
     fates: fatesOf(def, felled),
     lasts: action ? lastsOf(action, own) : 0,

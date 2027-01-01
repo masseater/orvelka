@@ -11,7 +11,6 @@ import {
   type MoveCard,
 } from "#/tuning/index.ts";
 
-export type { Press };
 export interface Stroke {
   at: number;
   press: Press;
