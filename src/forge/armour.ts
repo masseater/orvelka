@@ -101,7 +101,6 @@ export const plates = (c: number, ...list: readonly Cage[]): Solid =>
   add(...list.map((q) => plated(q, c)));
 export const nuts = (c: Cage, pick: V3, w: number, r = 0.045): Solid =>
   fine(paint(add(...corners(c, pick, w).map((q) => lie(hexNut(r), q))), steel), 0);
-export const split = (c: Cage, x: number, gap = 0.05): Cage[] => cleave(c, [1, 0, 0, x], gap);
 export const staves = (c: Cage, deep: number, gap = 0.06): { plate: Cage; n: V3 }[] => {
   const planes = planesOf(c),
     upright = planes.flatMap(([, y], i) => (Math.abs(y) < 0.97 ? [i] : []));

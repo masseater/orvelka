@@ -78,7 +78,7 @@ export const SHEET = sheet(
           [0, 1, 1],
           { get: () => react.rapidRenews, set: (v) => void (react.rapidRenews = v!) },
           same,
-          "1は、よろけ中も連射が当たるたびに数え直す。KEDGEとBALLASTで効く",
+          "1は、よろけ中も連射が当たるたびに数え直す。KEDGEで効く",
         ),
         fine(
           knob(

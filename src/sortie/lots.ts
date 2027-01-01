@@ -17,7 +17,7 @@ const PLAYING: Record<Kind, readonly Seat[]> = {
   watch: WATCHED,
   endless: [],
 };
-const KEEP: Record<keyof Past, number> = { own: 3, rest: 5 };
+const KEEP: Record<keyof Past, number> = { own: 3, rest: 3 };
 
 export class Lots {
   private past: () => Past;

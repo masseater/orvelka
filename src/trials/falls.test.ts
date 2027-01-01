@@ -20,7 +20,7 @@ const WAYS: Record<string, Fall> = {
   "halyard.main": "drill",
   "bollard.sub": "hurl",
   "halyard.cs": "pierce",
-  "ballast.main": "slump",
+  "kedge.main.a": "slump",
   "halyard.spshot": "sweep",
 };
 
@@ -37,7 +37,7 @@ describe("ダウン", () => {
       speed("halyard.main"),
       speed("bollard.sub"),
       speed("halyard.cs"),
-      speed("ballast.main"),
+      speed("kedge.main.a"),
     ];
     expect(hard[0]).toBeGreaterThan(plain[0] * 1.5);
     expect(blast[1]).toBeGreaterThan(plain[1] * 1.2);

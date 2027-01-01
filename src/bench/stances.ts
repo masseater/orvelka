@@ -17,15 +17,8 @@ const STANCES: Partial<Record<string, { whole?: Stance; bust?: Stance }>> = {
   bollard: { whole: { move: "main" } },
   kedge: { whole: { move: "spMelee", late: 8 } },
   fresnel: { whole: { move: "spMelee", late: 18 }, bust: { move: "spMelee", late: 10 } },
-  fid: { whole: { move: "chargeShot", late: 4 }, bust: LANDED },
-  sextant: { whole: { move: "chargeShot" } },
-  harpoon: { whole: { move: "melee.n", late: -3 } },
-  foghorn: { whole: { move: "chargeShot" } },
-  limpet: { whole: ROUSED },
   semaphore: { whole: ROUSED },
-  skipjack: { whole: { move: "sub", late: -1 } },
   outrigger: { whole: { show: "win", at: 66 } },
-  capstan: { whole: { move: "main" }, bust: ROUSED },
   davit: { whole: { move: "chargeShot" } },
 };
 

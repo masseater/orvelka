@@ -1,17 +1,6 @@
-import {
-  BufferAttribute,
-  BufferGeometry,
-  IcosahedronGeometry,
-  Matrix4,
-  Vector3,
-  type Quaternion,
-} from "three/webgpu";
+import { BufferAttribute, BufferGeometry, Matrix4, Vector3, type Quaternion } from "three/webgpu";
 import type { MechModel } from "#/mech/index.ts";
 import type { V } from "#/render/index.ts";
-
-type Move = (x: number, y: number, z: number) => V;
-type Face = (...mid: V) => boolean;
-type Tint = (...mid: V) => V | null;
 
 const PARTS = [
   ["position", 3],
@@ -38,41 +27,6 @@ function pick(g: BufferGeometry, kept: readonly number[]): BufferGeometry {
 }
 
 const loose = (g: BufferGeometry): BufferGeometry => (g.index ? g.toNonIndexed() : g.clone());
-
-const middle = (g: BufferGeometry, i: number): V => {
-  const p = g.getAttribute("position");
-  const mid = (of: (n: number) => number): number => (of(i) + of(i + 1) + of(i + 2)) / 3;
-  return [mid((n) => p.getX(n)), mid((n) => p.getY(n)), mid((n) => p.getZ(n))];
-};
-
-export function reshape(g: BufferGeometry, move: Move): BufferGeometry {
-  const out = g.clone();
-  const p = out.getAttribute("position");
-  for (let i = 0; i < p.count; i++) p.setXYZ(i, ...move(p.getX(i), p.getY(i), p.getZ(i)));
-  return out;
-}
-
-export function carve(g: BufferGeometry, keep: Face): BufferGeometry {
-  const from = loose(g);
-  const kept: number[] = [];
-  for (let i = 0; i < from.getAttribute("position").count; i += 3)
-    if (keep(...middle(from, i))) kept.push(i, i + 1, i + 2);
-  return pick(from, kept);
-}
-
-export function repaint(g: BufferGeometry, tint: Tint): BufferGeometry {
-  const out = loose(g);
-  const [c, s] = [out.getAttribute("aColor"), out.getAttribute("aSurf")];
-  for (let i = 0; i < c.count; i += 3) {
-    const to = tint(...middle(out, i));
-    if (!to) continue;
-    for (let k = i; k < i + 3; k++) {
-      c.setXYZ(k, ...to);
-      s.setZ(k, 0);
-    }
-  }
-  return out;
-}
 
 export function solid(
   faces: readonly (readonly V[])[],
@@ -153,27 +107,6 @@ export function joined(all: readonly BufferGeometry[]): BufferGeometry {
     g.setAttribute(name, new BufferAttribute(to, size));
   }
   return g;
-}
-
-export function rock(flat: number, paint: (...mid: V) => V): BufferGeometry {
-  const g = new IcosahedronGeometry(1, 2);
-  const p = g.getAttribute("position");
-  const spot = (i: number): V => {
-    const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)];
-    const r =
-      1 +
-      0.13 * Math.sin(2.7 * x + 1.9 * y + 0.4) * Math.cos(2.3 * z - 1.1 * x) +
-      0.07 * Math.sin(5.1 * y + 4.3 * z) +
-      0.05 * Math.sin(7.7 * x - 5.9 * z + 1.3);
-    const top = Math.min(flat, y * flat * r * 1.12);
-    return [x * r, Math.max(-flat * 0.86, top), z * r];
-  };
-  const faces = Array.from({ length: p.count / 3 }, (_, i) => [
-    spot(i * 3),
-    spot(i * 3 + 1),
-    spot(i * 3 + 2),
-  ]);
-  return solid(faces, paint);
 }
 
 export function limb(

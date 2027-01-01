@@ -196,13 +196,13 @@ export function place(r: Rig, s: Scene, gap: number): [Fighter, Fighter] {
   return [me, foe];
 }
 
-const FID = machineIndex("fid");
+const SANDBAG = machineIndex("cutwater");
 const NONE = word(undefined, 0);
 const JUMP = word(undefined, BTN.jump);
 
 export function perform(p: Plan, s: Scene, late: boolean): Run {
   const root = meleeBy(p.machine, p.root);
-  const r = rig([p.machine, null, FID, FID], { burst: 0 });
+  const r = rig([p.machine, null, SANDBAG, SANDBAG], { burst: 0 });
   const [me, foe] = place(r, s, gapOf(root, p.root));
   me.mode = p.mode;
   if (p.root === "super") Object.assign(me, { burstLeft: 900, superUsed: 0 });

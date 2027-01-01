@@ -124,8 +124,8 @@ const EFFECT_LOOP = 90;
 const SHOT_LOOP = 75;
 const MUNITION_LOOP = 240;
 const SHADE = new MeshBasicNodeMaterial({ color: 0x0c0d12 });
-const DUMMY_A = MACHINES.findIndex((m) => m.id === "fid");
-const DUMMY_B = MACHINES.findIndex((m) => m.id === "skipjack");
+const DUMMY_A = MACHINES.findIndex((m) => m.id === "halyard");
+const DUMMY_B = MACHINES.findIndex((m) => m.id === "fresnel");
 const foeFor = (machine: number): number => (machine === DUMMY_A ? DUMMY_B : DUMMY_A);
 const keepGeom = (g: BufferGeometry): boolean => isStock(g) || g.hasAttribute("skinIndex");
 

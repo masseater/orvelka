@@ -747,7 +747,7 @@ const scenes: Scenes<Opened> = {
       );
       must((await t.page.title()) === "2人 ORVELKA", `タブの名前が違う ${await t.page.title()}`);
     }
-    await b.choose("machine:8");
+    await b.choose("machine:5");
     must((await a.state()).hiddenMachines === 1, "相手の機体が見える");
     await b.pick("duel");
     must((await b.row())!.off.includes("ミナミ"), "決まりを誰でも変えられる");

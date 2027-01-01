@@ -39,7 +39,7 @@ function watched(id: string, script: string, seen: (arms: Arms, w: World) => voi
 }
 
 describe("フレームメーターの武装の段", () => {
-  test.each(["halyard", "cutwater", "fresnel", "sextant"])(
+  test.each(["halyard", "cutwater", "fresnel", "kedge"])(
     "%s は、押して出る武装の有無と、付く印が合う",
     (id) => {
       for (const [name, script] of Object.entries(SCRIPTS)) {

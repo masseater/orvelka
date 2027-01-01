@@ -17,19 +17,16 @@ function unleash(c: MoveCard, dist: number): { r: Rig; me: Fighter; foe: Fighter
 }
 
 describe("撃つ覚醒技", () => {
-  test.each(["sextant", "fender", "capstan", "semaphore"])(
-    "%s は、最後の一撃が100以上で、いちばん重い",
-    (id) => {
-      const { r, foe } = unleash(CARDS.get(`${id}.super`)!, 80);
-      r.play(["5*330"]);
-      const beats = new Map<number, number>();
-      for (const e of r.log)
-        if (e.t === "hit" && e.a === foe.slot) beats.set(e.f, (beats.get(e.f) ?? 0) + e.v);
-      const [last = 0, ...others] = [...beats.values()].toReversed();
-      expect(last).toBeGreaterThanOrEqual(100);
-      expect(last).toBeGreaterThan(Math.max(...others));
-    },
-  );
+  test.each(["semaphore"])("%s は、最後の一撃が100以上で、いちばん重い", (id) => {
+    const { r, foe } = unleash(CARDS.get(`${id}.super`)!, 80);
+    r.play(["5*330"]);
+    const beats = new Map<number, number>();
+    for (const e of r.log)
+      if (e.t === "hit" && e.a === foe.slot) beats.set(e.f, (beats.get(e.f) ?? 0) + e.v);
+    const [last = 0, ...others] = [...beats.values()].toReversed();
+    expect(last).toBeGreaterThanOrEqual(100);
+    expect(last).toBeGreaterThan(Math.max(...others));
+  });
 
   test.each(shooting)("%s は、赤ロックのどこにいる敵も、止まる最後の1発で倒す", (_, c) => {
     const ends = [0.3, 0.6, 0.8, 1].map((share) => {
@@ -52,8 +49,8 @@ describe("撃つ覚醒技", () => {
   });
 
   test("撃ち終えた相方の弾が敵を狙っているあいだ、CPUはその敵を任せる", () => {
-    const c = CARDS.get("sextant.super")!;
-    const r = rig([c.machine, machineIndex("fender"), machineIndex("halyard"), null], {
+    const c = CARDS.get("kedge.super")!;
+    const r = rig([c.machine, machineIndex("bollard"), machineIndex("halyard"), null], {
       dist: 100,
     });
     const [me, mate, foe] = r.w.fighters as [Fighter, Fighter, Fighter];

@@ -68,13 +68,13 @@ export const discoverStages = (): { id: string; label: string; stage: number }[]
   STAGES.map((s, stage) => ({ id: s.id, label: `${s.name}  ${s.kana}`, stage }));
 
 function collectShots(cardId: string, machine: number, spec: ShotSpec, out: ShotEntry[]): void {
-  const body = roundOf(cardId, spec.look);
+  const body = roundOf(spec.look);
   const massive = spec.look === "laser" && spec.radius >= 6;
   const standard = STANDARD_LOOKS.has(spec.look) && !spec.lure;
   const ownBody = body && body !== spec.look ? body : "";
   const id = standard
     ? `${spec.look}${ownBody ? `-${ownBody}` : ""}${massive ? "-heavy" : ""}`
-    : `${spec.look}${ownBody ? `-${ownBody}` : ""}${spec.lure ? "-lure" : ""}${spec.look === "wave" && cardId.startsWith("foghorn.") ? "-bell" : ""}${spec.look === "spear" && cardId.startsWith("fid.") ? "-thread" : ""}`;
+    : `${spec.look}${ownBody ? `-${ownBody}` : ""}${spec.lure ? "-lure" : ""}`;
   const labelParts = [
     spec.look.toUpperCase(),
     ownBody ? ownBody.toUpperCase() : "",

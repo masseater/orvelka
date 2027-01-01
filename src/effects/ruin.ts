@@ -12,17 +12,8 @@ export const PAINT: Record<string, V> = {
   bollard: [0.7, 0.36, 0.06],
   kedge: [0.03, 0.3, 0.13],
   fresnel: [0.05, 0.08, 0.22],
-  fid: [0.4, 0.62, 0.72],
-  sextant: [0.7, 0.68, 0.62],
-  harpoon: [0.72, 0.66, 0.54],
-  fender: [0.75, 0.13, 0.01],
-  foghorn: [0.12, 0.23, 0.36],
-  limpet: [0.1, 0.12, 0.03],
   semaphore: [0.6, 0.58, 0.55],
-  ballast: [0.24, 0.25, 0.28],
-  skipjack: [0.47, 0.56, 0.63],
   outrigger: [0.02, 0.3, 0.28],
-  capstan: [0.08, 0.1, 0.14],
   davit: [0.18, 0.08, 0.62],
 };
 

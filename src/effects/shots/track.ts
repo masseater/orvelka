@@ -79,7 +79,7 @@ export function trackOf(s: Shot, off: Vector3, nth: number): Track {
     id: s.id,
     source: s.source,
     look: s.spec.look,
-    body: roundOf(s.source, s.spec.look),
+    body: roundOf(s.spec.look),
     spec: s.spec,
     owner: s.owner,
     target: s.target,

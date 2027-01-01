@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       machines:
-        description: 機体の ID。空白で区切って並べてよい（fid kedge など）
+        description: 機体の ID。空白で区切って並べてよい（cutwater kedge など）
         required: true
       options:
         description: bin/film.ts に渡す指定（--only combo、--game、--fps 30 など）

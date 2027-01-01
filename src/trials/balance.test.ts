@@ -25,42 +25,25 @@ const STEEP = 75 * DEG;
 const SNIPES: Record<string, number> = {
   "halyard.cs": 1,
   "fresnel.cs": 2,
-  "sextant.main": 2,
   "kedge.main.b": 2,
 };
-const STREAMS = ["ballast.main", "ballast.main.aft", "ballast.main.light", "kedge.main.a"];
-const VOLLEYS = ["outrigger.main", "skipjack.main"];
-const UNBROKEN = ["ballast b", "capstan melee", "halyard b", "halyard melee"];
+const STREAMS = ["kedge.main.a"];
+const VOLLEYS = ["outrigger.main"];
+const UNBROKEN = ["halyard b", "halyard melee"];
 const WOVEN = [
-  "ballast spMelee",
-  "ballast sub",
   "bollard spMelee.n",
   "bollard spShot.n",
   "bollard sub",
-  "capstan spShot",
   "cutwater spMelee",
   "cutwater sub",
   "davit spMelee.n",
   "davit sub",
-  "fender spMelee.side",
-  "fender sub",
-  "fid spMelee.n",
-  "fid sub",
-  "foghorn spShot",
   "fresnel spShot",
   "halyard spShot.side",
   "halyard sub.n",
-  "harpoon spMelee",
-  "harpoon spShot.n",
   "kedge spMelee",
-  "limpet spMelee.n",
-  "limpet sub.n",
   "outrigger spShot.fore",
   "semaphore sub",
-  "sextant spMelee.back",
-  "sextant sub.n",
-  "skipjack spShot.side",
-  "skipjack sub.n",
 ];
 
 const shot = (c: MoveCard): ActionDef => c.def as ActionDef;
@@ -194,7 +177,7 @@ describe("ステップと BD の原則", () => {
   }
 
   test("ステップを狩る武装は、連打には当たり、ステップから BD へ移れば外れる", () => {
-    expect(hunters.length).toBeGreaterThanOrEqual(5);
+    expect(hunters.length).toBeGreaterThanOrEqual(2);
     for (const c of hunters) {
       expect(caught(c, "6 5 6 6*24 5*2"), c.def.id).toBeGreaterThanOrEqual(0.75);
       expect(caught(c, "6 5 6 6*3 6C 6 6C 6*20 5*4"), c.def.id).toBeLessThanOrEqual(0.25);
@@ -315,7 +298,7 @@ describe("つなぎの原則", () => {
       (c) =>
         !among(VOLLEYS, c) && !felling(c) && !UNBROKEN.includes(`${MACHINES[c.machine]!.id} melee`),
     );
-    expect(strict.length).toBeGreaterThan(8);
+    expect(strict.length).toBeGreaterThan(3);
     for (const c of strict)
       for (const escape of ["", STEP, LEAP])
         for (const button of ["A", "B"])

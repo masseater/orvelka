@@ -32,7 +32,7 @@ const pierced = (f: Fighter): boolean => ["through", "over"].includes(stageOf(f)
 
 const GLANCE = 0.35;
 
-const NICKERS: ReadonlySet<string> = new Set(["fid", "semaphore"]);
+const NICKERS: ReadonlySet<string> = new Set(["semaphore"]);
 const bruiseOf = (id: string, stage: number): Bruise => {
   const edge = edgeOf(id, stage) ?? "slash";
   return edge === "slash" && NICKERS.has(id.split(".")[0]!) ? "nick" : edge;
@@ -125,7 +125,7 @@ export function hurt(
     if (f && k > 0.95 && f.y - floor < 9)
       kit.skirt([f.x, floor, f.z], 14 * k, { stage, tall: 2.7 * k, alpha: 0.6, life: 34 });
   } else {
-    bite(kit, e.s, shot?.look ?? "beam", {
+    bite(kit, shot?.look ?? "beam", {
       stage,
       at,
       way: [nx, 0, nz],

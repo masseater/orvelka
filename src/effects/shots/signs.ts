@@ -1,5 +1,4 @@
 import type { Look } from "#/tuning/index.ts";
-import { machineOf } from "../outline.ts";
 import { rope, thread, tracer } from "./cords.ts";
 import type { Sign } from "./flight.ts";
 import { beam, lance } from "./light.ts";
@@ -12,7 +11,7 @@ const SHARED: Partial<Record<Look, Sign>> = {
   bolt,
   shell,
   needle: thread,
+  spear: rope,
 };
 
-export const signOf = (source: string, look: Look): Sign | undefined =>
-  look === "spear" ? (machineOf(source) === "fid" ? thread : rope) : SHARED[look];
+export const signOf = (look: Look): Sign | undefined => SHARED[look];

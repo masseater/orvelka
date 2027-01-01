@@ -8,7 +8,7 @@ import {
   type MoveCard,
   type MoveKey,
 } from "#/tuning/index.ts";
-import { parse, press, ready, rig } from "./drive.ts";
+import { inRow, parse, press, ready, rig } from "./drive.ts";
 
 const CUT = SYSTEM.damage.cancelRate;
 const DASH = "8C 8 8C 8 8 8";
@@ -88,7 +88,7 @@ describe("キャンセル補正", () => {
   test.each([
     ["呼び出した僚機", "cutwater.sub", "cutwater.spshot.side"],
     ["チャージの割り込み", "cutwater.sub", "cutwater.cs"],
-    ["突進", "ballast.sub", "ballast.spmelee"],
+    ["突進", "davit.sub", "davit.spmelee"],
   ])("%sの威力も下がる", (_, from, to) => {
     expect(lowers(card(from), card(to))).toBeGreaterThan(0);
   });
@@ -118,12 +118,14 @@ describe("キャンセル補正", () => {
     });
   });
   test("同じ武装を続けて撃つ間は掛からない", () => {
-    const r = rig([card("skipjack.main").machine, null, 0, null]);
+    const undo = inRow("halyard.main", 3);
+    const r = rig([card("halyard.main").machine, null, 0, null]);
     const me = r.w.fighters[0]!;
     const row: number[] = [];
     r.play(["5A 5 ".repeat(40)], 0, () => {
       row[me.timesInRow] = me.cancelRate;
     });
+    undo();
     expect(row.slice(1, 4)).toEqual([1, 1, 1]);
   });
 });

@@ -1,7 +1,6 @@
-import { sub, unit, type V2, type V3 } from "#/vec.ts";
+import { type V2, type V3 } from "#/vec.ts";
 import {
   all,
-  along,
   core,
   facing,
   facings,
@@ -173,111 +172,6 @@ export const shinPlates = (
       core(c, 0.12),
     ),
     { mat, name: "shin" },
-  );
-};
-interface Hocked {
-  hock: V3;
-  ankle: V3;
-  w: number;
-  inks: readonly [shell: number, dark: number, spur: number];
-  spur: number;
-}
-export const hockPlates = (b: Blueprint, { hock, ankle, w, inks, spur }: Hocked): void => {
-  const [shell, dark, tip] = inks,
-    long = Math.hypot(...hock),
-    low = Math.hypot(...sub(hock, ankle)),
-    tibia = chamfered(
-      carve(
-        {
-          front: twin([
-            [w * 0.8, 0.1],
-            [w, -0.8],
-            [w * 0.84, -long * 0.62],
-            [w * 0.5, -long - 0.3],
-          ]),
-          side: [
-            [-0.16, -0.1],
-            [0.5, 0.1],
-            [w * 1.36, -0.5],
-            [w * 1.3, -1.3],
-            [w * 0.6, -long - 0.06],
-            [-w * 0.5, -long - 0.34],
-            [-w * 1.1, -long + 0.24],
-            [-w * 1.1, -1.3],
-          ],
-        },
-        shell,
-      ),
-      0.04,
-    ),
-    [rear, front] = cleave(tibia, through([0, 0, 1], [0, 0, 0]), 0.06),
-    [plate, hem] = steps(front, 0.05, flat(-long * 0.68)),
-    cannon = chamfered(
-      carve(
-        {
-          front: twin([
-            [w * 0.5, 0.24],
-            [w * 0.62, -0.4],
-            [w * 0.42, -low + 0.3],
-          ]),
-          side: [
-            [-w * 0.6, 0.3],
-            [w * 0.34, 0.1],
-            [w * 0.6, -0.5],
-            [w * 0.42, -low + 0.3],
-            [-w * 0.36, -low + 0.3],
-            [-w * 0.7, -0.5],
-          ],
-        },
-        shell,
-      ),
-      0.035,
-    ),
-    [sinew, facia] = cleave(cannon, through([0, 0, 1], [0, 0, 0.04]), 0.05),
-    spike = chamfered(
-      carve(
-        {
-          front: twin([
-            [w * 0.5, -0.3],
-            [w * 0.5, 0.2],
-            [0.03, spur],
-          ]),
-          side: [
-            [-0.3, -0.3],
-            [0.34, -0.3],
-            [0.3, 0.2],
-            [0.04, spur],
-            [-0.04, spur],
-            [-0.34, 0.2],
-          ],
-        },
-        tip,
-      ),
-      0.03,
-    );
-  b.armor(
-    "knee",
-    add(
-      along(
-        add(
-          plated(facings(plate!, [0.6, 0, 0.8], 0.09, 0.045, 0.7, 0.2), 0.024),
-          plated(dye(hem!, all, dark), 0.022),
-          plated(facings(dye(rear, all, dark), [0.7, 0, -0.7], 0.09, 0.04, 0.7, 0.2), 0.024),
-          core(tibia, 0.09),
-        ),
-        unit([-hock[0], -hock[1], -hock[2]]),
-        [0, 0, 1],
-        [0, 0, 0],
-      ),
-      along(
-        add(plated(facia, 0.02), plated(dye(sinew, all, dark), 0.02), core(cannon, 0.07)),
-        unit(sub(hock, ankle)),
-        [0, 0, 1],
-        hock,
-      ),
-      along(plated(spike, 0.018), [0, 0.5, -0.866], [0, 0.866, 0.5], hock),
-    ),
-    { mat: shell, name: "hocked shin" },
   );
 };
 type Hoop = readonly [top: number, foot: number, r: number, base: number, ink: number];

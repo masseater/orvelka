@@ -139,7 +139,7 @@
 }
 
 .setup .roster {
-  --most: 2.26rem;
+  --most: 3.6rem;
   --gap: 0.06rem;
   --line: 0.3rem;
   --tall: min(
@@ -168,7 +168,7 @@
 }
 .setup .tile img {
   bottom: calc(var(--wide) * -0.14);
-  width: min(var(--wide) * 2.17, var(--tall) * 2);
+  width: min(var(--wide) * 2.5, var(--tall) * 2);
 }
 .setup .tile .any {
   top: 0.24rem;
@@ -200,7 +200,7 @@
   clip-path: inset(-0.12rem 0 0);
 }
 .setup .tile[aria-selected="true"] img {
-  width: min(var(--wide) * 2.3, var(--tall) * 2.12);
+  width: min(var(--wide) * 2.65, var(--tall) * 2.12);
 }
 .setup .tile[aria-selected="true"] .moves {
   position: absolute;
@@ -606,8 +606,5 @@
 @media (max-aspect-ratio: 1/1) {
   .setup {
     --crews: clamp(4.04rem, 100vh - 11.4rem, 6.6rem);
-  }
-  .setup .roster {
-    --most: 2.9rem;
   }
 }

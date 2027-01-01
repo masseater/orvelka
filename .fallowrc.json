@@ -7,7 +7,12 @@
   "failOnParseError": true,
   "typeAware": { "enabled": true },
   "rules": { "private-type-leak": "off" },
-  "overrides": [{ "files": ["vite.showcase.config.ts"], "rules": { "unused-exports": "off" } }],
+  "overrides": [
+    {
+      "files": ["vite.showcase.config.ts", "src/tuning/language/index.ts"],
+      "rules": { "unused-exports": "off" }
+    }
+  ],
   "usedClassMembers": [{ "extends": "Mesh", "members": ["_multiDrawBytesPerElement"] }, "tick"],
   "duplication": { "threshold": 1 },
   "boundaries": {

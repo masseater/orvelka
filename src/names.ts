@@ -4,16 +4,10 @@ import { words } from "#/words.ts";
 const FORMS: Record<string, readonly string[]> = {
   halyard: ["NORMAL", "BOOSTED"],
   kedge: ["RAPID", "LONG GUN"],
-  harpoon: ["SPEAR", "UNARMED"],
-  ballast: ["FRONT LOAD", "REAR LOAD", "NO LOAD"],
   outrigger: ["ATTACHED", "CLINGING"],
-  capstan: ["SLACK", "1 TURN", "2 TURNS", "3 TURNS", "REVERSE"],
 };
 const CRAFT: Record<string, string> = {
-  ballast: "GUN BARGE",
-  skipjack: "FLATBOAT",
   outrigger: "CATAMARAN",
-  capstan: "GUNBOAT",
 };
 
 const KINDS: Record<keyof typeof KIND, string> = {

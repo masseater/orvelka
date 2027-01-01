@@ -19,7 +19,7 @@ const aimed = [...CARDS.values()].filter((c) => {
 });
 
 test.each(Object.entries(DODGES))("%s敵へも、予測線は撃つ直前に最初の弾と重なる", (name, moves) => {
-  expect(aimed.length).toBeGreaterThan(10);
+  expect(aimed.length).toBeGreaterThan(5);
   for (const c of aimed) {
     const { id, spawns } = c.def as ActionDef;
     const r = rig([c.machine, null, 1, null], { dist: 90 });

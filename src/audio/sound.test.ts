@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vite-plus/test";
 import { massive } from "#/effects/index.ts";
 import { shotsOf, worstOf } from "#/sim/index.ts";
-import { parse, rig, struck } from "#/trials/index.ts";
+import { inRow, parse, rig, struck } from "#/trials/index.ts";
 import {
   CARDS,
   HIT_KINDS,
@@ -102,9 +102,9 @@ describe("音", () => {
   });
   it("当たった音は、光線、連射、刃、打撃で分かれる", () => {
     const kinds = new Set([...CARDS.values()].map(({ id, def }) => impactOf(id, 0, worstOf(def))));
-    expect([...kinds].toSorted()).toEqual(["bash", "chip", "cut", "hit", "scorch", "snare"]);
+    expect([...kinds].toSorted()).toEqual(["bash", "chip", "cut", "hit", "scorch"]);
   });
-  it("太い照射と、機体ほどの岩には、大きさの違いが分かる別の音がある", () => {
+  it("太い照射には、大きさの違いが分かる別の音がある", () => {
     const big = new Map(
       [...CARDS.values()].flatMap(({ id, def }) =>
         shotsOf(def).flatMap((s) =>
@@ -112,7 +112,7 @@ describe("音", () => {
         ),
       ),
     );
-    expect(new Set(big.values())).toEqual(new Set(["unleash", "boulder"]));
+    expect(new Set(big.values())).toEqual(new Set(["unleash"]));
     const beams = [...CARDS.values()].flatMap(({ def }) =>
       shotsOf(def).filter((s) => s.look === "laser"),
     );
@@ -134,7 +134,8 @@ describe("音", () => {
   });
 
   it("続けて撃てる主射は、2発目、3発目と音が高くなり、撃ち直すと元の高さに戻る", () => {
-    const r = rig([machineIndex("skipjack"), null, 0, null]);
+    const undo = inRow("halyard.main", 3);
+    const r = rig([machineIndex("halyard"), null, 0, null]);
     const me = r.w.fighters[0]!;
     const words = parse("5*20 5A 5*14 5A 5*14 5A 5*90 5A 5*40");
     const pitches = words.flatMap((word) => {
@@ -143,6 +144,7 @@ describe("音", () => {
         .filter((e) => e.t === "shoot" && e.a === me.slot)
         .map((e) => +pitchInRow(me, e.s.split("|")[0]!).toFixed(2));
     });
+    undo();
     expect(pitches).toEqual([1, 1.08, 1.17, 1]);
   });
 

@@ -18,7 +18,7 @@ export default words({
       "強化が溜まるまでは、逃げる相手を捕まえにくい",
       "弾く技も返す技もなく、強化中のほかは懐から離れられない",
     ],
-    beats: ["skipjack", "fender", "ballast"],
+    beats: ["outrigger"],
     fears: ["cutwater", "kedge"],
     partner: "強化の11秒に合わせて、もう一人の敵を足止めすること",
     unique: "帆を張った11秒だけ速くなり、主射もサブも特殊格闘も変わる。攻める時間を自分で決める",

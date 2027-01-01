@@ -52,13 +52,13 @@ const SAYS = words(
 
 const LEADS = [
   "fresnel",
-  "skipjack",
-  "limpet",
   "davit",
-  "sextant",
-  "foghorn",
   "semaphore",
-  "fender",
+  "kedge",
+  "outrigger",
+  "bollard",
+  "cutwater",
+  "halyard",
 ].map((id) => MACHINES.findIndex((m) => m.id === id));
 const legs = COURSES.reduce((n, c) => n + c.legs.length, 0);
 

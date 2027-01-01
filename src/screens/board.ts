@@ -84,7 +84,7 @@ export function roster(
   { keys, take, pick }: { keys: CapOf; take: (v: number) => void; pick: (v: number) => void },
 ): Roster {
   const { menu, desk } = app;
-  const cols = desk.slim ? 6 : 9;
+  const cols = desk.slim ? 5 : 9;
   const lines = Array.from({ length: Math.ceil(BOARD.length / cols) }, (_, r) =>
     BOARD.slice(r * cols, (r + 1) * cols).map((v) => `machine:${v}`),
   );

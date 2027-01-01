@@ -95,7 +95,7 @@ describe("catalog discovery", () => {
         .sort(),
     ).toEqual(MACHINES.map((m) => m.id).sort());
     expect(discoverStages().map((s) => s.id)).toEqual(STAGES.map((s) => s.id));
-    expect(ROUNDS.length).toBeGreaterThan(20);
+    expect(ROUNDS.length).toBeGreaterThan(10);
     expect(ROUNDS).not.toContain("fluke");
     expect(ROUNDS).not.toContain("rocket");
 

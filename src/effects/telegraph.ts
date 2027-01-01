@@ -3,7 +3,6 @@ import type { Actor } from "#/motion/index.ts";
 import { aimedAt, bySlot, lineOfFire, type Fighter, type World } from "#/sim/index.ts";
 import type { Spawn } from "#/tuning/index.ts";
 import { center, xyz, type V3 } from "#/vec.ts";
-import { blares, inhale } from "./blare.ts";
 import type { Kit } from "./kit.ts";
 import { holes } from "./muzzles.ts";
 import { brew, foretell, omenOf } from "./omen.ts";
@@ -43,7 +42,6 @@ export function gather(kit: Kit, w: World, f: Fighter, a: Actor): void {
     a.place(w, f, 1);
     brew(kit, stage, f, omen, center(holes(a, omen.id)), lineOfFire(w, f, omen.sp).way);
   }
-  if (blares(f.action?.id ?? "")) inhale(kit, w, f, a);
   const bead = beadOf(f);
   if (bead) {
     a.place(w, f, 1);

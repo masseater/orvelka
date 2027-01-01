@@ -3,7 +3,7 @@ import { expect, test } from "vite-plus/test";
 import { Actor, type Motion } from "#/motion/index.ts";
 import { BTN, NEUTRAL, ST, meleeOf, packPad, stepWorld, type Fighter } from "#/sim/index.ts";
 import { enter, parse, rig } from "#/trials/index.ts";
-import { CARDS, MACHINES, isMelee, machineIndex, type MeleeDef } from "#/tuning/index.ts";
+import { CARDS, MACHINES, isMelee, type MeleeDef } from "#/tuning/index.ts";
 
 const MECHS = MACHINES.flatMap((m, i) => (m.draft ? [] : [[m.id, i] as const]));
 const AGAIN = packPad({ x: 0, y: 0, btn: BTN.melee });
@@ -58,7 +58,7 @@ test.each(MECHS)(
     for (const c of CARDS.values()) {
       const { id, def, fly } = c;
       if (c.machine !== machine || !isMelee(def) || fly) continue;
-      const { w } = rig([machine, null, machine ? 0 : machineIndex("sextant"), null], { dist: 36 });
+      const { w } = rig([machine, null, machine ? 0 : 1, null], { dist: 36 });
       const [me, foe] = w.fighters as [Fighter, Fighter];
       const [hitter, victim] = [new Actor(me.slot, me), new Actor(foe.slot, foe)];
       const motionOf = (slot: number): Motion | undefined =>

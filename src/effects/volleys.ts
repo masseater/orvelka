@@ -7,7 +7,6 @@ import { radiusOf, type Shot, type World } from "#/sim/index.ts";
 import { MOVES } from "#/stage/index.ts";
 import { CARDS, isMelee, type Look } from "#/tuning/index.ts";
 import { xyz } from "#/vec.ts";
-import { bell, blares } from "./blare.ts";
 import { eager, guard, halo, loose, plates, strain } from "./cling.ts";
 import { bonfire } from "./fire.ts";
 import type { Kit } from "./kit.ts";
@@ -71,15 +70,14 @@ const TRACE: Partial<Record<Look, Trace>> = {
   star: [0, 2.3, 0.7, 0.6],
 };
 const RUSH = { trace: [0.12, 1.15, 1, 0.92] as Trace, keep: 13 };
-const LANDED = new Set(["weight", "hook"]);
 
 const lures = (id: string): boolean =>
   [...CARDS.values()].some(
     ({ id: card, def }) =>
       card.startsWith(`${id}.`) && !isMelee(def) && def.spawns?.some((s) => s.shot.lure),
   );
-const keepOf = ({ gear, source, look }: Track): number =>
-  gear?.name === "rush" ? RUSH.keep : (signOf(source, look)?.keep ?? KEEP[look] ?? SHORT);
+const keepOf = ({ gear, look }: Track): number =>
+  gear?.name === "rush" ? RUSH.keep : (signOf(look)?.keep ?? KEEP[look] ?? SHORT);
 const spinOf = ({ look, spec }: Track): number => {
   if (look === "blade") return 0.52;
   if (spec.kind === "lob") return 0.16;
@@ -185,15 +183,14 @@ export class Volleys {
       trod(t, keepOf(t));
       if (t.staged) continue;
       shed(kit, w, s, t);
-      if (t.v.lengthSq() > STILL * STILL) signOf(t.source, t.look)?.leave?.(kit, t);
+      if (t.v.lengthSq() > STILL * STILL) signOf(t.look)?.leave?.(kit, t);
     }
     for (const t of this.tracks.values()) if (!live.has(t.id)) this.lapse(w, t);
   }
 
   private met(w: World, s: Shot): Track {
     const t = this.launch(s);
-    if (t.body && LANDED.has(t.body) && s.spec.kind === "drone" && s.age < 12)
-      thump(this.kit, w, s);
+    if (t.body === "hook" && s.spec.kind === "drone" && s.age < 12) thump(this.kit, w, s);
     for (const q of this.tracks.values())
       if (
         q.keen > 0 &&
@@ -295,13 +292,13 @@ export class Volleys {
     const p = new Vector3().lerpVectors(t.prev, t.now, alpha).add(t.off);
     const floor = leastAt(p, eye);
     const moving = t.v.lengthSq() > STILL * STILL;
-    const sign = moving ? signOf(t.source, look) : undefined;
+    const sign = moving ? signOf(look) : undefined;
     if (sign && t.pts.length > 1) sign.draw(flightOf(kit, t, p, alpha, eye, sign.keep, fresh));
     if (moving) this.trace(t, p, floor);
     if (look === "pulse") return swell(kit, this.shells, w, t, floor, alpha);
     if (look === "ray") return thread(kit, t, p, eye, fresh);
     if (look === "wave")
-      return (blares(t.source) ? bell : peal)(
+      return peal(
         kit,
         t,
         xyz(p),

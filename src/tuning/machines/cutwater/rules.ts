@@ -88,10 +88,10 @@ export default rules({
       ammo: { max: 1, reload: 380 },
       use: { for: "enter", at: [30, 130], weight: 2.6 },
       assist: {
-        unit: "harpoon",
+        unit: "davit",
         style: "rush",
-        draw: "harpoon.main.a",
-        act: "harpoon.f",
+        draw: "davit.main",
+        act: "davit.f",
         from: [9, 0, 6],
         hp: 70,
         stay: 110,
@@ -101,6 +101,7 @@ export default rules({
         fire: [
           {
             shot: "spear",
+            look: "claw",
             dmg: 32,
             n: 2,
             gap: 9,

@@ -1,7 +1,6 @@
 import { Seams } from "#/effects/index.ts";
 import { bySlot, type Fighter, type SimEvent, type World } from "#/sim/index.ts";
 import type { Threat } from "#/threats/index.ts";
-import { MACHINES } from "#/tuning/index.ts";
 import { Ails } from "./ails.ts";
 import { Alarms } from "./alarms.ts";
 import { Beams } from "./beams.ts";
@@ -25,7 +24,6 @@ import { Swings, swing } from "./swings.ts";
 
 const RUSH = { gap: 6, most: 8 };
 const SEAM = { enter: { tune: 1.2, gain: 0.7 }, fall: { tune: 0.75, gain: 0.85 } } as const;
-const FREE = 4;
 const TOPPLE = 0.05;
 const SEVER = 0.04;
 
@@ -131,7 +129,7 @@ export class Sound extends Desk {
 
   private tell(h: Hearing, e: SimEvent): void {
     const it = h.told(e);
-    const { own, ours, actor, act, deed, news, heft } = it;
+    const { own, ours, act, deed, news, heft } = it;
     switch (e.t) {
       case "shoot":
         return shoot(h, it);
@@ -233,9 +231,7 @@ export class Sound extends Desk {
         if (own) this.play("order", this.ui);
         return;
       case "mode":
-        if (!actor || MACHINES[actor.machine]!.id !== "capstan") h.say("mode", e, act);
-        else if (e.v === FREE) h.say("unwind", e, deed);
-        else if (e.v) h.say("winch", e, act, { rate: 0.94 + e.v * 0.05 });
+        h.say("mode", e, act);
         return;
       case "tow":
         h.say("tow", e, news);
