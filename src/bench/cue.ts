@@ -2,7 +2,7 @@ import type { Opening } from "#/camera/index.ts";
 import { Hud } from "#/hud/index.ts";
 import { NEUTRAL, ST, bySlot, createWorld, groundAt, spec, stepWorld } from "#/sim/index.ts";
 import { parse } from "#/trials/index.ts";
-import { Album, battleView, loadBattle, screen } from "./album.ts";
+import { Album, advanceStaging, battleView, loadBattle, screen } from "./album.ts";
 import { lists, numbers, seats } from "./query.ts";
 
 export async function cue(q: URLSearchParams): Promise<void> {
@@ -81,19 +81,9 @@ export async function cue(q: URLSearchParams): Promise<void> {
   let n = 0;
   const skips = (q.get("skip") ?? "").split(",").filter(Boolean).map(Number);
   for (let t = kind === "end" ? 1 : 0; n < times.length && t < 900; t++) {
-    s.beat(skips.includes(t));
-    for (const c of s.cues) cues.push(`${t}:${c.name}${c.slot ?? ""}`);
-    if (s.holds) view.tick();
-    else {
-      flow += s.pace;
-      if (flow >= 1) {
-        flow -= 1;
-        stepWorld(w, [NEUTRAL, NEUTRAL, NEUTRAL, NEUTRAL]);
-        s.watch(w);
-        view.tick();
-        hud.tick(w);
-      }
-    }
+    const was = s.cues.length;
+    flow = advanceStaging(s, view, hud, w, flow, skips.includes(t));
+    for (const c of s.cues.slice(was)) cues.push(`${t}:${c.name}${c.slot ?? ""}`);
     if (!times.includes(t)) continue;
     const alpha = s.holds ? 1 : Math.min(1, Math.max(0, flow) + s.pace);
     await album.shoot(

@@ -1,24 +1,17 @@
-import { atan2, cos, len2, outsideCone, sin, turnTo } from "#/math.ts";
+import { atan2, clamp, cos, len2, outsideCone, sin, turnTo } from "#/math.ts";
 import { heartOf } from "#/sim/condition.ts";
 import type { Hit } from "#/sim/hit/index.ts";
 import { segmentHit, surfaceAt } from "#/sim/stage.ts";
 import { ST, bySlot, type Shot, type World } from "#/sim/state.ts";
 import { erode } from "#/sim/walls.ts";
-import { SYSTEM } from "#/tuning/index.ts";
+import { SYSTEM, reachOf, trained } from "#/tuning/index.ts";
 import type { V3 } from "#/vec.ts";
 import { firstObstacle, segToBody, type Block } from "./collide.ts";
 import { homeIn } from "./flight.ts";
-import { aimPoint, goalOf, sway } from "./goal.ts";
+import { aimPoint, sway } from "./goal.ts";
 import { LASER_TICK, hitBy, hurtObstacle, wears } from "./impact.ts";
 import { poseFacing, turnsBody } from "./launch.ts";
-import {
-  clearMuzzle,
-  detachedAt,
-  gunFollowsBeam,
-  isDetached,
-  muzzleOffset,
-  shinesOnTheMove,
-} from "./muzzle.ts";
+import { clearMuzzle, shinesOnTheMove } from "./muzzle.ts";
 
 export function stepLaser(w: World, s: Shot, hits: Hit[], lures: readonly Shot[]): void {
   const o = bySlot(w, s.owner)!;
@@ -28,7 +21,7 @@ export function stepLaser(w: World, s: Shot, hits: Hit[], lures: readonly Shot[]
   }
   const sp = o.action.spawns![s.spawnIndex]!;
   const heading = atan2(s.vx, s.vz);
-  const gunIsFree = gunFollowsBeam(o, sp);
+  const free = trained(sp);
   if (
     shinesOnTheMove(o, sp) &&
     outsideCone(
@@ -42,13 +35,17 @@ export function stepLaser(w: World, s: Shot, hits: Hit[], lures: readonly Shot[]
     s.dead = 1;
     return;
   }
-  const [right, up, front] = muzzleOffset(o, sp);
+  const [right, up, front] = sp.from;
   const from: V3 = [right * o.side, up, front];
-  [s.x, s.y, s.z] = isDetached(o, sp)
-    ? detachedAt(w, o, from, goalOf(w, o))
-    : gunIsFree
-      ? clearMuzzle(w, o, poseFacing(o, heading), from, atan2(s.vy, len2(s.vx, s.vz)))
-      : clearMuzzle(w, o, o, from);
+  [s.x, s.y, s.z] = free
+    ? clearMuzzle(
+        w,
+        o,
+        poseFacing(o, o.action.move === "free" ? heading : o.yaw),
+        from,
+        atan2(s.vy, len2(s.vx, s.vz)),
+      )
+    : clearMuzzle(w, o, o, from);
   const t = bySlot(w, s.target);
   if (t && s.tracking) {
     const m = aimPoint(w, lures, s, t);
@@ -63,6 +60,13 @@ export function stepLaser(w: World, s: Shot, hits: Hit[], lures: readonly Shot[]
     const a = atan2(s.vx, s.vz) - o.input.x * s.spec.bend;
     s.vx = sin(a) * flat;
     s.vz = cos(a) * flat;
+  }
+  if (free) {
+    const { up, down } = reachOf(o.action);
+    const flat = len2(s.vx, s.vz);
+    const rise = clamp(atan2(s.vy, flat), -down, up);
+    const k = cos(rise) / Math.max(1e-6, flat);
+    [s.vx, s.vy, s.vz] = [s.vx * k, sin(rise), s.vz * k];
   }
   if (turnsBody(o, sp)) o.yaw = turnTo(o.yaw, atan2(s.vx, s.vz), SYSTEM.move.stopTurn);
   const long = Math.min(SYSTEM.shot.laserLength, s.length + s.mirroredLength + s.spec.speed);

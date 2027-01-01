@@ -1,6 +1,6 @@
 import { len2 } from "#/math.ts";
 import { alive } from "#/sim/condition.ts";
-import { legsOf } from "#/sim/legs.ts";
+import { glideSpeed, legsOf } from "#/sim/legs.ts";
 import { groundAt } from "#/sim/stage.ts";
 import { burstOf, spec, type Fighter, type World } from "#/sim/state.ts";
 import { SYSTEM, type Legs } from "#/tuning/index.ts";
@@ -8,6 +8,12 @@ import { SYSTEM, type Legs } from "#/tuning/index.ts";
 export function drag(f: Fighter, keep: number): void {
   f.vx *= keep;
   f.vz *= keep;
+}
+
+export function coast(f: Fighter, keep: number): void {
+  const v = len2(f.vx, f.vz);
+  const least = f.grounded ? 0 : SYSTEM.inertia.least * glideSpeed(legs(f)) * speedRate(f);
+  if (v > 0) drag(f, Math.max(keep, Math.min(1, least / v)));
 }
 
 const brave = (f: Fighter): number => (f.standLeft > 0 ? SYSTEM.stand.speed : 1);

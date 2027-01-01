@@ -13,6 +13,7 @@ export function swingHit(
   s: MeleeStage,
   hits: Hit[],
   source: string,
+  rate: number,
   scale = 1,
   remote = false,
 ): number {
@@ -55,7 +56,7 @@ export function swingHit(
       push: swept ? SYSTEM.melee.swept.push : s.launch[0],
       lift: swept ? SYSTEM.melee.swept.lift : s.launch[1],
       melee: true,
-      rate: 1,
+      rate,
       remote,
       source,
       shot: 0,

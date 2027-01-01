@@ -7,8 +7,9 @@ import { chain, slack } from "../chains.ts";
 import { ablaze } from "../fire.ts";
 import { GLOW } from "../glows.ts";
 import { JET, type Kit } from "../kit.ts";
+import { offLens } from "./flight.ts";
 import { aim, leash } from "./shapes.ts";
-import { sized, type Track } from "./track.ts";
+import { grown, sized, type Track } from "./track.ts";
 
 const turn = new Quaternion();
 const s = new Vector3();
@@ -316,8 +317,10 @@ export function pose(
     }
     return 1.6;
   }
-  if (look === "spear") return Math.max(0.93 + r * 0.36, floor * 2.3);
-  if (look === "needle") return Math.max(2.2, floor * 2.4);
+  const clear = offLens(floor);
+  if (look === "spear") return Math.max(0.93 + r * 0.36, floor * 2.3) * clear;
+  if (look === "needle") return Math.max(2.2, floor * 2.4) * clear;
   const [bulk, least] = ROUND[t.body!] ?? [1 / r, 1.9];
-  return Math.max(bulk * r, floor * least);
+  const size = look === "shell" || look === "bolt" ? bulk * r * grown(t) : bulk * r;
+  return Math.max(size, floor * least) * clear;
 }

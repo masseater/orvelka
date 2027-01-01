@@ -1,10 +1,9 @@
 import { TAU } from "#/math.ts";
-import { UKEMI, type Fighter } from "#/sim/index.ts";
-import { SYSTEM } from "#/tuning/index.ts";
+import type { Fighter } from "#/sim/index.ts";
+import { SYSTEM, type Fall } from "#/tuning/index.ts";
 import { ease, mix, play, type Key } from "./keyframes.ts";
-import type { Side } from "./leg.ts";
 import { armL, armR, feet, legs, type Part, type Pose } from "./pose.ts";
-import { add, drift, over, put, skid, type Ctx, type Palm, type Plan, type Way } from "./posing.ts";
+import { add, drift, over, put, type Ctx, type Plan } from "./posing.ts";
 
 const { popUp } = SYSTEM.react;
 
@@ -97,63 +96,30 @@ const DIVE: Part = {
   sailBack: 0.5,
 };
 
-const still = (w: Way): boolean => w.x === 0 && w.z === 0;
-const REACH = { out: 1.3, fore: 2.4 } as const;
-
-function hands({ bare, way }: Ctx, k: number): Partial<Record<Side, Palm>> {
-  const trail: Side = way.x > 0.1 ? "R" : "L";
-  const lead: Side = trail === "L" ? "R" : "L";
-  const side = bare[trail] ? trail : bare[lead] && Math.abs(way.x) < 0.5 ? lead : null;
-  return side
-    ? { [side]: { k, out: REACH.out, fore: still(way) ? REACH.fore * 0.8 : -way.z * REACH.fore } }
-    : {};
-}
-
-const crouched = (c: Ctx): Part =>
-  c.f.ukemi === UKEMI.kneel
-    ? { ...c.s.poses.kneel, py: (c.s.poses.kneel.py ?? -4) - 0.4 * c.size }
-    : skid(c.way, 1, c.size);
-
-const flip = (p: Pose, c: Ctx): Plan => {
+export const recover = (p: Pose, c: Ctx): Plan => {
   const { stateFrame, way } = c;
   const from = c.from.tumble;
   const lying = from < 0 ? -1 : 1;
-  const spot = still(way);
   const wheel = Math.abs(way.x) > 0.8;
-  const full = spot || (!wheel && way.z * lying < 0);
+  const full = !wheel && way.z * lying < 0;
   p.tumble = mix(from, full ? lying * TAU : 0, ease(stateFrame / (full ? 17 : 11)));
   p.spin = c.from.spin * (1 - ease(stateFrame / 13));
   p.sink = 1 - ease(stateFrame / 10);
   if (wheel) p.cart = -Math.sign(way.x) * TAU * ease((stateFrame - 1) / 20);
-  const { rise } = c.s.poses;
-  if (spot)
-    play(
-      p,
-      [
-        [0, TUCK],
-        [8, TUCK],
-        [13.5, over(OPEN, 1.08)],
-        [18, OPEN],
-        [24, rise],
-      ],
-      stateFrame,
-    );
-  else {
-    const reach = wheel ? WHEEL : way.z < 0 ? ARCH : DIVE;
-    const at = full ? 11 : 8;
-    play(
-      p,
-      [
-        [0, TUCK],
-        [at - 5, TUCK],
-        [at, over(reach, 1.06)],
-        [17, reach],
-        [24, rise],
-      ],
-      stateFrame,
-    );
-    drift(p, way.x, way.z, 0.85 * ease((stateFrame - 14) / 6));
-  }
+  const reach = wheel ? WHEEL : way.z < 0 ? ARCH : DIVE;
+  const at = full ? 11 : 8;
+  play(
+    p,
+    [
+      [0, TUCK],
+      [at - 5, TUCK],
+      [at, over(reach, 1.06)],
+      [17, reach],
+      [24, c.s.poses.rise],
+    ],
+    stateFrame,
+  );
+  add(p, { roll: -way.x * 0.42, pitch: way.z * 0.36 }, ease((stateFrame - 14) / 6));
   p.heat = stateFrame > 3 ? 1 : 0.4;
   return {
     foot: "free",
@@ -166,71 +132,19 @@ const flip = (p: Pose, c: Ctx): Plan => {
   };
 };
 
-const catches = (p: Pose, c: Ctx): Plan => {
-  const { stateFrame } = c;
-  const low = crouched(c);
-  p.tumble = c.from.tumble * (1 - ease(stateFrame / 9));
-  p.spin = c.from.spin * (1 - ease(stateFrame / 9));
-  p.sink = 1 - ease(stateFrame / 7);
-  play(
-    p,
-    [
-      [0, TUCK],
-      [2.5, { ...TUCK, py: low.py! * 0.5 }],
-      [8, over(low, 1.05)],
-      [13, low],
-      [24, over(low, 0.92, c.s.poses.stand)],
-    ],
-    stateFrame,
-  );
-  p.heat = stateFrame < 9 ? 1 : 0.15;
-  return {
-    foot: stateFrame < 5 ? "free" : "ride",
-    stiff: 32,
-    arms: 24,
-    pace: 10,
-    slack: 6,
-    look: ease((stateFrame - 6) / 6),
-    limp: 0,
-    palm: hands(c, ease((stateFrame - 4) / 5)),
-  };
-};
-
-export const recover = (p: Pose, c: Ctx): Plan =>
-  c.f.ukemi >= UKEMI.slide ? catches(p, c) : flip(p, c);
-
-export const settled = (p: Pose, c: Ctx): Plan => {
-  const { stand } = c.s.poses;
-  const low = crouched(c);
-  const u = c.stateFrame / Math.max(8, c.f.stateLength);
-  play(
-    p,
-    [
-      [0, over(low, 0.92, stand)],
-      [0.3, over(low, 0.8, stand)],
-      [0.62, { ...over(low, 0.4, stand), headX: -0.3 }],
-      [1, stand],
-    ],
-    u,
-  );
-  return {
-    foot: c.speed > 0.42 ? "ride" : "plant",
-    stiff: 22,
-    arms: 15,
-    pace: 11,
-    slack: u < 0.6 ? 5 : 1.4,
-    look: 0.9,
-    limp: 0,
-    palm: hands(c, 1 - ease(c.stateFrame / 6)),
-  };
-};
-
 const HOPS: Partial<Record<Fighter["reaction"], number>> = {
   hardStun: 0,
   spin: 0.16,
-  forced: 0.16,
   dust: 0.26,
   slam: 0.42,
+};
+const LANDS: Record<Fall, number> = {
+  drill: 0.16,
+  hurl: 0.3,
+  pierce: 0.1,
+  slump: 0.02,
+  sweep: 0.14,
+  spike: 0.42,
 };
 const arch = (u: number, high: number): number => (u > 0 && u < 1 ? 4 * high * u * (1 - u) : 0);
 function hopped(n: number, high: number): number {
@@ -241,24 +155,24 @@ function hopped(n: number, high: number): number {
 export const flat = (p: Pose, c: Ctx): Plan => {
   const { stateFrame } = c;
   const face = c.from.tumble < 0 ? -1 : 1;
-  const hop = hopped(stateFrame, HOPS[c.f.reaction] ?? 0.07);
+  const hop = hopped(
+    stateFrame,
+    c.f.reaction === "forced" ? LANDS[c.f.fall] : (HOPS[c.f.reaction] ?? 0.07),
+  );
   put(p, face > 0 ? LYING : FACE);
   p.tumble = face * (1.54 - 0.8 * hop);
   p.spin = c.from.spin;
   p.sink = 1 - hop;
   if (face > 0) p.yaw = c.s.cant ?? 0;
   if (c.s.dome && face > 0) {
-    const calm = 0.35 + 0.65 * Math.exp(-stateFrame / 50);
-    const row = Math.sin(stateFrame * 0.19) * calm;
-    p.yaw = 0.2 * Math.sin(stateFrame * 0.095) * calm;
     put(p, {
       waistX: 0.2,
       chestX: 0.24,
       headX: 0.3,
       headY: 0,
-      ...armR([-1.15 + 0.4 * row, 0.75, -0.75]),
-      ...armL([-1.15 - 0.4 * row, 0.75, -0.75]),
-      ...legs([0.75 + 0.32 * row, 1.05, 0.2, 0.3], [0.75 - 0.32 * row, 1.05, 0.2, 0.3]),
+      ...armR([-1.15, 0.75, -0.75]),
+      ...armL([-1.15, 0.75, -0.75]),
+      ...legs([0.75, 1.05, 0.2, 0.3], [0.75, 1.05, 0.2, 0.3]),
     });
   }
   add(

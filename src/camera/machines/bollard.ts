@@ -1,5 +1,5 @@
 import { finale, stance, under } from "#/camera/board-kit.ts";
-import { beam, burst, cut, RAM, snipe, wide, worm, bore } from "#/camera/cue-kit.ts";
+import { RAM, bore, cut } from "#/camera/cue-kit.ts";
 import type { MachineCues } from "#/camera/machine-cues.ts";
 
 export const bollard: MachineCues = {
@@ -27,21 +27,10 @@ export const bollard: MachineCues = {
       ],
     }),
   },
-  shots: {
-    brace: snipe({ dolly: 0.84, orbit: -9 }),
-    sub: wide({ rise: -4 }),
-    spshot: beam({ orbit: 38, dolly: 0.72, rise: -9 }),
-    "spshot.side": wide({ rise: 5 }),
-    "spshot.back": burst({ rise: 7 }),
-    spmelee: wide({ dolly: 1.08 }),
-    "spmelee.back": wide({ dolly: 1.25 }),
-    cs: snipe({ dolly: 0.86, orbit: 0, fov: -8 }),
-  },
   bouts: {
     n: { each: cut({ rise: -5 }) },
     f: { last: bore({ orbit: 84, dolly: 0.7 }) },
     s: { each: cut({ rise: -6 }) },
-    b: { last: worm() },
     d: RAM,
   },
 };

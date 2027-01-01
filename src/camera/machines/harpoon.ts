@@ -1,27 +1,8 @@
-import {
-  both,
-  burst,
-  charge,
-  crush,
-  cut,
-  finish,
-  front,
-  sever,
-  snipe,
-  wide,
-  facing,
-  chase,
-} from "#/camera/cue-kit.ts";
+import { both, chase, crush, cut, facing, finish, front, sever } from "#/camera/cue-kit.ts";
 import type { MachineCues } from "#/camera/machine-cues.ts";
 
 export const harpoon: MachineCues = {
   shots: {
-    "sub.a": burst(),
-    "sub.b": charge(),
-    spshot: snipe({ dolly: 0.74, orbit: 20, rise: -8 }),
-    "spshot.back": snipe({ dolly: 0.8, orbit: 16, rise: -12 }),
-    "spmelee.a": wide(),
-    cs: wide({ rise: 4 }),
     super: both(
       ({ start }) => [
         ...front(14),

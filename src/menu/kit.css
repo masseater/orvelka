@@ -135,6 +135,20 @@ html {
 .screen .b3 {
   --burst: var(--holdfast);
 }
+.tabs > li {
+  display: grid;
+  align-items: center;
+  background: color-mix(in srgb, var(--salt) 14%, var(--ink));
+  font-size: max(10px, 0.34rem);
+}
+.tabs > .on {
+  background: var(--salt);
+  color: var(--ink);
+}
+.tabs > [aria-selected="true"] {
+  background: var(--gold);
+  color: var(--ink);
+}
 .strips {
   background: var(--ink);
 }
@@ -149,10 +163,11 @@ html {
   animation: from-left var(--enter) var(--glide) backwards;
   position: relative;
   flex: 1 1 0;
+  container-type: inline-size;
   transition: flex-grow var(--enter) var(--glide);
 }
 .strips .wild {
-  flex-grow: 0.46;
+  flex-grow: 0.72;
   display: grid;
   place-items: end center;
   padding-bottom: 0.7rem;
@@ -178,7 +193,7 @@ html {
   left: 0.4rem;
   bottom: 0.7rem;
   display: grid;
-  font-size: 0.48rem;
+  font-size: min(0.48rem, (100cqw - 0.8rem) / var(--long, 4));
   white-space: nowrap;
 }
 .strips li:first-child > b {
@@ -190,7 +205,7 @@ html {
   box-shadow: 0 0 0 0.1rem var(--gold);
 }
 .strips .wild[aria-selected="true"] {
-  flex-grow: 0.6;
+  flex-grow: 0.9;
   color: var(--gold);
 }
 .strips [aria-selected="true"] img {
@@ -202,7 +217,35 @@ html {
   padding: 0.18rem 0.44rem;
   background: var(--gold);
   color: var(--ink);
-  font-size: 0.66rem;
+  font-size: min(0.66rem, (100cqw - 0.96rem) / var(--long, 4));
+}
+.strips footer {
+  --pad: 0.3rem;
+  position: absolute;
+  inset: auto 0 0;
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.24rem 0.3rem 0.4rem var(--pad);
+  background: var(--ink);
+  font-size: 0.56rem;
+}
+.strips li:first-child footer {
+  --pad: calc(100vh * var(--lean) + 0.44rem);
+}
+.strips footer > b {
+  justify-self: start;
+}
+.strips footer > header {
+  position: absolute;
+  left: calc(var(--pad) - 0.3rem);
+  bottom: 100%;
+  display: flex;
+  align-items: end;
+  font-size: 0.42rem;
+}
+.strips [aria-selected="true"] footer {
+  background: var(--gold);
+  color: var(--ink);
 }
 .strips > kbd {
   position: absolute;
@@ -214,14 +257,17 @@ html {
     flex-grow: 1.4;
   }
   .strips .wild {
-    flex-grow: 0.7;
+    flex-grow: 1;
   }
   .strips .wild[aria-selected="true"] {
-    flex-grow: 0.9;
+    flex-grow: 1.25;
   }
   .strips [aria-selected="true"] > b {
     padding: 0.14rem 0.3rem;
-    font-size: 0.48rem;
+    font-size: min(0.48rem, (100cqw - 0.68rem) / var(--long, 4));
+  }
+  .strips footer {
+    font-size: 0.46rem;
   }
 }
 @media (max-aspect-ratio: 1/1) {
@@ -239,6 +285,9 @@ html {
   }
   .strips .wild {
     padding: 0 0 0.4rem;
+  }
+  .strips footer {
+    right: 54%;
   }
 }
 
@@ -384,6 +433,27 @@ html {
 }
 .list .bars > .on {
   background: currentcolor;
+}
+.screen .nameplate {
+  position: absolute;
+  right: -0.4rem;
+  bottom: 0.44rem;
+  height: 0.76rem;
+  padding: 0 1rem 0 0.4rem;
+  display: grid;
+  align-items: center;
+  background: var(--ink);
+  animation: from-right var(--enter) var(--glide) backwards;
+}
+.screen .nameplate span {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.36rem;
+}
+.screen .nameplate i {
+  color: var(--own);
+  font-size: 0.54rem;
 }
 
 @keyframes from-left {

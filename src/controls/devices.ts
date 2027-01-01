@@ -58,9 +58,27 @@ const LEVER: ReadonlySet<Action> = new Set(["up", "down", "left", "right"]);
 
 export type DeviceId = "keysA" | "keysB" | "pad0" | "pad1";
 export const DEVICES: readonly DeviceId[] = ["keysA", "keysB", "pad0", "pad1"];
-export const DEVICE_NAME: Record<DeviceId, string> = words(
-  { keysA: "キーボード 左", keysB: "キーボード 右", pad0: "パッド 1", pad1: "パッド 2" },
-  { keysA: "Keyboard left", keysB: "Keyboard right", pad0: "Pad 1", pad1: "Pad 2" },
+const CALLED = words(
+  {
+    pad0: "パッド 1",
+    pad1: "パッド 2",
+    keysA: "キーボード 1",
+    keysB: "キーボード 2",
+    arrows: "矢印",
+    numpad: "テンキー",
+    and: "と",
+    nameless: "名前の無いパッド",
+  },
+  {
+    pad0: "Pad 1",
+    pad1: "Pad 2",
+    keysA: "Keyboard 1",
+    keysB: "Keyboard 2",
+    arrows: "Arrows",
+    numpad: "Numpad",
+    and: " + ",
+    nameless: "Nameless pad",
+  },
 );
 export type Bindings = Record<DeviceId, Record<Action, string>>;
 export const isPad = (id: DeviceId): boolean => id === "pad0" || id === "pad1";
@@ -710,13 +728,30 @@ export class Devices {
     return both.map((q) => capName(of[q], make)).join("+");
   }
 
+  called(id: DeviceId): string {
+    if (isPad(id)) return CALLED[id];
+    const set = this.bindings[id];
+    const lever = [set.up, set.left, set.down, set.right];
+    const on = (codes: readonly string[], block: string) => codes.every((c) => c.startsWith(block));
+    const caps = lever.map(keyName);
+    const moves = on(lever, "Arrow")
+      ? CALLED.arrows
+      : on(lever, "Numpad")
+        ? CALLED.numpad
+        : caps.every((c) => c.length === 1)
+          ? caps.join("")
+          : CALLED[id];
+    const strikes = on([set.shot, set.melee, set.jump], "Numpad") ? [CALLED.numpad] : [];
+    return [...new Set([moves, ...strikes])].join(CALLED.and);
+  }
+
   padName(id: DeviceId): string {
     const s = this.seat(id);
     return s
       ? s.pad.id
           .replace(/\s*\((STANDARD|XInput|Vendor).*$/i, "")
           .replace(/^[0-9a-f]{4}-[0-9a-f]{4}-/i, "")
-          .trim() || "名前の無いパッド"
+          .trim() || CALLED.nameless
       : "";
   }
 

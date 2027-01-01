@@ -1,4 +1,4 @@
-export { armOf, leapPace, rebound } from "#/sim/action/index.ts";
+export { leapPace } from "#/sim/action/index.ts";
 export {
   applyHit,
   armored,
@@ -6,18 +6,16 @@ export {
   braced,
   downRate,
   facingError,
-  hurtShot,
   pile,
   shielded,
   shotsOf,
   walled,
   weigh,
   worstOf,
-  type Blow,
   type Hit,
 } from "#/sim/hit/index.ts";
 export { glideOf, rushLimit } from "#/sim/melee/index.ts";
-export { dashCost, landingFrames, lever, rushRate, stepShut, stepTime } from "#/sim/move/index.ts";
+export { dashCost, lever, rushRate, stepShut, stepTime } from "#/sim/move/index.ts";
 export { legOf, planned, replot, spotAt, trace, turnsAt, type Leg } from "#/sim/path/index.ts";
 export {
   LASER_TICK,
@@ -30,6 +28,7 @@ export {
   homeIn,
   homingRate,
   launch,
+  lineOfFire,
   lockOn,
   lockState,
   muzzle,
@@ -39,12 +38,13 @@ export {
   type Body,
   type Flight,
 } from "#/sim/shots/index.ts";
+export { NOTHING, SPENT } from "./ask.ts";
 export { DUTY } from "./assist.ts";
 export {
+  armsOf,
+  type Arms,
   burstRouteOpen,
   cutOpen,
-  forkLive,
-  forkOpen,
   forksNow,
   moveKey,
   routeLive,
@@ -53,20 +53,20 @@ export {
 export {
   alive,
   burstReady,
-  endAction,
   fixed,
   heartOf,
   helpless,
   isReacting,
+  busy,
   limp,
-  limpOrLying,
   setState,
   usesSuper,
 } from "./condition.ts";
 export { createFighter, createWorld } from "./create.ts";
-export { courseOf, type Course } from "./forecast.ts";
+export { undocked } from "./form.ts";
 export {
   BTN,
+  chargesOf,
   gripped,
   NEUTRAL,
   createInput,
@@ -77,14 +77,13 @@ export {
   type Pad,
 } from "./input.ts";
 export { climbOf, dashSpeed, glideSpeed, legsOf, type Climb } from "./legs.ts";
-export { needsLoading } from "./magazine.ts";
+export { isLoaded, needsLoading } from "./magazine.ts";
 export { cloneWorld, hashWorld } from "./snapshot.ts";
-export { groundAt, hillHeight, segmentHit, surfaceAt, without, type Brittle } from "./stage.ts";
+export { groundAt, hillHeight, segmentHit, surfaceAt, without } from "./stage.ts";
 export { holdsOut } from "./respawn.ts";
 export {
   ORDER,
   ST,
-  UKEMI,
   aimedAt,
   allyOf,
   ammoSlot,
@@ -107,11 +106,11 @@ export { plunge, rouseIn } from "./thrown.ts";
 export {
   allReleased,
   firesAt,
+  opensFrom,
   firesOnRelease,
   isBlowOnly,
   isHeavyStage,
   stageTiming,
-  steadied,
-  steadiesAt,
+  sightedAt,
 } from "./timing.ts";
 export { stepWorld } from "./world.ts";

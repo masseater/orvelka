@@ -56,6 +56,9 @@ const FELT = 0.01;
 const FLAT = new Vector3(1, 0, 1);
 const RAM = [1.75, 0.45] as const;
 const RETREAT = -4;
+const TAUT = 0.998;
+const CARRY = 9;
+const LIFT = 1.4;
 
 export interface Touch {
   tool: Tool;
@@ -64,6 +67,7 @@ export interface Touch {
   k: number;
   at: Vector3;
   plan: Partial<Record<Side, Grip | undefined>>;
+  way?: Vector3 | undefined;
 }
 
 export class Contact {
@@ -122,7 +126,10 @@ export class Contact {
     }
     this.bout = bout;
     const { meet, past } = this;
-    if (hands.meet) Object.assign(meet, { R: undefined, L: undefined }, hands.meet, { k: meet.k });
+    if (hands.meet)
+      Object.assign(meet, { R: undefined, L: undefined, way: undefined }, hands.meet, {
+        k: meet.k,
+      });
     meet.k = jumped ? 0 : meet.k + clamp((hands.meet?.k ?? 0) - meet.k, -0.3, 0.7);
     past.k = jumped ? 0 : Math.max(0, past.k - 0.3);
     for (const m of BOTH) {
@@ -134,15 +141,20 @@ export class Contact {
     if (jumped) this.step.set(0, 0, 0);
   }
 
+  pressed(tool: Tool): number {
+    return this.meet.tool === tool ? this.meet.k : 0;
+  }
+
   close(p: Pose, held: number): Touch[] {
     const { step } = this;
     const { body } = this.kit;
     const want = new Vector3();
     const touches = [this.past, this.meet].flatMap((m) => {
       if (m.k < FELT) return [];
-      const { goal, lack, least } = this.reach(m);
-      if (m === this.meet) want.set(lack.x, clamp(lack.y, -1.4, 1.4), lack.z);
-      return [{ tool: m.tool, goal, least, k: m.k, plan: { R: m.R, L: m.L }, at: m.at }];
+      const { goal, lack, least } = m.way ? this.carry(m, m.way) : this.reach(m);
+      if (m === this.meet) want.set(lack.x, clamp(lack.y, -LIFT, LIFT), lack.z);
+      const { tool, k, at, way } = m;
+      return [{ tool, goal, least, k, plan: { R: m.R, L: m.L }, at, way }];
     });
     this.landed ||= held > 1;
     const rate =
@@ -154,9 +166,11 @@ export class Contact {
       p.pz += step.z;
       body.torso(p, this.dress.thud);
     }
-    for (const { tool, goal, least, at } of touches)
-      if (FIST[tool])
-        this.deepen(goal, body.spot(JOINT[tool]), body.local(at).multiply(FLAT).normalize(), least);
+    for (const { tool, goal, least, at, way } of touches) {
+      const from = body.spot(JOINT[tool]);
+      if (FIST[tool]) this.deepen(goal, from, body.local(at).multiply(FLAT).normalize(), least);
+      else if (way) goal.sub(from).clampLength(least, Infinity).add(from);
+    }
     return touches;
   }
 
@@ -224,6 +238,18 @@ export class Contact {
         (reach ? 1 : Math.sign(lack.z)),
     );
     return { goal, lack, least };
+  }
+
+  private carry(
+    { tool, k, at }: Meet,
+    along: Vector3,
+  ): { goal: Vector3; lack: Vector3; least: number } {
+    const { body } = this.kit;
+    const way = body.aligned(along);
+    const least = body.legOf[tool === "legL" ? "L" : "R"].far * TAUT;
+    const goal = body.local(at).addScaledVector(way, -this.stop(tool) - this.prey.deep);
+    const lack = goal.clone().addScaledVector(way, -least).sub(body.spot(JOINT[tool]));
+    return { goal, lack: lack.clampLength(0, CARRY).multiplyScalar(k), least };
   }
 
   private stop(tool: Tool): number {

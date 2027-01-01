@@ -150,7 +150,7 @@ export class Eyes {
     });
   }
 
-  private expectShot(me: Fighter, foe: Foe, { dodgesFramesBeforeHit }: Skill): Threat | undefined {
+  private expectShot(me: Fighter, foe: Foe): Threat | undefined {
     const def = PLAYS.get(foe.move)?.def;
     const spawn = def?.spawns?.[0];
     if (!spawn) return undefined;
@@ -207,14 +207,10 @@ export class Eyes {
     const flown = foe.moveAge - spawn.at - wave * AUTOFIRE_WAVE;
     const beam = spawn.shot.kind === "laser";
     const foreseen = beam && spawn.at > FORESEEN_WINDUP;
-    const [earliest, latest] = dodgesFramesBeforeHit
-      ? [-dodgesFramesBeforeHit, -1]
-      : [
-          EXPECTED_SHOT_DELAY.least +
-            Math.floor(this.dice(since, foe.slot + 16) * EXPECTED_SHOT_DELAY.more),
-          AUTOFIRE_WAVE,
-        ];
-    if ((!foreseen && flown < earliest) || flown > latest) return undefined;
+    const earliest =
+      EXPECTED_SHOT_DELAY.least +
+      Math.floor(this.dice(since, foe.slot + 16) * EXPECTED_SHOT_DELAY.more);
+    if ((!foreseen && flown < earliest) || flown > AUTOFIRE_WAVE) return undefined;
     const [dx, dy, dz] = [me.x - foe.x, me.y - foe.y, me.z - foe.z];
     const rate = (spawn.shot.run ?? spawn.shot.speed) / Math.max(1, len3(dx, dy, dz));
     const travelled = beam ? 0 : rate * flown;
@@ -345,7 +341,7 @@ export class Eyes {
       }
     });
     for (const foe of foes) {
-      const threat = this.expectShot(me, foe, skill);
+      const threat = this.expectShot(me, foe);
       if (
         threat &&
         !threats.some(

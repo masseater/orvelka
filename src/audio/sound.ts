@@ -9,6 +9,7 @@ import { Blows, clash, kill, parry } from "./blows.ts";
 import { Desk } from "./desk.ts";
 import { here, weight } from "./fighters.ts";
 import { Gauges } from "./gauges.ts";
+import { barrel } from "./guns.ts";
 import { Hearing, type Ear } from "./hearing.ts";
 import { Jets, type Body } from "./jets.ts";
 import { Leash } from "./leash.ts";
@@ -46,8 +47,8 @@ export class Sound extends Desk {
   private away = false;
   private late = false;
 
-  constructor(tunes = true) {
-    super(tunes);
+  constructor(tunes = true, turn?: Promise<unknown>) {
+    super(tunes, turn);
     document.addEventListener("visibilitychange", () => {
       if (document.hidden && this.jets.on) this.away = true;
     });
@@ -134,6 +135,9 @@ export class Sound extends Desk {
     switch (e.t) {
       case "shoot":
         return shoot(h, it);
+      case "backfire":
+        h.say(barrel(e.s, "beam"), e, deed, { rate: heft });
+        return;
       case "seek":
         return seek(h, it);
       case "hit":

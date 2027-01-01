@@ -64,6 +64,7 @@ export function callAssists(
       stateFrame: 0,
       gone: "",
       shots: 0,
+      rate: f.cancelRate,
     };
     w.assists.push(q);
     emit(w, "call", f, f.side, `${source}|${s.unit}`, q.id, {
@@ -87,7 +88,7 @@ export function echoShots(w: World, f: Fighter, source: string, g: Goal): void {
     q.shots++;
     q.motion = q.spec.act;
     q.motionFrame = 0;
-    launch(w, f, q.spec.shot!, [q.x, q.y, q.z], q.yaw, 0, 0, q.source, 1, g);
+    launch(w, f, q.spec.shot!, [q.x, q.y, q.z], q.yaw, 0, 0, q.source, q.rate, g);
   }
 }
 
@@ -114,7 +115,7 @@ function fireSpawns(w: World, q: Assist, f: Fighter, t: Fighter | undefined): vo
   q.motionFrame++;
   for (const s of q.spec.spawns!)
     if (q.motionFrame === s.at)
-      fire(w, f, s, q.source, 1, goalAt(q.target, t, q.tracking === 1), q);
+      fire(w, f, s, q.source, q.rate, goalAt(q.target, t, q.tracking === 1), q);
 }
 
 function shoot(w: World, q: Assist, f: Fighter, t: Fighter | undefined): void {
@@ -185,7 +186,7 @@ function rush(w: World, q: Assist, f: Fighter, t: Fighter | undefined, hits: Hit
     !q.shots &&
     q.motionFrame >= b.start &&
     q.motionFrame < b.start + b.active &&
-    swingHit(w, q, f, b, hits, q.source, 1, true)
+    swingHit(w, q, f, b, hits, q.source, q.rate, 1, true)
   )
     q.shots = 1;
   if (q.motionFrame >= b.total) dismiss(w, q, "done");

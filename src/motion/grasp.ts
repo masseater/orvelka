@@ -149,7 +149,8 @@ export class Grasp {
   private carry(f: Fighter): Grip {
     const { state } = f;
     let name: HoldName = "trail";
-    if (state === ST.ground || state === ST.enter) name = "rest";
+    const still = this.kit.style.chassis && (state === ST.step || state === ST.stepEnd);
+    if (state === ST.ground || state === ST.enter || still) name = "rest";
     else if (state === ST.guard || state === ST.guardHit) name = "guard";
     else if (
       state === ST.land ||
@@ -161,6 +162,7 @@ export class Grasp {
       name = "side";
     else if (state === ST.rise || state === ST.fall || state === ST.burst) name = "lift";
     else if (state === ST.act && f.grounded) name = "side";
+    else if (state === ST.dash && this.kit.style.surf && this.holds.R.now.d.z > 0) name = "side";
     return carryHold(this.kit.style, name);
   }
 

@@ -84,6 +84,7 @@ export interface Threat {
   hitsIn: number;
   endsIn: number;
   since: number;
+  hunts?: boolean;
 }
 export type Mate = Pick<
   Fighter,
@@ -273,6 +274,7 @@ function threatOfShot(s: Shot): Threat {
     vz: s.vz,
     hitsIn: 0,
     since: 0,
+    hunts: s.spec.hunts !== undefined,
   };
   if (wary)
     return {

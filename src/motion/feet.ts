@@ -30,6 +30,7 @@ export interface Ground {
   yaw: number;
   vx: number;
   vz: number;
+  push: readonly [x: number, z: number];
   at(x: number, z: number): number;
 }
 export interface Rest {
@@ -38,7 +39,13 @@ export interface Rest {
   out: number;
   pitch: number;
 }
-export type Footing = "gait" | "plant" | "ride" | "free";
+export type Footing = "gait" | "plant" | "set" | "ride" | "free";
+export interface Pace {
+  walk: number;
+  span: number;
+  slack: number;
+  brisk: boolean;
+}
 
 interface Trip {
   on: boolean;
@@ -77,6 +84,7 @@ export interface FeetState {
   sole: Record<Side, Sole>;
   trip: Record<Side, Trip>;
   glide: Record<Side, Local>;
+  loose: Record<Side, boolean>;
   mode: Footing;
   phase: number;
   scrape: number;
@@ -88,6 +96,7 @@ export const feetState = (): FeetState => ({
   sole: { L: sole(), R: sole() },
   trip: { L: trip(), R: trip() },
   glide: { L: local(), R: local() },
+  loose: { L: true, R: true },
   mode: "free",
   phase: 0,
   scrape: 0,
@@ -96,16 +105,21 @@ export const feetState = (): FeetState => ({
 });
 
 const BOTH = ["L", "R"] as const;
+const BRISK = { high: 0.7, hard: 0.5 };
+const SLACK = 0.6;
+const GRIPS: ReadonlySet<Footing> = new Set(["gait", "plant"]);
 const other = (n: Side): Side => (n === "L" ? "R" : "L");
 
 export class Feet {
   readonly reach: number;
   readonly stride: number;
+  readonly high: number;
   s = feetState();
   marks: FootMark[] = [];
-  constructor(reach: number, stride: number) {
+  constructor(reach: number, stride: number, high = 1.7) {
     this.reach = reach;
     this.stride = stride;
+    this.high = high;
   }
 
   private place(g: Ground, r: Rest, n: Side, ahead = 0): { x: number; z: number; yaw: number } {
@@ -240,8 +254,48 @@ export class Feet {
     this.lie(g, o);
   }
 
+  private shove([x, z]: Ground["push"]): void {
+    for (const n of BOTH)
+      for (const o of [this.s.sole[n], this.s.trip[n]]) {
+        o.x += x;
+        o.z += z;
+      }
+  }
+
+  private borne(mode: Footing, g: Ground, rest: Record<Side, Rest>): void {
+    const s = this.s;
+    const gripped = GRIPS.has(s.mode);
+    for (const n of BOTH) {
+      const o = s.sole[n];
+      const l = s.glide[n];
+      if (s.mode !== "set") s.loose[n] = !gripped || s.trip[n].on;
+      if (gripped) {
+        const dx = o.x - g.x + g.vx;
+        const dz = o.z - g.z + g.vz;
+        l.x = clamp(dx * Math.cos(g.yaw) - dz * Math.sin(g.yaw), -5, 5);
+        l.z = clamp(dx * Math.sin(g.yaw) + dz * Math.cos(g.yaw), -5, 5);
+        l.yaw = wrap(o.yaw - g.yaw);
+        s.trip[n].on = false;
+      }
+      const x = SIDE[n] * rest[n].x - l.x;
+      const z = rest[n].z - l.z;
+      if (Math.hypot(x, z) > SLACK) s.loose[n] = true;
+      if (mode !== "set" || s.loose[n]) {
+        const k = mode === "free" ? 0.16 : s.mode === "free" ? 0.6 : 0.24;
+        l.x += x * k;
+        l.z += z * k;
+        l.yaw += (SIDE[n] * rest[n].out - l.yaw) * k;
+        o.pitch += (rest[n].pitch - o.pitch) * 0.4;
+      }
+      o.lift *= 0.6;
+      this.follow(g, n);
+    }
+    s.scrape = mode === "free" ? 0 : Math.hypot(g.vx, g.vz);
+    s.mode = mode;
+  }
+
   hold(g: Ground): void {
-    if (this.s.mode === "gait" || this.s.mode === "plant") return;
+    if (GRIPS.has(this.s.mode)) return;
     for (const n of BOTH) this.follow(g, n);
     this.s.yaw = g.yaw;
   }
@@ -250,9 +304,7 @@ export class Feet {
     mode: Footing,
     g: Ground,
     rest: Record<Side, Rest>,
-    walk: number,
-    pace: number,
-    slack: number,
+    { walk, span, slack, brisk }: Pace,
   ): void {
     const s = this.s;
     this.marks = [];
@@ -270,32 +322,10 @@ export class Feet {
       s.yaw = g.yaw;
       s.fresh = false;
     }
-    if (s.mode === "gait" || s.mode === "plant") this.pivot(g, wrap(g.yaw - s.yaw));
+    this.shove(g.push);
+    if (GRIPS.has(s.mode)) this.pivot(g, wrap(g.yaw - s.yaw));
     s.yaw = g.yaw;
-    if (mode === "ride" || mode === "free") {
-      for (const n of BOTH) {
-        const o = s.sole[n];
-        const l = s.glide[n];
-        if (s.mode === "gait" || s.mode === "plant") {
-          const dx = o.x - g.x + g.vx;
-          const dz = o.z - g.z + g.vz;
-          l.x = clamp(dx * Math.cos(g.yaw) - dz * Math.sin(g.yaw), -5, 5);
-          l.z = clamp(dx * Math.sin(g.yaw) + dz * Math.cos(g.yaw), -5, 5);
-          l.yaw = wrap(o.yaw - g.yaw);
-          s.trip[n].on = false;
-        }
-        const k = mode === "free" ? 0.16 : s.mode === "free" ? 0.6 : 0.24;
-        l.x += (SIDE[n] * rest[n].x - l.x) * k;
-        l.z += (rest[n].z - l.z) * k;
-        l.yaw += (SIDE[n] * rest[n].out - l.yaw) * k;
-        o.lift *= 0.6;
-        o.pitch += (rest[n].pitch - o.pitch) * 0.4;
-        this.follow(g, n);
-      }
-      s.scrape = mode === "ride" ? speed : 0;
-      s.mode = mode;
-      return;
-    }
+    if (!GRIPS.has(mode)) return this.borne(mode, g, rest);
     if (mode === "gait") {
       const pace = Math.max(speed, walk * 0.55);
       if (s.mode !== "gait") {
@@ -315,7 +345,7 @@ export class Feet {
         if (u < SWING) {
           if (!t.on) this.depart(n, 1, 1.5, 0.35);
           t.hard = 0.35;
-          t.high = 1.7;
+          t.high = this.high;
           const p = this.place(g, rest[n], n, (SWING - u) / beat);
           p.x += vx * over * full;
           p.z += vz * over * full;
@@ -338,7 +368,7 @@ export class Feet {
       const o = s.sole[n];
       if (s.mode === "gait" && s.trip[n].on) {
         const left = 1 - clamp((s.phase + (n === "L" ? 0 : 0.5)) % 1, 0, SWING) / SWING;
-        this.depart(n, pace * left, 1.7 * left, 0.3);
+        this.depart(n, span * left, 1.7 * left, 0.3);
       }
       const t = s.trip[n];
       const far = Math.hypot(o.x - g.x, o.z - g.z) > this.reach;
@@ -357,7 +387,8 @@ export class Feet {
         Math.hypot(o.x - p.x, o.z - p.z) / slack +
         Math.abs(wrap(o.yaw - p.yaw)) / 0.5 +
         (far ? 9 : 0);
-      if (gap > need) {
+      if (brisk && gap > 1) this.depart(n, span, BRISK.high, BRISK.hard);
+      else if (gap > need) {
         need = gap;
         worst = n;
       }
@@ -367,7 +398,7 @@ export class Feet {
       if (!t.on || t.t / t.span > 0.55 || need > 9)
         this.depart(
           worst,
-          need > 9 ? Math.min(6, pace) : pace,
+          need > 9 ? Math.min(6, span) : span,
           clamp(0.5 + need * 0.4, 0.7, 2),
           0.28,
         );

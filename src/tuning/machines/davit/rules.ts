@@ -29,8 +29,8 @@ export default rules({
   modes: { base: { speed: 1, dashes: 8 } },
   main: {
     base: shell({
-      start: 13,
-      total: 34,
+      start: 16,
+      total: 37,
       dmg: 66,
       ammo: { max: 3, reload: 165, regain: { melee: 1 } },
       look: "claw",
@@ -69,11 +69,12 @@ export default rules({
   spShot: drone({
     start: 14,
     total: 38,
+    opens: 20,
     ammo: { max: 1, reload: 700 },
     look: "claw",
     twin: true,
     speed: 4.2,
-    seek: 26,
+    seek: 40,
     delay: 30,
     shots: 2,
     every: 26,
@@ -182,8 +183,11 @@ export default rules({
     noDash: true,
   }),
   routes: [
+    ["main", "fire", ["sub", "spMelee.n"]],
     ["sub", "fire", ["melee", "spShot", "spMelee"]],
-    ["spShot", "fire", ["main", "melee", "spMelee"]],
+    ["spShot", "fire", ["main", "melee", "spMelee.side"]],
+    ["spShot.n", "fire", ["spMelee.n"]],
+    ["spShot.back", "hit", ["spMelee.n"]],
     ["chargeShot", "fire", ["main", "melee", "sub", "spShot", "spMelee"]],
   ],
   branches: {

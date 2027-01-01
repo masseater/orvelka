@@ -29,8 +29,8 @@ export default rules({
   modes: { base: { speed: 1, dashes: 7 } },
   main: {
     base: beam({
-      start: 15,
-      total: 34,
+      start: 18,
+      total: 37,
       dmg: 54,
       ammo: { max: 6, reload: 170 },
       speed: 6.8,
@@ -44,6 +44,7 @@ export default rules({
     base: bolt({
       start: 14,
       total: 44,
+      opens: 22,
       dmg: 46,
       n: 3,
       gap: 7,
@@ -115,6 +116,7 @@ export default rules({
   spShot: drone({
     start: 14,
     total: 40,
+    opens: 22,
     n: 3,
     gap: 4,
     ammo: { max: 1, reload: 660 },
@@ -122,7 +124,7 @@ export default rules({
     radius: 1.8,
     life: 480,
     look: "flare",
-    seek: 40,
+    seek: 54,
     every: 14,
     relay: ["sub", "sub.side", "sub.back", "again", "chargeShot"],
     child: { shot: "flare", dmg: 28, speed: 1.8, home: 1.6 },
@@ -147,6 +149,7 @@ export default rules({
     fore: ram({
       start: 18,
       total: 62,
+      opens: 30,
       ammo: { max: 1, reload: 540 },
       weapon: "special",
       cost: 700,
@@ -229,12 +232,15 @@ export default rules({
     noDash: true,
   }),
   routes: [
-    ["sub", "fire", ["main", "melee", "spShot", "spMelee"]],
+    ["main", "fire", ["sub"]],
+    ["sub", "fire", ["melee", "spShot", "spMelee"]],
+    ["sub.side", "fire", ["main"]],
+    ["sub.side", "never", ["spMelee.n"]],
+    ["sub.back", "never", ["spMelee.n"]],
     ["spShot", "fire", ["sub", "spMelee"]],
-    ["spShot.back", "fire", ["main"]],
     ["spMelee", "start", ["step"]],
     ["spMelee", "fire", ["main", "sub", "spShot", "melee"]],
-    ["chargeShot", "fire", ["main", "sub", "spShot", "spMelee"]],
+    ["chargeShot", "fire", ["sub", "spShot", "spMelee"]],
   ],
   branches: {
     shot: {

@@ -8,7 +8,6 @@ import {
   min,
   mix,
   positionView,
-  smoothstep,
   texture,
   varying,
   vec2,
@@ -18,6 +17,7 @@ import {
 import type { Mesh, Vector3 } from "three/webgpu";
 import {
   billboard,
+  cutAt,
   elapse,
   f1,
   f2,
@@ -138,10 +138,11 @@ export class Clouds {
     const lit = f1(dot(P, sunP).add(dot(N, sunN)));
     const high = f1(dot(P, skyP).add(dot(N, skyN)));
     const low = f1(dot(N, skyP).add(dot(P, skyN)));
+    const day = f1(cutAt(lit, 0.2).mul(0.3).add(cutAt(lit, 0.42).mul(0.34)));
     const shade = f3(
       f3(air.light)
-        .mul(lit.mul(D.x))
-        .add(f3(air.sky).mul(high.mul(0.72).add(t.z.mul(0.28))))
+        .mul(day.mul(D.x))
+        .add(f3(air.sky).mul(cutAt(high, 0.3).mul(0.3).add(0.42)))
         .add(f3(air.bounce).mul(low)),
     );
     const heat = f1(t.w.mul(t.w));
@@ -152,7 +153,7 @@ export class Clouds {
     );
     const clear = f1(float(1).sub(peek.through(f3(varying(at, "vAt"))).mul(PARTED)));
     const cover = f1(
-      mix(smoothstep(0, 0.62, s.w), s.w, C.w)
+      mix(cutAt(f1(s.w), 0.26), s.w, C.w)
         .mul(B.w)
         .mul(soft)
         .mul(clear),

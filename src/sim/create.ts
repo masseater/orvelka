@@ -1,5 +1,6 @@
 import { MACHINES, STAGES, SYSTEM, type Stage } from "#/tuning/index.ts";
 import { alive } from "./condition.ts";
+import { NOTHING } from "./ask.ts";
 import { createInput } from "./input.ts";
 import { loadAmmo } from "./magazine.ts";
 import { groundAt } from "./stage.ts";
@@ -50,7 +51,7 @@ export function createFighter(slot: number, s: Slot, stage: Stage): Fighter {
     aimX: 0,
     aimY: 0,
     aimZ: 0,
-    cancelPenalty: 0,
+    cancelRate: 1,
     turnedAround: 0,
     firesAnyway: 0,
     side: 1,
@@ -61,7 +62,7 @@ export function createFighter(slot: number, s: Slot, stage: Stage): Fighter {
     meleePhase: 0,
     hitsLanded: 0,
     foeFell: 0,
-    plannedPress: 0,
+    planned: NOTHING,
     meleeSide: 1,
     pathHeading: 0,
     pathSwerve: 0,
@@ -79,6 +80,8 @@ export function createFighter(slot: number, s: Slot, stage: Stage): Fighter {
     slowLeft: 0,
     rounds: 0,
     timesInRow: 0,
+    restOf: "",
+    restLeft: 0,
     ammo: [],
     reload: [],
     loading: 0,
@@ -87,10 +90,10 @@ export function createFighter(slot: number, s: Slot, stage: Stage): Fighter {
     invincibleLeft: 0,
     yellowLock: 0,
     reaction: "",
+    fall: "drill",
     grip: null,
     grippedBy: -1,
     ukemiPress: 0,
-    ukemi: 0,
     downValue: 0,
     correction: 0,
     comboDamage: 0,

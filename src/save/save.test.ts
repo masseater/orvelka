@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { ACTIONS, DEVICES, defaultBindings } from "#/controls/index.ts";
 import { SIDES } from "#/lettering/index.ts";
 import { ROSTER } from "#/mech/index.ts";
@@ -91,7 +91,7 @@ describe("壊れたセーブ", () => {
       course: { shoal: 99, nowhere: 3 },
       lessons: { dash: 1, land: "x" },
       replays: [null, 3, { name: "x" }, replay()],
-      training: { dummy: "play", stun: 3 },
+      training: { dummy: "play", stun: 3, level: 9, hull: 0.7 },
     });
     expect(d.settings).toEqual({
       quality: "mid",
@@ -112,7 +112,7 @@ describe("壊れたセーブ", () => {
     expect(d.course).toEqual({ shoal: COURSES.find((c) => c.id === "shoal")!.legs.length });
     expect(d.lessons).toEqual({ dash: 1 });
     expect(d.replays).toHaveLength(1);
-    expect(d.training).toMatchObject({ dummy: "stand", stun: true });
+    expect(d.training).toMatchObject({ dummy: "stand", stun: true, level: 2, hull: 1 });
     const f = formOf(d.last);
     expect(f).toMatchObject({ me: 0, stage: 0, meBurst: 0, foeALevel: 2, foeA: 7 });
     expect(f.devA).not.toBe(f.devB);
@@ -310,6 +310,16 @@ describe("編成から試合を作る", () => {
     expect(c.levels[1]).toBe(4);
     expect(c.levels[3]).toBe(1);
     expect(c.humans.map((h) => h.slot)).toEqual([0, 2]);
+  });
+
+  it("動きを減らす設定の人には、揺れを消し、光を半分にして始める。自分で選んだ値はそのまま使う", () => {
+    vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("reduce") }));
+    const { shake, flash } = saveOf(null).settings;
+    const chosen = saveOf({ settings: { shake: 1, flash: 1 } }).settings;
+    vi.unstubAllGlobals();
+    expect([shake, flash]).toEqual([0, 0.5]);
+    expect([chosen.shake, chosen.flash]).toEqual([1, 1]);
+    expect(saveOf(null).settings).toMatchObject({ shake: 1, flash: 1 });
   });
 
   it("二人の機器は重ならない。同じものを選ぶと入れ替わる", () => {

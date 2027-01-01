@@ -1,3 +1,4 @@
+export { drawCatalog } from "./catalog.ts";
 export { recordBout } from "./bout.ts";
 export { launch } from "./browser.ts";
 export { measureCost } from "./cost.ts";

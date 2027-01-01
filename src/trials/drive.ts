@@ -2,13 +2,14 @@ import {
   BTN,
   ST,
   applyHit,
+  cloneWorld,
   createWorld,
+  opensFrom,
   packPad,
   setState,
   stepWorld,
   type Fighter,
   type Hit,
-  type MatchSetup,
   type SimEvent,
   type World,
 } from "#/sim/index.ts";
@@ -132,34 +133,13 @@ export function enter(f: Fighter, c: MoveCard): string {
   return derived(c) ? `${words}${` ${held}*6 ${last}`.repeat(5)}` : words;
 }
 
-const FACING: Record<string, string> = {
-  "1": "3",
-  "3": "1",
-  "4": "6",
-  "6": "4",
-  "7": "9",
-  "9": "7",
-};
-export const mirrored = (script: string): string =>
-  script.replace(/(?<=^|\s)[1-9]/g, (key) => FACING[key] ?? key);
-
 export function opensAt(when: When, c: MoveCard): number {
   const a = c.def as ActionDef;
   if (typeof when === "number") return when;
   if (when === "start") return 1;
-  return when === "last"
-    ? Math.max(a.start, ...(a.spawns ?? []).map((s) => s.at))
-    : (a.spawns?.[0]?.at ?? a.start);
+  if (when === "fire") return opensFrom(a);
+  return Math.max(opensFrom(a), ...(a.spawns ?? []).map((s) => s.at));
 }
-
-export const setupOf = (seed: number): MatchSetup => ({
-  stage: seed % 3,
-  seed,
-  slots: [0, 1, 2, 3].map((i) => ({
-    machine: (seed * 7 + i * 3 + (seed >> i)) % MACHINES.length,
-    burst: ((seed + i) % 4) as BurstId,
-  })),
-});
 
 export function struck(
   w: World,
@@ -213,25 +193,7 @@ export interface Rig {
   play: (scripts: (string | undefined)[], extra?: number, watch?: (w: World) => void) => void;
 }
 
-export function rig(
-  machines: (number | null)[],
-  o: { stage?: number; dist?: number; burst?: BurstId; training?: boolean } = {},
-): Rig {
-  const w = createWorld({
-    stage: o.stage ?? 0,
-    seed: 1,
-    training: o.training ?? false,
-    slots: machines.map((m) => (m === null ? null : { machine: m, burst: o.burst ?? 0 })),
-  });
-  w.stage = { ...w.stage, solids: [], half: 900 };
-  const d = o.dist ?? 100;
-  for (const f of w.fighters) {
-    f.x = f.slot % 2 ? 60 : 0;
-    f.z = f.team === 0 ? d / 2 : -d / 2;
-    f.y = 0;
-    f.yaw = f.team === 0 ? Math.PI : 0;
-  }
-  const log: Rig["log"] = [];
+function wrapRig(w: World, log: Rig["log"] = []): Rig {
   const step = (words: readonly number[]): void => {
     if (w.over) throw new Error("試合が終わったあとも動かし続けている");
     stepWorld(w, words);
@@ -252,9 +214,29 @@ export function rig(
   };
 }
 
-export function until(r: Rig, done: () => boolean): void {
-  for (let i = 0; i < 300 && !done(); i++) r.play([], 1);
-  if (!done()) throw new Error("300コマ待っても起きない");
+export function cloneRig(r: Rig): Rig {
+  return wrapRig(cloneWorld(r.w), r.log.slice());
+}
+
+export function rig(
+  machines: (number | null)[],
+  o: { stage?: number; dist?: number; burst?: BurstId; training?: boolean } = {},
+): Rig {
+  const w = createWorld({
+    stage: o.stage ?? 0,
+    seed: 1,
+    training: o.training ?? false,
+    slots: machines.map((m) => (m === null ? null : { machine: m, burst: o.burst ?? 0 })),
+  });
+  w.stage = { ...w.stage, solids: [], half: 900 };
+  const d = o.dist ?? 100;
+  for (const f of w.fighters) {
+    f.x = f.slot % 2 ? 60 : 0;
+    f.z = f.team === 0 ? d / 2 : -d / 2;
+    f.y = 0;
+    f.yaw = f.team === 0 ? Math.PI : 0;
+  }
+  return wrapRig(w);
 }
 
 export function runway(c: MoveCard): number {

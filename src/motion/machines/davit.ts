@@ -33,7 +33,6 @@ export const davit: MachineMotion = {
     gunBody: false,
     aimWrist: 0,
     fold: 1.9,
-    bounce: 0.5,
     carry: { ...armR([-0.3, 0.4, -1.1]), ...armL([-0.45, 0.42, -1.15]), gun: 1, rg: 0.9, lg: 0.9 },
     poses: scenes(KNIGHT, {
       stand: {

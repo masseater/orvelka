@@ -28,8 +28,8 @@ export default rules({
   modes: { base: { speed: 1, dashes: 6 } },
   main: {
     base: wave({
-      start: 17,
-      total: 38,
+      start: 20,
+      total: 41,
       dmg: 85,
       ammo: { max: 4, reload: 200 },
       speed: 5.8,
@@ -56,6 +56,7 @@ export default rules({
       fore: lob({
         start: 16,
         total: 42,
+        opens: 25,
         dmg: 24,
         radius: 2,
         blast: 9,
@@ -95,6 +96,7 @@ export default rules({
     side: call({
       start: 9,
       total: 36,
+      opens: 20,
       ammo: { max: 1, reload: 480 },
       use: { for: "enter", at: [20, 136], weight: 4.5 },
       assist: {
@@ -168,9 +170,11 @@ export default rules({
     noDash: true,
   }),
   routes: [
+    ["main", "fire", ["spShot"]],
     ["sub", "fire", ["spShot", "spMelee"]],
     ["spShot", "fire", ["main", "sub", "spMelee", "melee"]],
-    ["spMelee", "fire", ["main", "sub", "spShot"]],
+    ["spShot.n", "never", ["spMelee"]],
+    ["spMelee", "fire", ["main", "sub", "spShot.side"]],
     ["chargeShot", "last", ["main", "sub", "spShot", "spMelee"]],
     ["melee", "hit", ["spShot"]],
   ],

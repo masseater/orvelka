@@ -1,18 +1,33 @@
 import { TAU, clamp, wrap } from "#/math.ts";
 import { helpless, plunge, rouseIn, type Fighter } from "#/sim/index.ts";
+import type { Fall } from "#/tuning/index.ts";
 import { ARCH, OPEN, TUCK, WHEEL } from "./downed.ts";
 import { ease, mix, sample } from "./keyframes.ts";
 import { armL, armR, legs, type Part, type Pose } from "./pose.ts";
-import { add, blend, put, type Blow, type Ctx, type Fate, type Plan } from "./posing.ts";
+import { add, blend, over, put, type Ctx, type Fate, type Plan } from "./posing.ts";
 
 const LAID = 1.54;
-const PACE = { wheel: 0.25, disc: 0.27, drill: 0.36 } as const;
+const PACE = { wheel: 0.2, disc: 0.27, drill: 0.36 } as const;
 const TIPS_OVER = 26;
 
-type Loose = Extract<Fate, "blown" | "afloat" | "over">;
-const FALLS: Partial<Record<Fighter["reaction"], Loose>> = { float: "afloat", flip: "over" };
-const isLoose = (fate: Fate): fate is Loose =>
-  fate === "blown" || fate === "afloat" || fate === "over";
+type Loose = Extract<Fate, "blown" | "flat" | "limp" | "afloat" | "over">;
+const HELPLESS: Record<Fall, Fate> = {
+  drill: "drill",
+  hurl: "wheel",
+  pierce: "dart",
+  slump: "slump",
+  sweep: "disc",
+  spike: "spike",
+};
+const LOOSE: Record<Fall, Loose> = {
+  drill: "blown",
+  hurl: "over",
+  pierce: "flat",
+  slump: "limp",
+  sweep: "afloat",
+  spike: "blown",
+};
+const isLoose = (fate: Fate): fate is Loose => Object.hasOwn(tosses, fate);
 
 const FOLDED: Part = {
   waistX: 0.42,
@@ -90,6 +105,18 @@ const SPLAYED: Part = {
   sailUp: 0.5,
 };
 
+const DRAGGED: Part = {
+  waistX: 0.5,
+  chestX: 0.42,
+  headX: 0.6,
+  ...armR([-1.5, 0.35, -0.15]),
+  ...armL([-1.35, 0.45, -0.2]),
+  ...legs([1.0, 0.25, 0.9, 0.22], [0.8, 0.35, 0.9, 0.26]),
+  sail: 0.6,
+  sailUp: 0.3,
+  sailBack: -0.6,
+};
+
 const DOUBLED: Part = {
   py: -3.2,
   pz: -2.4,
@@ -129,20 +156,22 @@ const CRUSHED: Part = {
 };
 const CAUGHT: Partial<Record<Fate, { bends: number; fore: Part; aft: Part }>> = {
   blown: { bends: 0.32, fore: DOUBLED, aft: ARCHED },
+  flat: { bends: 0.42, fore: DOUBLED, aft: ARCHED },
+  limp: { bends: 0.2, fore: CRUSHED, aft: CRUSHED },
   afloat: { bends: 0.32, fore: DOUBLED, aft: ARCHED },
   wheel: { bends: 0.32, fore: DOUBLED, aft: ARCHED },
   drill: { bends: 0.32, fore: DOUBLED, aft: ARCHED },
+  dart: { bends: 0.42, fore: DOUBLED, aft: ARCHED },
+  slump: { bends: 0.2, fore: CRUSHED, aft: CRUSHED },
   spike: { bends: 0.2, fore: CRUSHED, aft: CRUSHED },
 };
 const STANDS = 0.9;
 const BEHIND = 0.25;
 
-export const fateOf = (f: Fighter, blow: Blow): Fate => {
-  if (!helpless(f)) return FALLS[f.reaction] ?? "blown";
+export const fateOf = (f: Fighter): Fate => {
+  if (!helpless(f)) return LOOSE[f.fall];
   if (f.vy < -1.5 && f.vy < -1.2 * Math.hypot(f.vx, f.vz)) return "spike";
-  if (f.yellowLock > 0) return "drill";
-  if (f.reaction === "slam" || f.reaction === "bounce") return "spike";
-  return f.reaction === "dust" || Math.abs(blow.across) > 0.75 ? "disc" : "wheel";
+  return HELPLESS[f.fall];
 };
 
 export function airtime(f: Fighter, drop: number): number {
@@ -189,10 +218,13 @@ function spun(p: Pose, c: Ctx, n: number, near: number): void {
   const dir = facing(c);
   const rest = 1 - n / Math.max(1, n + c.air);
   const lie = wrap(LAID - dir * from.tumble);
+  const heading = Math.atan2(blow.across, blow.ahead) + (dir > 0 ? Math.PI : 0);
+  const faced = (by: number): number =>
+    from.spin + wrap(heading - from.spin) * ease(n / by) * (1 - 0.5 * near);
   switch (from.fate) {
     case "wheel":
       p.tumble = dir * (LAID - whole(PACE.wheel, from.air, LAID - dir * from.tumble) * rest);
-      p.spin = from.spin;
+      p.spin = faced(10);
       p.cart = 0.1 * Math.sin(n * 0.2) * (1 - near);
       put(p, dir > 0 ? ARCH : OVER);
       break;
@@ -207,8 +239,23 @@ function spun(p: Pose, c: Ctx, n: number, near: number): void {
       p.spin = from.spin;
       put(p, dir > 0 ? FOLDED : BOWED);
       break;
+    case "dart": {
+      const bent = ease(n / 5) * (1 - 0.75 * ease((n - 6) / 22));
+      p.tumble = dir * mix(dir * from.tumble, LAID - 0.22 * (1 - near), ease(n / 8));
+      p.spin = faced(5);
+      put(p, dir > 0 ? SPLAYED : BRACED);
+      put(p, dir > 0 ? DRAGGED : BOWED, bent);
+      break;
+    }
+    case "slump": {
+      const u = n / Math.max(1, n + c.air);
+      p.tumble = dir * mix(dir * from.tumble, LAID, ease((u - 0.1) / 0.9) ** 1.5);
+      p.spin = faced(14);
+      put(p, blend(CRUSHED, dir > 0 ? SPLAYED : BOWED, ease((u - 0.35) / 0.65)), ease(n / 4));
+      p.py *= 1 - near;
+      break;
+    }
     default: {
-      const heading = Math.atan2(blow.across, blow.ahead) + (dir > 0 ? Math.PI : 0);
       const climb = clamp(Math.atan2(c.f.vy, c.speed), -0.7, 0.7) * (1 - near);
       const cone = 0.14 * (1 - near) * ease(n / 8);
       p.tumble =
@@ -245,6 +292,18 @@ const tosses: Record<Loose, (n: number, start: number, dir: 1 | -1, c: Ctx) => T
     part: dir > 0 ? FOLDED : BOWED,
     wakes: 5,
   }),
+  flat: (n, start, dir) => ({
+    tumble: mix(start, 1.42, ease(n / 9)),
+    spin: 0,
+    part: dir > 0 ? blend(DRAGGED, SPLAYED, ease((n - 8) / 20)) : BOWED,
+    wakes: 5,
+  }),
+  limp: (n, start, _, { blow }) => ({
+    tumble: mix(start, 0.55 + 0.06 * Math.sin(n * 0.12), ease(n / 18)),
+    spin: -blow.across * 0.3 * ease(n / 30),
+    part: over(CRUSHED, 0.8),
+    wakes: 6,
+  }),
   afloat: (n, start, dir, { blow }) => ({
     tumble: knocked(start, 1.42 + 0.08 * Math.sin(n * 0.09), n, 22),
     spin: (blow.across > 0 ? -1 : 1) * 0.95 * ease(n / 28),
@@ -274,16 +333,17 @@ function blown(p: Pose, c: Ctx, fate: Loose, n: number, near: number): void {
   const { from, blow, awake } = c;
   const dir = facing(c);
   const first = dir * from.tumble;
-  const { tumble, spin, part, over, wakes } = tosses[fate](
-    n,
-    first < -1.6 ? first + TAU : first,
-    dir,
-    c,
-  );
+  const {
+    tumble,
+    spin,
+    part,
+    over: turns,
+    wakes,
+  } = tosses[fate](n, first < -1.6 ? first + TAU : first, dir, c);
   const wake = ease(awake / wakes);
   const gather = ease(1 - rouseIn(c.f) / 9) * (1 - wake);
   const righted = mix(LAID, 0.35, ease((c.air - 3) / 22));
-  const [lies, stands] = over ? [TAU - LAID, TAU - righted] : [LAID, righted];
+  const [lies, stands] = turns ? [TAU - LAID, TAU - righted] : [LAID, righted];
   p.tumble = dir * mix(mix(tumble, lies, near), stands, wake);
   p.spin = from.spin + spin * (fate === "blown" ? 1 - wake : 1);
   p.cart =

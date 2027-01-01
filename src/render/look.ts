@@ -66,7 +66,7 @@ export function occlude(seen: Pass, camera: Camera, fine: boolean): ReturnType<t
 }
 
 export const shaded = (lit: F3, open: F1): F3 =>
-  f3(lit.mul(mix(vec3(0.34, 0.29, 0.36), vec3(1, 1, 1), open)));
+  f3(lit.mul(mix(vec3(0.5, 0.42, 0.58), vec3(1, 1, 1), smoothstep(0.44, 0.58, open))));
 
 export const glareOf =
   (seen: Pass, glint: number | null) =>

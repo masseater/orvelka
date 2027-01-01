@@ -5,9 +5,8 @@ import {
   braced,
   dashCost,
   fixed,
-  groundAt,
-  landingFrames,
   legsOf,
+  NEUTRAL,
   routeOpen,
   spec,
   ST,
@@ -16,7 +15,7 @@ import {
 import { BURSTS, SYSTEM } from "#/tuning/index.ts";
 import { axesToward, DIRECTIONS, type Axes } from "./axes.ts";
 import { BOOK, PLAYS, type Play } from "./book.ts";
-import { chordIsSettled, EXACT_LEVER, padOf, repeat } from "./buttons.ts";
+import { chordIsSettled, EXACT_LEVER, padOf, repeat, type X, type Y } from "./buttons.ts";
 import { closestPass, type Threat } from "./eye.ts";
 import { safetyOf, sideAwayFrom, stepAcross } from "./heading.ts";
 import type { Kit } from "./kit.ts";
@@ -29,7 +28,6 @@ interface Footing {
   axes: Axes;
   free: boolean;
   locked: boolean;
-  lastMoment: number | undefined;
 }
 
 type Answer = number[] | "cannotMove" | undefined;
@@ -53,14 +51,6 @@ export function tooLateFor(kit: Kit, threat: Threat): number {
   return threat.kind === "beam"
     ? 0
     : kit.weights.dodge.tooLateWithin + 2 * kit.skill.holdsButtonFor[0];
-}
-
-function isAboutToLand(kit: Kit, now: Moment): boolean {
-  const { w, me } = now;
-  return (
-    !me.grounded &&
-    me.y + me.vy * (3 * kit.skill.holdsButtonFor[0] + 1) <= groundAt(w.stage, me.x, me.z, me.y)
-  );
 }
 
 function guards(kit: Kit, me: Fighter, key: string, weight: number): boolean {
@@ -132,10 +122,7 @@ function dashOutOfPulse(
 function steerOffMine(kit: Kit, now: Moment, mine: Threat): undefined {
   const { me } = now;
   const [dx, dz] = [mine.x - me.x, mine.z - me.z];
-  if (
-    len2(dx, dz) >= kit.weights.dodge.mineWithin ||
-    !kit.decides(`mine ${mine.id}`, kit.skill.dodges)
-  )
+  if (len2(dx, dz) >= kit.weights.dodge.mineWithin || !kit.decides(`mine ${mine.id}`, kit.dodges))
     return;
   kit.mind.leverX = sideAwayFrom(kit, now, dx, dz);
   kit.mind.leverY = -1;
@@ -154,7 +141,7 @@ function leavePulse(kit: Kit, now: Moment, pulse: Threat, { axes }: Footing): An
     pulse.endsIn > 0 &&
     !leaving &&
     me.boost > dashCost(me) &&
-    kit.decides(`dodge ${attackKey(pulse)}`, kit.skill.dodges)
+    kit.decides(`dodge ${attackKey(pulse)}`, kit.dodges)
     ? dashOutOfPulse(kit, now, axes, pulse, inside)
     : undefined;
 }
@@ -171,7 +158,7 @@ function dodgeTurret(kit: Kit, now: Moment, turret: Threat, { locked }: Footing)
     turret.hitsIn < -2 ||
     len2(turret.x - me.x, turret.z - me.z) > turret.radius ||
     tooFast ||
-    !kit.decides(`dodge ${key}`, skill.dodges)
+    !kit.decides(`dodge ${key}`, kit.dodges)
   )
     return undefined;
   if (locked) return dashOutOfAction(kit, now, turret, key, skill.avoidsWaste * W.dashesOutOfShot);
@@ -200,7 +187,7 @@ function answerMelee(
   if (
     distance > W.meleeWithin ||
     melee.endsIn < 0 ||
-    !kit.decides(`dodge melee ${key}`, W.dodgesMelee + skill.dodges * W.dodgesMeleePerSkill)
+    !kit.decides(`dodge melee ${key}`, W.dodgesMelee + kit.dodges * W.dodgesMeleePerSkill)
   )
     return undefined;
   const speed = Math.max(1.5, len3(melee.vx, melee.vy, melee.vz));
@@ -253,12 +240,21 @@ function answerMelee(
     : planStep(kit, me, 0, -1);
 }
 
-function dodgeShot(
-  kit: Kit,
-  now: Moment,
-  shot: Threat,
-  { axes, free, locked, lastMoment }: Footing,
-): Answer {
+function stepMaybeTwice(kit: Kit, me: Fighter, side: X, back: Y): number[] {
+  const once = planStep(kit, me, side, back);
+  const H = kit.weights.habit;
+  const again = H.stepsAgain + kit.mind.pressure * H.stepsAgainUnderPressure;
+  return me.boost > 2 * SYSTEM.boost.step && kit.random() < again
+    ? [...once, ...repeat(H.restsBeforeSteppingAgain, NEUTRAL), ...planStep(kit, me, side, back)]
+    : once;
+}
+
+function stepThenDash(kit: Kit, now: Moment, shot: Threat, key: string): number[] {
+  const once = planStep(kit, now.me, ...stepAcross(kit, now, shot, key), kit.pressFrames());
+  return [...once, ...dashAcross(kit, now, shot, key)];
+}
+
+function dodgeShot(kit: Kit, now: Moment, shot: Threat, { axes, free, locked }: Footing): Answer {
   const { me, seen } = now;
   const { skill, mind } = kit;
   const W = kit.weights.dodge;
@@ -266,12 +262,9 @@ function dodgeShot(
   const pass = closestPass(shot, me);
   const early = kit.rollOf(`early ${key}`);
   const beam = shot.kind === "beam";
-  const stepsBefore =
-    lastMoment === undefined
-      ? beam
-        ? W.stepBeforeBeam + early * W.stepBeforeBeamSpread
-        : W.stepBeforeShot + early * early * W.stepBeforeShotSpread
-      : lastMoment + shot.radius * W.earlierPerShotRadius;
+  const stepsBefore = beam
+    ? W.stepBeforeBeam + early * W.stepBeforeBeamSpread
+    : W.stepBeforeShot + early * early * W.stepBeforeShotSpread;
   if (pass.at < tooLateFor(kit, shot) || pass.at > stepsBefore) return undefined;
   const looksHarmless =
     pass.off + kit.misreads(`passes by ${key}`) * W.misjudgesPassBy >
@@ -279,7 +272,7 @@ function dodgeShot(
   if (
     looksHarmless ||
     isStoppedByBarrier(me, seen.own.yaw, shot.x, shot.z, pass.at) ||
-    !kit.decides(`dodge ${key}`, skill.dodges)
+    !kit.decides(`dodge ${key}`, kit.dodges)
   )
     return undefined;
   if (chordIsSettled(me) && kit.decides(`evasive move ${key}`, W.usesEvasiveMove)) {
@@ -298,16 +291,15 @@ function dodgeShot(
       return [perform(kit, me, move), ...mind.plannedPads];
     }
   }
-  if (locked)
-    return dashOutOfAction(
-      kit,
-      now,
-      shot,
-      key,
-      skill.dodgesFramesBeforeHit ? 1 : skill.avoidsWaste * W.dashesOutOfShot,
-    );
+  if (locked) return dashOutOfAction(kit, now, shot, key, skill.avoidsWaste * W.dashesOutOfShot);
+  if (
+    shot.hunts &&
+    me.boost > SYSTEM.boost.step + dashCost(me) &&
+    kit.decides(`escape ${key}`, kit.dodges)
+  )
+    return stepThenDash(kit, now, shot, key);
   if (me.boost >= SYSTEM.boost.step || me.grounded)
-    return planStep(kit, me, ...stepAcross(kit, now, shot, key));
+    return stepMaybeTwice(kit, me, ...stepAcross(kit, now, shot, key));
   return free &&
     pass.at > 0 &&
     pass.off < W.guardShotWithin &&
@@ -340,7 +332,6 @@ export function dodge(kit: Kit, now: Moment): number[] | null {
     me.state === ST.recoil
   )
     return null;
-  const { dodgesFramesBeforeHit } = kit.skill;
   const footing: Footing = {
     axes: axesToward(
       me,
@@ -353,9 +344,6 @@ export function dodge(kit: Kit, now: Moment): number[] | null {
       me.action?.weapon !== "melee" &&
       !(me.burstLeft > 0 && BURSTS[me.burstType]!.shotStep) &&
       !routeOpen(me, "step"),
-    lastMoment:
-      dodgesFramesBeforeHit &&
-      dodgesFramesBeforeHit + (isAboutToLand(kit, now) ? landingFrames(me) : 0),
   };
   for (const threat of seen.threats) {
     const answer = answerTo(kit, now, threat, footing);

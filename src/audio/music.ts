@@ -69,10 +69,9 @@ export class Music {
   private calling = 0;
   choice: Tune | "" = "";
 
-  constructor() {
-    this.score = grab(
-      fileOf("audio/music.json"),
-      (r) => r.json() as Promise<Record<string, Track>>,
+  constructor(turn: Promise<unknown> = Promise.resolve()) {
+    this.score = turn.then(() =>
+      grab(fileOf("audio/music.json"), (r) => r.json() as Promise<Record<string, Track>>),
     );
     this.score.catch(() => undefined);
   }

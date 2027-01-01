@@ -110,7 +110,7 @@ export class Felt {
         (f.stateFrame <= 1 || this.stateFrame - f.stateFrame > ROLLBACK));
     const air = f.state === ST.knock ? airtime(f, Math.max(0, -floor)) : 0;
     if (enters) this.enter(f, { still, air, bounced, grounded });
-    else if (this.hitNow) this.entry.fate = fateOf(f, this.blow);
+    else if (this.hitNow) this.entry.fate = fateOf(f);
     this.hurt = f.reaction;
     this.awake = rouseIn(f) > 0 ? 0 : this.awake + (still ? 0 : 1);
     return { enters, air };
@@ -160,7 +160,7 @@ export class Felt {
       grounded,
       at: bounced ? f.stateFrame : 0,
       air,
-      fate: fateOf(f, this.blow),
+      fate: fateOf(f),
       sunk: bounced ? this.entry.sunk : f.vy < -0.4,
     };
     if (f.state === ST.down && Math.abs(this.entry.tumble) < 0.3) this.entry.tumble = 1;

@@ -1,4 +1,4 @@
-export const AIM_KEYS = ["at", "from", "away", "yaw", "pitch", "nose", "over", "place"] as const;
+export const AIM_KEYS = ["at", "from", "yaw", "pitch", "nose", "over", "place"] as const;
 export const VOLLEY_KEYS = [
   "n",
   "gap",
@@ -43,6 +43,8 @@ export const BULLET_KEYS = [
   "hop",
   "soar",
   "renew",
+  "hunts",
+  "leads",
   "slow",
   "freeze",
   "lure",

@@ -4,7 +4,7 @@ import { ANY } from "#/net/index.ts";
 import { STAGES } from "#/tuning/index.ts";
 import { words } from "#/words.ts";
 import type { App } from "./app.ts";
-import { labelHtml, stageName, strips } from "./names.ts";
+import { labelHtml, longStyle, stageName, strips } from "./names.ts";
 
 const TITLE = words("ステージ", "STAGE");
 
@@ -36,7 +36,7 @@ export function grounds(app: App, now: number, set: (stage: number) => void): Pa
             .map((v) =>
               v === ANY
                 ? `<li class="wild" data-id="ground:${v}"><i class="fig flat">?</i></li>`
-                : `<li data-id="ground:${v}"><span class="cut"><img class="flat view" src="${viewOf(v)}" alt="" decoding="sync"></span><b>${labelHtml(stageName(v))}</b></li>`,
+                : `<li data-id="ground:${v}"><span class="cut"><img class="flat view" src="${viewOf(v)}" alt="" decoding="sync"></span><b${longStyle(stageName(v), 4)}>${labelHtml(stageName(v))}</b></li>`,
             )
             .join("")}</ol><kbd data-on="back" data-key="back"></kbd>`,
       },

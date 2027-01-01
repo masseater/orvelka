@@ -1,0 +1,50 @@
+.beats {
+  display: flex;
+  font-size: 0.32rem;
+}
+.beats > li {
+  display: flex;
+  align-items: center;
+  gap: 0.375em;
+  white-space: nowrap;
+}
+.beats > li + li::before {
+  content: "";
+  width: 0.44em;
+  height: 0.62em;
+  margin: 0 0.19em 0 0.56em;
+  background: color-mix(in srgb, var(--salt) 60%, transparent);
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+.beats .on {
+  color: var(--volley);
+}
+.beats .on :is(kbd, .held) {
+  background: var(--volley);
+}
+.beats .fig {
+  font-size: 1.375em;
+}
+.screen .beats kbd {
+  display: grid;
+  place-items: center;
+  height: 1.7em;
+  min-width: 1.9em;
+  padding: 0 0.5em;
+  font-size: 1em;
+  transform: none;
+}
+.screen .beats .stick {
+  padding: 0;
+  width: 2.25em;
+}
+.beats svg {
+  height: 1.56em;
+  fill: var(--ink);
+}
+.beats .held {
+  width: 2.8em;
+  height: 0.56em;
+  margin-left: -0.375em;
+  background: var(--salt);
+}

@@ -13,8 +13,8 @@ import { cleanName } from "#/net/index.ts";
 import type { Quality } from "#/render/index.ts";
 import { KEPT, RECENT, replayOf, type SavedReplay } from "#/replay/index.ts";
 import { COURSES, type Past } from "#/sortie/index.ts";
-import { DUMMY, defaultTraining, type TrainingOptions } from "#/training/index.ts";
-import { MACHINES } from "#/tuning/index.ts";
+import { DUMMY, HULLS, defaultTraining, type TrainingOptions } from "#/training/index.ts";
+import { CPU, MACHINES } from "#/tuning/index.ts";
 
 export const QUALITIES: readonly Quality[] = ["low", "mid", "high"];
 export const FITTED = 0;
@@ -73,13 +73,16 @@ const KEY = "orvelka.save.v1";
 
 export const DELAYS = 6;
 
+const calm = (): boolean =>
+  globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+
 export const freshSettings = (): Settings => ({
   quality: "mid",
   scale: FITTED,
   size: 1,
   sides: 0,
-  shake: 1,
-  flash: 1,
+  shake: calm() ? 0 : 1,
+  flash: calm() ? 0.5 : 1,
   reach: 1,
   rumble: 1,
   sfx: 0.8,
@@ -161,6 +164,8 @@ function trainingOf(raw: unknown): TrainingOptions {
     ...base,
     dummy: DUMMY.find((x) => x.id === d["dummy"] && x.id !== "play")?.id ?? base.dummy,
   };
+  if (whole(d["level"], 0, CPU.levels.length - 1)) out.level = d["level"];
+  out.hull = HULLS.find((v) => v === d["hull"]) ?? base.hull;
   for (const k of ["keys", "stun", "boost", "homing", "boxes", "heal", "ex"] as const)
     out[k] = flag(d[k], base[k]);
   return out;

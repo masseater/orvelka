@@ -29,14 +29,18 @@ export default rules({
   modes: { base: { speed: 1, dashes: 7 } },
   main: {
     base: ray({
-      start: 19,
-      total: 46,
+      start: 28,
+      total: 55,
+      aimTurn: 1.5,
+      aimUp: 45,
+      aimDown: 40,
+      leads: 0.4,
       dmg: 92,
       ammo: { max: 4, reload: 190 },
       move: "stop",
       slip: "skid",
       face: "follow",
-      steady: 7,
+      sight: 7,
       use: { for: "punish", at: [40, 260], weight: 5 },
     }),
   },
@@ -49,7 +53,7 @@ export default rules({
       until: "stun",
       twin: true,
       from: [4, 18, -2],
-      seek: 34,
+      seek: 48,
       delay: 44,
       shots: 2,
       child: { shot: "beam", dmg: 24 },
@@ -93,6 +97,7 @@ export default rules({
   spMelee: drone({
     start: 18,
     total: 46,
+    opens: 25,
     ammo: { max: 2, reload: 480, mode: "each" },
     speed: 2.6,
     radius: 4,
@@ -136,8 +141,9 @@ export default rules({
     }),
   }),
   chargeShot: laser({
-    start: 16,
-    total: 68,
+    start: 28,
+    total: 80,
+    aimTurn: 1,
     dmg: 21,
     home: 0.12,
     from: [2.6, 13, 8],
@@ -151,7 +157,7 @@ export default rules({
     n: 8,
     gap: 1,
     speed: 9,
-    seek: 22,
+    seek: 32,
     until: "stun",
     each: {
       from: [
@@ -176,6 +182,7 @@ export default rules({
     noDash: true,
   }),
   routes: [
+    ["main", "fire", ["sub.n", "spMelee.back"]],
     ["sub", "fire", ["main", "spShot", "spMelee"]],
     ["spShot", "fire", ["main", "sub", "spMelee"]],
     ["spMelee", "fire", ["main", "sub", "spShot"]],

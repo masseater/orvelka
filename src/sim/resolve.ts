@@ -18,7 +18,7 @@ function rebuff(h: Hit): void {
 
 function strikeBack(v: Fighter, foe: Fighter, a: ActionDef): void {
   endAction(foe);
-  suffer(foe, "hardStagger");
+  suffer(foe, "midStagger");
   foe.vx = 0;
   foe.vy = 0;
   foe.vz = 0;

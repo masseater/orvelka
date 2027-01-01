@@ -90,6 +90,7 @@ export class Player {
   private decidedAtMost = { bout: 0, frames: 0 };
   private endingToCome: Ending | null = null;
   private readonly cpus = new Map<number, Cpu>();
+  private readonly thinkCache = new Map<number, { frame: number; word: number }>();
   private heldWhileFrozen: (() => void)[] = [];
   private loading = { bout: 0, doneAt: 0 };
   private readonly network: Network;
@@ -164,6 +165,7 @@ export class Player {
     this.clockBeforeReload += this.clock();
     this.room = this.enterRoom(REOPENS_AFTER_MS[this.traits.opensRoom ? "founder" : "guest"]);
     this.cpus.clear();
+    this.thinkCache.clear();
     this.reloads++;
     this.loading.bout = 0;
     this.playback = null;
@@ -182,7 +184,11 @@ export class Player {
       cpu = new Cpu(slot, 3 + (slot % 2), this.id.length * 31 + this.id.charCodeAt(0) + slot);
       this.cpus.set(slot, cpu);
     }
-    return cpu.think(world);
+    const cached = this.thinkCache.get(slot);
+    if (cached && world.frame >= cached.frame && world.frame - cached.frame < 3) return cached.word;
+    const word = cpu.think(world);
+    this.thinkCache.set(slot, { frame: world.frame, word });
+    return word;
   }
 
   private loop(): void {
@@ -209,6 +215,7 @@ export class Player {
     if (bout && this.bouts.at(-1) !== bout) {
       this.bouts.push(bout);
       this.cpus.clear();
+      this.thinkCache.clear();
     }
     if (bout && !this.endings.some((e) => e.bout === bout.plan.id)) {
       if (this.traits.playsBack) this.playBack(bout);

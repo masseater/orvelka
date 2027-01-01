@@ -235,6 +235,8 @@ export function swing(kit: Kit, scene: Scene): number {
     return NEUTRAL;
   const d = meleeOf(me)!;
   if (d.auto && me.meleeStage + 1 < d.stages.length) return NEUTRAL;
+  if (kit.decides(`fumble ${me.meleeKey}.${me.meleeStage}.${foeWound.taken}`, kit.fumbles))
+    return NEUTRAL;
   const followUp = continueCombo(kit, scene);
   if (followUp !== undefined) return followUp;
   if (

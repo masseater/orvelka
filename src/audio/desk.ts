@@ -32,8 +32,8 @@ const HOME = [0, -3, 2] as const;
 export class Desk {
   private made: AudioContext | null = null;
   private ctx: AudioContext | null = null;
-  readonly music = new Music();
-  private readonly cues = new Bank(["cues"]);
+  readonly music: Music;
+  private readonly cues: Bank;
   readonly bank: Bank;
   private out!: GainNode;
   key!: GainNode;
@@ -51,7 +51,9 @@ export class Desk {
   struck = -9;
   volume = { sfx: 0.8, music: 0.55 };
 
-  constructor(tunes = true) {
+  constructor(tunes = true, turn?: Promise<unknown>) {
+    this.music = new Music(turn);
+    this.cues = new Bank(["cues"], turn);
     this.bank = new Bank(
       ["sfx", "more"],
       this.cues.opened

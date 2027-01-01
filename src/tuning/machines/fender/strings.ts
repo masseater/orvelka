@@ -84,7 +84,7 @@ export default strings({
         active: 13,
         total: 56,
         dmg: 14,
-        hit: "hardStagger",
+        hit: "heavyStagger",
         launch: [0.3, 0.1],
         reach: 15,
         arc: 180,

@@ -1,9 +1,10 @@
-import { BTN, routeOpen, spec, ST } from "#/sim/index.ts";
+import { allReleased, BTN, busy, dashCost, routeOpen, spec, ST } from "#/sim/index.ts";
 import { keepsShining } from "./beam.ts";
 import { BOOK, FLYING_BOOK, MELEE_STARTS, PLAYS, type MeleeStart, type Play } from "./book.ts";
 import { burstOrSuper } from "./burst.ts";
 import { chordIsSettled } from "./buttons.ts";
 import type { Opening } from "./eye.ts";
+import { chooseDirection } from "./heading.ts";
 import type { Kit, Weighted } from "./kit.ts";
 import {
   chargeShotCuts,
@@ -16,7 +17,11 @@ import {
   startMelee,
 } from "./perform.ts";
 import { framesToHit, isBehindCover, shoots, type Scene } from "./scene.ts";
+import { dash } from "./steps.ts";
+import { letsLandingPass } from "./temper.ts";
 import { meleeChoices, noticedOpening, valueOf } from "./value.ts";
+
+const DASH_ROOM = 1.1;
 
 function cutsLandingShort(kit: Kit, scene: Scene): boolean {
   const { me } = scene;
@@ -24,6 +29,16 @@ function cutsLandingShort(kit: Kit, scene: Scene): boolean {
   const open = noticedOpening(kit, scene);
   return scene.underFire || (open !== null && valueOf(kit, scene, chargeShotOf(me), open) > 0);
 }
+
+const dashesOutOf = (kit: Kit, { w, me }: Scene): boolean =>
+  me.action?.weapon === "shot" &&
+  !me.action.loop &&
+  allReleased(me.action, me.moveFrame) &&
+  me.boost > dashCost(me) * DASH_ROOM &&
+  kit.decides(
+    `dash out ${w.frame - me.moveFrame}`,
+    kit.weights.tempo.followsUpAtOpening * kit.skill.avoidsWaste,
+  );
 
 function planFollowUp(kit: Kit, scene: Scene, play: Play, open: Opening | null): void {
   const { me } = scene;
@@ -59,7 +74,7 @@ export function doFollowUp(kit: Kit, scene: Scene): number | undefined {
   const { mind } = kit;
   if (mind.followUp === "melee") {
     const c = MELEE_STARTS[me.machine]!.find((q) => q.key === (scene.distance > 40 ? "f" : "n"))!;
-    if (me.action && !routeOpen(me, "melee")) return undefined;
+    if (busy(me) && !routeOpen(me, "melee")) return undefined;
     mind.followUp = "";
     return scene.redLock &&
       !scene.foe.untouchable &&
@@ -69,7 +84,7 @@ export function doFollowUp(kit: Kit, scene: Scene): number | undefined {
       : undefined;
   }
   const play = PLAYS.get(mind.followUp)!;
-  if (me.action && (keepsShining(kit, scene) || !routeOpen(me, play.key))) return undefined;
+  if (busy(me) && (keepsShining(kit, scene) || !routeOpen(me, play.key))) return undefined;
   mind.followUp =
     me.action === play.def && me.timesInRow + 1 < (play.def.inRow ?? 0) ? play.def.id : "";
   if (
@@ -98,6 +113,11 @@ export function attack(kit: Kit, scene: Scene): number | undefined {
   const flying = me.state === ST.morph;
   if (mind.followUp && !flying) return doFollowUp(kit, scene);
   const open = noticedOpening(kit, scene);
+  if (!open && scene.opening?.isLanding && letsLandingPass(kit, scene.foe)) return undefined;
+  if (open && !open.isLanding && dashesOutOf(kit, scene)) {
+    chooseDirection(kit, scene);
+    return dash(kit, me);
+  }
   if (
     !open &&
     (mind.nextAttackIn > 0 ||

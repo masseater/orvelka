@@ -301,10 +301,9 @@ function addOnlineMethods<T extends Reaching>(opened: Opened[], name: string, ta
         rows: shell.menu.spec?.rows.map(
           (r) => `${r.id}|${r.label}|${r.value?.() ?? ""}|${r.off ?? ""}`,
         ),
-        seats: textOf(".crew"),
-        hiddenMachines: document.querySelectorAll(".crew .veiled").length,
-        lead: document.querySelector(".lead")?.textContent,
-        warn: document.querySelector(".warn")?.textContent,
+        seats: textOf(".crews"),
+        hiddenMachines: document.querySelectorAll(".slot.veiled").length,
+        notice: document.querySelector(".notice")?.textContent,
         signals: textOf(".signals"),
         news: window.news,
         match: m && {
@@ -360,7 +359,7 @@ function addOnlineMethods<T extends Reaching>(opened: Opened[], name: string, ta
           !window.orvelka.sheet,
       ),
     untilWarned: (text: string) =>
-      until((s) => document.querySelector(".warn")?.textContent.includes(s), text),
+      until((s) => document.querySelector(".notice")?.textContent.includes(s), text),
     untilNews: (text: string, times = 1) =>
       until(([s, n]) => window.news.filter((x) => x === s).length >= n, [text, times] as const),
     untilReturned: (who: string) =>
@@ -748,13 +747,10 @@ const scenes: Scenes<Opened> = {
       );
       must((await t.page.title()) === "2人 ORVELKA", `タブの名前が違う ${await t.page.title()}`);
     }
-    await b.pick("machine0");
-    await b.press("ArrowRight");
+    await b.choose("machine:8");
     must((await a.state()).hiddenMachines === 1, "相手の機体が見える");
-    await b.choose("rules");
+    await b.pick("duel");
     must((await b.row())!.off.includes("ミナミ"), "決まりを誰でも変えられる");
-    await b.press("Escape");
-    await b.untilScreen("room");
     await startBout([a, b]);
     for (const t of [a, b]) await t.letPilotPlay();
     await a.untilFrame(240);
@@ -809,7 +805,7 @@ const scenes: Scenes<Opened> = {
     await b.hide();
     await a.drive(RESULT_IGNORES_KEYS_FOR_FRAMES);
     await a.choose("go");
-    await a.until(() => document.querySelector(".sheet h1")!.textContent.includes("あと"));
+    await a.until(() => Number(document.querySelector(".versus")?.textContent) > 0);
     await a.untilFighting();
     await a.letPilotPlay();
     const result = await mustSeeSameResult([a, b]);
@@ -842,7 +838,7 @@ const scenes: Scenes<Opened> = {
     await c.untilScreen("home");
     await c.choose("online");
     await c.untilScreen("online");
-    await c.choose("back");
+    await c.choose("join");
     await c.untilFighting();
     must((await c.state()).room!.no === no, "タブを閉じて戻ると、別の席に着く");
     await c.letPilotPlay("moves only");
@@ -1057,7 +1053,7 @@ const scenes: Scenes<Opened> = {
     await pressEnterRoom(b);
     for (const t of [a, b]) {
       await t.until(() => window.orvelka.shell.party!.trouble === "own");
-      await t.untilWarned("3人目を招く");
+      await t.untilWarned("VPN を切る");
     }
     const c = await join(room, "ツバメ", a.hash);
     await b.untilStage("in");
@@ -1065,8 +1061,10 @@ const scenes: Scenes<Opened> = {
     for (const t of [a, b])
       await t.until(
         () =>
-          !document.querySelector(".warn") &&
-          document.querySelector(".ties")?.textContent.includes("人づて"),
+          !document.querySelector(".notice") &&
+          Array.from(document.querySelectorAll(".person"), (x) => x.textContent).some((x) =>
+            x.includes("中継"),
+          ),
       );
     await startBout([a, b, c]);
     const result = await measureBout([a, b, c]);
@@ -1209,14 +1207,14 @@ const scenes: Scenes<Opened> = {
               () => false,
             );
           const took = secondsSinceBoth();
-          const { fatal, stage, trouble, relays, unconnected, lead, warn } = await t.state();
+          const { fatal, stage, trouble, relays, unconnected, notice } = await t.state();
           const isRefused = trouble === "own" || trouble === "far";
           console.log(
             t.name,
             `${lateBy}秒ずらす`,
             met
               ? `${took}秒でつながった ${await t.routes()}`
-              : `つながらない。原因が出たのは${await explained}秒 ${JSON.stringify({ fatal, stage, trouble, unconnected, lead, warn })}`,
+              : `つながらない。原因が出たのは${await explained}秒 ${JSON.stringify({ fatal, stage, trouble, unconnected, notice })}`,
             `中継 ${relays?.open}/${relays?.all}`,
             [...t.relayTraffic]
               .map(
@@ -1249,7 +1247,7 @@ const scenes: Scenes<Opened> = {
     await ofOtherVersion.page.route("**/*.html", (r) => r.fulfill({ status: 404 }));
     await pressEnterRoom(ofOtherVersion);
     await ofOtherVersion.untilStage("refused");
-    await ofOtherVersion.untilWarned("ゲームのバージョンが、部屋の人と違う");
+    await ofOtherVersion.untilWarned("バージョンが部屋の人と違う");
     await ofOtherVersion.page.close();
     opened.splice(opened.indexOf(ofOtherVersion), 1);
     must(

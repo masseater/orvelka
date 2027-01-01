@@ -277,10 +277,12 @@ export interface HandOptions {
   pad?: number;
   knuckle?: number;
   claw?: boolean;
+  only?: "L" | "R";
 }
 
 export function hand(b: Blueprint, o: HandOptions = {}): void {
   const k = o.k ?? 1;
+  const only = o.only ?? "";
   const mat = o.mat ?? M.frame,
     back = o.back ?? M.main,
     pad = o.pad ?? M.rubber,
@@ -328,7 +330,7 @@ export function hand(b: Blueprint, o: HandOptions = {}): void {
     { w: 0.045, deep: 0.03 },
   );
   b.frame(
-    "wrist",
+    `wrist${only}`,
     big(
       add(
         grip,
@@ -343,7 +345,7 @@ export function hand(b: Blueprint, o: HandOptions = {}): void {
     { h: 0.02 * k, name: "palm" },
   );
   b.frame(
-    "fingers",
+    `fingers${only}`,
     big(
       add(
         ...[0, 1, 2, 3].map((i) =>
@@ -354,7 +356,7 @@ export function hand(b: Blueprint, o: HandOptions = {}): void {
     { h: 0.018 * k, name: "fingers" },
   );
   b.frame(
-    "tips",
+    `tips${only}`,
     big(
       add(
         ...[0, 1, 2, 3].map((i) =>

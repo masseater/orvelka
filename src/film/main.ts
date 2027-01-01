@@ -1,12 +1,13 @@
 import { SIDES, Sound, decode, grab, slip } from "#/audio/index.ts";
 import { fatal } from "#/fatal.ts";
 import { fileOf } from "#/files.ts";
+import { hand } from "#/host.ts";
+import { openMp4 } from "#/mp4.ts";
 import type { Studio } from "#/screens/index.ts";
 import { dice } from "#/stage/index.ts";
-import { MACHINES, STAGES, machineIndex } from "#/tuning/index.ts";
+import { BATTLE_STAGES, MACHINES, STAGES, machineIndex } from "#/tuning/index.ts";
 import { FPS, cueIn, type Score } from "./edit.ts";
 import { blend } from "./mix.ts";
-import { openMp4 } from "./mp4.ts";
 import { Reel } from "./reel.ts";
 import { filmReplay } from "./replay.ts";
 import { Sheet } from "./sheet.ts";
@@ -23,12 +24,6 @@ const pick = <T extends { id: string }>(key: string, list: readonly T[], spare: 
     throw new RangeError(`${key}=${id} は無い。使えるのは ${list.map((x) => x.id).join("、")}`);
   return i;
 };
-
-export function hand(blob: Blob, name: string): string {
-  const href = URL.createObjectURL(blob);
-  Object.assign(document.createElement("a"), { href, download: name }).click();
-  return href;
-}
 
 async function record(
   reel: Reel,
@@ -61,10 +56,12 @@ async function shoot(): Promise<void> {
   const hero = pick("film", MACHINES, 0);
   const { id, character } = MACHINES[hero]!;
   const foe = pick("foe", MACHINES, machineIndex(character.beats[0]!));
-  const stage = pick("stage", STAGES, hero % STAGES.length);
+  const stage = pick("stage", STAGES, BATTLE_STAGES[hero % BATTLE_STAGES.length]!);
   const tune =
     q.get("tune") ??
-    SIDES[`battle${stage}` as keyof typeof SIDES]![Math.floor(hero / STAGES.length) % 2]!;
+    SIDES[`battle${stage % 3}` as keyof typeof SIDES]![
+      Math.floor(hero / BATTLE_STAGES.length) % 2
+    ]!;
   const scores = await grab(
     fileOf("audio/music.json"),
     (r) => r.json() as Promise<Record<string, Score & { mark: number }>>,

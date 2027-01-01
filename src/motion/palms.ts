@@ -3,7 +3,7 @@ import { clamp } from "#/math.ts";
 import { ease } from "./keyframes.ts";
 import type { Kit } from "./kit.ts";
 import { SIDE, type Side } from "./leg.ts";
-import type { Palm, Plan } from "./posing.ts";
+import type { Palm, Pressed } from "./posing.ts";
 
 const BOTH = ["L", "R"] as const;
 const PALM = 1.25;
@@ -19,7 +19,7 @@ export class Palms {
     this.kit = kit;
   }
 
-  tick(pressed: Plan["palm"], jumped: boolean): void {
+  tick(pressed: Pressed | undefined, jumped: boolean): void {
     for (const m of BOTH) {
       const { k, ...at } = pressed?.[m] ?? { k: 0 };
       const palm = this.palm[m];

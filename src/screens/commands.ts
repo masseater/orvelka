@@ -127,5 +127,5 @@ export function commandsHtml(machine: number, capOf: CapOf): string {
     `<ol style="--lines:${spanOf(groups)};--gaps:${groups.length - 1}">${groups
       .map(({ key, held, lines }) => `<li>${cap(key, held)}<ul>${lines.join("")}</ul></li>`)
       .join("")}</ol>`;
-  return `<section class="commands lean" data-now="${id}" style="--tint:${tintOf(machine)};--deep:${Math.max(spanOf(left) + left.length * 0.2, spanOf(right) + right.length * 0.2).toFixed(1)}"><header><span class="cut">${portrait(machine, false)}</span><b class="flat">${esc(nameOf(machine))}</b><i class="fig flat">${cost}</i></header>${column(left)}${column(right)}</section>`;
+  return `<section class="commands lean" data-now="${id}" style="--tint:${tintOf(machine)};--deep:${Math.max(spanOf(left) + left.length * 0.2, spanOf(right) + right.length * 0.2).toFixed(1)}"><header><span class="cut">${portrait(machine)}</span><b class="flat">${esc(nameOf(machine))}</b><i class="fig flat">${cost}</i></header>${column(left)}${column(right)}</section>`;
 }

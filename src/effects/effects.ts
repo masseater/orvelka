@@ -33,6 +33,7 @@ import { Mantle } from "./mirage.ts";
 import { glint, shift, tow } from "./modes.ts";
 import { part } from "./parting.ts";
 import { Pillars } from "./pillars.ts";
+import { Pointblank } from "./pointblank.ts";
 import { holdOut } from "./rally.ts";
 import { aura, rouse } from "./roused.ts";
 import { Rubble, thud } from "./rubble.ts";
@@ -57,6 +58,7 @@ export class Effects {
   private readonly blades: Blades;
   private readonly wakes: Wakes;
   private readonly pillars: Pillars;
+  private readonly pointblank: Pointblank;
   private readonly sand: Sand;
   private readonly rubble: Rubble;
   private readonly echoes: Echoes;
@@ -83,6 +85,7 @@ export class Effects {
     this.blades = new Blades(kit);
     this.wakes = new Wakes(kit);
     this.pillars = new Pillars(kit);
+    this.pointblank = new Pointblank(kit);
     this.mantles = new Map(actors.map((a) => [a.slot, new Mantle(a.rig)]));
     mirror.asides.push(hidden(kit.marks.mesh), hidden(this.footwork.prints.mesh), () =>
       kit.peek.whole(),
@@ -144,6 +147,7 @@ export class Effects {
     this.blades.clear();
     this.wakes.clear();
     this.pillars.clear();
+    this.pointblank.clear();
     this.sand.clear();
     this.echoes.clear();
     for (const m of this.mantles.values()) m.clear();
@@ -169,6 +173,7 @@ export class Effects {
     this.gunfire.holdBeams(w, actors);
     this.echoes.tick();
     this.pillars.tick();
+    this.pointblank.tick();
     this.footwork.fade();
     for (const a of actors) this.follow(w, bySlot(w, a.slot)!, a);
   }
@@ -183,9 +188,11 @@ export class Effects {
       const f = bySlot(w, a.slot)!;
       telegraph(kit, w, f, a, actors, eye);
       if (f.state !== ST.dead) this.dress(w, f, a, eye);
+      this.pointblank.vent(f, a, alpha);
       this.sand.draw(a.slot, alpha);
     }
     this.pillars.draw(alpha);
+    this.pointblank.draw(alpha);
     this.footwork.draw(alpha);
     kit.close();
     kit.eye(alpha, eye);
@@ -205,6 +212,9 @@ export class Effects {
       case "load":
         if (f && actor && e.v) this.gunfire.rammed(w, f, actor, e.s);
         return;
+      case "backfire":
+        if (f && actor) this.pointblank.backfire(w, f, actor);
+        return;
       case "seek":
         return seek(kit, w, e);
       case "recall":
@@ -213,7 +223,7 @@ export class Effects {
         this.pillars.hear(w, e);
         if (f && armored(f)) this.mantles.get(f.slot)?.strike();
         engulf(kit, w, e);
-        return hurt(kit, w, e, actors);
+        return hurt(kit, w, e, { actors, mouth: this.pointblank.hear(w, e, actors) });
       case "guard":
       case "deflect":
         return parry(kit, e, f?.team ?? 0, this.volleys.clad(e.a), actor);

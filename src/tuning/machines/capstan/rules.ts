@@ -38,8 +38,8 @@ export default rules({
   },
   main: {
     base: lance({
-      start: 15,
-      total: 38,
+      start: 18,
+      total: 41,
       dmg: 94,
       ammo: { max: 4, reload: 190, regain: { sub: 1 } },
       speed: 8.4,
@@ -48,8 +48,8 @@ export default rules({
       arc: 85,
     }),
     one: lance({
-      start: 16,
-      total: 40,
+      start: 19,
+      total: 43,
       dmg: 120,
       radius: 1.5,
       down: 2.5,
@@ -59,8 +59,8 @@ export default rules({
       arc: 85,
     }),
     two: lance({
-      start: 17,
-      total: 43,
+      start: 20,
+      total: 46,
       dmg: 146,
       speed: 9.6,
       home: 0.38,
@@ -74,8 +74,8 @@ export default rules({
       arc: 85,
     }),
     three: lance({
-      start: 18,
-      total: 47,
+      start: 21,
+      total: 50,
       dmg: 174,
       speed: 10.2,
       home: 0.36,
@@ -89,8 +89,8 @@ export default rules({
       arc: 85,
     }),
     reverse: lance({
-      start: 12,
-      total: 29,
+      start: 14,
+      total: 31,
       dmg: 94,
       speed: 8.8,
       home: 0.46,
@@ -128,6 +128,8 @@ export default rules({
     ammo: { max: 1, reload: 420 },
     speed: 6,
     home: 0.9,
+    hunts: 3,
+    phases: [{ for: 9 }, { for: 16, home: 20, speed: 0.6, seek: true }, { home: 1.4, speed: 6.4 }],
     radius: 1.4,
     down: 0.8,
     from: [-3, 12, 5],
@@ -236,7 +238,9 @@ export default rules({
   },
   routes: [
     ["main", "fire", ["melee"], "reverse"],
+    ["main.n", "fire", ["spShot"]],
     ["sub", "fire", ["main", "sub", "spShot", "spMelee", "morph"]],
+    ["sub.back", "never", ["main.n"]],
     ["spShot", "fire", ["main", "sub", "spMelee"]],
     ["spMelee", "fire", ["main", "melee", "spShot", "morph"]],
     ["chargeShot", "fire", ["spMelee", "morph"]],

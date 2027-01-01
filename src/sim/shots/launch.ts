@@ -1,6 +1,6 @@
 import { atan2, clamp, cos, len2, len3, sin } from "#/math.ts";
 import { alive } from "#/sim/condition.ts";
-import { groundAt, surfaceAt } from "#/sim/stage.ts";
+import { groundAt } from "#/sim/stage.ts";
 import {
   allyOf,
   bySlot,
@@ -11,24 +11,62 @@ import {
   type Shot,
   type World,
 } from "#/sim/state.ts";
-import { SYSTEM, type Cling, type ShotSpec, type Spawn } from "#/tuning/index.ts";
+import { SYSTEM, trained, trains, type Cling, type ShotSpec, type Spawn } from "#/tuning/index.ts";
 import type { V3 } from "#/vec.ts";
 import { finalDart, headStart, isCurling, leapOver } from "./flight.ts";
-import { bearing, interceptFall, interceptPoint, limpTarget, type Goal } from "./goal.ts";
 import {
-  gunFollowsBeam,
-  muzzleOffset,
-  shinesOnTheMove,
-  spawnAt,
-  withinNose,
-  yawToAim,
-} from "./muzzle.ts";
+  bearing,
+  goalOf,
+  interceptPoint,
+  ledBy,
+  levelOf,
+  limpTarget,
+  preyAt,
+  type Goal,
+} from "./goal.ts";
+import { shinesOnTheMove, spawnAt, trainGun, withinNose } from "./muzzle.ts";
 
 export const turnsBody = (f: Fighter, sp: Spawn): boolean =>
   sp.shot.kind === "laser" &&
   !shinesOnTheMove(f, sp) &&
   !!f.action?.spawns?.every((q) => q === sp || q.shot.kind !== "laser");
+export const facesFoe = ({ action: a, turnedAround }: Fighter): boolean =>
+  a !== null && (a.face === "follow" || turnedAround === 1 || (a.face === "snap" && trains(a)));
 export const poseFacing = ({ x, y, z }: Pose, yaw: number): Pose => ({ x, y, z, yaw });
+
+interface Gun {
+  at: V3;
+  yaw: number;
+  yawOff: number;
+  pitchOff: number;
+  goal: Goal;
+  body: number;
+}
+
+function gunOf(w: World, f: Fighter, sp: Spawn, g: Goal, unit?: Pose): Gun {
+  const side = unit ? 1 : f.side;
+  const off = { yawOff: (sp.yaw ?? 0) * side, pitchOff: sp.pitch ?? 0 };
+  if (!unit && g.live && trained(sp)) {
+    const gun = trainGun(w, f, sp, g);
+    return { ...gun, ...off, body: turnsBody(f, sp) ? gun.yaw : f.yaw };
+  }
+  const { at, yaw } = spawnAt(w, f, sp, unit ?? f, side, g);
+  const goal = sp.nose !== undefined && g.live ? withinNose(g, at, yaw, sp.nose) : g;
+  return { at, yaw, ...off, goal, body: f.yaw };
+}
+
+export function aimFor(w: World, f: Fighter, sp: Spawn): { goal: Goal; yaw: number } {
+  const goal = ledBy(goalOf(w, f), f, sp.shot);
+  const turns = facesFoe(f) && goal.slot >= 0;
+  return { goal, yaw: turns ? bearing(f, goal) : f.yaw };
+}
+
+export function lineOfFire(w: World, f: Fighter, sp: Spawn): { at: V3; way: V3; far: number } {
+  const { goal, yaw } = aimFor(w, f, sp);
+  const gun = gunOf(w, { ...f, yaw }, sp, goal);
+  const { dx, dy, dz, far } = courseOf(w, sp.shot, gun);
+  return { at: gun.at, way: [dx, dy, dz], far };
+}
 
 export function fire(
   w: World,
@@ -40,30 +78,9 @@ export function fire(
   unit?: Pose,
 ): void {
   if (sp.over) return dropFromAbove(w, f, sp, source, rate, g);
-  const side = unit ? 1 : f.side;
-  const face = !unit && g.live && !sp.nose ? yawToAim(f, muzzleOffset(f, sp)[0] * side, g) : f.yaw;
-  if (turnsBody(f, sp) && !gunFollowsBeam(f, sp)) f.yaw = face;
-  const { at, yaw } = spawnAt(
-    w,
-    f,
-    sp,
-    unit ?? (gunFollowsBeam(f, sp) ? poseFacing(f, face) : f),
-    side,
-    g,
-  );
-  const goal = sp.nose !== undefined && g.live ? withinNose(g, at, yaw, sp.nose) : g;
-  const shot = launch(
-    w,
-    f,
-    sp.shot,
-    at,
-    yaw,
-    (sp.yaw ?? 0) * side,
-    sp.pitch ?? 0,
-    source,
-    rate,
-    goal,
-  );
+  const { at, yaw, yawOff, pitchOff, goal, body } = gunOf(w, f, sp, g, unit);
+  f.yaw = body;
+  const shot = launch(w, f, sp.shot, at, yaw, yawOff, pitchOff, source, rate, goal);
   if (unit) return;
   if (sp.shot.kind === "laser") shot.spawnIndex = f.action?.spawns?.indexOf(sp) ?? 0;
 }
@@ -114,6 +131,7 @@ export function addShot(
     team: f.team,
     target: -1,
     tracking: 0,
+    lostFor: 0,
     x,
     y,
     z,
@@ -191,31 +209,32 @@ function maxCurl(s: Pick<ShotSpec, "home" | "speed">, far: number): number {
   return atan2(q, Math.sqrt(1 - q * q)) * SYSTEM.shot.curlShare;
 }
 
-export function launch(
+interface Course {
+  dx: number;
+  dy: number;
+  dz: number;
+  far: number;
+  yawOff: number;
+  q: Pick<Goal, "x" | "y" | "z" | "heart">;
+  t: Fighter | undefined;
+  dart: ReturnType<typeof finalDart> | undefined;
+}
+
+function courseOf(
   w: World,
-  f: Fighter,
   s: ShotSpec,
-  at: Readonly<V3>,
-  yaw: number,
-  yawOff: number,
-  pitchOff: number,
-  source: string,
-  rate: number,
-  g: Goal,
-): Shot {
+  { at, yaw, yawOff, pitchOff, goal: g }: Omit<Gun, "body">,
+): Course {
   let dx = sin(yaw);
   let dy = 0;
   let dz = cos(yaw);
   let far = 0;
-  const { lobFrames, lobFramesMin } = SYSTEM.shot;
   const t = limpTarget(w, g);
   const dart = t && finalDart(s);
-  const { speed } = dart ?? s;
-  const pace = s.run ?? speed;
-  const q = t && pace ? interceptFall(w, t, { x: at[0], y: at[1], z: at[2] }, pace) : g;
+  const q = preyAt(w, g, { x: at[0], y: at[1], z: at[2] }, s.run ?? (dart ?? s).speed);
   if (g.live) {
     dx = q.x - at[0];
-    dy = (s.mirror ? 2 * surfaceAt(w.stage, q.x, q.z) - q.y - q.heart : q.y + q.heart) - at[1];
+    dy = levelOf(w, s, q) - at[1];
     dz = q.z - at[2];
     far = Math.max(0.001, len3(dx, dy, dz));
     dx /= far;
@@ -236,6 +255,25 @@ export function launch(
     dz = cos(a) * cos(e);
     dy = sin(e);
   }
+  return { dx, dy, dz, far, yawOff, q, t, dart };
+}
+
+export function launch(
+  w: World,
+  f: Fighter,
+  s: ShotSpec,
+  at: Readonly<V3>,
+  yaw: number,
+  yawOff: number,
+  pitchOff: number,
+  source: string,
+  rate: number,
+  g: Goal,
+): Shot {
+  const { lobFrames, lobFramesMin } = SYSTEM.shot;
+  const course = courseOf(w, s, { at, yaw, yawOff, pitchOff, goal: g });
+  const { dx, dy, dz, far, q, t, dart } = course;
+  const { speed } = dart ?? s;
   const shot = addShot(
     w,
     f,
@@ -259,7 +297,7 @@ export function launch(
     const to = g.live
       ? interceptPoint(w, g, T)
       : { x: at[0] + sin(yaw) * 120, y: 0, z: at[2] + cos(yaw) * 120, heart: g.heart };
-    const a = atan2(to.x - at[0], to.z - at[2]) + yawOff;
+    const a = atan2(to.x - at[0], to.z - at[2]) + course.yawOff;
     const d = len2(to.x - at[0], to.z - at[2]);
     shot.vx = (sin(a) * d) / T;
     shot.vz = (cos(a) * d) / T;

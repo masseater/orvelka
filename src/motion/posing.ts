@@ -22,7 +22,18 @@ export interface Blow {
   up: number;
   k: number;
 }
-export type Fate = "blown" | "afloat" | "over" | "wheel" | "disc" | "drill" | "spike";
+export type Fate =
+  | "flat"
+  | "limp"
+  | "blown"
+  | "afloat"
+  | "over"
+  | "wheel"
+  | "disc"
+  | "drill"
+  | "dart"
+  | "slump"
+  | "spike";
 export interface Entry {
   state: number;
   fall: number;
@@ -70,8 +81,9 @@ export interface Palm {
   out: number;
   fore: number;
 }
+export type Pressed = Partial<Record<Side, Palm>>;
 export interface Plan {
-  palm?: Partial<Record<Side, Palm>>;
+  key?: string;
   foot: Footing;
   stiff: number;
   arms: number;

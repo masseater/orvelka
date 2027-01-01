@@ -51,5 +51,6 @@ function hewn(stage: Stage): Promise<void> {
 }
 
 export async function quarry(stage: Stage): Promise<void> {
+  if (stage.training) return;
   if (typeof Worker !== "undefined") await Promise.all([hewn(stage), gather(stage.id)]);
 }

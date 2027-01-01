@@ -1,10 +1,12 @@
 import { atan2, clamp, cos, len2, sin } from "#/math.ts";
-import { LINK, lockIn, lockOf, startAction, type Link } from "#/sim/action/index.ts";
+import { LINK, lockIn, lockOf, rateOf, startAction, type Link } from "#/sim/action/index.ts";
 import { endAction, limp, setState } from "#/sim/condition.ts";
+import { recall } from "#/sim/form.ts";
 import { toGoal } from "#/sim/move/index.ts";
 import { goalOf } from "#/sim/shots/index.ts";
 import { ST, bySlot, emit, spec, type Fighter, type World } from "#/sim/state.ts";
 import {
+  CARDS,
   SYSTEM,
   isMelee,
   swerve,
@@ -14,9 +16,10 @@ import {
 } from "#/tuning/index.ts";
 
 const meleeKey = (f: Fighter, fromDash: boolean): MeleeKey => {
-  if (f.input.cmdX !== 0) return "s";
-  if (f.input.cmdY > 0) return fromDash ? "d" : "f";
-  if (f.input.cmdY < 0) return "b";
+  const { x, y } = f.input.ask;
+  if (x !== 0) return "s";
+  if (y > 0) return fromDash ? "d" : "f";
+  if (y < 0) return "b";
   return fromDash ? "d" : "n";
 };
 export const bladeOf = (f: Fighter, fromDash: boolean): MeleeKey | "fly" =>
@@ -42,10 +45,12 @@ export function startMelee(w: World, f: Fighter, link: Link): void {
 }
 
 export function startRush(w: World, f: Fighter, key: string, d: MeleeDef, link: Link): void {
-  const side = f.input.cmdX;
+  const side = f.input.ask.x;
   const caught = f.hitsLanded > 0;
   const was = lockOf(f);
+  f.cancelRate = rateOf(f, CARDS.get(d.id)!.key, link);
   endAction(f);
+  recall(w, f);
   f.meleeKey = key;
   f.meleeSide = side;
   f.input.rootX = f.input.x === side ? side : 0;

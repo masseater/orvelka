@@ -67,6 +67,7 @@ const Look = oneOf(
   "drone",
   "laser",
   "lens",
+  "float",
   "dart",
   "needle",
   "spear",
@@ -196,7 +197,10 @@ const bullet = {
   radius: opt(num, "当たりの半径(m)"),
   life: opt(Frame, "消えるまでのコマ数"),
   blast: opt(num, "爆風の半径(m)"),
-  flinch: opt(num, "1発でよろけへ近づく割合。0.34なら3発でよろける"),
+  flinch: opt(
+    num,
+    "1発でよろけへ近づく割合。よろけるまでは、ひるむだけで動ける。0.34なら3発でよろける",
+  ),
   pierce: flag("当たっても消えずに進む"),
   unblockable: flag("盾と、正面だけのバリアを抜く"),
   grow: opt(num, "半径の広がる速さ(m/コマ)"),
@@ -216,6 +220,14 @@ const bullet = {
     "浮いた敵の高さまで跳ね上がるときの、速さの上限(m/コマ)。書かない石は低く跳ねるだけで、浮いた敵には届かない",
   ),
   renew: flag("跳ねるたびに敵を狙い直す"),
+  hunts: opt(
+    Frame,
+    "ステップで見失ってから、敵を狙い直すまでのコマ数。狙い直す前に敵がブーストダッシュしていれば、見失ったままになる",
+  ),
+  leads: opt(
+    Rate,
+    "撃つ瞬間に、届くまでの敵の横の動きをどれだけ先読みするか。1 なら、同じ速さで動き続ける敵に当たる",
+  ),
   crawl: opt(num, "機雷が敵へ這い寄る速さ(m/コマ)"),
   rope: opt(num, "綱の長さ(m)。1つ前の機雷か、自分に引かれて動く"),
   hp: opt(num, "撃たれて壊れるまでの耐久"),
@@ -253,7 +265,6 @@ const bullet = {
 const aim = {
   at: opt(Frame, "撃つコマ。省くと start"),
   from: opt(V3, "砲口。省くと機体の gun。over のときは、敵の位置からのずれ"),
-  away: opt(V3, "腕が離れている形態での砲口"),
   yaw: opt(num, "横へ外す角度(度)。正は左。左右を入れ替えると逆になる"),
   pitch: opt(num, "上へ外す角度(度)"),
   nose: opt(num, "砲が機首から振れる限り(度)"),
@@ -391,6 +402,10 @@ const Stage = Schema.Struct({
     num,
     "段のあいだに、その場で回る回数。つかんだ敵も振り回す。回りながら次の段へ続けると、その速さで離すところまで回る",
   ),
+  backfire: opt(
+    Frame,
+    "当たりの何コマ前に、砲を後ろへ撃って勢いを付けるか。見た目と音だけで、当たりも動きも変わらない",
+  ),
   far: flag("刃の当たりを、自分ではなく敵の所から測る。離れて撃つ段に付ける"),
   times: opt(int, "同じ段をくり返す数"),
   fire: list(Salvo, "この段で撃つ弾"),
@@ -457,6 +472,9 @@ const Mode = Schema.Struct({
   wind: opt(Form, "この形態まで、1段ずつ上げる"),
   release: opt(Form, "撃つ間だけ、この形態になる"),
   frames: opt(Frame, "続くコマ数。省くと、次に変えるまで"),
+  recall: flag(
+    "腕の武装を敵の所へ送り出している形態。時間が切れるか、ダウンするか、変形、格闘、docks が call の技を出すと、送り出した drone ごと戻る",
+  ),
 }).annotate({ identifier: "Mode", description: "形態を変える" });
 const Loop = Schema.Struct({
   from: Frame,
@@ -491,15 +509,25 @@ const more = {
     "向き。snap は出した瞬間に敵へ向く。follow は撃つまで敵を向き続ける。keep は変えない。lever はレバーの方を向く。arc は動きながら撃ち、敵が arc の角度より外なら、止まって振り向いて撃つ",
   ),
   arc: opt(num, "振り向かずに撃てる角度。正面から左右へ何度まで"),
-  steady: opt(
-    Frame,
-    "撃つ何コマ前に、狙いを固めるか。固めたあとに敵が動いても、固めたときの所へ撃つ",
+  aimUp: opt(
+    num.check(Schema.isBetween({ minimum: 0, maximum: 90 })),
+    "銃口が上へ向く限り(度)。敵がこれより上にいても、この角度で撃つ。書かなければ、照射、足を止める技、動きながら撃つ技ごとに決まる",
   ),
+  aimDown: opt(num.check(Schema.isBetween({ minimum: 0, maximum: 90 })), "銃口が下へ向く限り(度)"),
+  aimTurn: opt(
+    num.check(Schema.isBetween({ minimum: 0, maximum: 180 })),
+    "撃つ瞬間まで、敵を追って狙いを回す速さ。1コマに何度まで。敵がこれより速く横切ると、狙いが遅れて外れる。書かなければ12",
+  ),
+  sight: opt(Frame, "狙いの線を出し、撃つ何コマ前に光り切るか"),
   green: opt(Green),
   rehome: flag("撃つたびに敵を狙い直す"),
   inRow: opt(
     int,
     "撃った瞬間から、同じボタンを押し直して続けられる数。3 なら3連射。2発目からは、あいだにステップされても狙い直す",
+  ),
+  opens: opt(
+    Frame,
+    "ここからほかの武装へキャンセルできる。技の動きが出切ったコマを書く。省くと、弾が出るコマか、当たり始めるコマ",
   ),
   evade: opt(Span, "敵の誘導を切るコマ"),
   armor: opt(Span, "撃たれても斬られてもよろけないコマ"),
@@ -510,6 +538,10 @@ const more = {
   ground: flag("空中で出すと、地面へ降りる"),
   loop: opt(Loop),
   mode: opt(Mode),
+  docks: opt(
+    oneOf("call", "wait"),
+    "送り出す腕の武装を使う技。call は呼び戻してから出す。wait は戻るまで出せない",
+  ),
   aid: opt(
     Schema.Struct({
       boost: says(num, "相方のブーストが戻る割合"),

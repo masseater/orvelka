@@ -5,7 +5,7 @@ import { WEAVE } from "#/effects/columns.ts";
 import { GLOW } from "#/effects/glows.ts";
 import type { V } from "#/render/index.ts";
 import type { SimEvent } from "#/sim/index.ts";
-import { SYSTEM, type ShotSpec } from "#/tuning/index.ts";
+import { CARDS, SYSTEM, type ActionDef, type ShotSpec } from "#/tuning/index.ts";
 import { gain, xyz } from "#/vec.ts";
 import { Props, poised } from "./props.ts";
 import { Scraps } from "./scraps.ts";
@@ -13,7 +13,7 @@ import { POLISHED, box, carve, joined, limb, solid } from "./shapes.ts";
 import { Showpiece, type Backstage, type Round, type Scene } from "./showpiece.ts";
 
 const LEAVES = 8;
-const REACH = 22;
+const REACH = (CARDS.get("sextant.super")!.def as ActionDef).spawns![0]!.shot.seek!;
 const LEAF = { lean: 12 * DEG, wide: 8 * DEG, root: 3, size: 2.5, grown: 12, kick: 3 };
 const RIM = { inner: 0.9, end: 80 * DEG, fine: 2.1 * DEG, coarse: 5, gone: 16 };
 const LINKS = { side: 19, step: 4.2 * DEG, from: 5, gap: 0.36, slide: 6, far: 9, coarse: 5 };

@@ -17,7 +17,7 @@ export function startJump(w: World, f: Fighter): void {
   f.hop =
     len2(f.vx, f.vz) < legs(f).walk * SYSTEM.move.hopAboveWalk
       ? HOP.none
-      : skids(f) && i.cmdLeverHeld > SYSTEM.input.lowHopRest
+      : skids(f) && i.ask.leverHeld > SYSTEM.input.lowHopRest
         ? HOP.low
         : HOP.high;
   if (f.hop) f.hopAge = 0;

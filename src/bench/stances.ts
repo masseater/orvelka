@@ -16,7 +16,7 @@ const STANCES: Partial<Record<string, { whole?: Stance; bust?: Stance }>> = {
   halyard: { whole: { move: "chargeShot", late: -7 }, bust: "ready" },
   bollard: { whole: { move: "main" } },
   kedge: { whole: { move: "spMelee", late: 8 } },
-  fresnel: { whole: { move: "chargeShot" }, bust: "ready" },
+  fresnel: { whole: { move: "spMelee", late: 18 }, bust: { move: "spMelee", late: 10 } },
   fid: { whole: { move: "chargeShot", late: 4 }, bust: LANDED },
   sextant: { whole: { move: "chargeShot" } },
   harpoon: { whole: { move: "melee.n", late: -3 } },

@@ -7,13 +7,15 @@
   "failOnParseError": true,
   "typeAware": { "enabled": true },
   "rules": { "private-type-leak": "off" },
+  "overrides": [{ "files": ["vite.showcase.config.ts"], "rules": { "unused-exports": "off" } }],
+  "usedClassMembers": [{ "extends": "Mesh", "members": ["_multiDrawBytesPerElement"] }, "tick"],
   "duplication": { "threshold": 1 },
   "boundaries": {
     "zones": [
       { "name": "module", "autoDiscover": ["src"], "publicFiles": ["index.ts", "index.*.ts"] },
       { "name": "math", "patterns": ["src/math.ts"] },
       { "name": "shared", "patterns": ["src/*.ts"] },
-      { "name": "command", "patterns": ["bin/*.ts", "vite.config.ts"] }
+      { "name": "command", "patterns": ["bin/*.ts", "vite.config.ts", "vite.showcase.config.ts"] }
     ],
     "rules": [
       { "from": "module/tuning", "allow": ["math"], "allowTypeOnly": ["shared"] },

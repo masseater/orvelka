@@ -62,7 +62,12 @@ const skin = (f: Fighter, [x, y, z]: V, tall = SKIN): V => {
   return [f.x + (x - f.x) * k, clamp(y, heart - tall, heart + tall), f.z + (z - f.z) * k];
 };
 
-export function hurt(kit: Kit, w: World, e: SimEvent, actors: readonly Actor[]): void {
+export function hurt(
+  kit: Kit,
+  w: World,
+  e: SimEvent,
+  { actors, mouth }: { actors: readonly Actor[]; mouth?: V | undefined },
+): void {
   const { stage } = w;
   const f = bySlot(w, e.a);
   const actor = actors.find((a) => a.slot === e.a);
@@ -78,7 +83,7 @@ export function hurt(kit: Kit, w: World, e: SimEvent, actors: readonly Actor[]):
   const [dx, dz] = by ? [e.x - by.x, e.z - by.z] : [0, 1];
   const l = Math.hypot(dx, dz) || 1;
   const [nx, nz] = [dx / l, dz / l];
-  const touch = melee ? striker?.touch(at) : null;
+  const touch = mouth ?? (melee ? striker?.touch(at) : null);
   if (touch) at.splice(0, 3, ...(f ? skin(f, touch, LIMBS) : touch));
   else if (melee && by) {
     at[0] -= nx * 2.4;
@@ -90,7 +95,7 @@ export function hurt(kit: Kit, w: World, e: SimEvent, actors: readonly Actor[]):
     (melee ? 240 : 200) * Math.min(1, k) ** 0.6,
     5,
   );
-  const bruise = melee ? bruiseOf(e.s, by?.meleeStage ?? 0) : undefined;
+  const bruise = melee && !mouth ? bruiseOf(e.s, by?.meleeStage ?? 0) : undefined;
   if (!bruise) {
     kit.glows.add(GLOW.star, {
       at,

@@ -59,7 +59,12 @@ export function stepAcross(
   const { mind } = kit;
   const W = kit.weights.dodge;
   const side = mind.leverX || (kit.random() < 0.5 ? 1 : -1);
-  if (kit.decides(`habit ${key}`, kit.skill.wavers * W.sameSideHabit)) return [side, 0];
+  const H = kit.weights.habit;
+  const habit =
+    kit.skill.wavers * W.sameSideHabit +
+    mind.temper.repeats * H.stepsToFavouriteSide +
+    mind.pressure * H.repeatsUnderPressure;
+  if (kit.decides(`habit ${key}`, Math.min(H.repeatsAtMost, habit))) return [mind.favouriteSide, 0];
   const axes = axesToward(
     me,
     seen.foes.find((foe) => foe.slot === aimedAt(me)),

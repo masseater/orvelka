@@ -1,5 +1,5 @@
 import { esc } from "#/html.ts";
-import { armsOf, kinsOf, opensAt, type Arm } from "#/links.ts";
+import { armsOf, kinsOf, strikesAt, type Arm } from "#/links.ts";
 import { meters, spacing, type KeyOf, type Panel, type Press } from "#/menu/index.ts";
 import { shotsOf } from "#/sim/index.ts";
 import {
@@ -67,7 +67,7 @@ function movePart(machine: number, arm: Arm, tap?: KeyOf): string {
   const helps = cards.map((c) =>
     say(`${form(c.mode, c.def.label)}${c.def.label}`, brief(c.def.help)),
   );
-  return `${section(`${callOf(arm)}${tap ? `<kbd>${esc(tap(KEYS[fork?.press ?? trunk(key)]!))}</kbd>` : ""}`, helps)}<dl class="pace"><dt>発生</dt><dd>${opensAt(def, "fire")}F</dd><dt>全体</dt><dd>${def.total}F</dd>${hitOf(def)}</dl>`;
+  return `${section(`${callOf(arm)}${tap ? `<kbd>${esc(tap(KEYS[fork?.press ?? trunk(key)]!))}</kbd>` : ""}`, helps)}<dl class="pace"><dt>発生</dt><dd>${strikesAt(def)}F</dd><dt>全体</dt><dd>${def.total}F</dd>${hitOf(def)}</dl>`;
 }
 
 function forksPart(machine: number, arms: readonly Arm[]): string {

@@ -69,4 +69,15 @@ export const SETS: Record<string, StageSet> = {
     camps: [camp(4, -132, 180, 1), camp(-152, -74, -138, -1)],
     ring: ring(-240, 0, -90),
   },
+  grid: {
+    word: "テストアリーナ",
+    plate: { tall: 20, deep: 3, face: MAT.trim, side: MAT.frame, back: MAT.frame },
+    mount: "legs",
+    at: [0, 0, -120],
+    yaw: 0,
+    from: { eye: [-42, 12, -168], look: [0, 20, -120], fov: 60 },
+    to: { eye: [28, 14, -220], look: [0, 20, -120], fov: 47 },
+    camps: [camp(0, 140, 0, 1), camp(0, -140, 0, -1)],
+    ring: ring(0, 160, 0),
+  },
 };

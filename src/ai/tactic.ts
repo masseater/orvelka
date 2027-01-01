@@ -18,6 +18,7 @@ export function tideTurned(kit: Kit, now: Moment, foe: Foe): boolean {
 export function chooseTactic(kit: Kit, now: Moment, foe: Foe, mateInTrouble: boolean): void {
   const { me, seen } = now;
   const { skill, mind, tideWeights } = kit;
+  const { temper } = mind;
   const W = kit.weights.tactic;
   const order = seen.mate?.order ?? 0;
   const boostLead = (me.boost / SYSTEM.boostMax - foe.boostLeft) * skill.avoidsWaste;
@@ -37,6 +38,7 @@ export function chooseTactic(kit: Kit, now: Moment, foe: Foe, mateInTrouble: boo
           ? 0
           : W.waitForOpening *
             tideWeights.waitForOpening *
+            temper.patience *
             (1 + Math.max(0, boostLead) * W.perBoostLead),
       ],
       [
@@ -45,6 +47,7 @@ export function chooseTactic(kit: Kit, now: Moment, foe: Foe, mateInTrouble: boo
           ? 0
           : (W.closeIn + spec(me).character.style.melee * W.closeInWithMeleeStyle) *
             boldness *
+            temper.boldness *
             tideWeights.closeIn *
             (1 + Math.max(0, boostLead) * W.perBoostLead) *
             (me.burstLeft > 0 ? W.closeInDuringBurst : 1),
@@ -53,6 +56,7 @@ export function chooseTactic(kit: Kit, now: Moment, foe: Foe, mateInTrouble: boo
         "fallBack",
         W.fallBack *
           tideWeights.fallBack *
+          (2 - temper.boldness) *
           whenWeak *
           whenCrowded *
           (1 + Math.max(0, -boostLead) * W.fallBackPerBoostDeficit) *

@@ -1,4 +1,5 @@
 import { atan2, clamp, cos, len2, sin, turnTo } from "#/math.ts";
+import { NOTHING } from "#/sim/ask.ts";
 import { alive, endAction, limp } from "#/sim/condition.ts";
 import { swingHit, type Hit } from "#/sim/hit/index.ts";
 import {
@@ -13,7 +14,7 @@ import {
 import { legOf } from "#/sim/path/index.ts";
 import { fire, goalOf } from "#/sim/shots/index.ts";
 import { bySlot, emit, meleeOf, spec, type Fighter, type World } from "#/sim/state.ts";
-import { finalHitOf, stageTiming } from "#/sim/timing.ts";
+import { finalHitOf, stageTiming, strikeFrame } from "#/sim/timing.ts";
 import { cleave } from "#/sim/walls.ts";
 import {
   CMD,
@@ -34,7 +35,8 @@ import {
 } from "./approach.ts";
 import { followPath, startSwing } from "./ride.ts";
 
-export const CHAIN = CMD.melee * 9 + 4;
+const chains = ({ planned: { cmd, x, y } }: Fighter): boolean =>
+  cmd === CMD.melee && x === 0 && y === 0;
 
 export function updateMelee(w: World, f: Fighter, hits: Hit[]): void {
   const d = meleeOf(f)!;
@@ -80,11 +82,13 @@ export function updateMelee(w: World, f: Fighter, hits: Hit[]): void {
   const { at, past, end } = stageTiming(f);
   if (s.reach > 0 && f.moveFrame === Math.max(1, at - SYSTEM.melee.swing.warn))
     emit(w, "swing", f, at - f.moveFrame, d.id);
+  if (s.backfire && f.moveFrame === strikeFrame(f, { start: s.start - s.backfire }))
+    emit(w, "backfire", f, 0, d.id);
   const leg = legOf(d, f.meleeStage);
   if (leg) followPath(w, f, d, leg, at, past);
   else stepIn(w, f, d, s, scale, at, past);
   for (const q of s.spawns ?? [])
-    if (f.moveFrame === at + q.at) fire(w, f, q, d.id, 1, goalOf(w, f));
+    if (f.moveFrame === at + q.at) fire(w, f, q, d.id, f.cancelRate, goalOf(w, f));
   if (
     s.reach > 0 &&
     f.moveFrame >= at &&
@@ -97,18 +101,19 @@ export function updateMelee(w: World, f: Fighter, hits: Hit[]): void {
       ? { x: f.aimX, y: f.aimY, z: f.aimZ, yaw: atan2(f.aimX - f.x, f.aimZ - f.z) }
       : f;
     if (f.moveFrame === at || s.hits) cleave(w, from, s, { by: f.slot, source: d.id }, scale);
-    if (swingHit(w, from, f, finalHitOf(f, s, at), hits, d.id, scale, s.far)) f.hitsLanded++;
+    if (swingHit(w, from, f, finalHitOf(f, s, at), hits, d.id, f.cancelRate, scale, s.far))
+      f.hitsLanded++;
   }
   f.foeFell = f.hitsLanded > 0 && targetIsFloored(w, f) ? 1 : 0;
   if (
     f.moveFrame >= past &&
-    (d.auto || f.plannedPress === CHAIN) &&
+    (d.auto || chains(f)) &&
     f.hitsLanded > 0 &&
     f.meleeStage + 1 < d.stages.length &&
     !f.foeFell
   ) {
     f.tracking = 1;
-    f.plannedPress = 0;
+    f.planned = NOTHING;
     startSwing(w, f, d, f.meleeStage + 1, SYSTEM.melee.path.trackWithin);
   } else if (f.moveFrame >= end) {
     endAction(f);

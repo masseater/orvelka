@@ -1,9 +1,9 @@
-import { len3 } from "#/math.ts";
-import { noCmd, setState } from "#/sim/condition.ts";
-import { groundAt } from "#/sim/stage.ts";
-import { ST, UKEMI, emit, type Fighter, type World } from "#/sim/state.ts";
+import { len2, len3 } from "#/math.ts";
+import { keepOnlyWhileHeld } from "#/sim/ask.ts";
+import { setState } from "#/sim/condition.ts";
+import { ST, emit, type Fighter, type World } from "#/sim/state.ts";
 import { SYSTEM } from "#/tuning/index.ts";
-import { lever } from "./bearing.ts";
+import { basis, lever } from "./bearing.ts";
 import { cutHoming } from "./step.ts";
 
 export function stand(w: World, f: Fighter): void {
@@ -20,23 +20,25 @@ export function lie(w: World, f: Fighter): void {
   setState(f, ST.down);
 }
 
+function wayOut(w: World, f: Fighter): [number, number] {
+  const flown = len2(f.vx, f.vz);
+  if (flown > 0.05) return [f.vx / flown, f.vz / flown];
+  const { fx, fz } = basis(w, f);
+  return [-fx, -fz];
+}
+
 export function doUkemi(w: World, f: Fighter): void {
   const q = SYSTEM.react.ukemi;
-  const [lx, lz] = lever(w, f);
-  const still = lx === 0 && lz === 0;
-  const low = f.grounded === 1 || f.y - groundAt(w.stage, f.x, f.z, f.y) < q.low;
-  const { speed } = low ? q.slide : q.leap;
-  noCmd(f);
+  const held = f.input.x !== 0 || f.input.y !== 0;
+  [f.dirX, f.dirZ] = held ? lever(w, f) : wayOut(w, f);
+  const speed = held ? q.speed : Math.max(q.drifts, len2(f.vx, f.vz));
+  keepOnlyWhileHeld(f.input);
   cutHoming(w, f);
   f.ukemiPress = 0;
   f.reaction = "";
   f.boost = Math.max(f.boost, SYSTEM.boostMax * q.refill);
   setState(f, ST.ukemi, q.frames);
-  f.ukemi = low ? (still ? UKEMI.kneel : UKEMI.slide) : still ? UKEMI.spot : UKEMI.leap;
-  f.dirX = lx;
-  f.dirZ = lz;
-  f.vx = lx * speed;
-  f.vz = lz * speed;
-  f.vy = low ? Math.min(0, f.vy) : q.leap.lift;
-  emit(w, "ukemi", f, f.ukemi);
+  f.grounded = 0;
+  [f.vx, f.vy, f.vz] = [f.dirX * speed, q.lift, f.dirZ * speed];
+  emit(w, "ukemi", f, held ? 1 : 0);
 }

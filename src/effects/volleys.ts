@@ -71,7 +71,7 @@ const TRACE: Partial<Record<Look, Trace>> = {
   star: [0, 2.3, 0.7, 0.6],
 };
 const RUSH = { trace: [0.12, 1.15, 1, 0.92] as Trace, keep: 13 };
-const LANDED = new Set(["weight", "grapnel"]);
+const LANDED = new Set(["weight", "hook"]);
 
 const lures = (id: string): boolean =>
   [...CARDS.values()].some(

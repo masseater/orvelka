@@ -436,6 +436,8 @@ const KIND: Record<string, Kind> = {
   },
 };
 
+const LETTERED = new Set(["text", "num", "box", "bar", "draft", "plimsoll", "arc"]);
+
 const parse = (key: string): [Kind, string, string] => {
   const [kind, ink, ...arg] = key.split("/");
   const k = KIND[kind!];
@@ -484,7 +486,7 @@ export function layout(keys: readonly string[]): Sheet {
   throw new Error("sticker sheet is full");
 }
 
-export function draw(sheet: Sheet, g: Pen): void {
+export function draw(sheet: Sheet, g: Pen, turned = false): void {
   for (const s of sheet.spots) {
     const [k, ink, arg] = parse(s.key);
     const [w, h] = k.size(arg);
@@ -494,6 +496,7 @@ export function draw(sheet: Sheet, g: Pen): void {
     g.rect(0, 0, s.w, s.h);
     g.clip();
     g.scale(s.w / w, s.h / h);
+    if (turned && LETTERED.has(s.key.split("/")[0]!)) g.transform(-1, 0, 0, 1, w, 0);
     k.draw(g, w, h, ink, arg);
     g.restore();
   }

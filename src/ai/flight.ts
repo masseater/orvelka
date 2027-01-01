@@ -57,7 +57,7 @@ export function takeOff(kit: Kit, scene: Scene): number {
 
 export function fly(kit: Kit, scene: Scene): number {
   const { me, seen } = scene;
-  const { skill, mind } = kit;
+  const { mind } = kit;
   const { flying: W, dodge } = kit.weights;
   mind.flightLeft--;
   const incoming = seen.threats.find((threat) => {
@@ -73,7 +73,7 @@ export function fly(kit: Kit, scene: Scene): number {
       pass.at >= tooLateFor(kit, threat) &&
       pass.at < dodge.stepBeforeShot &&
       pass.off < dodge.shotPassesWithin &&
-      kit.decides(`dodge ${attackKey(threat)}`, skill.dodges)
+      kit.decides(`dodge ${attackKey(threat)}`, kit.dodges)
     );
   });
   if (incoming && mind.headingLeft > 0) {

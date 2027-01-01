@@ -1,13 +1,17 @@
-import { SYSTEM, untechable, type ActionDef, type MeleeStage, type When } from "#/tuning/index.ts";
+import {
+  SYSTEM,
+  spentAt,
+  untechable,
+  type ActionDef,
+  type MeleeStage,
+  type When,
+} from "#/tuning/index.ts";
 import { meleeOf, stageOf, type Fighter } from "./state.ts";
 
 export const firesAt = (a: ActionDef): number => a.spawns?.[0]?.at ?? a.start;
-export const steadiesAt = (a: ActionDef): number =>
-  a.steady === undefined ? Infinity : firesAt(a) - a.steady;
-export const steadied = ({ action: a, moveFrame }: Fighter): boolean =>
-  a !== null && moveFrame >= steadiesAt(a);
-const lastShotAt = (a: ActionDef): number =>
-  (a.spawns ?? []).reduce((n, s) => Math.max(n, s.at), a.start);
+export const opensFrom = (a: ActionDef): number => a.opens ?? firesAt(a);
+export const sightedAt = (a: ActionDef): number =>
+  a.sight === undefined ? Infinity : firesAt(a) - a.sight;
 export const isBlowOnly = (a: ActionDef): boolean => a.blow !== undefined && !a.spawns;
 export const firesOnRelease = (a: ActionDef): boolean =>
   !a.blow &&
@@ -20,11 +24,11 @@ export const aboutToFire = ({ action: a, moveFrame, rounds }: Fighter): boolean 
   moveFrame >= firesAt(a) - SYSTEM.input.firesAnywayWithin &&
   firesOnRelease(a);
 export const allReleased = (a: ActionDef, af: number): boolean =>
-  af > Math.max(lastShotAt(a), a.glide?.to ?? 0, a.blow ? a.blow.start + a.blow.active : 0);
+  af > Math.max(spentAt(a), a.glide?.to ?? 0, a.blow ? a.blow.start + a.blow.active : 0);
 
 const meleeTempo = (f: Fighter): number => (f.burstLeft > 0 ? SYSTEM.melee.burstTempo : 1);
-export const strikeFrame = (f: Fighter, s: MeleeStage): number =>
-  Math.round(s.start * meleeTempo(f));
+export const strikeFrame = (f: Fighter, { start }: Pick<MeleeStage, "start">): number =>
+  Math.round(start * meleeTempo(f));
 
 export function stageTiming(f: Fighter): { at: number; link: number; past: number; end: number } {
   const s = stageOf(f)!;
@@ -60,7 +64,11 @@ export function reached(f: Fighter, when: When): boolean {
   if (when === "hit" || (when === "last" && isBlowOnly(f.action))) return f.hitsLanded > 0;
   return (
     f.moveFrame >=
-    (when === "fire" ? firesAt(f.action) : when === "last" ? lastShotAt(f.action) : when)
+    (when === "fire"
+      ? opensFrom(f.action)
+      : when === "last"
+        ? Math.max(spentAt(f.action), opensFrom(f.action))
+        : when)
   );
 }
 

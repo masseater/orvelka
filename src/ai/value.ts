@@ -1,6 +1,7 @@
 import { clamp, len2 } from "#/math.ts";
 import {
   BTN,
+  busy,
   burstOf,
   burstRouteOpen,
   ORDER,
@@ -8,7 +9,6 @@ import {
   rushRate,
   spec,
   ST,
-  steadiesAt,
   type Fighter,
 } from "#/sim/index.ts";
 import { arrival, formAfter, SYSTEM } from "#/tuning/index.ts";
@@ -26,6 +26,7 @@ import {
   type Scene,
 } from "./scene.ts";
 import { boostReserve } from "./steps.ts";
+import { catchesLandingOf, flightOf } from "./temper.ts";
 
 export function leavesToMate(kit: Kit, { foe, mate }: Scene): boolean {
   return (
@@ -37,14 +38,19 @@ export function leavesToMate(kit: Kit, { foe, mate }: Scene): boolean {
 export function noticedOpening(kit: Kit, scene: Scene): Opening | null {
   const { foe, opening } = scene;
   if (!opening || leavesToMate(kit, scene)) return null;
-  return kit.decides(
-    `notice opening ${foe.slot}.${foe.since}`,
-    kit.skill.punishesOpenings *
-      kit.tacticWeights.punishing *
-      (opening.isLanding ? 1 - foe.boostLeft * kit.weights.tempo.doubtsLandingWithBoostLeft : 1),
-  )
-    ? opening
-    : null;
+  const { punishing } = kit.tacticWeights;
+  const notices = opening.isLanding
+    ? kit.decides(
+        `catch landing ${flightOf(kit, foe)}`,
+        catchesLandingOf(kit, foe) *
+          punishing *
+          (1 - foe.boostLeft * kit.weights.tempo.doubtsLandingWithBoostLeft),
+      )
+    : kit.decides(
+        `notice opening ${foe.slot}.${foe.since}`,
+        kit.skill.punishesOpenings * punishing,
+      );
+  return notices ? opening : null;
 }
 
 function fittingMode(me: Fighter, d: number): number {
@@ -77,8 +83,7 @@ function baseValueOf(
     return 0;
   if (play.charged ? !isCharged(me, play.btn) : play.weapon === "main" && isCharged(me, BTN.shot))
     return 0;
-  if (me.action && !linked && !routeOpen(me, play.key) && !burstRouteOpen(me, play.weapon))
-    return 0;
+  if (busy(me) && !linked && !routeOpen(me, play.key) && !burstRouteOpen(me, play.weapon)) return 0;
   if (def.cost && me.boost < def.cost * 1.3) return 0;
   const inRange = scene.distance >= play.near && scene.distance <= play.far;
   const foeIsDown = scene.foe.untouchable === 1 || scene.foe.state === ST.down;
@@ -220,8 +225,7 @@ function baseValueOf(
         : 0.3 * (1 - skill.avoidsWaste)
       : 1;
   const arrival = (framesToHit(play, scene) + 1) * scene.misreading;
-  const stopsAiming = Math.min(arrival, (steadiesAt(def) + 1) * scene.misreading);
-  const fitsOpening = open !== null && stopsAiming >= open.from && arrival <= open.to - 2;
+  const fitsOpening = open !== null && arrival >= open.from && arrival <= open.to - 2;
   const power = powerRate(play.power);
   if (play.aim === "ward") {
     if (staysProtected && !shields) return scene.underGunfire ? weight * W.shieldUnderFire : 0;
@@ -275,7 +279,9 @@ function baseValueOf(
     whenTurning *
     exposure *
     whenStopped *
-    (scene.foe.state === ST.dash || scene.foe.state === ST.morph
+    (scene.foe.state === ST.dash ||
+    scene.foe.state === ST.morph ||
+    scene.opening?.isLanding === true
       ? 1 - W.dashingFoePenalty * skill.playsForTeam
       : 1)
   );
@@ -312,7 +318,7 @@ export function meleeChoices(kit: Kit, scene: Scene, open: Opening | null): Weig
     scene.foeBehindCover ||
     Math.abs(scene.foe.y - me.y) > 24 ||
     isCharged(me, BTN.melee) ||
-    (me.action && !routeOpen(me, "melee") && !burstRouteOpen(me, "melee"))
+    (busy(me) && !routeOpen(me, "melee") && !burstRouteOpen(me, "melee"))
   )
     return bag;
   const W = kit.weights.melee;
