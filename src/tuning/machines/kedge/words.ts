@@ -19,7 +19,7 @@ export default words({
       "連射は1発が軽く、まとまった威力は長砲に頼る",
     ],
     beats: ["halyard", "cutwater", "davit"],
-    fears: ["capstan", "bollard"],
+    fears: ["bollard"],
     partner: "前で戦い続けること。捕まったら引き抜く",
     unique: "よく動ける連射と、遠くまで届く長砲を切り替える。サブも機雷と散弾に変わる",
     assist: "援護艇を2艘、手元へ呼ぶ。主射を撃つたびに一緒に撃つ",

@@ -11,7 +11,6 @@ export const step = (p: V3, d: V3, t: number): V3 => [
 ];
 export const turned = (points: readonly (Dot | V2)[], mat: number): Solid =>
   paint(lathe(poly(points), "y"), mat);
-export const onArc = (s: Solid, a: number): Solid => turn(s, 0, 0, -a);
 export const turnX = (s: Solid): Solid => aim(s, [1, 0, 0], [0, 0, 0]);
 export const turnZ = (s: Solid, at: V3 = [0, 0, 0]): Solid => aim(s, [0, 0, 1], at);
 

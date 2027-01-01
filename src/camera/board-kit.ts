@@ -56,5 +56,3 @@ export const finale = (o: Retouch = {}): Cut => ({
   aside: 4,
   ...o,
 });
-
-export const beyond = (from: number, o: Retouch = {}): Cut => ({ from, ...finale(o) });

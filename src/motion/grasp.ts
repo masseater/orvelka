@@ -79,20 +79,12 @@ export class Grasp {
     deed: Deed | null,
     o: { cut: boolean; jumped: boolean; frozen: boolean; limp: number; give: number },
   ): void {
-    const { style, rig } = this.kit;
+    const { style } = this.kit;
     const { wield } = style;
     if (!wield) return;
     const bare = wield.always && f.mode === 1 && !f.meleeKey && !hands.R;
     const resting = wield.always && !bare && !deed?.loose && o.limp < 0.75 && f.state !== ST.down;
-    const both =
-      hands.two > 0
-        ? hands.two
-        : resting &&
-            !deed &&
-            rig.model.id === "harpoon" &&
-            (f.state === ST.guard || f.state === ST.guardHit || f.state === ST.land)
-          ? 1
-          : 0;
+    const both = Math.max(0, hands.two);
     this.both = both;
     this.wait = Math.max(0, this.wait - 1);
     if (!both) [this.gripped, this.miss] = [true, 0];

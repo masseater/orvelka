@@ -8,17 +8,8 @@ const PACKED = [
   "bollard",
   "kedge",
   "fresnel",
-  "fid",
-  "sextant",
-  "harpoon",
-  "fender",
-  "foghorn",
-  "limpet",
   "semaphore",
-  "ballast",
-  "skipjack",
   "outrigger",
-  "capstan",
   "davit",
 ];
 

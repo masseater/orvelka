@@ -17,7 +17,7 @@ test.each(built.map((m) => [m.name, m.id] as const))(
   },
 );
 
-test.each(["halyard", "skipjack"])(
+test.each(["halyard", "fresnel"])(
   "別の処理から受け取った %s は、その場で開いたものと同じ",
   async (id) => {
     const { geometry, levels, solid, ...want } = await unpack(await read(`${id}.bin`));

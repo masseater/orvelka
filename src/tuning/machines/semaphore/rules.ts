@@ -71,16 +71,17 @@ export default rules({
         total: 34,
         use: { for: "poke", at: [30, 130], weight: 3.3 },
         assist: {
-          unit: "fid",
+          unit: "cutwater",
           style: "rush",
-          draw: "fid.main",
-          act: "fid.f",
+          draw: "cutwater.main",
+          act: "cutwater.f",
           from: [9, 1, 4],
           hp: 50,
           stay: 100,
           fire: [
             {
               shot: "needle",
+              look: "shell",
               dmg: 18,
               n: 3,
               gap: 5,
@@ -101,9 +102,9 @@ export default rules({
         total: 30,
         use: { for: "ward", at: [50, 200], weight: 1.6 },
         assist: {
-          unit: "limpet",
+          unit: "bollard",
           style: "guard",
-          act: "limpet.spMelee",
+          act: "bollard.spMelee",
           from: [0, 0, 11],
           hp: 190,
           stay: 200,

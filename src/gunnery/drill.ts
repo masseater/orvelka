@@ -9,7 +9,7 @@ import { FAR, ROUTES, flee, hover, type RouteName } from "./routes.ts";
 
 const LONG = 260;
 const WARM = 16;
-const UNBARRELLED: ReadonlySet<string> = new Set(["harpoon.main.b", "outrigger.super"]);
+const UNBARRELLED: ReadonlySet<string> = new Set(["outrigger.super"]);
 const [ON_FOOT, ALOFT] = ["止まる", "浮いて止まる"] as const;
 const STILL: ReadonlySet<RouteName> = new Set([ON_FOOT, ALOFT]);
 const MOVING = (Object.keys(ROUTES) as RouteName[]).filter((s) => !STILL.has(s));

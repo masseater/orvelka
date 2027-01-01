@@ -12,7 +12,7 @@ import { between, flag, loose, whole } from "#/loose.ts";
 import { cleanName } from "#/net/index.ts";
 import type { Quality } from "#/render/index.ts";
 import { KEPT, RECENT, replayOf, type SavedReplay } from "#/replay/index.ts";
-import { COURSES, type Past } from "#/sortie/index.ts";
+import { COURSES, PLAYERS, WATCHED, type Past } from "#/sortie/index.ts";
 import { DUMMY, HULLS, defaultTraining, type TrainingOptions } from "#/training/index.ts";
 import { CPU, MACHINES } from "#/tuning/index.ts";
 
@@ -51,6 +51,7 @@ export interface Fits {
 }
 
 export interface SaveData {
+  crew: readonly string[];
   settings: Settings;
   fits: Fits;
   bindings: Bindings;
@@ -70,6 +71,26 @@ export interface Shelf {
 }
 
 const KEY = "orvelka.save.v1";
+const CREW: readonly string[] = MACHINES.map((m) => m.id);
+const FIRST_CREW: readonly string[] = [
+  "halyard",
+  "cutwater",
+  "bollard",
+  "kedge",
+  "fresnel",
+  "fid",
+  "sextant",
+  "harpoon",
+  "fender",
+  "foghorn",
+  "limpet",
+  "semaphore",
+  "ballast",
+  "skipjack",
+  "outrigger",
+  "capstan",
+  "davit",
+];
 
 export const DELAYS = 6;
 
@@ -171,6 +192,37 @@ function trainingOf(raw: unknown): TrainingOptions {
   return out;
 }
 
+function reseated(raw: unknown): Record<string, unknown> {
+  const d = loose(raw);
+  const crew: readonly unknown[] = Array.isArray(d["crew"]) ? d["crew"] : FIRST_CREW;
+  const seat = (v: unknown): unknown => {
+    if (!whole(v, 0, Infinity)) return v;
+    const i = CREW.indexOf(crew[v] as string);
+    return i < 0 ? null : i;
+  };
+  const seats = (v: unknown): unknown => (Array.isArray(v) ? v.map(seat) : v);
+  const last = { ...loose(d["last"]) };
+  for (const k of [...PLAYERS, ...WATCHED]) if (k in last) last[k] = seat(last[k]);
+  const lots = loose(d["lots"]);
+  const replays = d["replays"];
+  return {
+    ...d,
+    last,
+    lots: { own: seats(lots["own"]), rest: seats(lots["rest"]) },
+    replays: Array.isArray(replays)
+      ? replays.map((r) => {
+          const setup = loose(loose(r)["setup"]);
+          const slots = setup["slots"];
+          if (!Array.isArray(slots)) return r as unknown;
+          const moved = slots.map((s: unknown) =>
+            s === null ? s : { ...loose(s), machine: seat(loose(s)["machine"]) },
+          );
+          return { ...loose(r), setup: { ...setup, slots: moved } };
+        })
+      : replays,
+  };
+}
+
 function lotsOf(raw: unknown): Past {
   const d = loose(raw);
   const list = (v: unknown): number[] => [
@@ -191,11 +243,12 @@ function onlineOf(raw: unknown): Online {
 }
 
 export function saveOf(raw: unknown): SaveData {
-  const d = loose(raw);
+  const d = reseated(raw);
   const last = loose(d["last"]);
   const fits = loose(d["fits"]);
   const pixels = (v: unknown): number => Math.round(between(v, 0, 1e9, 0));
   return {
+    crew: CREW,
     settings: settingsOf(d["settings"], !("fits" in d)),
     fits: { battle: pixels(fits["battle"]), room: pixels(fits["room"]) },
     bindings: bindingsOf(d["bindings"]),

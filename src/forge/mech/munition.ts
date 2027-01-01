@@ -1,19 +1,12 @@
 import { Blueprint } from "#/forge/blueprint.ts";
-import { BALLAST, castLead } from "./ballast.ts";
 import { BOLLARD, boom, breaker, keg, roamer } from "./bollard.ts";
 import { CUTWATER, dragAnchor, ramShot, sword } from "./cutwater.ts";
 import { DAVIT, flyingFist } from "./davit.ts";
-import { FENDER, thrown } from "./fender.ts";
-import { FID, stitch } from "./fid.ts";
 import { FRESNEL, relay } from "./fresnel.ts";
 import { HALYARD, fireship, wingSail } from "./halyard.ts";
-import { HARPOON, dartHead } from "./harpoon.ts";
 import { KEDGE, barge, buoyMine } from "./kedge.ts";
-import { LIMPET, limpetRound } from "./limpet.ts";
 import { OUTRIGGER, swimmer } from "./outrigger.ts";
 import { SEMAPHORE, signal } from "./semaphore.ts";
-import { SEXTANT, wander } from "./sextant.ts";
-import { SKIPJACK, drifter, skimmer } from "./skipjack.ts";
 
 type Item = readonly [palette: Blueprint["palette"], make: (b: Blueprint) => void, level: 0 | 1];
 
@@ -30,15 +23,7 @@ const ITEMS: Record<string, Item> = {
   mine: [KEDGE, buoyMine, 1],
   drone: [KEDGE, barge, 1],
   lens: [FRESNEL, relay, 0],
-  needle: [FID, stitch, 1],
-  dart: [SEXTANT, wander, 1],
-  spear: [HARPOON, dartHead, 1],
-  buoy: [FENDER, thrown, 1],
-  barnacle: [LIMPET, limpetRound, 1],
   flare: [SEMAPHORE, signal, 1],
-  weight: [BALLAST, castLead, 1],
-  stone: [SKIPJACK, skimmer, 1],
-  lamp: [SKIPJACK, drifter, 1],
   torpedo: [OUTRIGGER, swimmer, 1],
   claw: [DAVIT, flyingFist, 1],
 };

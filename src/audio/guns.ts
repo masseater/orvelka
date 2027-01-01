@@ -4,25 +4,18 @@ import { armOf } from "./impact.ts";
 import { SOUNDS, type SoundName } from "./names.ts";
 
 export const GUNS: Record<string, SoundName> = {
-  "ballast|tracer": "gun",
   "davit|claw": "fling",
+  "cutwater|claw": "fling",
   "outrigger|bolt": "battery",
   "outrigger|lance": "cannon",
   "outrigger|float": "drone",
-  "capstan|lance": "solenoid",
   "bollard|lance": "broadside",
   "kedge|lance": "longgun",
-  "sextant|ray": "snipe",
-  "limpet|shell": "tubes",
   "fresnel|beam": "prism",
   "fresnel|laser": "shine",
-  "sextant|beam": "sight",
   "semaphore|beam": "pennant",
-  "skipjack|beam": "glint",
   "fresnel|lance": "prism",
   "fresnel.spmelee|lens": "halo",
-  "harpoon|wave": "gust",
-  "skipjack|lamp": "lantern",
   "cutwater|surf": "surge",
   "kedge|hook": "anchor",
 };
@@ -33,12 +26,7 @@ const GIANTS: Partial<Record<Look, { from: number; name: SoundName }>> = {
 };
 const ROW = 1.08;
 export const LOAD: Record<string, number> = {
-  "fender.spShot": 0.74,
   "cutwater.spShot": 0.84,
-  "capstan.main.one": 0.96,
-  "capstan.main.two": 0.9,
-  "capstan.main.three": 0.84,
-  "capstan.main.reverse": 1.08,
 };
 
 export const isSound = (name: string): name is SoundName =>

@@ -42,7 +42,7 @@ const {
 });
 if (!machines.length && !left)
   throw new Error(
-    "機体の ID か pv を書く。例：node bin/film.ts fid kedge --out film、node bin/film.ts pv",
+    "機体の ID か pv を書く。例：node bin/film.ts cutwater kedge --out film、node bin/film.ts pv",
   );
 mkdirSync(out, { recursive: true });
 

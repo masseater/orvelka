@@ -139,26 +139,6 @@ export function pose(
       if ((w.frame + t.id * 7) % (age > 24 ? 18 : 60) < 5) blink([p.x, p.y + 2.7, p.z], 1.5);
       return Math.min(1, 0.3 + age / 14);
     }
-    case "lob": {
-      if (t.body !== "weight") break;
-      if (spec.kind !== "drone") {
-        q.setFromUnitVectors(Z, dir);
-        if (r < 3.5) q.multiply(turn.setFromAxisAngle(s.set(1, 0, 0), t.roll * 1.7 + alpha * 0.27));
-        return Math.max(r < 3.5 ? Math.min(3.6, Math.max(1.4, r * 0.9)) : r * 1.35, floor * 1.6);
-      }
-      const drop = Math.min(1, age / 7);
-      upright(q, t.id * 2.4);
-      q.multiply(
-        turn.setFromAxisAngle(s.set(1, 0, 0), Math.PI / 2 + 0.24 * Math.cos(t.id * 1.7)),
-      ).multiply(turn.setFromAxisAngle(s.set(0, 1, 0), 0.2 * Math.sin(t.id * 2.9)));
-      p.y =
-        groundAt(w.stage, t.now.x, t.now.z, t.now.y + 4) +
-        1.15 +
-        (1 - drop) * 0.8 +
-        t.keen * (2.4 * t.keen + 0.3 * Math.sin(now * 2.1 + t.id));
-      if ((w.frame + t.id * 7) % (left < 90 ? 12 : 26) < 5) blink([p.x, p.y + 2.1, p.z], 1.4);
-      return 1.8 * Math.min(1, Math.max(0.01, left / 8));
-    }
     case "buoy":
       if (spec.kind === "drone") {
         const mark = bySlot(w, t.target);

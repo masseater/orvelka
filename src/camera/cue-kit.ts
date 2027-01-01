@@ -208,19 +208,6 @@ export const bore = staged(
   { orbit: 66, dolly: 0.58, rise: -9, fov: -7, focus: 0.5 },
   { dolly: 1, fov: 9, roll: -5 },
 );
-export const tilt = staged(
-  { orbit: 56, dolly: 0.8, rise: -8, roll: 14, focus: 0.4 },
-  { dolly: 0.98, roll: -9, fov: 5 },
-);
-export const scope = staged(
-  { orbit: 72, dolly: 1.9, rise: -12, fov: -26, focus: 0.5 },
-  { dolly: 1.6, fov: -20 },
-);
-export const chase = staged(
-  { orbit: 32, dolly: 0.8, rise: -10, fov: 10 },
-  { orbit: 44, dolly: 1.12, fov: 15, roll: 4 },
-);
-export const afar = staged({ orbit: 20, dolly: 1.3, rise: 10, fov: 2 }, { dolly: 1.3, fov: 5 });
 
 export const loft = (o: Tweak = {}): Make =>
   finish({ orbit: 40, dolly: 0.88, rise: -14, fov: 2, focus: 0.3, ...o });
@@ -229,12 +216,6 @@ export const duet =
   (o: Tweak = {}): Make =>
   () => [{ from: 0, to: 60, hit: true, ease: 22, back: 34, duet: 1, ...o }];
 
-export const both =
-  (...all: Make[]): Make =>
-  (span, i) =>
-    all.flatMap((m) => m(span, i));
-
-export const HEAVY: Bout = { last: finish({ orbit: 40, dolly: 0.8, rise: -13, roll: 4 }) };
 export const RAM: Bout = { last: finish({ orbit: 48, dolly: 0.84, fov: 4 }) };
 export const BLAST = { ease: 8, orbit: 54, dolly: 0.96, rise: -13, fov: 5 };
 export const ABOVE = { dolly: 1.08, rise: 0 };

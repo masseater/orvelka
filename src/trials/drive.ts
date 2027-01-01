@@ -245,3 +245,15 @@ export function runway(c: MoveCard): number {
   r.play([SOAR]);
   return 200 - r.w.fighters[0]!.z;
 }
+
+export function inRow(id: string, count: number): () => void {
+  const { machine, key, def } = CARDS.get(id)!;
+  const m = MACHINES[machine]!;
+  const { routes } = m;
+  Object.assign(def, { inRow: count });
+  Object.assign(m, { routes: [...routes, [key, "fire", [key]]] });
+  return () => {
+    delete (def as { inRow?: number }).inRow;
+    Object.assign(m, { routes });
+  };
+}

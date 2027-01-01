@@ -235,8 +235,7 @@ const cpu =
 
 const GOAL = { top: 172, tall: 40, pad: 72 } as const;
 const TOLD_FOR = 150;
-const FLURRIED = machineIndex("fid");
-const FALLER = machineIndex("skipjack");
+const FLURRIED = machineIndex("davit");
 const F = 60;
 const QUICK = 45;
 const LYING = 20;
@@ -484,7 +483,7 @@ export const DRILLS: readonly DrillSpec[] = [
     reseat: true,
     name: SAYS.drop,
     need: 3,
-    slots: [FALLER, null, 1, null],
+    slots: [0, null, 1, null],
     at: [HERE, null, FAR, null],
     hands: [null, null, idle, null],
     goal: [{ when: WHEN.air, keys: ["sub"] }, { keys: ["shot"] }],

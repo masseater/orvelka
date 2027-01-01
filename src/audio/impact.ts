@@ -5,28 +5,14 @@ import { CARDS, REACTIONS, isMelee, type Look, type ShotSpec } from "#/tuning/in
 export type Impact = "cut" | "bash" | "scorch" | "chip" | "hit" | "snare";
 
 const HOT: ReadonlySet<Look> = new Set<Look>(["beam", "lance", "ray", "flare", "laser"]);
-const LIVE: ReadonlySet<string> = new Set([
-  "kedge|lance",
-  "bollard|lance",
-  "capstan|lance",
-  "outrigger|lance",
-]);
-const LIT: ReadonlySet<string> = new Set(["skipjack|lamp"]);
+const LIVE: ReadonlySet<string> = new Set(["kedge|lance", "bollard|lance", "outrigger|lance"]);
 const SMALL: ReadonlySet<Look> = new Set<Look>(["tracer", "needle", "dart"]);
 const PINPRICK = 40;
-const EDGED: ReadonlySet<string> = new Set([
-  "halyard",
-  "cutwater",
-  "fid",
-  "sextant",
-  "harpoon",
-  "semaphore",
-  "skipjack",
-]);
+const EDGED: ReadonlySet<string> = new Set(["halyard", "cutwater", "semaphore"]);
 
 export const armOf = (source: string, look: Look): string => `${source.split(".")[0]}|${look}`;
 export const burning = (source: string, look: Look): boolean =>
-  LIT.has(armOf(source, look)) || (HOT.has(look) && !LIVE.has(armOf(source, look)));
+  HOT.has(look) && !LIVE.has(armOf(source, look));
 
 export const whirled = (source: string, stage: number): boolean => !!strikeOn(source, stage)?.lash;
 export const lapped = (source: string, stage: number): boolean =>

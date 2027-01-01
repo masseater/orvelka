@@ -2,31 +2,17 @@ import { Vector3 } from "three/webgpu";
 import type { Volleys } from "#/effects/volleys.ts";
 import type { Actor } from "#/motion/index.ts";
 import { bySlot, type SimEvent, type World } from "#/sim/index.ts";
-import { Ballast } from "./ballast.ts";
 import { Bollard } from "./bollard.ts";
-import { Capstan } from "./capstan.ts";
 import { Davit } from "./davit.ts";
-import { Fender } from "./fender.ts";
-import { Foghorn } from "./foghorn.ts";
-import { Limpet } from "./limpet.ts";
 import { Outrigger } from "./outrigger.ts";
 import { Semaphore } from "./semaphore.ts";
-import { Sextant } from "./sextant.ts";
-import { Skipjack } from "./skipjack.ts";
 import type { Backstage, Round, Scene, Showpiece } from "./showpiece.ts";
 
 const CASTS: Readonly<Record<string, new (b: Backstage, tag: string) => Showpiece>> = {
-  ballast: Ballast,
   bollard: Bollard,
-  capstan: Capstan,
   davit: Davit,
-  fender: Fender,
-  foghorn: Foghorn,
-  limpet: Limpet,
   outrigger: Outrigger,
   semaphore: Semaphore,
-  sextant: Sextant,
-  skipjack: Skipjack,
 };
 
 const SLACK = 6;

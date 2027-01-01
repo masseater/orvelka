@@ -37,7 +37,6 @@ const GLEAM = 9;
 const KINK = 1.3;
 const BEAM = 11;
 const SHUDDER = { least: 0.25, gain: 0.06, most: 1.1, striker: -0.25, along: 0.35, lift: 0.6 };
-const HILT: Partial<Record<string, number>> = { harpoon: -2.6 };
 
 export class Actor {
   readonly slot: number;
@@ -205,9 +204,7 @@ export class Actor {
       if (id === "halyard")
         return [this.point("blade", [0, 0, 4.4]), this.point("blade", [0, 0, BEAM])];
       return [
-        m["bladeRoot"]
-          ? this.point("bladeRoot", [0, 0, HILT[id] ?? 4])
-          : this.point("blade", [0, 0, -5]),
+        m["bladeRoot"] ? this.point("bladeRoot", [0, 0, 4]) : this.point("blade", [0, 0, -5]),
         this.point("blade"),
       ];
     }

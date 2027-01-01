@@ -13,6 +13,7 @@ import {
   unpackWords,
   type SavedReplay,
 } from "#/replay/index.ts";
+import { MACHINES } from "#/tuning/index.ts";
 import { COURSES, Lots, formOf, hand, sortie, type Cast, type Form } from "#/sortie/index.ts";
 import { SCALES, load, saveOf, store, wipe, type SaveData, type Shelf } from "./save.ts";
 
@@ -217,6 +218,33 @@ describe("キーの配置の引き継ぎ", () => {
     });
     expect(d.bindings.keysA.shot).toBe("KeyJ");
     expect(d.bindings.pad0).toMatchObject({ shot: "b2", up: "x1-" });
+  });
+});
+
+describe("機体の並びの引き継ぎ", () => {
+  const ids = (d: SaveData, k: string): string | undefined => MACHINES[d.last[k]!]?.id;
+  const four = (...machines: number[]): SavedReplay => {
+    const r = replay();
+    const slots = r.setup.slots.map((s, i) => ({ ...s, machine: machines[i]! }));
+    return { ...r, setup: { ...r.setup, slots } } as SavedReplay;
+  };
+  it("並びを書いていない頃の番号は、同じ機体の今の番号に読み替える", () => {
+    const d = from({ last: { me: 11, mate: 4 }, lots: { own: [11, 5, 0], rest: [] } });
+    expect([ids(d, "me"), ids(d, "mate")]).toEqual(["semaphore", "fresnel"]);
+    expect(d.lots.own.map((i) => MACHINES[i]!.id)).toEqual(["semaphore", "halyard"]);
+  });
+  it("いまはいない機体を選んでいたら、初めての時と同じ機体に戻る", () => {
+    expect(from({ last: { me: 5 } }).last["me"]).toBe(from({}).last["me"]);
+  });
+  it("いまはいない機体が出るリプレイは捨て、残りは読み替える", () => {
+    const d = from({ replays: [four(0, 1, 2, 5), four(0, 1, 2, 11)] });
+    expect(d.replays.map((r) => r.setup.slots.map((s) => s && MACHINES[s.machine]!.id))).toEqual([
+      ["halyard", "cutwater", "bollard", "semaphore"],
+    ]);
+  });
+  it("書き直した後は、何度読んでも番号が変わらない", () => {
+    const once = from({ last: { me: 11 } });
+    expect(from(once).last).toEqual(once.last);
   });
 });
 

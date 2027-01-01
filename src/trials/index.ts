@@ -2,6 +2,7 @@ export {
   SOAR,
   close,
   enter,
+  inRow,
   opensAt,
   parse,
   press,
