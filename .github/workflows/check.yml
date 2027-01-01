@@ -27,7 +27,7 @@ jobs:
       - &node
         run: for d in "$RUNNER_TOOL_CACHE"/node/26.*/*; do printf '%s\n' "$d" "$d/bin"; done >> "$GITHUB_PATH"
       - &install
-        run: npx --yes "$(node -p 'require("./package.json").packageManager')" install --frozen-lockfile
+        run: npx --yes "pnpm@$(node -p 'require("./package.json").devEngines.packageManager.version')" install --frozen-lockfile
       - run: node_modules/.bin/vp run verify
       - run: node_modules/.bin/vp run ci
 
@@ -70,6 +70,7 @@ jobs:
           dpkg-deb -x fonts-ipafont-gothic_*.deb "$HOME/.local/share/fonts"
           fc-list | grep -q IPAGothic
       - run: node_modules/.bin/vp build
+        working-directory: apps/orvelka
       - run: |
           node_modules/.bin/vp preview --port 5230 --strictPort &
           until curl -sf -o /dev/null "$URL"; do sleep 0.3; done
@@ -81,6 +82,7 @@ jobs:
             online) node bin/online.ts cut,room,host,edition,watch,away,couch,idle,barred ;;
             soak) node bin/soak.ts 60 ;;
           esac
+        working-directory: apps/orvelka
         env:
           RUN: ${{ matrix.run }}
           URL: http://localhost:5230/

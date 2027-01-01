@@ -39,10 +39,10 @@ jobs:
       - &clone
         run: git clone --depth 1 --branch "$GITHUB_REF_NAME" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" .
       - &node
-        run: for d in "$RUNNER_TOOL_CACHE"/node/24.*/*; do printf '%s\n' "$d" "$d/bin"; done >> "$GITHUB_PATH"
+        run: for d in "$RUNNER_TOOL_CACHE"/node/26.*/*; do printf '%s\n' "$d" "$d/bin"; done >> "$GITHUB_PATH"
       - &install
         run: |
-          npm install --ignore-scripts --prefix "$RUNNER_TEMP/pnpm" "$(node -p 'require("./package.json").packageManager')"
+          npm install --ignore-scripts --prefix "$RUNNER_TEMP/pnpm" "pnpm@$(node -p 'require("./package.json").devEngines.packageManager.version')"
           node "$RUNNER_TEMP/pnpm/node_modules/pnpm/bin/pnpm.mjs" install --frozen-lockfile
       - &driver
         run: |
@@ -51,6 +51,7 @@ jobs:
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
       - run: node bin/online.ts meet
+        working-directory: apps/orvelka
         env:
           CHANNEL: chrome
           MEETING: ${{ github.run_id }}.${{ github.run_attempt }}.${{ matrix.pair }}
@@ -121,6 +122,7 @@ jobs:
         env:
           BROWSER: ${{ matrix.browser }}
       - run: node bin/online.ts crossing
+        working-directory: apps/orvelka
         env:
           BROWSER: ${{ matrix.browser }}
           CHANNEL: ${{ matrix.channel }}
@@ -144,3 +146,4 @@ jobs:
       - *driver
       - run: node "$RUNNER_TEMP/driver/node_modules/playwright/cli.js" install --with-deps chromium firefox webkit
       - run: node bin/engines.ts
+        working-directory: apps/orvelka

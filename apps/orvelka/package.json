@@ -1,0 +1,33 @@
+{
+  "name": "orvelka",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The game itself, as a static site, with its viewer, tuner and showcase pages.",
+  "type": "module",
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "imports": {
+    "#/*": "./src/*"
+  },
+  "dependencies": {
+    "@trystero-p2p/nostr": "catalog:",
+    "meshoptimizer": "catalog:",
+    "three": "catalog:"
+  },
+  "devDependencies": {
+    "@fontsource-variable/m-plus-1": "catalog:",
+    "@fontsource-variable/sofia-sans-extra-condensed": "catalog:",
+    "@r_masseater/schema-dsl": "catalog:",
+    "@types/node": "catalog:",
+    "@types/three": "catalog:",
+    "@types/ws": "catalog:",
+    "effect": "catalog:stack",
+    "fallow": "catalog:stack",
+    "mediabunny": "catalog:",
+    "playwright-core": "catalog:",
+    "typescript": "catalog:stack",
+    "vite-plus": "catalog:stack",
+    "ws": "catalog:"
+  }
+}

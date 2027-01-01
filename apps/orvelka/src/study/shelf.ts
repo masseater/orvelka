@@ -11,6 +11,8 @@ import {
 import { loadConfigFromFile } from "vite-plus";
 
 export const ROOT = new URL("../..", import.meta.url).pathname;
+const REPOSITORY = new URL("../../../..", import.meta.url).pathname;
+const WORKSPACE = "apps/orvelka";
 const SHELF = `${ROOT}/.cache/study`;
 const REVS = `${SHELF}/revs.json`;
 const PUBLISHED = "元のコミット: ";
@@ -23,18 +25,23 @@ const TOOLS_THEN = ["bend", "sheet"].map((f) => `tools/study/${f}.ts`);
 const LENT_THEN = ["words", "rerun", "ledger"].map((f) => `src/app/${f}.ts`);
 
 const git = (...list: string[]): Buffer =>
-  execFileSync("git", ["-C", ROOT, ...list], { maxBuffer: 1 << 28 });
+  execFileSync("git", ["-C", REPOSITORY, ...list], { maxBuffer: 1 << 28 });
 const lines = (...list: string[]): string[] =>
   git(...list)
     .toString()
     .split("\n")
     .filter(Boolean);
-const take = (commit: string, root: string, files: readonly string[]): Buffer =>
-  execFileSync("tar", ["-x", "-C", root], { input: git("archive", commit, ...files) });
+const treeOf = (commit: string): string =>
+  lines("ls-tree", "--name-only", commit, `${WORKSPACE}/package.json`).length
+    ? `${commit}:${WORKSPACE}`
+    : commit;
+const take = (tree: string, root: string, files: readonly string[]): Buffer =>
+  execFileSync("tar", ["-x", "-C", root], { input: git("archive", tree, ...files) });
 function unfold(commit: string, root: string): void {
-  const there = lines("ls-tree", "--name-only", commit);
+  const tree = treeOf(commit);
+  const there = lines("ls-tree", "--name-only", tree);
   take(
-    commit,
+    tree,
     root,
     TAKEN.filter((f) => there.includes(f)),
   );
@@ -72,7 +79,17 @@ export async function commitsOf(wanted: ReadonlySet<number>): Promise<Map<number
   const published = lines("log", "--format=%b", "origin/gh-pages")
     .filter((l) => l.startsWith(PUBLISHED))
     .map((l) => l.slice(PUBLISHED.length).split(" ")[0]!);
-  for (const list of [published, lines("log", "--format=%h", "origin/main", "--", ...RULES)])
+  for (const list of [
+    published,
+    lines(
+      "log",
+      "--format=%h",
+      "origin/main",
+      "--",
+      ...RULES,
+      ...RULES.map((f) => `${WORKSPACE}/${f}`),
+    ),
+  ])
     for (const commit of list) {
       if (found.size === wanted.size) break;
       const rev = known.get(commit) ?? (await dated(commit));

@@ -11,7 +11,8 @@ import { nodes } from "./schema.ts";
 import * as vocabulary from "./vocabulary.ts";
 
 const FILES = ["rules", "strings", "words"] as const;
-const MACHINES = "src/tuning/machines";
+const SRC = `${import.meta.dirname}/../..`;
+const MACHINES = `${SRC}/tuning/machines`;
 const LANGUAGE = defineLanguage({
   name: "machine",
   from: "#/tuning/language/index.ts",
@@ -143,10 +144,10 @@ describe("機体の定義の書き方", () => {
     expect(Object.keys(vocabulary).sort()).toEqual(Object.keys(nodes).sort());
   });
   test("ゲームは、語の定義を型としてだけ読む", () => {
-    const list = readdirSync("src", { encoding: "utf8", recursive: true }).filter(
+    const list = readdirSync(SRC, { encoding: "utf8", recursive: true }).filter(
       (n) =>
         /(?<!\.test)\.ts$/.test(n) &&
-        readFileSync(`src/${n}`, "utf8")
+        readFileSync(`${SRC}/${n}`, "utf8")
           .split("\n")
           .some((l) =>
             /^(import|export) (?!type).* from ("effect"|".*\/(schema|fields)\.ts")/.test(l),
