@@ -50,9 +50,16 @@ const SAYS = words(
   },
 );
 
-const LEADS = ["fresnel", "davit", "semaphore", "kedge", "outrigger", "bollard", "cutwater"].map(
-  (id) => MACHINES.findIndex((m) => m.id === id),
-);
+const LEADS = [
+  "fresnel",
+  "davit",
+  "semaphore",
+  "kedge",
+  "outrigger",
+  "bollard",
+  "cutwater",
+  "halyard",
+].map((id) => MACHINES.findIndex((m) => m.id === id));
 const legs = COURSES.reduce((n, c) => n + c.legs.length, 0);
 
 export function home(app: App): Page {
