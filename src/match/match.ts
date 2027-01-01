@@ -9,6 +9,7 @@ import { CPU_PLAYS, SEATS, framesDue, type Bout, type Timeline } from "#/net/ind
 import { Ledger, Recount, restart, type LogEntry, type Turn } from "#/records/index.ts";
 import { pane } from "#/pane.ts";
 import { HitBoxes } from "#/render/index.ts";
+import { placeOf } from "#/names.ts";
 import { REV, packWords, unpackWords, type SavedReplay } from "#/replay/index.ts";
 import type { SaveData, Settings } from "#/save/index.ts";
 import {
@@ -22,8 +23,13 @@ import {
 } from "#/sim/index.ts";
 import { SQUADS, type MatchConfig } from "#/sortie/index.ts";
 import { DRILLS, Drill, Training } from "#/training/index.ts";
+import { words } from "#/words.ts";
 import { Director } from "./director.ts";
 
+const SAYS = words(
+  { live: "通信 ", solo: "1対1", tag: "2対2" },
+  { live: "Online ", solo: "1v1", tag: "2v2" },
+);
 export interface Result {
   winner: number;
   frames: number;
@@ -471,7 +477,7 @@ export class Match {
       frames: w.frame,
       hash,
       replay: this.cfg.replay ?? {
-        name: `${this.cfg.live ? "通信 " : ""}${names === 2 ? "1対1" : "2対2"} ${w.stage.kana}`,
+        name: `${this.cfg.live ? SAYS.live : ""}${names === 2 ? SAYS.solo : SAYS.tag} ${placeOf(w.setup.stage)}`,
         at: Date.now(),
         setup: this.cfg.setup,
         words: packWords(words),

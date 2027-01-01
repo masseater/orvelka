@@ -65,7 +65,10 @@ export async function open(
 ) {
   const ctx =
     beside?.ctx ??
-    (await browser.newContext({ viewport: { width: size[0], height: size[1] }, ...context }));
+    (await browser.newContext({
+      viewport: { width: size[0], height: size[1] },
+      ...context,
+    }));
   if (!beside) await relays?.standInForPublicRelays(ctx);
   const page = await ctx.newPage();
   const errors: string[] = [];

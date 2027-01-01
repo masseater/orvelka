@@ -3,11 +3,11 @@ import type { Stopwatch } from "#/frames/index.ts";
 import type { Match } from "./match.ts";
 
 export interface BenchReport {
-  rows: [string, string][];
   steady: boolean;
   meanFps: number;
   lowFps: number;
   gpuMs: number | null;
+  cpuMs: number;
   frames: number;
   adapter: string;
 }
@@ -69,21 +69,15 @@ export class Bench {
     ).device?.adapterInfo;
     const adapter = info
       ? [info.vendor, info.architecture, info.description].filter(Boolean).join(" ")
-      : "不明";
+      : "";
     return {
       meanFps,
       lowFps,
       gpuMs,
+      cpuMs: mean(this.cpu),
       frames: this.gaps.length,
       adapter,
       steady: meanFps >= 58 && lowFps >= 50,
-      rows: [
-        ["平均", `${meanFps.toFixed(1)} FPS`],
-        ["下位1%", `${lowFps.toFixed(1)} FPS`],
-        ["GPU", gpuMs === null ? "測れない" : `${gpuMs.toFixed(1)} MS`],
-        ["CPU", `${mean(this.cpu).toFixed(1)} MS`],
-        ["コマ数", String(this.gaps.length)],
-      ],
     };
   }
 }

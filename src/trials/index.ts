@@ -1,4 +1,5 @@
 export {
+  SOAR,
   close,
   enter,
   opensAt,
@@ -7,6 +8,7 @@ export {
   ready,
   rig,
   runway,
+  sourceOf,
   struck,
   type Rig,
 } from "./drive.ts";

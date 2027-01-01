@@ -1,12 +1,13 @@
 import { tintOf, viewOf } from "#/faces/index.ts";
 import { esc } from "#/html.ts";
 import { COSTS, ROSTER } from "#/mech/index.ts";
-import type { KeyOf, Row } from "#/menu/index.ts";
+import type { Row } from "#/menu/index.ts";
 import { kindOf } from "#/names.ts";
 import { ANY } from "#/net/index.ts";
 import { BURSTS, MACHINES, STAGES, SYSTEM } from "#/tuning/index.ts";
 import { words } from "#/words.ts";
 import type { App } from "./app.ts";
+import type { CapOf } from "./commands.ts";
 import { dossier } from "./dossier.ts";
 import { grounds } from "./grounds.ts";
 import { labelHtml, longStyle, machineName, portrait, stageName } from "./names.ts";
@@ -80,7 +81,7 @@ export interface Roster {
 
 export function roster(
   app: App,
-  { keys, take, pick }: { keys: KeyOf; take: (v: number) => void; pick: (v: number) => void },
+  { keys, take, pick }: { keys: CapOf; take: (v: number) => void; pick: (v: number) => void },
 ): Roster {
   const { menu, desk } = app;
   const cols = desk.slim ? 6 : 9;

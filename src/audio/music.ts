@@ -1,4 +1,5 @@
 import { fileOf } from "#/files.ts";
+import { words } from "#/words.ts";
 import { decode, grab, slip } from "./bank.ts";
 
 export type Mood = "menu" | "battle0" | "battle1" | "battle2" | "off";
@@ -33,14 +34,24 @@ const FANFARE = 1.4;
 const PATIENCE = 5000;
 const PAUSE = 260;
 const VERDICT = ["draw", "win", "lose"] as const;
-export const TUNES = {
-  saltpan: "塩の原",
-  mirage: "逃げ水",
-  drydock: "船渠",
-  rivet: "鋲打ち",
-  whalefall: "鯨の丘",
-  undertow: "引き潮",
-} as const;
+export const TUNES = words(
+  {
+    saltpan: "塩の原",
+    mirage: "逃げ水",
+    drydock: "船渠",
+    rivet: "鋲打ち",
+    whalefall: "鯨の丘",
+    undertow: "引き潮",
+  },
+  {
+    saltpan: "Saltpan",
+    mirage: "Mirage",
+    drydock: "Drydock",
+    rivet: "Riveting",
+    whalefall: "Whalefall",
+    undertow: "Undertow",
+  },
+);
 export type Tune = keyof typeof TUNES;
 export const SIDES: Partial<Record<Mood, readonly [Tune, Tune]>> = {
   battle0: ["saltpan", "mirage"],

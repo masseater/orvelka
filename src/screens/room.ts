@@ -1,7 +1,7 @@
 import { DEVICES } from "#/controls/index.ts";
 import { esc } from "#/html.ts";
 import { icon } from "#/lettering/index.ts";
-import type { KeyOf, Page, Row } from "#/menu/index.ts";
+import type { Page, Row } from "#/menu/index.ts";
 import {
   ANY,
   inviteLink,
@@ -18,7 +18,7 @@ import type { Slot } from "#/sim/index.ts";
 import type { Form } from "#/sortie/index.ts";
 import { CPU, type BurstId } from "#/tuning/index.ts";
 import { BOT, words } from "#/words.ts";
-import { keyOf, type App } from "./app.ts";
+import { capOf, type App } from "./app.ts";
 import {
   burstRows,
   burstsHtml,
@@ -34,6 +34,7 @@ import {
   tint,
   type Mark,
 } from "./board.ts";
+import type { CapOf } from "./commands.ts";
 import { guide } from "./guide.ts";
 import { cameo, labelHtml, strengthHtml, userHtml } from "./names.ts";
 import { settings } from "./settings.ts";
@@ -202,6 +203,7 @@ export function room(app: App): Page {
           title: "",
           rows: [{ id: "quit", label: SAYS.quit, act: () => app.leave("home") }],
           back: () => app.leave("home"),
+          view: { name: "room", html: () => "" },
         };
       const picked = handsOf(app, party.hands.length);
       const invite: Row = {
@@ -271,10 +273,10 @@ export function room(app: App): Page {
         set({ cpuMachines: t.rule.cpuMachines.map((m, n) => (n === seat ? v : m)) });
         menu.refresh(`seat:${seat}`);
       };
-      const keys: KeyOf = (a) =>
+      const keys: CapOf = (a) =>
         me.hands.length > 1
-          ? app.devices.label(DEVICES[f[hand ? "devB" : "devA"]]!, a)
-          : keyOf(app)(a);
+          ? app.devices.cap(DEVICES[f[hand ? "devB" : "devA"]]!, a)
+          : capOf(app)(a);
 
       const host = r.member(r.host);
       const chief = host ? nameOf(host) : "";

@@ -1,12 +1,28 @@
 export type Tongue = "ja" | "en";
 
-export const TONGUES: readonly (readonly [Tongue, string])[] = [["ja", "日本語"]];
+export const TONGUES: readonly (readonly [Tongue, string])[] = [
+  ["ja", "日本語"],
+  ["en", "English"],
+];
 const KEY = "orvelka.tongue";
 
-const asked =
-  typeof document === "undefined" ? "" : new URLSearchParams(location.search).get("lang");
+const known = (said: string | null | undefined): Tongue | undefined =>
+  TONGUES.find(([k]) => k === said)?.[0];
 
-export const tongue: Tongue = asked === "en" ? "en" : "ja";
+function kept(): Tongue | undefined {
+  try {
+    return known(localStorage.getItem(KEY));
+  } catch {
+    return undefined;
+  }
+}
+
+const spoken = (): Tongue =>
+  known(new URLSearchParams(location.search).get("lang")) ??
+  kept() ??
+  (navigator.language.startsWith("ja") ? "ja" : "en");
+
+export const tongue: Tongue = typeof document === "undefined" ? "ja" : spoken();
 export const choose = (to: Tongue): void => localStorage.setItem(KEY, to);
 
 const glyphs = new Set<string>();

@@ -1,13 +1,3 @@
 export { listHtml, rowHtml } from "./list.ts";
-export {
-  Menu,
-  type Frame,
-  type More,
-  type Page,
-  type Panel,
-  type Row,
-  type Spec,
-  type Tone,
-} from "./menu.ts";
-export { PUSH, WAY, meters, spacing, type KeyOf, type Press } from "./panels.ts";
+export { Menu, type Frame, type Page, type Row, type Spec, type Tone } from "./menu.ts";
 export { Sheet, type Clear } from "./sheet.ts";

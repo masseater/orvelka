@@ -41,7 +41,7 @@ export default defineConfig({
         defineCacheKeyGenerator(({ id }) => (id.endsWith(FOLLOWS) ? false : null)),
       async load(id) {
         return id.endsWith(FOLLOWS)
-          ? `const all = ${await bakeFollows()};\nexport const followsOf = (machine) => all[machine];`
+          ? `const all = ${await bakeFollows()};\nexport const followsOf = (machine) => all[machine].follows;\nexport const powersOf = (machine) => all[machine].powers;`
           : null;
       },
     },

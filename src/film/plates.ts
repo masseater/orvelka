@@ -1,4 +1,3 @@
-import { callOf } from "#/dossier/index.ts";
 import {
   Brush,
   GOLD,
@@ -14,8 +13,9 @@ import {
 } from "#/lettering/index.ts";
 import { nameOf } from "#/names.ts";
 import type { Move } from "#/sparring/index.ts";
-import { CARDS, derived, machineIndex, type MachineSpec, type MoveCard } from "#/tuning/index.ts";
+import { CARDS, machineIndex, type MachineSpec } from "#/tuning/index.ts";
 import { spell, words } from "#/words.ts";
+import { AGAIN, callOf } from "./calls.ts";
 import type { Clip } from "./edit.ts";
 import type { Cut } from "./script.ts";
 
@@ -133,17 +133,6 @@ interface Chip {
   mark: Parameters<typeof trace>[1];
 }
 
-const AGAIN = callOf({ fork: null, key: "melee" });
-const pressOf = (c: MoveCard): string =>
-  c.weapon === "super"
-    ? "A+B+C"
-    : c.weapon === "counter"
-      ? ""
-      : callOf({
-          fork: derived(c) ? c.forks[0]! : null,
-          key: c.key === "melee.d" ? "melee" : c.key,
-        });
-
 export function chipsOf({ bout, press }: Cut): Chip[] {
   const out: (Chip & { id: string })[] = [];
   let tag = "";
@@ -166,7 +155,7 @@ export function chipsOf({ bout, press }: Cut): Chip[] {
       tag:
         c.weapon === "counter" ? TOLD.met : c.weapon === "super" && link ? TOLD.route : link || tag,
       name: c.def.label,
-      press: pressOf(c),
+      press: callOf(c),
       mark: strokesFor(c.def),
     });
     tag = "";

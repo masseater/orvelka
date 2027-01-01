@@ -16,7 +16,7 @@ export const GPU = [
 const FIREFOX = { "dom.webgpu.enabled": false, "webgl.force-enabled": true };
 const madeFor = (name: string, extra: readonly string[]): LaunchOptions =>
   name === "chromium"
-    ? { channel: CHANNEL, args: [...GPU, ...extra] }
+    ? { channel: CHANNEL, args: [...GPU, "--accept-lang=ja-JP", ...extra] }
     : name === "firefox"
       ? { firefoxUserPrefs: FIREFOX }
       : {};

@@ -1,5 +1,6 @@
 import { MAT } from "#/mech/index.ts";
 import type { V3 } from "#/vec.ts";
+import { words } from "#/words.ts";
 import type { Board } from "./board.ts";
 
 const RAD = Math.PI / 180;
@@ -37,7 +38,7 @@ const camp = (x: number, z: number, yaw: number, side: 1 | -1): Camp => ({
 
 export const SETS: Record<string, StageSet> = {
   saltpan: {
-    word: "シオノハラ",
+    word: words("シオノハラ", "SALTPAN"),
     plate: { tall: 22, deep: 1.6, face: MAT.mark, side: MAT.frame },
     mount: "wall",
     at: [197, 17, -88],
@@ -48,7 +49,7 @@ export const SETS: Record<string, StageSet> = {
     ring: ring(90, 130, 0),
   },
   drydock: {
-    word: "カラノセンキョ",
+    word: words("カラノセンキョ", "DRYDOCK"),
     plate: { tall: 20, deep: 3, face: MAT.trim, side: MAT.frame, back: MAT.frame },
     mount: "hang",
     at: [0, 35.6, 0],
@@ -59,7 +60,7 @@ export const SETS: Record<string, StageSet> = {
     ring: ring(8, 196, 0),
   },
   whalefall: {
-    word: "クジラノオカ",
+    word: words("クジラノオカ", "WHALEFALL"),
     plate: { tall: 20, deep: 3, face: MAT.heat, side: MAT.frame, back: MAT.frame },
     mount: "legs",
     at: [0, 17, -78],
@@ -70,7 +71,7 @@ export const SETS: Record<string, StageSet> = {
     ring: ring(-240, 0, -90),
   },
   grid: {
-    word: "テストアリーナ",
+    word: words("テストアリーナ", "TEST ARENA"),
     plate: { tall: 20, deep: 3, face: MAT.trim, side: MAT.frame, back: MAT.frame },
     mount: "legs",
     at: [0, 0, -120],

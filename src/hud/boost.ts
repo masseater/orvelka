@@ -10,6 +10,7 @@ const TALL = 26;
 const MOST = 560;
 const COUNT = 126;
 const LOW = 0.42;
+const SHOWN = 0.1;
 const CHARGE = { tall: 12, gap: 14, cap: 28 } as const;
 const HOLDS = ["chargeShot", "chargeMelee"] as const;
 
@@ -18,6 +19,15 @@ export function gauge(vw: number): { x: number; wide: number } {
   const wide = Math.min(MOST, to - from);
   return { x: Math.min(to - wide, Math.max(from, vw / 2 - wide / 2)), wide };
 }
+
+const holdsOf = (me: Fighter): readonly [number, number] => {
+  const { charge, actions } = spec(me);
+  return [
+    me.input.shotHold / charge.shot,
+    actions.chargeMelee ? me.input.meleeHold / charge.melee : 0,
+  ];
+};
+export const charging = (me: Fighter): boolean => holdsOf(me).some((k) => k >= SHOWN);
 
 export class Boost {
   private readonly b: Brush;
@@ -36,12 +46,7 @@ export class Boost {
     this.frames++;
     this.loaded = loaded;
     this.spent = me.boost <= 0 ? this.spent + 1 : 0;
-    const { charge, actions } = spec(me);
-    const now = [
-      me.input.shotHold / charge.shot,
-      actions.chargeMelee ? me.input.meleeHold / charge.melee : 0,
-    ];
-    now.forEach((k, i) => {
+    holdsOf(me).forEach((k, i) => {
       this.held[i] = Math.min(1, k);
       this.full[i] = k >= 1 ? this.full[i]! + 1 : 0;
     });
@@ -74,7 +79,7 @@ export class Boost {
     }
     const half = (wide - CHARGE.gap) / 2;
     HOLDS.forEach((key, i) => {
-      if (this.held[i]! >= 0.1)
+      if (this.held[i]! >= SHOWN)
         this.charge(i, key, x + 8 + i * (half + CHARGE.gap), y - 30, half - 8);
     });
   }

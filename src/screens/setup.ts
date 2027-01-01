@@ -1,6 +1,6 @@
 import { DEVICES, isPad, type Intent } from "#/controls/index.ts";
 import { esc } from "#/html.ts";
-import type { KeyOf, Page, Row } from "#/menu/index.ts";
+import type { Page, Row } from "#/menu/index.ts";
 import { ANY } from "#/net/index.ts";
 import {
   COURSES,
@@ -14,7 +14,7 @@ import {
 } from "#/sortie/index.ts";
 import { CPU } from "#/tuning/index.ts";
 import { BOT, words } from "#/words.ts";
-import { UNRECORDED, keyOf, type App } from "./app.ts";
+import { UNRECORDED, capOf, type App } from "./app.ts";
 import {
   burstRows,
   burstsHtml,
@@ -29,6 +29,7 @@ import {
   tint,
   viewHtml,
 } from "./board.ts";
+import type { CapOf } from "./commands.ts";
 import { cameo, labelHtml, machineName, strengthHtml, titleHtml } from "./names.ts";
 
 const SAYS = words(
@@ -219,9 +220,9 @@ export function setup(app: App, asked: Kind, courseId = COURSES[0]!.id, from = -
         active = c.seat;
         menu.refresh(`machine:${f[c.seat]}`);
       };
-      const keys: KeyOf = (a) => {
+      const keys: CapOf = (a) => {
         const own = seats.find((c) => c.seat === active)?.hand;
-        return own ? app.devices.label(DEVICES[f[own]]!, a) : keyOf(app)(a);
+        return own ? app.devices.cap(DEVICES[f[own]]!, a) : capOf(app)(a);
       };
 
       const place = (v: number): void => {

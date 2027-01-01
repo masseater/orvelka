@@ -1,0 +1,48 @@
+.bench h1 small {
+  margin: 0 0 0 0.14rem;
+}
+.bench .held {
+  position: absolute;
+  top: 2.9rem;
+  font-size: 0.48rem;
+}
+.bench .held b {
+  display: block;
+}
+.bench .sum ul {
+  position: absolute;
+  top: 4.1rem;
+  left: 0;
+  width: 7.6rem;
+  display: grid;
+  gap: 0.44rem;
+}
+.bench .sum li {
+  display: grid;
+  grid-template-columns: 2rem 2.6rem 1fr;
+  align-items: center;
+  animation: from-left var(--enter) var(--glide) backwards;
+}
+.bench .sum li > small {
+  font-size: 0.28rem;
+}
+.bench .sum li b {
+  font-size: 0.74rem;
+  text-align: right;
+}
+.bench .sum li b small {
+  display: inline-block;
+  width: 0.6rem;
+  margin-left: 0.1rem;
+  font-size: 0.34rem;
+  text-align: left;
+}
+.bench .sum s {
+  height: 0.22rem;
+  margin-left: 0.3rem;
+  background: linear-gradient(
+    to right,
+    var(--salt) calc(100% * var(--load)),
+    color-mix(in srgb, var(--salt) 22%, var(--ink)) 0
+  );
+}
