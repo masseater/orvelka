@@ -71,9 +71,13 @@ const server = await serve(badLine && "0.0.0.0");
 const browsers = new Map<number, Promise<Browser>>();
 const line =
   badLine &&
-  spawn("python3", [new URL("./badline.py", import.meta.url).pathname, "4", ...badLine], {
-    stdio: ["pipe", "pipe", "inherit"],
-  });
+  spawn(
+    "python3",
+    [new URL("../src/online/badline.py", import.meta.url).pathname, "4", ...badLine],
+    {
+      stdio: ["pipe", "pipe", "inherit"],
+    },
+  );
 await (line && new Promise((done) => line.stdout.once("data", done)));
 
 function browserOnPc(n: number): Promise<Browser> {

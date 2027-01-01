@@ -1,9 +1,51 @@
-minimumReleaseAgeExclude:
-  - "@r_masseater/schema-dsl@0.1.0"
-patchedDependencies:
-  "@trystero-p2p/nostr@0.27.0": patches/@trystero-p2p__nostr@0.27.0.patch # exit: 時刻を渡す口（dmotz/trystero#219）が Trystero に入る
+packages:
+  - apps/*
+
+catalogMode: prefer
+
+catalog:
+  "@fontsource-variable/m-plus-1": 5.3.2
+  "@fontsource-variable/sofia-sans-extra-condensed": 5.3.1
+  "@r_masseater/schema-dsl": 0.1.0
+  "@trystero-p2p/nostr": 0.27.0
+  "@types/node": 26.6.12
+  "@types/three": 0.188.0
+  "@types/ws": 8.18.2
+  mediabunny: 1.66.8
+  meshoptimizer: 1.3.0
+  oxlint-plugin-eslint: 1.99.0
+  playwright-core: 1.63.0
+  three: 0.188.0
+  ws: 8.23.4
+catalogs:
+  stack:
+    effect: 4.2.1
+    fallow: 3.59.1
+    fallow-type-aware: 3.59.1
+    typescript: 7.1.2
+    vite-plus: 1.12.0
 permissions:
   "@r_masseater/schema-dsl":
     skills: false
   fallow:
     skills: false
+audit:
+  ignorePrune: true
+patchedDependencies:
+  "@trystero-p2p/nostr@0.27.0": patches/@trystero-p2p__nostr@0.27.0.patch # exit: npm:@trystero-p2p/nostr@>0.27.0
+minimumReleaseAgeExcludePrune: true
+minimumReleaseAgeExclude:
+  - "@r_masseater/*"
+  - effect
+  - "@effect/*"
+  - vite-plus
+  - oxlint
+  - oxfmt
+  - tsrs
+  - vitest
+  - "@voidzero-dev/*"
+  - "@oxlint/*"
+  - "@oxfmt/*"
+  - "@oxc-project/*"
+  - "@tsrs/*"
+  - "@vitest/*"

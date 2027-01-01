@@ -6,7 +6,8 @@ import { BODY, BURST, FIGURE, GOLD, INK, NEAR, ROSE, SALT, SEA, SIDE } from "./p
 import { FIGURES, LATIN_SIZE, LEAN, SPACE, TEXT, TILT } from "./scale.ts";
 
 const at = (path: string): string => fileURLToPath(new URL(`../../${path}`, import.meta.url));
-const design = readFileSync(at("DESIGN.md"), "utf8");
+const inRepository = (path: string): string => at(`../../${path}`);
+const design = readFileSync(inRepository("DESIGN.md"), "utf8");
 const css = readFileSync(at("src/style.css"), "utf8");
 const root = Object.fromEntries(
   css
@@ -58,13 +59,13 @@ const tokens = [
 test("DESIGN.md の先頭の値は、画面のコードが使う値と同じ", async () => {
   await expect(
     design.replace(/^---\n[\s\S]*?\n---\n/, `---\n${tokens}\n---\n`),
-  ).toMatchFileSnapshot(at("DESIGN.md"));
+  ).toMatchFileSnapshot(inRepository("DESIGN.md"));
 });
 
 test("DESIGN.md が見せる絵は、リポジトリにある", () => {
   const shown = [...design.matchAll(/!\[[^\]]+\]\(([^)]+)\)/g)].map(([, path]) => path!);
   expect(shown).not.toEqual([]);
-  expect(shown.filter((path) => !existsSync(at(path)))).toEqual([]);
+  expect(shown.filter((path) => !existsSync(inRepository(path)))).toEqual([]);
 });
 
 test("字と印の部品は、画面を持たない Worker からも読み込める", () => {

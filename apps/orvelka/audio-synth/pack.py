@@ -99,7 +99,7 @@ def main():
         names, halls = tapes[stem]
         bind(source, target, stem, {n: SOUNDS[n] for n in names}, halls)
     names = "".join(f'  "{n}",\n' for n in sorted(SOUNDS))
-    with open(os.path.join(os.path.dirname(__file__), "../../src/audio/names.ts"), "w") as f:
+    with open(os.path.join(os.path.dirname(__file__), "../src/audio/names.ts"), "w") as f:
         f.write(f"export const SOUNDS = [\n{names}] as const;\nexport type SoundName = (typeof SOUNDS)[number];\n")
 
 
