@@ -398,9 +398,16 @@ export class Sheet {
   }
 
   private span(): void {
-    const wall = this.menu.spec?.view && this.board.querySelector<HTMLElement>("[data-edge]");
-    this.room = wall
-      ? clearOf(wall, this.board)
+    const walls = this.menu.spec?.view
+      ? Array.from(this.board.querySelectorAll<HTMLElement>("[data-edge]"), (el) =>
+          clearOf(el, this.board),
+        )
+      : [];
+    this.room = walls.length
+      ? {
+          left: Math.max(...walls.map((w) => w.left)),
+          bottom: Math.min(...walls.map((w) => w.bottom)),
+        }
       : this.menu.spec?.kind === "wide"
         ? { left: this.el.offsetWidth * 0.96, bottom: innerHeight }
         : null;

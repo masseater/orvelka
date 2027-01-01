@@ -27,6 +27,7 @@ export type Pose = "title" | "home" | "setup" | "dossier";
 
 export interface Showing {
   readonly world: World;
+  readonly zoom?: number;
   tick(): boolean;
 }
 
@@ -77,4 +78,8 @@ export const keyOf =
   (app: App) =>
   (a: Action): string =>
     app.devices.label(app.devices.last() ?? "keysA", a);
+export const capOf =
+  (app: App) =>
+  (a: Action): string =>
+    app.devices.cap(app.devices.last() ?? "keysA", a);
 export const many = (n: number): string => n.toLocaleString("ja-JP");

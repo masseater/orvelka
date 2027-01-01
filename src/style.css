@@ -510,30 +510,6 @@ li[aria-selected="true"] .value i {
   margin-left: 0.5em;
   font-size: max(9.5px, 0.85em);
 }
-.arms {
-  align-items: center;
-  font-size: calc(var(--u) * 2.05);
-}
-.arms dd {
-  display: flex;
-  align-items: center;
-  gap: 0.5em;
-}
-.arms em {
-  font-style: normal;
-  margin-left: auto;
-  font-size: 1.25em;
-  line-height: 1;
-}
-.arms .kinds {
-  flex-wrap: wrap;
-  gap: 0 1.1em;
-}
-.arms .kinds i {
-  font-style: normal;
-  color: var(--gold);
-  margin-right: 0.35em;
-}
 .sign {
   flex: none;
   width: 1.7em;

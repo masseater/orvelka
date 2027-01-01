@@ -1,13 +1,5 @@
-.practice .slope {
-  position: absolute;
-  inset: 0 auto 0 2.6rem;
-  width: 9rem;
-  transform-origin: 0 0;
-}
-.practice .wall {
-  position: absolute;
-  inset: 0 -0.24rem 0 -9rem;
-  background: color-mix(in srgb, var(--ink) 84%, transparent);
+.practice {
+  --wide: 9rem;
 }
 .practice > kbd {
   position: absolute;

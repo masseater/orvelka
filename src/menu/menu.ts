@@ -68,6 +68,7 @@ export interface Row {
   focus?: (byKeys: boolean) => void;
   ways?: Partial<Record<Way, string>>;
   unfolds?: true;
+  looks?: true;
   more?: () => More | null;
 }
 
@@ -585,7 +586,7 @@ export class Menu {
       this.version++;
       return;
     }
-    if (!r.gauge && turns(r)) this.turn(1);
+    if (!r.gauge && !r.looks && turns(r)) this.turn(1);
   }
 
   back(): void {
@@ -633,8 +634,9 @@ export class Menu {
     const came = i !== this.at;
     if (came) this.go(i, false);
     if (came && this.row?.unfolds) this.blip("move");
-    else if (part === "row") this.ok();
-    else this.turn(part === "more" ? 1 : -1);
+    else if (part !== "row") this.turn(part === "more" ? 1 : -1);
+    else if (!this.row?.looks) this.ok();
+    else if (came) this.blip("move");
   }
 
   slide(i: number, v: number): void {

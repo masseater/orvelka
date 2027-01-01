@@ -229,16 +229,30 @@ export function armsOf(machine: number): Arm[] {
   return list.filter((a) => !a.fork).flatMap(after);
 }
 
-export function cutBars(c: MoveCard): MoveCard[] | null {
-  if (c.weapon !== "chargeShot" && c.weapon !== "chargeMelee") return null;
-  const rule: Cuts = { ...SYSTEM.charge.cuts, ...(c.def as ActionDef).cuts };
-  const when = ({ key, def }: MoveCard): When =>
+const CHARGED: ReadonlySet<string> = new Set(["chargeShot", "chargeMelee"]);
+export function cutAt(charge: MoveCard, { key, def }: MoveCard): When {
+  if (!CHARGED.has(charge.weapon) || def.noDash) return "never";
+  const rule: Cuts = { ...SYSTEM.charge.cuts, ...(charge.def as ActionDef).cuts };
+  return (
     rule[key as CutKey] ??
     rule[trunk(key) as CutKey] ??
     rule[isMelee(def) ? "melee" : def.assist ? "assist" : def.weapon] ??
-    "never";
-  return cardsOf(c.machine).filter((k) => !k.def.noDash && when(k) === "never");
+    "never"
+  );
 }
+
+export function cutBars(c: MoveCard): MoveCard[] | null {
+  return CHARGED.has(c.weapon)
+    ? cardsOf(c.machine).filter((k) => !k.def.noDash && cutAt(c, k) === "never")
+    : null;
+}
+
+export const linksFrom = (c: MoveCard): Link[] =>
+  linksOf(
+    c.key,
+    [c],
+    MACHINES[c.machine]!.modes.flatMap((_, m) => (holds(c, m) ? [m] : [])),
+  );
 
 export interface Kin {
   strings: readonly Arm[];

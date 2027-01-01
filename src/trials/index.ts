@@ -10,6 +10,7 @@ export {
   rig,
   runway,
   setupOf,
+  sourceOf,
   struck,
   type Rig,
 } from "./drive.ts";

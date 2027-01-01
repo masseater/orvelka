@@ -435,7 +435,7 @@ export class Showroom {
 
   private film(
     { world, actors }: Model,
-    { helpers, hud, staging }: Cast,
+    { show, helpers, hud, staging }: Cast,
     w: number,
     h: number,
   ): void {
@@ -450,7 +450,8 @@ export class Showroom {
     follow.frame(alpha, own.at, world.stage, (w - left) / bottom);
     camera.position.copy(follow.camera.position);
     camera.quaternion.copy(follow.camera.quaternion);
-    const half = Math.tan(MathUtils.degToRad(follow.camera.fov / 2)) * (h / bottom);
+    const half =
+      (Math.tan(MathUtils.degToRad(follow.camera.fov / 2)) * (h / bottom)) / (show.zoom ?? 1);
     camera.fov = MathUtils.radToDeg(Math.atan(half)) * 2;
     camera.aspect = w / h;
     camera.setViewOffset(w, h, -left / 2, (h - bottom) / 2, w, h);

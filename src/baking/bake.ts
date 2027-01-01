@@ -63,13 +63,11 @@ function shared(run: () => Promise<string>): () => Promise<string> {
 
 export const bakeFollows = shared(async () => {
   const shelf = await bake("combos", "src/dossier/index.server.ts", async (url) => {
-    const { CREW, searchFollows } = (await import(
-      url
-    )) as typeof import("#/dossier/index.server.ts");
-    const found = await share(url, searchFollows, CREW);
+    const { CREW, study } = (await import(url)) as typeof import("#/dossier/index.server.ts");
+    const found = await share(url, study, CREW);
     return {
       "all.json": JSON.stringify(
-        Array.from({ length: Math.max(...CREW) + 1 }, (_, i) => found[CREW.indexOf(i)] ?? []),
+        Array.from({ length: Math.max(...CREW) + 1 }, (_, i) => found[CREW.indexOf(i)] ?? null),
       ),
     };
   });

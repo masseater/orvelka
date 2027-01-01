@@ -24,13 +24,12 @@ import {
   MACHINES,
   SYSTEM,
   derived,
-  isMelee,
   trunk,
   type BurstId,
   type Button,
-  type Lever,
   type MoveCard,
 } from "#/tuning/index.ts";
+import { heldOf, leverOf, loops } from "./strokes.ts";
 
 export interface Beat {
   id: string;
@@ -68,7 +67,7 @@ const MORE = 1.15;
 const ADDS = 0.21;
 const LONG = 240;
 
-const SPOT = { x: 50, z: 150, yaw: 0 };
+export const SPOT = { x: 50, z: 150, yaw: 0 };
 const LEAD = 70;
 const BOOST = 0.6;
 const CLOSE = [10, 14, 18] as const;
@@ -100,7 +99,7 @@ export interface Post {
   burst: BurstId | null;
 }
 
-const TANK = MACHINES.reduce((n, m, i) => (!m.draft && m.hp > MACHINES[n]!.hp ? i : n), 0);
+export const TANK = MACHINES.reduce((n, m, i) => (!m.draft && m.hp > MACHINES[n]!.hp ? i : n), 0);
 export const CREW = MACHINES.flatMap((m, i) => (m.draft ? [] : [i]));
 const inputs = (b: Bout): Move[] => b.moves.filter((m) => !m.auto);
 
@@ -124,7 +123,7 @@ const room = ({ foe }: Bout): number =>
 
 export function faceOff({ machine, mode, held, burst }: Post, apart: number, foe = TANK): Bout {
   const w = setting(
-    { stage: 0, machines: [machine, 0, foe, 0], burst: burst ?? 0, whole: false },
+    { stage: 0, machines: [machine, machine, foe, foe], burst: burst ?? 0, whole: false },
     SPOT,
     apart,
   );
@@ -285,20 +284,14 @@ function pick(
 
 const mine = (machine: number): MoveCard[] =>
   [...CARDS.values()].filter((c) => c.machine === machine && !c.fly && c.weapon !== "counter");
-const LEAN: Record<string, Lever> = { f: "fore", s: "side", b: "back" };
-const press = ({ key, lever }: MoveCard): Press =>
-  push(trunk(key) as Button, lever ?? LEAN[key.split(".")[1]!]);
-const loops = ({ def }: MoveCard): boolean =>
-  !isMelee(def) && def.loop !== undefined && !!def.spawns?.length;
+const press = (c: MoveCard): Press => push(trunk(c.key) as Button, leverOf(c));
 const guns = (machine: number, mode: number): Token[] =>
   mine(machine)
     .filter((c) => loops(c) && (c.mode < 0 || c.mode === mode))
     .map((c) => grip(press(c)));
 const slashes = (c: MoveCard): boolean => trunk(c.key) === "melee";
-export const heldOf = ({ weapon }: MoveCard): Post["held"] =>
-  weapon === "chargeShot" ? "shot" : weapon === "chargeMelee" ? "melee" : null;
 
-const opener = (c: MoveCard): Token => {
+export const opener = (c: MoveCard): Token => {
   if (heldOf(c)) return release;
   if (c.key === "melee.d") return lunge;
   return loops(c) ? grip(press(c)) : tap(press(c));
