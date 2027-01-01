@@ -1,4 +1,5 @@
 import type { V } from "#/render/index.ts";
+import type { V3 } from "#/vec.ts";
 import { GLOW } from "./glows.ts";
 import type { Kit } from "./kit.ts";
 import { frameOf } from "./torrent.ts";
@@ -8,7 +9,7 @@ export const FRONT = 5;
 export const GLINT: V = [5.2, 4.9, 4.3];
 export const CHALK: V = [1.7, 1.6, 1.42];
 
-export const along = (p: V, d: V, k: number): V => [
+export const along = (p: V, d: V3, k: number): V => [
   p[0] + d[0] * k,
   p[1] + d[1] * k,
   p[2] + d[2] * k,

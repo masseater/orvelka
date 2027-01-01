@@ -1,5 +1,5 @@
 import { UPRIGHT, craftOf, formOf } from "#/names.ts";
-import { DUTY, ST, spec, type Fighter, type World } from "#/sim/index.ts";
+import { DUTY, ST, isLoaded, spec, undocked, type Fighter, type World } from "#/sim/index.ts";
 import {
   CARDS,
   MACHINES,
@@ -43,6 +43,7 @@ export interface Item {
   hold: number;
   out: readonly number[];
   ready: boolean;
+  away: boolean;
 }
 
 const PLACED = new Set(["mine", "wall", "drone", "fog", "pool"]);
@@ -181,7 +182,7 @@ export function stockOf(w: World, f: Fighter): Item[] {
           ? f.input.meleeHold / need.melee
           : 0;
     const ready = load
-      ? load.count > 0
+      ? isLoaded(f, act)
       : !act.mode?.release || (f.mode > 0 && f.mode !== act.mode.release);
     return {
       line,
@@ -190,6 +191,7 @@ export function stockOf(w: World, f: Fighter): Item[] {
       hold: Math.min(1, hold),
       out: timed(f, line) ?? outside(w, f, line.kin),
       ready,
+      away: undocked(f, act),
     };
   });
 }

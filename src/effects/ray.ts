@@ -1,15 +1,9 @@
 import { Vector3 } from "three/webgpu";
 import { clamp } from "#/math.ts";
 import type { V } from "#/render/index.ts";
-import {
-  firesAt,
-  groundAt,
-  segmentHit,
-  steadiesAt,
-  type Fighter,
-  type World,
-} from "#/sim/index.ts";
+import { firesAt, groundAt, segmentHit, sightedAt, type Fighter, type World } from "#/sim/index.ts";
 import type { ShotSpec, Stage } from "#/tuning/index.ts";
+import type { V3 } from "#/vec.ts";
 import { GLOW } from "./glows.ts";
 import type { Kit } from "./kit.ts";
 import { along } from "./lines.ts";
@@ -60,7 +54,7 @@ function cord(
   kit: Kit,
   eye: Vector3,
   from: V,
-  way: V,
+  way: V3,
   long: number,
   wide: number,
   least: number,
@@ -131,8 +125,8 @@ export interface Bead {
 }
 
 export function beadOf({ action, moveFrame }: Fighter): Bead | null {
-  if (!action || action.steady === undefined || moveFrame >= firesAt(action)) return null;
-  const set = steadiesAt(action);
+  if (!action || action.sight === undefined || moveFrame >= firesAt(action)) return null;
+  const set = sightedAt(action);
   return {
     k: clamp(moveFrame / set, 0, 1),
     held: moveFrame - set,
@@ -194,7 +188,7 @@ export function sight(
   team: number,
   { k, held }: Bead,
   from: V,
-  way: V,
+  way: V3,
   eye: Vector3,
 ): void {
   const hit = segmentHit(stage, ...from, ...along(from, way, SIGHTED));

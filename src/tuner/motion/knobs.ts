@@ -345,6 +345,15 @@ export const GROUPS: readonly Group[] = [
         "続けている時のダッシュに対する割合。レバーを離していれば、着地まで落ちない",
       ),
       knob(
+        "least",
+        "慣性の最低値",
+        "%",
+        [0, 100, 1],
+        at(inertia, "least"),
+        times(100),
+        "慣性の速さに対する割合。空中でダッシュ、盾、覚醒をやめたあと、これより遅くならない",
+      ),
+      knob(
         "drive",
         "進む向きへの伸び",
         "%",
@@ -717,7 +726,7 @@ export const SHEET = sheet(
   RIDERS.map((q) => q.id),
   { borrows: (r) => riderOf(RIDERS[r]!.machine) },
 );
-export const { live: LIVE, knobOf, shown, write } = SHEET;
+export const { knobOf, shown } = SHEET;
 const plain = (o: object): object => JSON.parse(JSON.stringify(o)) as object;
 export const raw = (): object =>
   plain({

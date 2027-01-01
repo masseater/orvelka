@@ -1,16 +1,26 @@
 import { Euler, Matrix4, Quaternion, Vector3, type Bone } from "three/webgpu";
 import { clamp } from "#/math.ts";
-import { ST, stageOf, steadiesAt, type Fighter } from "#/sim/index.ts";
+import { ST, stageOf, sightedAt, type Fighter } from "#/sim/index.ts";
 import type { Base, Body } from "./body.ts";
 import { ease, mix, settle } from "./keyframes.ts";
 import { SIDE, chain, type Side } from "./leg.ts";
 import type { Part, Pose } from "./pose.ts";
+import type { Aim } from "./recoil.ts";
 
 const BOTH = ["L", "R"] as const;
 const DT = 1 / 60;
 const SNAP = 0.24;
 const SHAFT = 0.743;
 const UPRIGHT = -2;
+const DIPPED = 0.95;
+const SWIVEL = 0.4;
+const LENS = 0.8;
+const TOW = { back: 0.62, drop: 0.85, side: 0.62, shot: 1.1, from: 0.5, over: 1.5, wide: 2.2 };
+const TOWED = [34, 0.55] as const;
+const FACED = { back: 1.7, drop: 1.05, side: 0.5 };
+const WAYS = ["back", "drop", "side"] as const;
+const BUCK = { waist: 0.2, chest: 0.42, head: 0.48, twist: 0.36, tossed: 0.75 };
+const HORN = { up: 0.7, down: 0.6, side: 0.35 };
 const Y = new Vector3(0, 1, 0);
 const LINES: readonly (readonly string[])[] = [
   ["tailA", "tailB", "tailC"],
@@ -62,6 +72,8 @@ export class Dress {
   private climb = 0;
   private reel = 0;
   private furl = 0;
+  private readonly tow = { back: 0, drop: 0, side: 0 };
+  private readonly towV = { back: 0, drop: 0, side: 0 };
   private readonly drift: Record<string, Quaternion> = {};
   private readonly lines: Line[] = [];
   private readonly flags: Partial<Record<Side, Flag>> = {};
@@ -93,6 +105,7 @@ export class Dress {
 
   reset(): void {
     for (const k of ["x", "y", "z"] as const) this.pace[k] = this.pull[k] = this.sway[k] = 0;
+    for (const k of WAYS) this.tow[k] = this.towV[k] = 0;
     for (const m of BOTH) if (this.flags[m]) this.flags[m]!.tip = null;
     for (const n in this.drift) delete this.drift[n];
   }
@@ -120,23 +133,32 @@ export class Dress {
     }
     [this.thud, this.thudV] = settle(this.thud, this.thudV, 27 * heavy, 0.42);
     this.climb += (clamp((vy - 0.2) * 2.5, 0, 1) - this.climb) * 0.2;
+    const lag = {
+      back: TOW.back * ease((ahead - TOW.from) / TOW.over),
+      drop: TOW.drop * this.climb,
+      side: TOW.side * clamp(side / TOW.wide, -1, 1),
+    };
+    for (const k of WAYS) {
+      const [off, v] = settle(this.tow[k] - lag[k], this.towV[k], ...TOWED);
+      this.tow[k] = lag[k] + off;
+      this.towV[k] = v;
+    }
     this.t += DT;
   }
 
-  ride(
-    jolt: number,
-    aim: Record<Side, number>,
-    arm: Record<Side, number> = { R: jolt, L: jolt },
-  ): Part {
+  ride(jolt: number, aim: Aim, arm: Record<Side, number>, twist: number): Part {
     const { x, y, z } = this.sway;
     const calm = 1 - 0.7 * Math.max(aim.R, aim.L);
-    const r = 1 - aim.R;
-    const l = 1 - aim.L;
+    const slack = this.body.style.chassis?.slack ?? 1;
+    const r = (1 - aim.R) * slack;
+    const l = (1 - aim.L) * slack;
+    const lean = jolt * mix(1, BUCK.tossed, aim.toss);
     return {
-      py: Math.min(0, y) * 1.6 - jolt * 1.1,
-      pz: -jolt * 2.4,
-      waistX: (z * 0.2 - y * 0.16) * calm - jolt * 0.14,
-      chestX: (z * 0.36 - y * 0.3) * calm - jolt * 0.32,
+      py: Math.min(0, y) * 1.6,
+      waistX: (z * 0.2 - y * 0.16) * calm - lean * BUCK.waist,
+      chestX: (z * 0.36 - y * 0.3) * calm - lean * BUCK.chest,
+      waistY: twist * BUCK.twist * 0.4,
+      chestY: twist * BUCK.twist * 0.6,
       chestZ: -x * 0.36 * calm,
       waistZ: -x * 0.18 * calm,
       rx: -z * 0.8 * r,
@@ -148,27 +170,18 @@ export class Dress {
       sailBack: -z * 0.9 + jolt * 0.8,
       sailUp: y * 1.4,
       skirt: Math.abs(z) * 0.5 + Math.max(0, y) * 0.8,
-      headX: (y * 0.25 - z * 0.2) * calm + jolt * 0.35,
+      headX: (y * 0.25 - z * 0.2) * calm + lean * BUCK.head,
     };
   }
 
-  wear(
-    p: Pose,
-    f: Fighter,
-    jolt: number,
-    aim: Record<Side, number> & { y: number; p: number },
-  ): void {
+  wear(p: Pose, f: Fighter, jolt: number, aim: Aim): void {
     const { body, t } = this;
     const { bones } = body.rig;
     const { id } = body.rig.model;
     const { x: sx, y: sy, z: sz } = this.sway;
     for (const m of BOTH) {
       const s = SIDE[m];
-      const wide = clamp(
-        p.sail + (m === "L" ? p.sailL : 0) + 0.02 * Math.sin(t * 2.3 + s),
-        0,
-        1.35,
-      );
+      const wide = clamp(p.sail + (m === "L" ? p.sailL : 0), 0, 1.35);
       const lift = clamp(wide * 0.75 + p.sailUp * 0.5, -0.05, 2);
       const back = clamp(p.sailBack, -0.08 - 0.9 * Math.max(0, lift), 1.25);
       body.set(`sail${m}`, back * 0.7, s * (-wide * 0.35), s * lift, "ZYX");
@@ -181,10 +194,12 @@ export class Dress {
     grow("blade", body.style.swap ? ease(p.blade * 1.15) : p.blade > 0.5 ? 1 : 0);
     const tilt = p.pitch + p.chestX + p.waistX;
     if (id === "bollard") {
-      const lift = clamp(-p.aimP - jolt * 0.5, UPRIGHT, 0.7);
+      const { out, up } = body.bearing(aim.y, aim.p);
+      const lift = clamp(-p.aimP - up * aim.body - jolt * 0.5, UPRIGHT, mix(0.7, DIPPED, aim.body));
+      const side = clamp(out, -SWIVEL, SWIVEL) * aim.body;
       const wide = clamp(1 - Math.abs(p.chestY) * 2, 0, 1) * (f.action ? 0 : 0.16);
-      body.set("cannonL", lift, wide, 0);
-      body.set("cannonR", lift, -wide, 0);
+      body.set("cannonL", lift, side + wide, 0);
+      body.set("cannonR", lift, side - wide, 0);
     }
     if (id === "kedge") {
       this.reel +=
@@ -195,7 +210,7 @@ export class Dress {
       body.set("boom", clamp(-p.pitch * 0.7 - p.chestX * 0.8 + p.pack * 0.5, -0.9, 0.5), 0, 0);
     }
     if (bones["fan"]) {
-      const set = f.action ? steadiesAt(f.action) : Infinity;
+      const set = f.action ? sightedAt(f.action) : Infinity;
       const read =
         set < Infinity ? ease(f.moveFrame / 3) * (1 - ease((f.moveFrame - set - 18) / 12)) : 0;
       body.set(
@@ -209,19 +224,26 @@ export class Dress {
         0,
         0,
         mix(
-          clamp(Math.sin(t * 0.6) * 0.3 + p.pack * 0.6 + sx * 0.6, -0.75, 0.75),
+          clamp(p.pack * 0.6 + sx * 0.6, -0.75, 0.75),
           1.2 * Math.cos(Math.min(1, f.moveFrame / set) * 1.5 * Math.PI),
           read,
         ),
       );
     }
-    if (bones["lens"])
+    if (bones["lens"]) {
+      const { drop, side } = this.tow;
+      const back = this.tow.back + Math.max(0, jolt) * TOW.shot;
+      body.set("yoke", -back - drop, 0, side);
       body.set(
         "lens",
-        clamp(-p.pitch * 0.5 - p.chestX * 0.5 - aim.p * aim.R, -0.4, 0.5) + sz * 0.2,
-        sx * 0.25,
+        clamp(-p.pitch * 0.5 - p.chestX * 0.5 - aim.p * aim.R, -LENS, LENS) +
+          sz * 0.2 +
+          back * FACED.back +
+          drop * FACED.drop,
+        sx * 0.25 - side * FACED.side,
         t * 0.12 + jolt * 0.6,
       );
+    }
     if (bones["rack"]) body.set("rack", 0.16 + sz * 0.18, 0, sx * 0.25);
     if (bones["shell"]) body.set("shell", this.furl * 0.45 + sz * 0.08 - sy * 0.08, 0, sx * 0.06);
     if (bones["stalkL"]) {
@@ -229,12 +251,7 @@ export class Dress {
       const open = 1 - fold / 1.85;
       for (const m of BOTH) {
         const s = SIDE[m];
-        body.set(
-          `stalk${m}`,
-          fold + sz * 0.5 - sy * 0.3 + jolt * 0.3 + 0.05 * open * Math.sin(t * 1.3 + s),
-          0,
-          sx * 0.4 + s * 0.05 * open * Math.sin(t * 0.8 + s * 2),
-        );
+        body.set(`stalk${m}`, fold + sz * 0.5 - sy * 0.3 + jolt * 0.3, 0, sx * 0.4);
         body.set(
           `scope${m}`,
           -fold * 0.98 - sz * 0.3,
@@ -262,23 +279,19 @@ export class Dress {
         ease(p.heat * 1.3),
       );
       const tail = clamp(SHAFT - tilt - drop, -0.42, 0.7) + sz * 0.3 - sy * 0.12;
-      const lift = clamp(p.sailUp * 0.5 - sy * 0.5 + 0.03 * Math.sin(t * 1.4), -0.35, 0.6);
+      const lift = clamp(p.sailUp * 0.5 - sy * 0.5, -0.35, 0.6);
       const rise =
         f.state === ST.getUp ? ease(f.stateFrame / 4) * (1 - ease((f.stateFrame - 10) / 8)) : 0;
       const sweep = clamp(p.sailBack * 0.5 + sz * 0.34 - p.sail * 0.3 + rise * 0.5, -0.5, 0.75);
       for (const m of BOTH) {
         const s = SIDE[m];
-        body.set(`tail${m}`, clamp(tail, -0.5, 0.8), -sx * 0.4, s * 0.06 * Math.sin(t * 1.1 + s));
+        body.set(`tail${m}`, clamp(tail, -0.5, 0.8), -sx * 0.4, 0);
         body.set(`boom${m}`, 0, s * sweep, s * lift + sx * 0.3, "ZYX");
       }
     }
     if (bones["crestA"]) {
       const open = clamp(
-        0.06 +
-          ease(clamp(p.sail - 0.2, 0, 1)) * 0.34 +
-          (f.burstLeft > 0 ? 0.2 : 0) +
-          sz * 0.16 +
-          0.02 * Math.sin(t * 3.1),
+        0.06 + ease(clamp(p.sail - 0.2, 0, 1)) * 0.34 + (f.burstLeft > 0 ? 0.2 : 0) + sz * 0.16,
         0,
         0.8,
       );
@@ -290,13 +303,7 @@ export class Dress {
     const { shut } = body.rig.model;
     if (shut) this.furl = mix(this.furl, ease(clamp(p.pack, 0, 1)), 0.24);
     for (const n in shut) {
-      WAVE.setFromEuler(
-        LEAN.set(
-          sz * 0.24 - sy * 0.18,
-          0,
-          sx * 0.18 + (n.endsWith("L") ? 0.02 : -0.02) * Math.sin(t * 1.2),
-        ),
-      );
+      WAVE.setFromEuler(LEAN.set(sz * 0.24 - sy * 0.18, 0, sx * 0.18));
       bones[n]!.quaternion.identity().slerp(FAN.fromArray(shut[n]!), this.furl).premultiply(WAVE);
     }
     if (bones["bugle"]) {
@@ -305,8 +312,9 @@ export class Dress {
         +(f.meleeKey ? !!stageOf(f)?.spawns?.length : f.action?.move === "stop"),
         0.12,
       );
-      const lift = clamp(-aim.p * this.horn - tilt * 0.7, -0.45, 0.4);
-      body.set("bugle", lift - jolt * 0.5, clamp(aim.y * this.horn, -0.35, 0.35), 0);
+      const { out, up } = body.bearing(aim.y, aim.p);
+      const lift = clamp(mix(-tilt * 0.7, -up, this.horn), -HORN.up, HORN.down);
+      body.set("bugle", lift - jolt * 0.5, clamp(out, -HORN.side, HORN.side) * this.horn, 0);
       body.set("piper", lift * 0.5 + sz * 0.1, 0, sx * 0.1);
       const blare = Math.min(1, Math.abs(jolt) * 3) * Math.sin(t * 150) * 0.08;
       bones["bugle"]!.scale.setScalar(1 + blare);

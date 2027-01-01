@@ -1,0 +1,91 @@
+[data-filming] canvas {
+  object-fit: contain;
+}
+.filming {
+  --slab: 72px;
+  position: fixed;
+  inset: auto 0 14px;
+  width: min(620px, calc(100vw - 28px));
+  min-height: var(--slab);
+  margin: 0 auto;
+  padding: 10px calc(var(--slab) * 0.42);
+  border: 0;
+  background: var(--ink);
+  color: var(--salt);
+  clip-path: polygon(
+    calc(var(--slab) * 0.21) 0,
+    100% 0,
+    calc(100% - var(--slab) * 0.21) 100%,
+    0 100%
+  );
+}
+.filming[open] {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.filming::backdrop {
+  background: none;
+}
+.filming output {
+  flex: none;
+  width: 2.1em;
+  font:
+    italic 900 52px / 1 "Orvelka Latin",
+    "Sofia Sans Extra Condensed",
+    "Arial Narrow",
+    sans-serif;
+  text-align: right;
+}
+.filming progress {
+  flex: 1;
+  height: 14px;
+  border: 0;
+  appearance: none;
+  background: #2b2e3a;
+  clip-path: polygon(3px 0, 100% 0, calc(100% - 3px) 100%, 0 100%);
+}
+.filming progress::-webkit-progress-bar {
+  background: #2b2e3a;
+}
+.filming progress::-webkit-progress-value {
+  background: var(--salt);
+}
+.filming progress::-moz-progress-bar {
+  background: var(--salt);
+}
+.filming div {
+  flex: none;
+  display: flex;
+  gap: 2px;
+}
+.filming button {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  background: #2b2e3a;
+  color: var(--salt);
+  font-size: 18px;
+  font-weight: 800;
+  white-space: nowrap;
+  clip-path: polygon(9px 0, 100% 0, calc(100% - 9px) 100%, 0 100%);
+}
+.filming button:hover {
+  background: var(--salt);
+  color: var(--ink);
+}
+.filming.ended {
+  flex-wrap: wrap;
+}
+.filming.ended progress {
+  display: none;
+}
+.filming.ended output {
+  flex: 1 1 14em;
+  width: auto;
+  font: inherit;
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.5;
+  text-align: left;
+}

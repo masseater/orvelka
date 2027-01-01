@@ -7,6 +7,7 @@ import {
   type ActionDef,
   type AssistSpec,
   type BurstId,
+  type Fall,
   type Grip,
   type MachineSpec,
   type MeleeDef,
@@ -15,6 +16,7 @@ import {
   type ShotSpec,
   type Stage,
 } from "#/tuning/index.ts";
+import type { Ask } from "./ask.ts";
 import type { InputState } from "./input.ts";
 
 export interface Spot {
@@ -56,7 +58,6 @@ export const ST = {
   morph: 22,
 } as const;
 export type St = (typeof ST)[keyof typeof ST];
-export const UKEMI = { spot: 0, leap: 1, slide: 2, kneel: 3 } as const;
 export const ORDER = { free: 0, forward: 1, back: 2, focus: 3 } as const;
 
 export interface Slot {
@@ -113,7 +114,7 @@ export interface Fighter {
   aimX: number;
   aimY: number;
   aimZ: number;
-  cancelPenalty: number;
+  cancelRate: number;
   turnedAround: number;
   firesAnyway: number;
   side: number;
@@ -124,7 +125,7 @@ export interface Fighter {
   meleePhase: number;
   hitsLanded: number;
   foeFell: number;
-  plannedPress: number;
+  planned: Ask;
   meleeSide: number;
   pathHeading: number;
   pathSwerve: number;
@@ -142,6 +143,8 @@ export interface Fighter {
   slowLeft: number;
   rounds: number;
   timesInRow: number;
+  restOf: string;
+  restLeft: number;
   ammo: number[];
   reload: number[];
   loading: number;
@@ -150,10 +153,10 @@ export interface Fighter {
   invincibleLeft: number;
   yellowLock: number;
   reaction: ReactionKind | "";
+  fall: Fall;
   grip: Grip | null;
   grippedBy: number;
   ukemiPress: number;
-  ukemi: number;
   downValue: number;
   correction: number;
   comboDamage: number;
@@ -189,6 +192,7 @@ export interface Shot {
   team: number;
   target: number;
   tracking: number;
+  lostFor: number;
   x: number;
   y: number;
   z: number;
@@ -237,6 +241,7 @@ export interface Assist {
   stateFrame: number;
   gone: "" | "done" | "broken" | "lost";
   shots: number;
+  rate: number;
 }
 
 export type SimEvent = {
@@ -252,6 +257,7 @@ export type SimEvent = {
     | "jump"
     | "land"
     | "swing"
+    | "backfire"
     | "clash"
     | "down"
     | "forced"

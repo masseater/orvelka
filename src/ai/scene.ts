@@ -16,6 +16,7 @@ import {
   type Sight,
 } from "./eye.ts";
 import type { Kit } from "./kit.ts";
+import { guessLanding } from "./temper.ts";
 
 export interface Moment {
   w: Place;
@@ -85,7 +86,7 @@ export function readScene(kit: Kit, now: Moment, foe: Foe, mateInTrouble: boolea
     foe,
     distance: len3(dx, foe.y - me.y, dz),
     above: me.y - foe.y,
-    opening: openingOf(w, foe, me.slot),
+    opening: guessLanding(kit, foe, openingOf(w, foe, me.slot)),
     misreading: 1 + kit.misreads(`timing ${foe.slot}.${foe.since}`),
     redLock: seen.own.redLock,
     own: seen.own,

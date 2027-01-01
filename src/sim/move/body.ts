@@ -1,16 +1,17 @@
-import { atan2, clamp, cos, sin, turnTo } from "#/math.ts";
-import { noCmd, setState } from "#/sim/condition.ts";
-import { toss } from "#/sim/hit/index.ts";
+import { atan2, clamp, cos, len2, sin, turnTo } from "#/math.ts";
+import { keepOnlyWhileHeld } from "#/sim/ask.ts";
+import { setState } from "#/sim/condition.ts";
+import { slipOut, toss } from "#/sim/hit/index.ts";
 import { BTN } from "#/sim/input.ts";
 import { climbOf, dashSpeed, halting, stepSpeed } from "#/sim/legs.ts";
-import { ST, UKEMI, emit, spec, type Fighter, type World } from "#/sim/state.ts";
+import { ST, emit, spec, type Fighter, type World } from "#/sim/state.ts";
 import { flail, rouseIn } from "#/sim/thrown.ts";
 import { SYSTEM, collapses } from "#/tuning/index.ts";
 import { basis, lever, turnToTarget } from "./bearing.ts";
 import { HOP, driftInAir, underCeiling } from "./jump.ts";
-import { land, landingFrames, toNeutral } from "./landing.ts";
+import { land, toNeutral } from "./landing.ts";
 import { doUkemi, lie, stand } from "./recovery.ts";
-import { drag, legs, speedRate, spend } from "./speed.ts";
+import { coast, drag, legs, speedRate, spend } from "./speed.ts";
 import { cutHoming, stepLeft, stride } from "./step.ts";
 
 export function updateBody(w: World, f: Fighter): void {
@@ -24,10 +25,13 @@ export function updateBody(w: World, f: Fighter): void {
   f.stateFrame++;
   switch (f.state) {
     case ST.ground: {
-      f.boost = SYSTEM.boostMax;
+      if (!f.stepRest) f.boost = SYSTEM.boostMax;
       f.skipsLeft = m.skip?.times ?? 0;
       const v = g.walk * rate;
-      const grip = f.stepRest > 0 && !steered ? SYSTEM.step.endLoss / g.ride : SYSTEM.move.walkGrip;
+      const stops =
+        f.stepRest > 0 && !steered ? SYSTEM.step.endLoss / g.ride : SYSTEM.move.walkGrip;
+      const slides = !f.stepRest && len2(f.vx, f.vz) > v;
+      const grip = slides ? Math.min(stops, SYSTEM.inertia.lose.land) : stops;
       f.vx += (lx * v - f.vx) * grip;
       f.vz += (lz * v - f.vz) * grip;
       if (steered) f.yaw = turnTo(f.yaw, atan2(lx, lz), g.turn * SYSTEM.move.walkTurn);
@@ -107,8 +111,11 @@ export function updateBody(w: World, f: Fighter): void {
       break;
     }
     case ST.dashEnd: {
-      drag(f, halting(g, f.stateFrame, f.stateLength));
-      f.vy = -SYSTEM.move.dashEndSink * f.stateFrame;
+      coast(f, halting(g, f.stateFrame, f.stateLength));
+      f.vy =
+        f.vy > 0
+          ? underCeiling(f, f.vy - SYSTEM.lift.releaseLoss)
+          : Math.max(-climbOf(m, f.mode).sink, f.vy - SYSTEM.move.dashEndSink);
       if (f.stateFrame >= f.stateLength) setState(f, ST.fall);
       break;
     }
@@ -159,7 +166,7 @@ export function updateBody(w: World, f: Fighter): void {
       break;
     }
     case ST.guard: {
-      drag(f, SYSTEM.drag.guard);
+      coast(f, SYSTEM.drag.guard);
       f.vy *= SYSTEM.sink.guard;
       const active = f.stateFrame < f.stateLength - SYSTEM.react.guardEnd;
       if (
@@ -184,7 +191,8 @@ export function updateBody(w: World, f: Fighter): void {
     }
     case ST.recoil:
     case ST.burst: {
-      drag(f, SYSTEM.drag.recoil);
+      if (f.state === ST.burst) coast(f, SYSTEM.drag.recoil);
+      else drag(f, SYSTEM.drag.recoil);
       f.vy *= SYSTEM.sink.recoil;
       if (f.stateFrame >= f.stateLength) toNeutral(f);
       break;
@@ -203,17 +211,17 @@ export function updateBody(w: World, f: Fighter): void {
       break;
     }
     case ST.knock: {
+      slipOut(w, f);
       flail(f);
       if (f.ukemiPress > 0 && rouseIn(f) === 0) doUkemi(w, f);
       break;
     }
     case ST.ukemi: {
-      const q = f.ukemi >= UKEMI.slide ? SYSTEM.react.ukemi.slide : SYSTEM.react.ukemi.leap;
+      const q = SYSTEM.react.ukemi;
       drag(f, q.drag);
-      f.vy = f.grounded ? 0 : f.vy - q.gravity;
+      f.vy -= q.gravity;
       turnToTarget(w, f);
-      if (f.stateFrame >= f.stateLength)
-        setState(f, f.grounded ? ST.land : ST.fall, f.grounded ? landingFrames(f) : 0);
+      if (f.stateFrame >= f.stateLength) setState(f, ST.fall);
       break;
     }
     case ST.down: {
@@ -228,7 +236,7 @@ export function updateBody(w: World, f: Fighter): void {
         f.dirZ = lz;
         f.invincibleLeft = f.stateLength + SYSTEM.react.wakeInvincible;
         f.yellowLock = 0;
-        noCmd(f);
+        keepOnlyWhileHeld(i);
       }
       break;
     }
@@ -243,8 +251,7 @@ export function updateBody(w: World, f: Fighter): void {
         f.grounded = 0;
         emit(w, "jump", f, 3);
       } else if (f.grounded) {
-        f.vx = 0;
-        f.vz = 0;
+        drag(f, SYSTEM.drag.down);
         f.vy = 0;
       } else f.vy -= climbOf(m, f.mode).gravity;
       if (f.stateFrame >= f.stateLength) {

@@ -109,7 +109,7 @@ export const kedge: MachineMotion = {
     },
     "sub.b": {
       ready: { ...lean(0.2), ...SUPPORT },
-      fire: { ...lean(-0.35), pz: -1.4 },
+      fire: lean(-0.35),
       aim: "R",
       two: true,
       kick: 2.8,

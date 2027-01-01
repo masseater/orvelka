@@ -30,8 +30,8 @@ export default rules({
   modes: { base: { speed: 1, dashes: 6 } },
   main: {
     base: shell({
-      start: 14,
-      total: 34,
+      start: 17,
+      total: 37,
       dmg: 38,
       n: 2,
       gap: 4,
@@ -181,6 +181,7 @@ export default rules({
     ],
   }),
   routes: [
+    ["main", "last", ["sub.n", "spMelee.n"]],
     ["sub", "fire", ["spShot", "spMelee"]],
     ["spShot", "fire", ["sub", "spMelee"]],
     ["spMelee", "fire", ["sub", "spShot"]],
@@ -208,6 +209,6 @@ export default rules({
         feed: "main",
       }),
     },
-    shot: { press: "main", to: barnacle({ start: 11, total: 44, dmg: 102, from: [3.4, 8, 6] }) },
+    shot: { press: "main", to: barnacle({ start: 11, total: 44, dmg: 102, from: [-3.4, 8, 6] }) },
   },
 });

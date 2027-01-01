@@ -227,8 +227,8 @@ export class Bout {
       id: now,
       stage: hero.meleeStage,
       auto: next && meleeOf(hero)!.auto === true,
-      x: hero.input.cmdX as Way,
-      y: hero.input.cmdY as Way,
+      x: hero.input.ask.x as Way,
+      y: hero.input.ask.y as Way,
     });
   }
 

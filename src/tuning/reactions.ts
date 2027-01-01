@@ -16,9 +16,10 @@ interface Thrown {
 }
 
 const TABLE = {
-  stagger: { name: "よろけ", state: "stagger", frames: 46, launch: [0.55, 0] },
-  hardStagger: { name: "強よろけ", state: "stagger", frames: 60, launch: [0.5, 0.1] },
-  kneel: { name: "膝つきよろけ", state: "stun", frames: 54, launch: [0, 0], draws: true },
+  stagger: { name: "よろけ", state: "stagger", frames: 30, launch: [0.55, 0] },
+  midStagger: { name: "中よろけ", state: "stagger", frames: 42, launch: [0.5, 0.1] },
+  heavyStagger: { name: "大よろけ", state: "stagger", frames: 56, launch: [0.5, 0.1] },
+  kneel: { name: "引き寄せ", state: "stun", frames: 54, launch: [0, 0], draws: true },
   stun: { name: "弱スタン", state: "stun", frames: 90, launch: [0, 0] },
   hardStun: { name: "強スタン", state: "stun", frames: 90, launch: [0, 0], collapses: true },
   burn: { name: "炎上スタン", state: "stun", frames: 60, launch: [0, 0] },
@@ -32,6 +33,22 @@ const TABLE = {
   bounce: { name: "バウンド", state: "knock", launch: [0.5, -1.4], rebounds: true },
   forced: { name: "強制ダウン", state: "knock", launch: [1.1, 1.3] },
 } as const satisfies Record<string, Held | Thrown>;
+
+interface Falling {
+  name: string;
+  launch: Launch;
+}
+const FALLING = {
+  drill: { name: "錐揉み", launch: [1.1, 1.3] },
+  hurl: { name: "縦回転", launch: [0.8, 1.9] },
+  pierce: { name: "水平", launch: [2.3, 0.75] },
+  slump: { name: "崩れ落ち", launch: [0.35, 0.55] },
+  sweep: { name: "横回転", launch: [1.4, 1.1] },
+  spike: { name: "叩きつけ", launch: [0.8, -2.4] },
+} as const satisfies Record<string, Falling>;
+
+export type Fall = keyof typeof FALLING;
+export const FALLS: Readonly<Record<Fall, Falling>> = FALLING;
 
 export type ReactionKind = keyof typeof TABLE;
 export type HitKind = Exclude<ReactionKind, "forced">;
@@ -50,3 +67,12 @@ const keyed = (test: (r: Held | Thrown) => boolean): ((kind: ReactionKind | "") 
 export const untechable = keyed((r) => r.state === "knock" && r.ukemi === undefined);
 export const rebounds = keyed((r) => r.state === "knock" && r.rebounds === true);
 export const collapses = keyed((r) => r.state !== "knock" && r.collapses === true);
+
+const OWN_FALL: Partial<Record<ReactionKind, Fall>> = {
+  flip: "hurl",
+  dust: "sweep",
+  slam: "spike",
+  bounce: "spike",
+};
+export const fallOf = (kind: ReactionKind, struck: Fall = "drill"): Fall =>
+  OWN_FALL[kind] ?? struck;

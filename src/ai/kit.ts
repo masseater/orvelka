@@ -2,6 +2,7 @@ import type { Pad } from "#/sim/index.ts";
 import { CPU, type Weights } from "#/tuning/index.ts";
 import type { Blow, Wound } from "./combo.ts";
 import { misjudgment, type Skill } from "./notice.ts";
+import { drawTemper, type Manner, type Temper } from "./temper.ts";
 
 export type Weighted<T> = [T, number][];
 export type Tactic = "tradeShots" | "waitForOpening" | "closeIn" | "fallBack" | "helpMate";
@@ -40,6 +41,15 @@ interface Mind {
   tacticLeft: number;
   tide: Tide;
   panic: number;
+  pressure: number;
+  hurting: boolean;
+  temper: Temper;
+  favouriteSide: -1 | 1;
+  steppedAt: number;
+  lapse: number;
+  focusLeft: number;
+  absorbedFor: number;
+  manners: Map<number, Manner>;
   hitsSeen: number;
   foeHpsSeen: readonly number[];
   myRecentHits: readonly { at: number; slot: number; blow: Blow }[];
@@ -80,6 +90,15 @@ const fresh = (seed: number, slot: number): Mind => ({
   tacticLeft: 0,
   tide: "evenStand",
   panic: 0,
+  pressure: 0,
+  hurting: false,
+  temper: { boldness: 1, patience: 1, repeats: 0 },
+  favouriteSide: 1,
+  steppedAt: -999,
+  lapse: 0,
+  focusLeft: 0,
+  absorbedFor: 0,
+  manners: new Map(),
   hitsSeen: 0,
   foeHpsSeen: [],
   myRecentHits: [],
@@ -95,6 +114,8 @@ const TIMERS = [
   "burstRetryIn",
   "chargesAgainIn",
   "tacticLeft",
+  "focusLeft",
+  "absorbedFor",
 ] as const;
 
 export class Kit {
@@ -106,15 +127,41 @@ export class Kit {
     this.weights = weights;
     this.skill = CPU.levels[level]!;
     this.mind = fresh(seed, slot);
+    this.mind.temper = drawTemper(() => this.random());
+    this.mind.favouriteSide = this.random() < 0.5 ? 1 : -1;
   }
 
   copy(from: Kit): void {
     const { mind } = from;
-    this.mind = { ...mind, plannedPads: mind.plannedPads.slice(), rolls: new Map(mind.rolls) };
+    this.mind = {
+      ...mind,
+      plannedPads: mind.plannedPads.slice(),
+      rolls: new Map(mind.rolls),
+      manners: new Map(mind.manners),
+    };
   }
 
   get panic(): number {
     return this.mind.panic * (1 - this.skill.playsForTeam * this.weights.panic.resistedByTeamPlay);
+  }
+
+  get slowness(): number {
+    const { lapse, absorbedFor } = this.mind;
+    const W = this.weights.attention;
+    return (
+      1 +
+      this.panic * this.weights.panic.noticesSlower +
+      lapse * W.lapseSlows +
+      (absorbedFor > 0 ? W.absorbedSlows : 0)
+    );
+  }
+
+  get dodges(): number {
+    return this.skill.dodges * (1 - this.mind.lapse * this.weights.attention.lapseMisses);
+  }
+
+  get fumbles(): number {
+    return this.skill.fumbles * (1 + this.mind.pressure * this.weights.panic.fumblesMore);
   }
 
   get tacticWeights() {
@@ -165,12 +212,12 @@ export class Kit {
     return this.rollOf(key) < p;
   }
 
-  misreads(key: string): number {
-    return (
-      misjudgment(this.rollOf(key)) *
-      this.skill.misreadsTimingBy *
-      (1 + this.panic * this.weights.panic.misreadsMore)
-    );
+  absorb(frames: number): void {
+    this.mind.absorbedFor = Math.max(this.mind.absorbedFor, frames);
+  }
+
+  misreads(key: string, by = this.skill.misreadsTimingBy): number {
+    return misjudgment(this.rollOf(key)) * by * (1 + this.panic * this.weights.panic.misreadsMore);
   }
 
   pressFrames(): number {

@@ -1,14 +1,8 @@
 import { finale, stance, under } from "#/camera/board-kit.ts";
-import { duet, snipe, wide, bore } from "#/camera/cue-kit.ts";
+import { bore, duet } from "#/camera/cue-kit.ts";
 import type { MachineCues } from "#/camera/machine-cues.ts";
 
 export const capstan: MachineCues = {
-  shots: {
-    sub: wide({ dolly: 1.08 }),
-    "sub.back": wide({ dolly: 1.12 }),
-    spmelee: wide({ dolly: 1.1 }),
-    cs: snipe(),
-  },
   boards: {
     super: ({ start }) => ({
       cuts: [

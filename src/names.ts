@@ -6,7 +6,7 @@ const FORMS: Record<string, readonly string[]> = {
   kedge: ["RAPID", "LONG GUN"],
   harpoon: ["SPEAR", "UNARMED"],
   ballast: ["FRONT LOAD", "REAR LOAD", "NO LOAD"],
-  outrigger: ["ATTACHED", "DEPLOYED"],
+  outrigger: ["ATTACHED", "CLINGING"],
   capstan: ["SLACK", "1 TURN", "2 TURNS", "3 TURNS", "REVERSE"],
 };
 const CRAFT: Record<string, string> = {
@@ -26,8 +26,9 @@ const KINDS: Record<keyof typeof KIND, string> = {
 
 const FATES: Record<ReactionKind, string> = {
   stagger: "Stagger",
-  hardStagger: "Heavy stagger",
-  kneel: "Crumple",
+  midStagger: "Medium stagger",
+  heavyStagger: "Heavy stagger",
+  kneel: "Pull",
   stun: "Stun",
   hardStun: "Heavy stun",
   burn: "Burn",

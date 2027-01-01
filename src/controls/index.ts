@@ -12,8 +12,6 @@ export {
   type Cue,
   type DeviceId,
   type Intent,
-  type KeyPress,
-  type PadLike,
   type Prompt,
   type Refusal,
   type Way,

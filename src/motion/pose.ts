@@ -179,16 +179,31 @@ export interface Gait {
   high: number;
 }
 
+export interface Chassis {
+  trunk: number;
+  depth: number;
+  lean: number;
+  cant: number;
+  give: number;
+  slack: number;
+  tread: number;
+  nod: number;
+  lift: number;
+  list: number;
+  thigh: number;
+}
+
 export interface Style {
   leg: number;
   arm: number;
   stride: number;
   heavy: number;
   hover: boolean;
-  surf?: Part;
+  surf?: { kick: Part; ride: Part };
   gunBody: boolean;
   aimWrist: number;
   gait: Gait;
+  chassis?: Chassis;
   knee?: number;
   astride?: readonly [fore: number, aft: number];
   fold?: number;
@@ -199,10 +214,9 @@ export interface Style {
   dome?: boolean;
   prop?: number;
   stoop?: number;
-  bounce?: number;
-  squat?: number;
   cant?: number;
   grasp?: number;
+  inner?: number;
   sling?: { at: readonly [number, number, number]; turn: readonly [number, number, number] };
   fore?: readonly [number, number, number];
   wield?: Wield;

@@ -2,16 +2,12 @@ import {
   Fn,
   If,
   add,
-  cos,
   float,
-  interleavedGradientNoise,
   lightShadowMatrix,
   min,
   normalWorldGeometry,
   positionWorld,
   renderGroup,
-  screenCoordinate,
-  sin,
   texture,
   uniform,
   vec2,
@@ -22,6 +18,7 @@ import {
   DepthTexture,
   DirectionalLight,
   LessEqualCompare,
+  LinearFilter,
   Matrix4,
   Object3D,
   RenderTarget,
@@ -44,8 +41,6 @@ const RING = Array.from({ length: TAPS }, (_, k) => {
   const [turn, out] = [k * Math.PI * (3 - Math.sqrt(5)), Math.sqrt((k + 0.5) / TAPS)];
   return [Math.cos(turn) * out, Math.sin(turn) * out] as const;
 });
-const spin = interleavedGradientNoise(screenCoordinate.xy).mul(Math.PI * 2);
-const turned = vec2(cos(spin), sin(spin)).toVar();
 
 class Caster extends Object3D {
   readonly shadow: DirectionalLightShadow;
@@ -102,6 +97,7 @@ class Cast extends ShadowNode {
   setupRenderTarget({ mapSize: { width, height } }: DirectionalLightShadow): Film {
     const depthTexture = new DepthTexture(width, height, UnsignedShortType);
     depthTexture.compareFunction = LessEqualCompare;
+    depthTexture.magFilter = depthTexture.minFilter = LinearFilter;
     return { shadowMap: new RenderTarget(width, height, { count: 0, depthTexture }), depthTexture };
   }
 
@@ -119,12 +115,12 @@ class Cast extends ShadowNode {
     _: NodeBuilder,
     { depthTexture, shadowCoord: at }: { depthTexture: DepthTexture; shadowCoord: F3 },
   ): F1 {
-    const read = (x: number, y: number): F1 => {
-      const off = vec2(turned.x.mul(x).sub(turned.y.mul(y)), turned.y.mul(x).add(turned.x.mul(y)));
-      return f1(
-        texture(depthTexture, at.xy.add(off.mul(this.from.blur)) as unknown as F2).compare(at.z),
+    const read = (x: number, y: number): F1 =>
+      f1(
+        texture(depthTexture, at.xy.add(vec2(x, y).mul(this.from.blur)) as unknown as F2).compare(
+          at.z,
+        ),
       );
-    };
     return f1(
       Fn(() => {
         const open = float(1).toVar();
@@ -173,12 +169,7 @@ export class Sun {
     this.size(size);
     this.aim(0, 0, 0, half);
     const [still, live] = [this.still, this.live].map((c) => new Cast(c) as unknown as F1);
-    this.open = f1(
-      Fn(() => {
-        turned.toStack();
-        return min(still!, live!);
-      })(),
-    );
+    this.open = f1(min(still!, live!));
     (this.light.shadow as unknown as { shadowNode: Node }).shadowNode = this.open;
   }
 

@@ -59,8 +59,8 @@ export default rules({
   },
   main: {
     a: spear({
-      start: 15,
-      total: 34,
+      start: 18,
+      total: 37,
       dmg: 80,
       ammo: { max: 5, reload: 145 },
       speed: 6,
@@ -68,8 +68,8 @@ export default rules({
       use: { for: "poke", at: [20, 186], weight: 4.4 },
     }),
     b: spear({
-      start: 13,
-      total: 34,
+      start: 16,
+      total: 37,
       dmg: 54,
       n: 2,
       gap: 6,
@@ -192,6 +192,7 @@ export default rules({
     speed: 3.7,
     home: 1.8,
     life: 190,
+    hunts: 3,
     phases: [{ for: 36 }, { for: 20, home: 20, speed: 0.6, seek: true }, { home: 1.4, speed: 5.8 }],
     pitch: 62,
     from: [0.6, 14.4, -1],
@@ -211,7 +212,7 @@ export default rules({
     blow: { active: 8, reach: 20, corr: 0.5, hit: "slam", dmg: 235 },
   }),
   routes: [
-    ["main", "fire", ["melee"]],
+    ["main", "fire", ["spShot.n", "spMelee"]],
     ["sub", "fire", ["spMelee"]],
     ["sub", "fire", ["melee", "spShot"], "a"],
     ["sub", "start", ["melee", "step"], "b"],

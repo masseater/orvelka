@@ -1,19 +1,24 @@
 import {
+  Color,
+  CylinderGeometry,
   Mesh,
+  MeshStandardNodeMaterial,
   NeutralToneMapping,
   PCFShadowMap,
   Scene,
   WebGPURenderer,
   type BufferGeometry,
   type Material,
+  type Texture,
   type Vector3,
 } from "three/webgpu";
 import { isStock } from "#/mech/index.ts";
-import { Air, held, hidden, type Mirror } from "#/render/index.ts";
+import { Air, Mirror, held, hidden, inkLines } from "#/render/index.ts";
 import type { Stage } from "#/tuning/index.ts";
 import { Chart } from "./chart.ts";
 import { Daylight } from "./daylight.ts";
-import { Glass, HEART, share } from "./glass.ts";
+import { Glass, share } from "./glass.ts";
+import { assembleArena, createGridArena } from "./grid-arena.ts";
 import { castMaterial, opening, propMaterial, unmelted, type Prop } from "./ground.ts";
 import { Lamps } from "./lamps.ts";
 import { loam } from "./loam.ts";
@@ -27,7 +32,7 @@ import { Ruins } from "./ruins.ts";
 import { buildDecks } from "./scenery.ts";
 import { wetness, type Wet } from "./shore.ts";
 import { raze } from "./site.ts";
-import { environment, fill, skyDome } from "./sky.ts";
+import { STUDIO, environment, fill, skyDome, sunLight } from "./sky.ts";
 import { soilMaterial } from "./soil.ts";
 import { MOVES, STANDS, Sun } from "./sun.ts";
 import { Water, raisedFirst } from "./water.ts";
@@ -84,6 +89,7 @@ export interface Arena {
 }
 
 export function createArena(renderer: WebGPURenderer, stage: Stage, shadow = 4096): Arena {
+  if (stage.training) return createGridArena(renderer, stage, shadow);
   const look = LOOKS[stage.id]!;
   const scene = new Scene();
   const weather = weatherOf(stage.id);
@@ -92,7 +98,9 @@ export function createArena(renderer: WebGPURenderer, stage: Stage, shadow = 409
   const env = environment(renderer, look.sky, weather);
   scene.environment = env.texture;
   scene.environmentIntensity = AMBIENCE;
-  (scene as unknown as { fogNode: unknown }).fogNode = new Air(look.sky).fog();
+  const air = new Air(look.sky);
+  (scene as unknown as { fogNode: unknown }).fogNode = air.fog();
+  const ink = inkLines(air);
   const rock = rockOf(stage);
   const lamps = new Lamps();
   const sun = new Sun(look.sky, stage.half * 1.12, shadow);
@@ -155,7 +163,7 @@ export function createArena(renderer: WebGPURenderer, stage: Stage, shadow = 409
     ...(decks ? [new Mesh(decks, soilMaterial(maps, soil, day, water, unmelted(open)))] : []),
   ];
   mirror.asides.push(
-    ...[...floors.slice(1), ...glass.meshes].map(hidden),
+    ...[...floors.slice(1), ...glass.meshes, ink].map(hidden),
     held(open.melt, "value", 0),
     held(rock.ground, "drawRange", { start: 0, count: raisedFirst(rock.ground) }),
   );
@@ -163,15 +171,21 @@ export function createArena(renderer: WebGPURenderer, stage: Stage, shadow = 409
     floor.receiveShadow = true;
     floor.renderOrder = 0.5;
   }
-  scene.add(props, walls, ...casts, ...glass.meshes, ...floors);
+  scene.add(props, walls, ...casts, ...glass.meshes, ...floors, ink);
   const kept = new Set([rock.shape, rock.near, rock.ground, brittle.shape, falling.geometry]);
   scene.add(...sun.parts, ...lamps.flashes, fill(look.sky));
-  return {
+  return assembleArena({
     field: stage,
     scene,
     mirror,
     lamps,
     wet: wetness(rock.site, soil.kind),
+    glass,
+    ruins,
+    sun,
+    sky,
+    env,
+    open,
     stand(shape) {
       const m = new Mesh(lean(shape), fixed.solid);
       m.castShadow = m.receiveShadow = true;
@@ -179,27 +193,58 @@ export function createArena(renderer: WebGPURenderer, stage: Stage, shadow = 409
       scene.add(m);
       return m;
     },
-    glass,
-    ruins,
-    focus(i, eye, at) {
-      if (at) open.focus.value.set(at.x, at.y + HEART, at.z);
-      open.melt.value = at ? 1 : 0;
-      glass.show(i, eye, at);
-    },
-    shade: (size) => sun.size(size),
-    drift(seconds) {
-      sky.drift(seconds);
-      water.drift(seconds);
-    },
-    tighten: (x, z, r) => sun.aim(x, 8, z, r),
-    aim: (x, y, z, r) => sun.aim(x, y, z, r),
-    dispose() {
-      release(scene, (x) => kept.has(x) || isStock(x) || x.hasAttribute("skinIndex"));
+    drift: (seconds) => water.drift(seconds),
+    keep: (x) => kept.has(x),
+    extraDispose() {
       maps.chart.dispose();
       poses.map.dispose();
-      sun.dispose();
-      env.dispose();
-      mirror.dispose();
+    },
+  });
+}
+
+export type StudioArena = Pick<Arena, "field" | "scene" | "mirror" | "lamps" | "wet" | "dispose">;
+
+export function createStudioArena(
+  renderer: WebGPURenderer,
+  stage: Stage,
+  shadow = 1024,
+  envTexture?: Texture,
+  background = 0x141923,
+): { arena: StudioArena; flat: Stage; floor: Mesh } {
+  const flat: Stage = { ...stage, solids: [] };
+  const scene = new Scene();
+  scene.background = new Color(background);
+  const ownedEnv = envTexture ? null : environment(renderer, STUDIO);
+  scene.environment = envTexture ?? ownedEnv!.texture;
+  scene.environmentIntensity = AMBIENCE;
+  const sun = sunLight(STUDIO, 90, shadow);
+  sun.position.set(...STUDIO.sunDir).multiplyScalar(180);
+  const lamps = new Lamps();
+  scene.add(sun, sun.target, ...lamps.flashes, fill(STUDIO), inkLines());
+  const floor = new Mesh(
+    new CylinderGeometry(400, 400, 0.4, 48),
+    new MeshStandardNodeMaterial({ color: 0x1d2432, roughness: 0.94 }),
+  );
+  floor.position.y = -0.2;
+  floor.receiveShadow = true;
+  scene.add(floor);
+  const mirror = new Mirror([]);
+  const wet: Wet = () => 0;
+  return {
+    flat,
+    floor,
+    arena: {
+      field: flat,
+      scene,
+      mirror,
+      lamps,
+      wet,
+      dispose() {
+        release(scene, (x) => isStock(x) || x.hasAttribute("skinIndex"));
+        sun.shadow.map?.dispose();
+        mirror.dispose();
+        ownedEnv?.dispose();
+      },
     },
   };
 }

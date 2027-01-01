@@ -179,10 +179,11 @@ html {
   animation: from-left var(--enter) var(--glide) backwards;
   position: relative;
   flex: 1 1 0;
+  container-type: inline-size;
   transition: flex-grow var(--enter) var(--glide);
 }
 .strips .wild {
-  flex-grow: 0.46;
+  flex-grow: 0.72;
   display: grid;
   place-items: end center;
   padding-bottom: 0.7rem;
@@ -208,7 +209,7 @@ html {
   left: 0.4rem;
   bottom: 0.7rem;
   display: grid;
-  font-size: 0.48rem;
+  font-size: min(0.48rem, (100cqw - 0.8rem) / var(--long, 4));
   white-space: nowrap;
 }
 .strips li:first-child > b {
@@ -220,7 +221,7 @@ html {
   box-shadow: 0 0 0 0.1rem var(--gold);
 }
 .strips .wild[aria-selected="true"] {
-  flex-grow: 0.6;
+  flex-grow: 0.9;
   color: var(--gold);
 }
 .strips [aria-selected="true"] img {
@@ -232,7 +233,7 @@ html {
   padding: 0.18rem 0.44rem;
   background: var(--gold);
   color: var(--ink);
-  font-size: 0.66rem;
+  font-size: min(0.66rem, (100cqw - 0.96rem) / var(--long, 4));
 }
 .strips footer {
   --pad: 0.3rem;
@@ -272,14 +273,14 @@ html {
     flex-grow: 1.4;
   }
   .strips .wild {
-    flex-grow: 0.7;
+    flex-grow: 1;
   }
   .strips .wild[aria-selected="true"] {
-    flex-grow: 0.9;
+    flex-grow: 1.25;
   }
   .strips [aria-selected="true"] > b {
     padding: 0.14rem 0.3rem;
-    font-size: 0.48rem;
+    font-size: min(0.48rem, (100cqw - 0.68rem) / var(--long, 4));
   }
   .strips footer {
     font-size: 0.46rem;

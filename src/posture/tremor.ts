@@ -226,7 +226,10 @@ export class Seismograph {
       else this.v.copy(this.tips[i]!).applyMatrix4(mat);
       if (layer !== FINAL && this.still(i)) this.early.add(`${layer}|${i}`);
       else this.early.delete(`${layer}|${i}`);
-      this.v.toArray().forEach((x, c) => (this.track.at(layer, i * 3 + c)[this.len] = x));
+      const base = i * 3;
+      this.track.at(layer, base)[this.len] = this.v.x;
+      this.track.at(layer, base + 1)[this.len] = this.v.y;
+      this.track.at(layer, base + 2)[this.len] = this.v.z;
     });
   }
 

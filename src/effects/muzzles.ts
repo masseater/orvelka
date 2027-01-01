@@ -63,6 +63,8 @@ const MUZZLES: Record<string, string[]> = {
   "skipjack.spshot.side": ["lamp"],
   "skipjack.fly.main": ["lamp"],
   "outrigger.main": ["gunR", "gunL"],
+  "outrigger.spshot": ["gunR", "gunL"],
+  "outrigger.spmelee": ["gunR", "gunL"],
   "outrigger.sub": ["tubeR", "tubeL"],
   "outrigger.spshot.fore": ["gunR", "gunL"],
   "outrigger.cs": ["gunR", "gunL"],

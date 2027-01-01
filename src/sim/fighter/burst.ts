@@ -42,13 +42,10 @@ export function tryBurst(w: World, f: Fighter): boolean {
     f.comboDamage = 0;
     f.downValue = 0;
     setState(f, ST.burst, b.escapeLock);
-    f.vx = 0;
     f.vy = b.escapeLift;
-    f.vz = 0;
   } else {
     f.invincibleLeft = Math.max(f.invincibleLeft, b.startLock);
     setState(f, ST.burst, b.startLock);
-    f.vy = 0;
     for (const v of w.fighters)
       if (v.team !== f.team && v.lastHitBy === f.slot) hoist(w, f, v, b.startLock + b.foeHeld);
   }

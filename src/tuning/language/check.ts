@@ -98,7 +98,14 @@ function names(s: Sheet): Problem[] {
 }
 function links(s: Sheet): Problem[] {
   const made = new Set(movesOf(s).flatMap(({ name }) => [name, name.split(".")[0]!])),
-    keys = new Set([...made, "melee", "step", "jump", ...(s.rules.morph ? ["morph"] : [])]),
+    keys = new Set([
+      ...made,
+      ...SHAPED.map((k) => `${k}.n`),
+      "melee",
+      "step",
+      "jump",
+      ...(s.rules.morph ? ["morph"] : []),
+    ]),
     gains = new Set([...made, "melee", "block"]);
   const lost = (known: ReadonlySet<string>, file: keyof Sheet, path: Path, k: string): Problem[] =>
     known.has(k) ? [] : [bad(file, path, `${k} という技はない`)];
@@ -107,6 +114,10 @@ function links(s: Sheet): Problem[] {
     ...(s.rules.routes ?? []).flatMap(([from, , to], i) => [
       ...lost(keys, "rules", ["routes", i, 0], from),
       ...to.flatMap((k, j) => lost(keys, "rules", ["routes", i, 2, j], k)),
+    ]),
+    ...(s.rules.rates ?? []).flatMap(([from, to], i) => [
+      ...lost(keys, "rules", ["rates", i, 0], from),
+      ...lost(keys, "rules", ["rates", i, 1], to),
     ]),
     ...everywhere(s).flatMap(([file, k, v, path]) =>
       k === "feed"
@@ -185,7 +196,9 @@ function order(s: Sheet): Problem[] {
         : [];
     return [
       ...late("start", "total"),
-      ...late("steady", "start"),
+      ...late("start", "opens"),
+      ...late("opens", "total"),
+      ...late("sight", "start"),
       ...late("from", "to"),
       ...late("least", "max"),
       ...(k === "phases"
@@ -208,6 +221,9 @@ function order(s: Sheet): Problem[] {
         : []),
       ...(path.at(-2) === "stages" && v.total !== undefined && v.start + (v.active ?? 0) > v.total
         ? [bad(file, [...path, "total"], `当たり終わる前に${v.total}コマで終わる`)]
+        : []),
+      ...(path.at(-2) === "stages" && v.backfire >= v.start
+        ? [bad(file, [...path, "backfire"], `段の始まりより前になる。${v.start - 1}以下で書く`)]
         : []),
       ...(path.at(-2) === "stages" && !v.way
         ? ["spot", "via", "exit", "by", "speed"]
@@ -247,6 +263,23 @@ function uses(s: Sheet): Problem[] {
     .filter((m) => !told(m))
     .map(({ file, path }) => bad(file, path, "CPU の使いどころ（use）がない"));
 }
+const FLYING = [
+  "beam",
+  "bolt",
+  "lance",
+  "shell",
+  "tracer",
+  "needle",
+  "spear",
+  "missile",
+  "torpedo",
+  "flare",
+  "hook",
+  "fin",
+  "surf",
+  "buoy",
+  "lamp",
+] as const;
 const ONLY: Readonly<Record<string, readonly string[]>> = {
   hops: ["skim"],
   hop: ["skim"],
@@ -273,23 +306,9 @@ const ONLY: Readonly<Record<string, readonly string[]>> = {
   around: ["drone"],
   park: ["drone"],
   lure: ["drone"],
-  phases: [
-    "beam",
-    "bolt",
-    "lance",
-    "shell",
-    "tracer",
-    "needle",
-    "spear",
-    "missile",
-    "torpedo",
-    "flare",
-    "hook",
-    "fin",
-    "surf",
-    "buoy",
-    "lamp",
-  ],
+  phases: FLYING,
+  hunts: FLYING,
+  leads: [...FLYING, "ray"],
 };
 const fits = (s: Sheet): Problem[] =>
   everywhere(s).flatMap(([file, k, v, path]) => {

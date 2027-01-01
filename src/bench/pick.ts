@@ -2,10 +2,13 @@ import { NEUTRAL, spec, stageOf, stepWorld, type Fighter, type World } from "#/s
 import { enter, parse, rig, struck } from "#/trials/index.ts";
 import {
   CARDS,
+  FALLS,
   REACTIONS,
+  SYSTEM,
   actionsOf,
   derived,
   isMelee,
+  type Fall,
   type HitKind,
   type MoveCard,
 } from "#/tuning/index.ts";
@@ -95,7 +98,7 @@ export const drain = (f: Fighter): void =>
     if (a?.ammo?.mode === "hand") f.ammo[i] = 0;
   });
 
-export function strike(w: World, me: Fighter, how: string | null, by = 2): void {
+export function strike(w: World, me: Fighter, how: string | null, by = 2, fall?: Fall): void {
   if (!how) return;
   const [
     hit,
@@ -115,6 +118,17 @@ export function strike(w: World, me: Fighter, how: string | null, by = 2): void 
     dz,
     false,
     y,
-    { push, lift, down, dmg: 70 },
+    {
+      push,
+      lift,
+      down,
+      dmg: 70,
+      ...(fall && {
+        fall,
+        push: FALLS[fall].launch[0],
+        lift: FALLS[fall].launch[1],
+        down: SYSTEM.damage.downLimit,
+      }),
+    },
   );
 }

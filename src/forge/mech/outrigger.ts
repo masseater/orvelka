@@ -28,7 +28,6 @@ import {
   toward,
   type Cage,
 } from "#/forge/cage.ts";
-import { tracer } from "#/forge/joinery.ts";
 import { HARD, M, aim, bell, hand, piston } from "#/forge/kit.ts";
 import { calfPlates, footArch, sternPlates } from "#/forge/limbs.ts";
 import { add, around, box, cyl, move, paint, sym, type Solid } from "#/forge/sdf.ts";
@@ -1769,101 +1768,6 @@ const pairedSlug = (r: number, back: number, waist: number, nose: number): Solid
     lines,
   );
 };
-export function caneShot(b: Blueprint): void {
-  b.frame("cane", turnZ(add(pairedSlug(0.6, -1.7, 1, 2.4), tracer(0.15, -1.84))), {
-    h: 0.03,
-    name: "twin slug",
-  });
-}
-export function dropMine(b: Blueprint): void {
-  const shell = chamfered(
-      rod(
-        [
-          [-1.2, 0.6],
-          [-0.44, 1.44],
-          [0.44, 1.44],
-          [1.2, 0.6],
-        ],
-        teal,
-      ),
-      0.05,
-    ),
-    [upper, lower] = steps(shell, 0.3, flat(0));
-  const horn = plated(
-    chamfered(
-      carve(
-        {
-          front: twin([
-            [0.3, -0.26],
-            [0.36, 0],
-            [0.2, 0.3],
-          ]),
-          side: [
-            [0.9, -0.3],
-            [1.62, -0.18],
-            [1.96, 0],
-            [1.62, 0.2],
-            [0.9, 0.34],
-          ],
-        },
-        gun,
-        [0, 0, 1.3],
-      ),
-      0.03,
-    ),
-    0.018,
-  );
-  b.frame(
-    "trap",
-    add(
-      plated(facing(upper!, [0, 0.6, 1], 0.12, 0.05, 0.6, 0.3), 0.03),
-      plated(facing(dye(lower!, all, coal), [0, -0.6, 1], 0.12, 0.05, 0.6, 0.3), 0.03),
-      core(shell, 0.2, dark),
-      plated(
-        rod(
-          [
-            [-0.09, 1.34],
-            [0.09, 1.34],
-          ],
-          coral,
-        ),
-        0,
-      ),
-      around(horn, "y", 4),
-      plated(
-        rod(
-          [
-            [1.1, 0.46],
-            [1.36, 0.4],
-          ],
-          coal,
-        ),
-        0.03,
-      ),
-      plated(
-        rod(
-          [
-            [1.3, 0.16],
-            [1.46, 0.14],
-          ],
-          eye,
-        ),
-        0,
-      ),
-      plated(
-        rod(
-          [
-            [-1.5, 0.3],
-            [-1.1, 0.42],
-          ],
-          gun,
-        ),
-        0.02,
-      ),
-    ),
-    { h: 0.03, name: "drop mine" },
-  );
-}
 export function swimmer(b: Blueprint): void {
   const vane = plated(
     carve(

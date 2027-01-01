@@ -1,5 +1,5 @@
 import type { MatchSetup, Slot } from "#/sim/index.ts";
-import { BURSTS, CPU, MACHINES, STAGES, type BurstId } from "#/tuning/index.ts";
+import { BATTLE_STAGES, BURSTS, CPU, MACHINES, STAGES, type BurstId } from "#/tuning/index.ts";
 import { SEATS } from "./timeline.ts";
 
 export interface BoutPlan {
@@ -331,7 +331,11 @@ function planBout(t: Table, random: () => number): BoutPlan {
   return {
     id: draw(UINT32),
     nthBout: t.boutCount,
-    setup: { stage: stage === ANY ? draw(STAGES.length) : stage, seed: draw(UINT31), slots },
+    setup: {
+      stage: stage === ANY ? BATTLE_STAGES[draw(BATTLE_STAGES.length)]! : stage,
+      seed: draw(UINT31),
+      slots,
+    },
     seats: t.seats.map((seat) => seat.no),
     hands: t.seats.map((seat) => seat.hand),
     cpuLevels: t.seats.map((seat, n) =>

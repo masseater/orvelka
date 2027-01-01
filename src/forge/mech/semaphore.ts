@@ -24,7 +24,6 @@ import {
   toward,
   type Cage,
 } from "#/forge/cage.ts";
-import { tracer, wrapped } from "#/forge/joinery.ts";
 import { HARD, M, hand } from "#/forge/kit.ts";
 import type { Plane } from "#/forge/mesh.ts";
 import {
@@ -1705,83 +1704,6 @@ function bunting(b: Blueprint, bone: string, k: number): void {
       ),
     ),
     { h: 0.018, name: `${bone} sleeve` },
-  );
-}
-
-export function broadside(b: Blueprint): void {
-  b.frame(
-    "salvo",
-    turnZ(
-      add(
-        turned(
-          [
-            [0, -2.2],
-            [0.54, -2.2, 0.02],
-            [0.84, -1.84, 0.12],
-            [0.89, -1.5],
-            [0, -1.5],
-          ],
-          brass,
-        ),
-        tracer(0.2, -2.2),
-        turned(
-          [
-            [0, -1.54],
-            [0.92, -1.54, 0.01],
-            [0.92, -0.84],
-            [0, -0.84],
-          ],
-          navy,
-        ),
-        ...[-1.34, -1.06].map((y) =>
-          turned(
-            [
-              [0.84, y - 0.1],
-              [0.985, y - 0.07, 0.02],
-              [0.985, y + 0.07, 0.02],
-              [0.84, y + 0.1],
-            ],
-            brass,
-          ),
-        ),
-        wrapped(0.92, -0.86, 0.16, {
-          cols: 8,
-          rows: 2,
-          n: 2,
-          ink: (c, r) => ((c + r) % 2 ? blue : main),
-        }),
-        turned(
-          [
-            [0, 0.14],
-            [0.92, 0.14],
-            [0.92, 0.5],
-            [0, 0.5],
-          ],
-          yellow,
-        ),
-        turned(
-          [
-            [0, 0.48],
-            [0.92, 0.48, 0, 0.16],
-            [0.33, 2.36],
-            [0, 2.36],
-          ],
-          scarlet,
-        ),
-        turned(
-          [
-            [0, 2.3],
-            [0.38, 2.3, 0.02],
-            [0.34, 2.5, 0.02],
-            [0.24, 2.54],
-            [0.16, 2.86, 0.05],
-            [0, 2.9],
-          ],
-          brass,
-        ),
-      ),
-    ),
-    { h: 0.03, name: "broadside shell" },
   );
 }
 

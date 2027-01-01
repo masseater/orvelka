@@ -21,6 +21,8 @@ import {
 } from "three/tsl";
 import type { CubeTexture, Texture } from "three/webgpu";
 import {
+  cutAt,
+  cutStill,
   f1,
   f2,
   f3,
@@ -48,6 +50,15 @@ const PLAIN = 0.04;
 const GRAZE = 1 / 21;
 const SMOOTHEST = 0.045;
 const GLARE = { sun: 0.6, flash: 0.16 } as const;
+const STEPS = [
+  [0.05, 0.42],
+  [0.56, 0.44],
+] as const;
+const SPOT = 0.45;
+const DUSK = 0.26;
+
+const stepped = (nl: F1, cut: typeof cutAt): F1 =>
+  f1(STEPS.map(([at, rise]) => f1(cut(nl, at).mul(rise))).reduce((sum, part) => f1(sum.add(part))));
 const scaled = (v: V, k: number): F3 => f3(vec3(v[0] * k, v[1] * k, v[2] * k));
 
 const blur = (): F1 => {
@@ -126,18 +137,18 @@ export class Daylight {
       };
       const facing = metal ? f3(mix(vec3(PLAIN), base, metal)) : f1(float(PLAIN));
       const spare = f3((facing as F3).mul(kept.reciprocal().sub(1)).add(1));
-      const struck = (l: F3, light: F3, most: number): F3 => {
+      const struck = (l: F3, light: F3, most: number, cut: typeof cutAt): F3 => {
         const h = normalize(l.add(v));
-        const nl = clamp(dot(n, l), 0, 1);
+        const nl = stepped(f1(dot(n, l)), cut);
         const nh = clamp(dot(n, h), 0, 1);
         const vh = clamp(dot(v, h), 0, 1);
         const edge = exp2(vh.mul(-5.55473).sub(6.98316).mul(vh));
         const bright = (f0: F3): F3 => f3(f0.mul(edge.oneMinus()).add(edge));
         const spread = nh.mul(nh).mul(a2.oneMinus()).oneMinus();
         const peak = a2
-          .div(spread.mul(spread))
-          .mul(0.5 / Math.PI)
-          .div(max(mix(nl.mul(nv).mul(2), nl.add(nv), a), 1e-6));
+          .reciprocal()
+          .mul(cut(f1(a2.div(spread)), SPOT))
+          .mul(0.25 / Math.PI);
         const deep = bright(float(PLAIN) as unknown as F3)
           .oneMinus()
           .mul(1 / Math.PI);
@@ -163,9 +174,15 @@ export class Daylight {
       const total = metal
         ? f3(mix(vec3(bounced), thrown(base), metal))
         : (bounced as unknown as F3);
-      const lamp = this.rays.mul(mix(vec3(...this.shade), vec3(1, 1, 1), this.sun.open));
+      const lamp = this.rays.mul(cutAt(f1(this.sun.open), 0.5));
+      const dusk = this.rays
+        .mul(vec3(...this.shade))
+        .mul(DUSK)
+        .mul(matte)
+        .div(Math.PI);
       const sum = f3(
-        struck(this.way, f3(lamp), GLARE.sun)
+        struck(this.way, f3(lamp), GLARE.sun, cutAt)
+          .add(dusk)
           .add(around.mul(matte).mul(bounced.oneMinus()))
           .add(mirrored.mul(total)),
       );
@@ -187,6 +204,7 @@ export class Daylight {
               f3(to.mul(off.inverseSqrt())),
               f3(flash.glow.mul(near.mul(near)).div(max(off, 0.01))),
               GLARE.flash,
+              cutStill,
             ),
           );
         });

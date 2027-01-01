@@ -768,7 +768,7 @@ export class Shell implements App {
   private async begin(cfg: MatchConfig): Promise<void> {
     this.flush();
     const { endless, match } = this;
-    const mood = cfg.mode === "training" ? "menu" : (`battle${cfg.setup.stage}` as Mood);
+    const mood = cfg.mode === "training" ? "menu" : (`battle${cfg.setup.stage % 3}` as Mood);
     void this.sound.music.prepare(mood);
     const m = await this.launch(cfg);
     this.sound.music.play(mood);
@@ -1044,6 +1044,7 @@ export class Shell implements App {
     if (devices.hit("order") || devices.tapped("KeyT")) m.resetTraining();
     if (m.training && devices.tapped("KeyR")) m.training.toggleRecord();
     const keys = devices.lastKind === "keys";
+    m.huds[0]!.lift = m.training?.lift ?? 0;
     m.huds[0]!.hints = m.training?.recording
       ? [{ key: keys ? "R" : key("pause"), text: SAYS.stop }]
       : [

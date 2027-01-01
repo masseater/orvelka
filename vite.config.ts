@@ -162,6 +162,7 @@ export default defineConfig({
       fallow:
         "fallow --only-analyses dead-code,architecture,duplication --quiet --fail-on-findings",
       ci: "vp test run",
+      showcase: "vp build -c vite.showcase.config.ts",
     },
   },
 });

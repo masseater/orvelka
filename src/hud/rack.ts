@@ -34,6 +34,7 @@ export const RACK = EDGE + BLOCK + 40;
 
 interface Beat {
   count: number;
+  live: number;
   shot: number;
   back: number;
 }
@@ -98,22 +99,23 @@ export class Rack {
     this.turned *= 0.84;
     if (me.modeLeft > this.left) this.total = me.modeLeft;
     this.left = me.modeLeft;
-    for (const { line, load, tabs, hold } of this.items) {
+    for (const { line, load, tabs, hold, away } of this.items) {
       this.brim.set(line.key, hold >= 1 ? (this.brim.get(line.key) ?? 0) + 1 : 0);
-      if (load) this.beat(line.act.id, load);
-      for (const t of tabs) this.beat(t.tab.act.id, t.load);
+      if (load) this.beat(line.act.id, load, away ? 0 : load.count);
+      for (const t of tabs) this.beat(t.tab.act.id, t.load, t.load.count);
     }
   }
 
-  private beat(id: string, load: Load): void {
+  private beat(id: string, { count }: Load, live: number): void {
     const had = this.beats.get(id);
     if (!had) {
-      this.beats.set(id, { count: load.count, shot: 0, back: 0 });
+      this.beats.set(id, { count, live, shot: 0, back: 0 });
       return;
     }
-    had.shot = load.count < had.count ? 1 : had.shot * 0.84;
-    had.back = had.count < 1 && load.count > 0 ? 1 : Math.max(0, had.back - 1 / 34);
-    had.count = load.count;
+    had.shot = count < had.count ? 1 : had.shot * 0.84;
+    had.back = had.live < 1 && live > 0 ? 1 : Math.max(0, had.back - 1 / 34);
+    had.count = count;
+    had.live = live;
   }
 
   private look(id: string, on: boolean, full = 0): Look {
@@ -193,7 +195,7 @@ export class Rack {
     });
   }
 
-  private main({ line, load, ready }: Item, x: number, y: number): void {
+  private main({ line, load, ready, away }: Item, x: number, y: number): void {
     const { b } = this;
     const { wide, tall } = MAIN;
     const foot = y + tall;
@@ -201,7 +203,7 @@ export class Rack {
     const asks = load?.hand === "asks" && !this.still;
     const look = this.look(line.act.id, ready);
     const { ink, lit } = look;
-    this.plate(x, y, wide, tall, look, 0);
+    this.plate(x, y, wide, tall, look, away ? 1 - this.left / this.total : 0);
     const calls = asks && this.frames % 30 < 15;
     const long = cap(
       b,
@@ -228,7 +230,7 @@ export class Rack {
         align: "right",
         grow: 1 + kick * 0.16,
       });
-    this.rounds(load, inset(foot - 12) + 80, foot - 12, wide - 80 - taken, lit, kick);
+    this.rounds(load, inset(foot - 12) + 80, foot - 12, wide - 80 - taken, look, kick);
   }
 
   private rounds(
@@ -236,7 +238,7 @@ export class Rack {
     x: number,
     foot: number,
     wide: number,
-    lit: boolean,
+    { lit, on: live }: Look,
     kick: number,
   ): void {
     const { b } = this;
@@ -244,7 +246,7 @@ export class Rack {
     const y = foot - tall;
     const [on, off] = lit
       ? [INK, alpha(INK, 0.2)]
-      : [alpha(SALT, this.still ? 0.42 : 1), alpha(SALT, this.still ? 0.14 : 0.2)];
+      : [alpha(SALT, live ? 1 : 0.42), alpha(SALT, this.still ? 0.14 : 0.2)];
     if (!load) return b.slab(x, y + tall - 12, wide, 12, on);
     const n = load.max > ROUNDS ? TENTHS : load.max;
     const each = (wide + 5) / n;

@@ -78,7 +78,7 @@ export const sextant: MachineMotion = {
   acts: {
     main: {
       ready: { ...SUPPORT, ...lean(0.12), headX: 0.06, headZ: -0.24, pack: 0.5 },
-      fire: { ...SUPPORT, ...lean(-0.16), headX: -0.06, headZ: -0.1, pz: -0.7, pack: 1.1 },
+      fire: { ...SUPPORT, ...lean(-0.16), headX: -0.06, headZ: -0.1, pack: 1.1 },
       aim: "R",
       two: true,
       kick: 3.3,

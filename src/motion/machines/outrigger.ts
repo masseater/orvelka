@@ -1,5 +1,5 @@
 import { arms, jab, lean } from "#/motion/action-kit.ts";
-import { ease, type Key } from "#/motion/keyframes.ts";
+import type { Key } from "#/motion/keyframes.ts";
 import type { Heft } from "#/motion/lead.ts";
 import type { MachineMotion } from "#/motion/machine-motion.ts";
 import {
@@ -195,19 +195,6 @@ export const outrigger: MachineMotion = {
       kick: 1.1,
       legs: "none",
     },
-    "main.away": {
-      ready: {
-        ...lean(0.06),
-        headX: -0.06,
-        ...arms([-1.5, 0.1, -0.1], [-0.34, 0.86, -1.05]),
-        rg: -0.2,
-        lg: 0.4,
-      },
-      aim: "R",
-      bend: 0.28,
-      hand: true,
-      legs: "none",
-    },
     "fly.main": { ready: {}, legs: "none" },
     shot: jab("gunR+gunL", "both", {
       kick: 2,
@@ -245,9 +232,19 @@ export const outrigger: MachineMotion = {
       legs: "wide",
       shake: 0.7,
     },
+    spmelee: {
+      ready: { ...lean(0.42), headX: -0.3, py: -1.6 },
+      fire: { ...lean(-0.34), headX: 0.08 },
+      aim: "both",
+      bend: 0.6,
+      kick: 3.4,
+      climb: 0.9,
+      legs: "brace",
+      slip: 0.5,
+    },
     cs: {
       ready: { ...lean(0.02), headX: 0 },
-      fire: { ...lean(-0.3), headX: -0.05, pz: -1.2 },
+      fire: { ...lean(-0.3), headX: -0.05 },
       aim: "both",
       bend: 0.75,
       kick: 2.6,
@@ -496,16 +493,6 @@ export const outrigger: MachineMotion = {
       }),
     ],
   },
-  might: {
-    spmelee: {
-      strike: on(FIST.whirl, {
-        heft: BEAMS,
-        both: { ...wide, ...RIGID },
-        wind: { py: -3.4 },
-        hit: { py: -1.6, ...armR([-0.2, 1.45, -0.05]), ...armL([-0.2, 1.45, -0.05]) },
-      }),
-    },
-  },
   shows: (p) => ({
     enter: {
       keys: [
@@ -535,9 +522,6 @@ export const outrigger: MachineMotion = {
           ...both(-0.42, 0.56, -1.08),
         }),
       ],
-      live: (q, t) => {
-        q.chestZ += 0.05 * Math.sin(t * 0.09) * ease((t - 40) / 12);
-      },
     },
     win: {
       keys: [

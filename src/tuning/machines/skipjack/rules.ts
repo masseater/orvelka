@@ -31,8 +31,8 @@ export default rules({
   skip: { times: 3, lift: 0.95, keep: 0.93, push: 1.35 },
   main: {
     base: beam({
-      start: 15,
-      total: 42,
+      start: 17,
+      total: 44,
       dmg: 60,
       ammo: { max: 6, reload: 84, mode: "hand" },
       home: 0.42,
@@ -75,14 +75,15 @@ export default rules({
     use: { for: "punish", at: [26, 176], weight: 2.6 },
     slip: "skid",
     side: laser({
-      start: 14,
-      total: 68,
+      start: 22,
+      total: 76,
+      aimTurn: 1,
       dmg: 17,
       life: 43,
       from: [-2.6, 11.5, 6.4],
       ammo: { max: 1, reload: 660 },
       cost: 900,
-      glide: { from: 4, to: 54, speed: 2.4, toward: "lever", lift: 0 },
+      glide: { from: 4, to: 62, speed: 2.4, toward: "lever", lift: 0 },
       use: { for: "poke", at: [30, 176], weight: 3 },
     }),
     back: pool({
@@ -188,9 +189,11 @@ export default rules({
     }),
   },
   routes: [
-    ["main", "fire", ["melee"]],
+    ["main.n", "last", ["sub.n", "spShot.side"]],
     ["sub", "fire", ["melee", "spShot", "spMelee"]],
+    ["sub.n", "never", ["spShot.n"]],
     ["spShot", "fire", ["main", "sub", "spMelee", "morph"]],
+    ["spShot.n", "never", ["sub.n"]],
     ["spMelee", "start", ["main", "sub", "melee"]],
     ["spMelee", 8, ["spShot", "morph"]],
     ["chargeShot", "fire", ["main", "sub", "spShot", "melee", "spMelee"]],

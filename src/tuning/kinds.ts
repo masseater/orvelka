@@ -1,17 +1,3 @@
-export const HANDS = {
-  fall: "撃ちながら落ちる",
-  fell: "1発で倒す",
-  press: "敵を動かす",
-  enter: "踏み込む",
-  brave: "撃たれても進む",
-  catch: "捕まえる",
-  stop: "近づく敵を止める",
-  reach: "赤ロックの端まで届く大技",
-  flow: "撃ち続けられる主射",
-  aid: "見られていなくても効く",
-} as const;
-export type Hand = keyof typeof HANDS;
-
 export const JETS = {
   cone: "先細りの2本の炎",
   thread: "細く長い糸",
@@ -89,10 +75,3 @@ export const KIND = {
   },
 } as const;
 export type Kind = keyof typeof KIND;
-
-export const COST = {
-  3000: { dashes: 8, hp: [690, 790], falls: 2, hands: [] },
-  2500: { dashes: 7, hp: [600, 710], falls: 2, hands: [] },
-  2000: { dashes: 6, hp: [630, 720], falls: 1, hands: ["stop"] },
-  1500: { dashes: 6, hp: [470, 570], falls: 1, hands: ["aid"] },
-} as const;

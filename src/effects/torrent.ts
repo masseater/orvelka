@@ -1,5 +1,6 @@
 import type { V } from "#/render/index.ts";
 import type { Shot } from "#/sim/index.ts";
+import type { V3 } from "#/vec.ts";
 import type { Kit } from "./kit.ts";
 
 const RINGS = 4;
@@ -7,7 +8,7 @@ const CREST: V = [3.6, 3.2, 2.6];
 
 const along = (a: V, d: V, k: number): V => [a[0] + d[0] * k, a[1] + d[1] * k, a[2] + d[2] * k];
 
-export function frameOf([x, y, z]: V): [V, V] {
+export function frameOf([x, y, z]: V3): [V, V] {
   const flat = Math.hypot(x, z);
   const side: V = flat > 0.01 ? [z / flat, 0, -x / flat] : [1, 0, 0];
   return [side, [y * side[2] - z * side[1], z * side[0] - x * side[2], x * side[1] - y * side[0]]];

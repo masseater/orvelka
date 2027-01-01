@@ -42,6 +42,7 @@ const WAITS_FOR: Record<SimEvent["t"], "settled" | "input" | "nothing"> = {
   ukemi: "input",
   load: "input",
   shoot: "nothing",
+  backfire: "nothing",
   seek: "nothing",
   hit: "nothing",
   guard: "nothing",

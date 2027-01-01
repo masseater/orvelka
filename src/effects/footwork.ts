@@ -2,7 +2,7 @@ import type { Group, Vector3 } from "three/webgpu";
 import { clamp } from "#/math.ts";
 import type { Actor } from "#/motion/index.ts";
 import { lin, type V } from "#/render/index.ts";
-import { ST, UKEMI, meleeOf, spec, type Fighter, type World } from "#/sim/index.ts";
+import { ST, groundAt, meleeOf, spec, type Fighter, type World } from "#/sim/index.ts";
 import type { Foot } from "#/tuning/index.ts";
 import { gain, xyz } from "#/vec.ts";
 import { wash } from "./boat.ts";
@@ -20,6 +20,8 @@ const MIRE: V = lin(0xf2a900);
 const SLIP: V = lin(0x18b39a);
 
 const AFTERGLOW = 0.5;
+
+const GRAZE = { from: 9, reach: 1.3 };
 const IMPACT: Partial<Record<Fighter["reaction"], number>> = {
   slam: 1.6,
   bounce: 1.35,
@@ -223,45 +225,13 @@ export class Footwork {
   }
 
   recover(w: World, f: Fighter): void {
-    const { kit } = this;
-    const heart: V = [f.x, f.y + 8, f.z];
-    const tint = tintOf(f);
     this.echoes.cast(w, f, SLIP);
-    if (f.ukemi === UKEMI.leap) return this.spring(w, f, 0.9);
-    if (f.ukemi >= UKEMI.slide) {
-      if (f.grounded) this.scuff(w, f);
-      return;
-    }
-    kit.glows.add(GLOW.disc, {
-      at: heart,
-      size: 3,
-      grow: 1.5,
-      color: heated(tint, 3, 0.4),
-      life: 11,
-      alpha: 0.6,
-      normal: [0, 1, 0],
-      spin: 0,
-      hold: 0.1,
-    });
-    for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * Math.PI * 2;
-      const [dx, dz] = [Math.sin(a), Math.cos(a)];
-      kit.glows.add(GLOW.streak, {
-        at: [heart[0] + dx * 4, heart[1] - 1, heart[2] + dz * 4],
-        vel: [dx * 1.5, -0.35, dz * 1.5],
-        size: 0.2,
-        color: heated(tint, 4, 0.35),
-        life: 10,
-        drag: 0.86,
-        stretch: 5,
-      });
-    }
-    kit.lamps.flash([f.x, f.y - 3, f.z], heated(tint, 1, 0.5), 240, 8);
+    this.spring(w, f, 1);
   }
 
   private scuff(w: World, f: Fighter): void {
     const { kit } = this;
-    const [k, floor] = [f.ukemi === UKEMI.slide ? 1.15 : 0.9, under(w, f)];
+    const [k, floor] = [1.15, under(w, f)];
     kit.skirt([f.x, floor, f.z], 13 * k, {
       stage: w.stage,
       from: 3,
@@ -476,7 +446,42 @@ export class Footwork {
     if (f.state === ST.morph) wash(this.kit, w, f, a);
     else if ((f.state === ST.dash && f.stateFrame > 2) || soaring(f) || plunging(f) || lunging(f))
       this.rush(w, f);
+    this.graze(w, f, a);
     this.evasion(w, f);
+  }
+
+  private graze(w: World, f: Fighter, a: Actor): void {
+    if (
+      !a.motion.style.surf ||
+      f.state !== ST.dash ||
+      f.grounded !== 1 ||
+      f.stateFrame < GRAZE.from
+    )
+      return;
+    const { kit } = this;
+    const { stage } = w;
+    a.place(w, f, 1);
+    const [x, y, z] = xyz(a.point("blade"));
+    const g = groundAt(stage, x, z, f.y + 3);
+    if (y - g > GRAZE.reach) return;
+    const v = pace(f);
+    const way: V = [(-f.vx / v) * 0.5, 0.5, (-f.vz / v) * 0.5];
+    if (kit.wet([x, g, z])) {
+      if (w.frame % 2 === 0)
+        kit.spume([x, g + 0.3, z], 1, { stage, way, speed: 0.9, size: 1.1, life: 22 });
+      return;
+    }
+    kit.sparks([x, g + 0.15, z], 2, 1, { way, spread: 0.35, life: 15, size: 0.1, floor: g });
+    if (w.frame % 3 === 0)
+      kit.puffs([x, g, z], 1, {
+        stage,
+        size: 1.3,
+        speed: 0.1,
+        alpha: 0.5,
+        life: 26,
+        up: 0.05,
+        ring: 0.4,
+      });
   }
 
   hover(w: World, f: Fighter, g: number): void {

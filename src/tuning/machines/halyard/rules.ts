@@ -41,8 +41,8 @@ export default rules({
   },
   main: {
     base: beam({
-      start: 16,
-      total: 34,
+      start: 18,
+      total: 36,
       dmg: 75,
       ammo: { max: 7, reload: 140 },
       speed: 7.2,
@@ -51,8 +51,8 @@ export default rules({
       use: { for: "poke", at: [24, 200], weight: 5 },
     }),
     sail: beam({
-      start: 13,
-      total: 30,
+      start: 15,
+      total: 32,
       dmg: 82,
       speed: 8.4,
       home: 0.6,
@@ -110,8 +110,9 @@ export default rules({
     }),
   },
   spShot: laser({
-    start: 26,
-    total: 84,
+    start: 34,
+    total: 92,
+    aimTurn: 1,
     dmg: 24,
     ammo: { max: 1, reload: 960 },
     home: 0.06,
@@ -122,6 +123,7 @@ export default rules({
     side: call({
       start: 8,
       total: 32,
+      opens: 17,
       ammo: { max: 2, reload: 520 },
       use: { for: "poke", at: [30, 150], weight: 3.4 },
       assist: {
@@ -153,6 +155,7 @@ export default rules({
     base: shift({
       start: 8,
       total: 22,
+      opens: 15,
       ammo: { max: 1, reload: 1020, start: 0 },
       use: { for: "power", at: [60, 400], weight: 1.6 },
       mode: { set: "sail", frames: 720 },
@@ -168,8 +171,12 @@ export default rules({
     }),
   },
   chargeShot: lance({
-    start: 14,
-    total: 52,
+    start: 26,
+    total: 64,
+    aimTurn: 1.5,
+    aimUp: 45,
+    aimDown: 40,
+    leads: 0.4,
     dmg: 95,
     speed: 8.6,
     home: 0.2,
@@ -205,14 +212,14 @@ export default rules({
     noDash: true,
   }),
   routes: [
-    ["main", "fire", ["b"]],
+    ["main", "fire", ["b", "sub.n", "spShot.side"]],
     ["main", "fire", ["melee"], "sail"],
     ["sub", "fire", ["spShot", "spMelee"]],
     ["spShot.side", "fire", ["main", "sub", "spMelee"]],
     ["spMelee", "fire", ["main", "sub", "spShot"]],
     ["spMelee", "start", ["step", "melee"], "sail"],
     ["chargeShot", "fire", ["sub", "spMelee"]],
-    ["chargeMelee", "fire", ["main", "sub", "spShot", "spMelee"]],
+    ["chargeMelee", "fire", ["sub", "spShot", "spMelee"]],
     ["melee", "hit", ["melee"], "sail"],
     ["b", "hit", ["main"]],
   ],

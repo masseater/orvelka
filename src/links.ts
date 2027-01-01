@@ -1,4 +1,4 @@
-import { firesAt, isBlowOnly, meleeOf, type Fighter } from "#/sim/index.ts";
+import { firesAt, isBlowOnly, opensFrom, meleeOf, type Fighter } from "#/sim/index.ts";
 import {
   CARDS,
   MACHINES,
@@ -8,6 +8,7 @@ import {
   forksOf,
   formAfter,
   isMelee,
+  namesOf,
   trunk,
   turnsOf,
   type ActionDef,
@@ -86,9 +87,11 @@ export function opensAt(def: ActionDef | MeleeDef, when: When): number {
   if (isMelee(def)) return when === "fire" ? def.stages[0]!.start : Infinity;
   if (when === "last" && isBlowOnly(def)) return Infinity;
   return when === "fire"
-    ? firesAt(def)
-    : Math.max(def.start, ...(def.spawns ?? []).map((s) => s.at));
+    ? opensFrom(def)
+    : Math.max(opensFrom(def), ...(def.spawns ?? []).map((s) => s.at));
 }
+export const strikesAt = (def: ActionDef | MeleeDef): number =>
+  isMelee(def) ? def.stages[0]!.start : firesAt(def);
 
 const turned = (def: ActionDef | MeleeDef, mode: number): number =>
   isMelee(def) ? mode : formAfter(def, mode);
@@ -137,7 +140,7 @@ function linksAt(c: MoveCard, mode: number): Link[] {
   const shut = new Set<string>();
   for (const [from, when, list, only] of def.noDash ? [] : MACHINES[machine]!.routes) {
     const span =
-      (from === c.key || from === trunk(c.key)) && (when !== "hit" || lands(def))
+      namesOf(c.key).includes(from) && (when !== "hit" || lands(def))
         ? spanOf(def, when, mode, only)
         : null;
     if (!span) continue;
@@ -159,9 +162,8 @@ function linksAt(c: MoveCard, mode: number): Link[] {
           (k) =>
             !derived(k) &&
             (holds(k, next) || (early && holds(k, mode))) &&
-            (k.key === to || trunk(k.key) === to) &&
-            !shut.has(k.key) &&
-            !shut.has(trunk(k.key)),
+            namesOf(k.key).includes(to) &&
+            !namesOf(k.key).some((q) => shut.has(q)),
         );
     const wide = trunk(to) === to ? [] : (spans.get(trunk(to) as MoveKey) ?? []);
     return list

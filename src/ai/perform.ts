@@ -3,6 +3,7 @@ import {
   ammoSlot,
   BTN,
   cutOpen,
+  isLoaded,
   needsLoading,
   routeOpen,
   spec,
@@ -23,9 +24,7 @@ import type { Kit } from "./kit.ts";
 import { framesFromSpan } from "./notice.ts";
 import type { Moment } from "./scene.ts";
 
-export function hasAmmo(me: Fighter, play: Play): boolean {
-  return actionsOf(spec(me))[play.slot]?.ammo === undefined || me.ammo[play.slot]! >= 1;
-}
+export const hasAmmo = (me: Fighter, play: Play): boolean => isLoaded(me, play.def);
 
 export function isCharged(me: Fighter, btn: number): boolean {
   const need = spec(me).charge;
@@ -109,6 +108,7 @@ export function autofireFrames(kit: Kit, { loop }: ActionDef): number {
 
 export function perform(kit: Kit, me: Fighter, play: Play): number {
   const { mind } = kit;
+  kit.absorb(kit.weights.attention.absorbedByAttack);
   mind.pauseAfterFiring = Math.round(framesFromSpan(kit.skill.pausesAfterFiring, kit.random()));
   if (play.charged) {
     mind.heldButtons &= ~play.btn;

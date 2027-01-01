@@ -10,7 +10,7 @@ const crossed = ({ turns, ...rest }: Strike): Strike => {
   const S: Strike = { ...rest, ...(turns ? { turns: -turns } : {}) };
   const { arc, arcL, after } = S;
   if (arc && arcL) return { ...mirrored(S), arc: arcL, arcL: arc };
-  if (S.lance || (arc && Math.abs(arc.tilt) > UPRIGHT)) return S;
+  if (S.lance || S.pointblank || (arc && Math.abs(arc.tilt) > UPRIGHT)) return S;
   if (!arc) return mirrored(S);
   const hand = handOf(arc.edge[0] - arc.edge[1]);
   const [back, front] = OFFHAND[hand];

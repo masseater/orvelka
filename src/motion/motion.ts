@@ -14,7 +14,11 @@ import {
   type World,
 } from "#/sim/index.ts";
 import { SYSTEM } from "#/tuning/index.ts";
+import { Anchor } from "./anchor.ts";
 import { Body } from "./body.ts";
+import { Bore } from "./bore.ts";
+import { joined, stiffen } from "./chassis.ts";
+import { Cannon } from "./cannon.ts";
 import { Clearance } from "./clearance.ts";
 import { Contact } from "./contact.ts";
 import { Davits } from "./davits.ts";
@@ -57,6 +61,7 @@ const ALIGHT = 0.14;
 const BLINK = 2;
 const FALLEN = 0.5;
 const KEEL = 2;
+const ASIDE = 0.25;
 const FLAT = new Vector3(1, 0, 1);
 const EMPTY: Part = {
   ...armR([-0.24, 0.26, 0.5]),
@@ -81,6 +86,7 @@ export class Motion extends Frames {
   readonly floats: Floats | null;
   readonly davits: Davits | null;
   readonly winch: Winch | null;
+  readonly cannon: Cannon | null;
   readonly grown: Reacher | null;
   readonly flight = new Flight();
   private readonly dress: Dress;
@@ -91,11 +97,13 @@ export class Motion extends Frames {
   private readonly springs: Springs;
   private readonly felt: Felt;
   private readonly gaze: Gaze;
+  private readonly bore = new Bore();
   private readonly prey: Prey;
   private readonly grasp: Grasp;
   private readonly contact: Contact;
   private readonly jab: Jab;
   private readonly recoil: Recoil;
+  private readonly anchor = new Anchor();
   private readonly stand: Stand;
   private readonly palms: Palms;
   private readonly holster: Holster;
@@ -124,7 +132,8 @@ export class Motion extends Frames {
     this.floats = bones["floatL"] ? new Floats(this.body) : null;
     this.davits = bones["davitL"] ? new Davits(this.body) : null;
     this.winch = bones["barrel"] ? new Winch(this.body) : null;
-    this.grown = this.lead ?? this.floats;
+    this.cannon = bones["slide"] ? new Cannon(this.body) : null;
+    this.grown = this.lead ?? this.floats ?? this.cannon;
     const kit: Kit = {
       rig,
       style: this.style,
@@ -150,7 +159,7 @@ export class Motion extends Frames {
     const holding = (...names: string[]): boolean => names.some((n) => n in this.body.rest);
     this.bare = {
       L: !holding("gunL", "pole", "floatL"),
-      R: !holding("gun", "floatR") && (!!this.style.swap || !holding("blade")),
+      R: !holding("gun", "slide", "floatR") && (!!this.style.swap || !holding("blade")),
     };
     this.capture(true);
   }
@@ -259,7 +268,8 @@ export class Motion extends Frames {
       awake: felt.awake,
       snag: felt.snag,
     };
-    const sight = this.gaze.sight(w, f, living, yaw);
+    const eyes = this.gaze.sight(f, living, yaw);
+    const sight = this.show ? eyes : this.bore.sight(w, f, eyes, yaw);
     if (!f.meleeKey || !f.hitsLanded || (flight.riding && f.moveFrame < (stageOf(f)?.start ?? 0)))
       this.level = sight.p;
     const goal = zero();
@@ -307,7 +317,8 @@ export class Motion extends Frames {
       ? 0
       : heading.near + (this.contact.orbit(deed, heading.near) - heading.near) * 0.5;
     this.extras(w, f, goal, deed, plan);
-    const cut = felt.cuts(f, deed?.key ?? "", enters);
+    this.anchor.tick(goal, deed, f.grounded === 1);
+    const cut = felt.cuts(f, (deed ?? plan).key ?? "", enters);
     const frozen = still && !hurting && f.state !== ST.down;
     this.posed = frozen && felt.held > 2;
     springs.age(cut, (touched && f.state === ST.land) || f.state === ST.step, still);
@@ -325,26 +336,28 @@ export class Motion extends Frames {
     if (felt.held <= 1) {
       this.jab.hitch(hands, jumped);
       this.contact.hitch(hands, deed?.key ?? "", jumped);
+      this.cannon?.tick(this.contact.pressed("fistR"), jumped);
     }
     this.firm = hands.firm;
     this.lay = jumped
       ? +(f.state === ST.down)
       : clamp(this.lay + (f.state === ST.down && f.stateFrame > 3 ? 0.075 : -0.11), 0, 1);
     this.limp = plan.limp;
-    this.palms.tick(deed?.palm ?? plan.palm, jumped);
+    this.palms.tick(deed?.palm, jumped);
     this.grasp.tick(f, hands, deed, { cut, jumped, frozen, limp: plan.limp, give: springs.give });
     if (!still) dress.drag(f.vy, ahead, side);
     this.recoil.tick(w, f, deed, { sight, folded: this.folded, still });
     stand.tick(w, f, goal, plan, {
       mode: deed?.foot ?? plan.foot,
       step: deed?.step,
+      span: deed?.span,
       jumped,
       frozen: felt.held > 1,
       floor,
     });
     this.build(f, {
       floor,
-      sight,
+      sight: eyes,
       look: this.show ? 0 : deed ? Math.max(plan.look, 0.9) : plan.look,
       sunk: deed?.sunk ?? 0,
       still,
@@ -405,7 +418,7 @@ export class Motion extends Frames {
     const { heat } = this.p;
     if (jumped) this.lead?.reset();
     this.lead?.tick(f, deed ?? {}, mark, still);
-    this.floats?.tick(w, f, deed ?? {}, { ahead, heat }, still, jumped);
+    this.floats?.tick(w, f, deed ?? {}, { ahead, heat, way: this.bore.way }, still, jumped);
     this.davits?.tick(w, f, { show: this.show, limp: plan.limp, mark, ahead, heat }, still, jumped);
     this.winch?.tick(w, f, deed?.reel, still, jumped);
     for (const n of this.floats?.docked ?? []) this.kick(n === "R" ? "rz" : "lz", -7);
@@ -413,8 +426,6 @@ export class Motion extends Frames {
   }
 
   private extras(w: World, f: Fighter, p: Pose, deed: Deed | null, plan: Plan): void {
-    if (f.grounded && deed?.aim && this.recoil.jolt > 0)
-      add(p, { pz: -1.2, pitch: -0.1, py: -(this.style.squat ?? 0) }, this.recoil.jolt);
     if (f.burstLeft > 0) p.heat = Math.max(p.heat, 0.7);
     if (f.mode === 1 && this.rig.model.id === "halyard") {
       p.sail = Math.max(p.sail, 0) + 0.55;
@@ -461,9 +472,14 @@ export class Motion extends Frames {
     const { aim, jolt, knock } = recoil;
     const b = this.rig.bones;
     const p = { ...this.p };
-    add(p, dress.ride(jolt, aim, knock));
+    add(p, dress.ride(recoil.lean, aim, knock, recoil.twist));
+    this.bore.twist(p, aim);
+    const { chassis } = style;
+    const bow = this.bore.bow(p, aim, style);
+    body.bow = chassis ? joined(bow, chassis) : bow;
     const over = Math.max(0, p.waistX + p.chestX - (style.stoop ?? Infinity));
     add(p, { pitch: over, chestX: -over });
+    if (chassis) stiffen(p, chassis, dress.thud);
     body.settle();
     body.torso(p, dress.thud);
     const touches = contact.close(p, this.felt.held);
@@ -472,13 +488,7 @@ export class Motion extends Frames {
     body.legs(p, this.now, floor, this.stand.feet.s.sole, this.stand.free, contact.kicks(touches));
     body.arms(p);
     contact.punch(touches);
-    for (const m of BOTH)
-      body.level(
-        m,
-        aim[m],
-        aim.y + wrap((jab.yaw[m] ?? aim.y) - aim.y) * jab.k + SIDE[m] * aim.fan,
-        aim.p + knock[m] * (style.twin ? 0.4 : 0.6),
-      );
+    this.train();
     if (this.lay && !(style.dome && p.tumble > 0))
       body.sprawl(
         floor,
@@ -489,18 +499,13 @@ export class Motion extends Frames {
     this.palms.press(floor);
     dress.wear(p, f, jolt, aim);
     this.lead?.guns(knock);
+    this.cannon?.pose(jolt);
     this.lead?.hang(this.now, floor, still, jumped);
     this.floats?.pose(p, aim, this.limp);
     this.winch?.pose(this.now, still, jumped);
     this.grasp.wield(p, touches, floor);
     this.grasp.clasp();
-    const fore = this.rig.model.muzzles["fore"] ?? (style.fore && { bone: "gun", at: style.fore });
-    if (p.hold > 0.02 && fore)
-      body.touch(
-        "L",
-        new Vector3(...fore.at).applyMatrix4(chain(b[fore.bone]!, new Matrix4())),
-        ease(p.hold),
-      );
+    this.support(p);
     body.steady(this.firm);
     body.pads();
     const flow = { x: f.vx, y: f.vy, z: f.vz };
@@ -511,6 +516,32 @@ export class Motion extends Frames {
     if (this.folded < 1) this.tidy(p, { floor, sunk, jumped });
     if (this.folded) this.nest(floor, flow);
     this.prey.beat(this.heading.yaw);
+  }
+
+  private train(): void {
+    const { body, jab, style } = this;
+    const { aim, knock } = this.recoil;
+    for (const m of BOTH)
+      body.level(
+        m,
+        aim[m],
+        aim.y +
+          clamp(wrap((jab.yaw[m] ?? aim.y) - aim.y), -ASIDE, ASIDE) * jab.k +
+          SIDE[m] * aim.fan,
+        aim.p + knock[m] * (style.twin ? 0.4 : 0.6),
+      );
+  }
+
+  private support(p: Pose): void {
+    if (this.cannon && p.hold > 0.02) return this.cannon.brace(ease(p.hold));
+    const { model, bones } = this.rig;
+    const fore = model.muzzles["fore"] ?? (this.style.fore && { bone: "gun", at: this.style.fore });
+    if (p.hold > 0.02 && fore)
+      this.body.touch(
+        "L",
+        new Vector3(...fore.at).applyMatrix4(chain(bones[fore.bone]!, new Matrix4())),
+        ease(p.hold),
+      );
   }
 
   private tidy(
@@ -532,6 +563,8 @@ export class Motion extends Frames {
       this.idle = !jumped && (this.heed === "none" || (this.heed === "half" && !this.idle));
       if (this.idle || this.posed) this.clear.coast();
       else this.clear.solve(root, ground - sunk, this.firm);
+      if (!this.deed?.point) this.train();
+      this.support(p);
       floats?.ghost(1);
     });
     this.grasp.clasp(true);

@@ -30,8 +30,8 @@ export default rules({
   modes: { base: { speed: 1, dashes: 8 } },
   main: {
     base: needle({
-      start: 13,
-      total: 32,
+      start: 15,
+      total: 34,
       dmg: 64,
       ammo: { max: 5, reload: 160, regain: { melee: 1 } },
       speed: 7,
@@ -61,13 +61,16 @@ export default rules({
   spShot: fin({
     start: 14,
     total: 42,
+    opens: 20,
     dmg: 33,
     n: 5,
     ammo: { max: 1, reload: 560 },
     speed: 4.6,
-    home: 3.2,
+    home: 1.5,
+    hunts: 3,
+    phases: [{ for: 9 }, { for: 16, home: 20, speed: 0.6, seek: true }, { home: 1.4, speed: 6.4 }],
     radius: 1.2,
-    life: 80,
+    life: 130,
     corr: 0.1,
     down: 0.8,
     fan: 26,
@@ -90,6 +93,7 @@ export default rules({
     back: shift({
       start: 8,
       total: 24,
+      opens: 14,
       ammo: { max: 1, reload: 150 },
       use: { for: "setup", at: [0, 125], weight: 2.6 },
     }),
@@ -210,8 +214,10 @@ export default rules({
     ],
   }),
   routes: [
+    ["main", "fire", ["sub", "spMelee.n"]],
     ["sub", "fire", ["main", "melee", "spShot", "spMelee"]],
     ["spShot", "fire", ["main", "sub", "melee", "spMelee"]],
+    ["spShot.back", "never", ["main"]],
     ["spMelee", "start", ["melee", "step"]],
     ["spMelee", "fire", ["main", "sub", "spShot"]],
     ["chargeShot", "fire", ["main", "sub", "melee", "spShot", "spMelee"]],

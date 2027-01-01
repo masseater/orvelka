@@ -4,7 +4,6 @@ import {
   ST,
   accelerate,
   bounceOn,
-  bySlot,
   climbOf,
   firesAt,
   glideOf,
@@ -12,7 +11,6 @@ import {
   homeIn,
   leapPace,
   legOf,
-  limpOrLying,
   meleeOf,
   muzzle,
   plunge,
@@ -24,7 +22,6 @@ import {
   spec,
   spotAt,
   stageTiming,
-  steadiesAt,
   stepTime,
   trace,
   wallHeight,
@@ -216,6 +213,18 @@ export interface Muzzle {
 const HARMLESS: ReadonlySet<string> = new Set(["drone", "wall", "fog", "pool"]);
 const FUSE = 20;
 
+function ledOnRoad(
+  road: Road,
+  wait: number,
+  { leads, speed }: ShotSpec,
+  from: Muzzle,
+): Pick<Body, "x" | "y" | "z"> {
+  const [at, was] = [road[wait]!, road[Math.max(0, wait - 1)]!];
+  if (!leads) return at;
+  const ahead = (leads * len3(at.x - from.x, at.y - from.y, at.z - from.z)) / speed;
+  return { x: at.x + (at.x - was.x) * ahead, y: at.y, z: at.z + (at.z - was.z) * ahead };
+}
+
 export function shoots(w: World, m: Muzzle, road: Road): number {
   const { shot, wait, track, over = 0, aim = wait, lurk } = m;
   if (lurk) {
@@ -236,7 +245,7 @@ export function shoots(w: World, m: Muzzle, road: Road): number {
           wait + shot.life,
         )
       : Infinity;
-  const at = typeof aim === "number" ? road[aim]! : aim;
+  const at = typeof aim === "number" ? ledOnRoad(road, aim, shot, m) : aim;
   const from = over ? { x: at.x, y: at.y + over, z: at.z } : m;
   const [dx, dy, dz] = [at.x - from.x, at.y + SYSTEM.body.center - from.y, at.z - from.z];
   const far = Math.max(0.01, len3(dx, dy, dz));
@@ -286,19 +295,15 @@ export function muzzlesOf(w: World, f: Fighter): (Muzzle & { source: string })[]
   if (a && next) {
     const [x, y, z] = next.shot.kind === "mine" ? muzzle(f, next.from) : [at.x, at.y, at.z];
     const wait = next.at - f.moveFrame;
-    const foe = bySlot(w, f.moveTarget);
-    const still = foe && limpOrLying(foe) ? wait : steadiesAt(a) - f.moveFrame;
-    const aim =
-      f.tracking && still > 0 ? Math.min(wait, still) : { x: f.aimX, y: f.aimY, z: f.aimZ };
     out.push({
       shot: next.shot,
       wait,
-      track: aim === wait ? f.tracking : 0,
+      track: f.tracking,
       x,
       y,
       z,
       over: next.over,
-      aim,
+      aim: f.tracking ? wait : { x: f.aimX, y: f.aimY, z: f.aimZ },
       source: a.id,
     });
   }

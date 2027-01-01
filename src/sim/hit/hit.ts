@@ -1,11 +1,14 @@
 import { atan2, clamp, len2 } from "#/math.ts";
-import { endAction, isReacting, limp, setState } from "#/sim/condition.ts";
+import { endAction, helpless, isReacting, limp, setState } from "#/sim/condition.ts";
 import { groundAt } from "#/sim/stage.ts";
 import { ST, burstOf, emit, spec, type Fighter, type World } from "#/sim/state.ts";
 import {
+  FALLS,
   REACTIONS,
   SYSTEM,
+  fallOf,
   launches,
+  type Fall,
   type Fells,
   type Grip,
   type HitKind,
@@ -26,6 +29,7 @@ export interface Hit {
   grip?: Grip | undefined;
   fells?: Fells | undefined;
   held?: boolean;
+  fall?: Fall;
   flinch: number;
   slow: number;
   unblockable?: true | undefined;
@@ -71,6 +75,7 @@ export function suffer(f: Fighter, kind: ReactionKind): void {
   const r = REACTIONS[kind];
   setState(f, ST[r.state], r.state === "knock" ? (r.ukemi ?? 0) : r.frames);
   f.reaction = kind;
+  f.fall = fallOf(kind);
 }
 
 export function toss(
@@ -90,6 +95,13 @@ export function toss(
     v.stateLength ? Math.max(lift, loft(w, v, v.stateLength + SYSTEM.react.launched.spare)) : lift,
     vz,
   ];
+}
+
+export function slipOut(w: World, v: Fighter): void {
+  if (v.stateLength || v.stateFrame !== SYSTEM.react.launched.slip || helpless(v)) return;
+  const { reaction, stateFrame, vx, vy, vz } = v;
+  toss(w, v, reaction as ReactionKind, vx, vy, vz);
+  v.stateFrame = stateFrame;
 }
 
 export function hoist(w: World, by: Fighter, v: Fighter, frames: number): void {
@@ -204,6 +216,7 @@ export function applyHit(w: World, h: Hit): "miss" | "hit" | "guard" | "deflect"
     return "hit";
   }
   if (!forced && h.flinch < 1) {
+    if (v.state === ST.stagger && !SYSTEM.react.rapidRenews) return "hit";
     v.flinch += h.flinch;
     if (v.flinch < 1 - 1e-9 && !isReacting(v)) return "hit";
     v.flinch = 0;
@@ -213,16 +226,18 @@ export function applyHit(w: World, h: Hit): "miss" | "hit" | "guard" | "deflect"
   const own = launches(h.hit);
   const falling = v.state === ST.knock && (!h.melee || h.remote);
   if (forced || own || falling) {
-    const [push, lift] = own
-      ? [h.push, h.lift]
-      : forced
-        ? REACTIONS.forced.launch
-        : h.held
-          ? [
-              SYSTEM.react.push.beam,
-              Math.max(SYSTEM.react.push.hover, loft(w, v, SYSTEM.react.launched.held)),
-            ]
-          : [SYSTEM.react.push.soft, SYSTEM.react.push.softLift];
+    const fall = fallOf(h.hit, h.fall ?? (h.melee && h.hit !== "spin" ? "sweep" : "drill"));
+    const [push, lift] =
+      own && !h.held
+        ? [h.push, h.lift]
+        : forced
+          ? FALLS[fall].launch
+          : h.held
+            ? [
+                SYSTEM.react.push.beam,
+                Math.max(SYSTEM.react.push.hover, loft(w, v, SYSTEM.react.launched.held)),
+              ]
+            : [SYSTEM.react.push.soft, SYSTEM.react.push.softLift];
     toss(
       w,
       v,
@@ -230,15 +245,17 @@ export function applyHit(w: World, h: Hit): "miss" | "hit" | "guard" | "deflect"
       h.dirX * push,
       lift,
       h.dirZ * push,
-      own || !h.held,
+      !h.held,
     );
+    v.fall = fall;
     return "hit";
   }
   suffer(v, h.hit);
   if (v.state === ST.stagger) {
     const push = h.held ? SYSTEM.react.push.beam : h.push;
-    v.vx = h.dirX * push;
-    v.vz = h.dirZ * push;
+    const carry = h.melee || h.held ? 0 : SYSTEM.react.push.carry;
+    v.vx = v.vx * carry + h.dirX * push;
+    v.vz = v.vz * carry + h.dirZ * push;
     if (h.melee && h.lift >= SYSTEM.melee.liftsFrom) v.grounded = 0;
     v.vy = h.melee && !v.grounded ? h.lift : 0;
     return "hit";

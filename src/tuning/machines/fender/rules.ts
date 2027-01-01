@@ -29,8 +29,8 @@ export default rules({
   modes: { base: { speed: 1, dashes: 7 } },
   main: {
     base: buoy({
-      start: 15,
-      total: 36,
+      start: 18,
+      total: 39,
       dmg: 74,
       ammo: { max: 4, reload: 190, regain: { block: 2 } },
       speed: 4,
@@ -168,13 +168,14 @@ export default rules({
     without: ["cost", "use"],
   }),
   routes: [
+    ["main", "fire", ["sub", "spMelee.side"]],
     ["sub", "fire", ["main", "melee", "spShot", "spMelee"]],
     ["spShot", "fire", ["main", "sub", "spMelee"]],
     ["spMelee.fore", "start", ["step"]],
     ["spMelee.side", "start", ["melee", "step"]],
     ["spMelee.back", "start", ["step"]],
     ["spMelee.side", "fire", ["main", "sub", "spShot"]],
-    ["spMelee.back", "fire", ["main", "sub", "melee", "spShot"]],
+    ["spMelee.back", "fire", ["sub", "melee", "spShot"]],
     ["chargeShot", "fire", ["main", "sub", "spShot", "spMelee"]],
     ["n", "hit", ["main"]],
     ["s", "hit", ["main"]],

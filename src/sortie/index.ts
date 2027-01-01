@@ -1,4 +1,4 @@
-export type { Kind, Live, MatchConfig, Mode } from "./config.ts";
+export type { Kind, MatchConfig, Mode } from "./config.ts";
 export { COURSES, type Course } from "./course.ts";
 export {
   EVERY,

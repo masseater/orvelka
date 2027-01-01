@@ -7,7 +7,7 @@ import { bySlot, packPad, unpackPad, type Pad } from "#/sim/index.ts";
 import { createRenderer, quarry } from "#/stage/index.ts";
 import { parse } from "#/trials/index.ts";
 import { STAGES } from "#/tuning/index.ts";
-import { unpack } from "./host.ts";
+import { unpack } from "#/host.ts";
 import type { Player } from "./player.ts";
 import { Theatre } from "./theatre.ts";
 

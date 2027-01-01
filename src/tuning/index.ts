@@ -1,38 +1,19 @@
-export {
-  beam,
-  bolt,
-  chain,
-  circle,
-  combo,
-  dive,
-  flurry,
-  laser,
-  launch,
-  machine,
-  ram,
-  rules,
-  shift,
-  slide,
-  strings,
-  through,
-  thrust,
-  words,
-} from "#/tuning/language/index.ts";
-export { CPU, weightsAt, type Weights } from "./cpu.ts";
+export { CPU, type Weights } from "./cpu.ts";
 export { KIND, type Foot, type JetForm } from "./kinds.ts";
+export { MAIN_REST } from "./language/defaults.ts";
 export { leapFrames, leapShare, leapStep, type Leaping } from "./leap.ts";
 export {
   CMD,
-  LEVERS,
   SHAPED,
   arrival,
   beamOf,
+  spentAt,
   charges,
   gainOf,
   leaveOf,
-  stretchOf,
   swarms,
   swerve,
+  namesOf,
   trunk,
   windup,
   type ActionDef,
@@ -65,13 +46,17 @@ export {
   type Weapon,
   type When,
 } from "./moves.ts";
+export { aimTurnOf, reachOf, trained, trains } from "./reach.ts";
 export {
+  FALLS,
   HIT_KINDS,
   REACTIONS,
   collapses,
+  fallOf,
   launches,
   rebounds,
   untechable,
+  type Fall,
   type HitKind,
   type ReactionKind,
 } from "./reactions.ts";
@@ -99,4 +84,4 @@ export {
 } from "./roster.ts";
 export { BURSTS, SYSTEM, type BurstId } from "./rules.ts";
 export { SLIDES } from "./slides.ts";
-export { STAGES, type Solid, type Stage } from "./stages.ts";
+export { BATTLE_STAGES, STAGES, type Solid, type Stage } from "./stages.ts";

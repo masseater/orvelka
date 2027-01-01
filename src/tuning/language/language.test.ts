@@ -1,5 +1,5 @@
 import { readFileSync, readdirSync } from "node:fs";
-import { checkDraft, defineLanguage, formatDiagnostic } from "@r_masseater/quorvane";
+import { checkDraft, defineLanguage, formatDiagnostic } from "@r_masseater/schema-dsl";
 import { Effect, Option, Schema } from "effect";
 import { describe, expect, test } from "vite-plus/test";
 import { DEG } from "#/math.ts";
@@ -86,6 +86,7 @@ describe("機体の定義の書き方", () => {
     ["名前のない技", (s) => delete s.words.moves.rush, "words moves"],
     ["名前だけの技", (s) => (s.words.moves.rash = ["総帆斬り"]), "words moves.rash"],
     ["ない技へのつなぎ", (s) => (s.rules.routes[0][2][1] = "spShott"), "rules routes.0.2.1"],
+    ["ない技への補正", (s) => (s.rules.rates = [["sub", "spShott", 1]]), "rules rates.0.1"],
     [
       "ない技からの派生",
       (s) => (s.strings.branches.rush.from = ["n", "x"]),
@@ -114,6 +115,11 @@ describe("機体の定義の書き方", () => {
       "動きの種類がない道",
       (s) => (s.strings.n.stages[0].exit = [0, 20, 0]),
       "strings n.stages.0.exit",
+    ],
+    [
+      "段の始まりより前の反動",
+      (s) => (s.strings.n.stages[0].backfire = s.strings.n.stages[0].start),
+      "strings n.stages.0.backfire",
     ],
     ["使いどころのない技", (s) => delete s.rules.spMelee.sail.use, "rules spMelee.sail"],
     ["効かない弾に書いた項目", (s) => (s.rules.main.base.hops = 3), "rules main.base.hops"],
@@ -160,12 +166,12 @@ describe("つなぎの書き方", () => {
     ).routes.flatMap(([from, when, to]) => to.map((k) => `${from} ${when} ${k}`));
   const common = linked([]);
 
-  test("何も書かなければ、主射からと格闘の締めからのつなぎだけが付き、万能機にはサブから主射へのつなぎも付く", () => {
-    const shots = (kind: Kind): string[] =>
-      linked([], kind).filter((k) => / fire | start /.test(k) && !k.includes("melee"));
-    const all = ["main fire sub", "main fire spShot", "main fire spMelee"];
+  test("何も書かなければ、射撃からのつなぎは付かず、格闘の締めからのつなぎだけが付く", () => {
     for (const kind of Object.keys(KIND) as Kind[])
-      expect(shots(kind), kind).toEqual(kind === "allround" ? [...all, "sub fire main"] : all);
+      expect(
+        linked([], kind).filter((k) => / fire | start /.test(k)),
+        kind,
+      ).toEqual([]);
     expect(common).toContain("melee last main");
   });
   test("格闘へのつなぎと、格闘からのつなぎは、種別で決まる", () => {
@@ -173,7 +179,7 @@ describe("つなぎの書き方", () => {
       linked([], kind).filter(
         (k) => k.includes("melee") && !k.includes(" last ") && !/^melee\.\w+ hit/.test(k),
       );
-    const close = ["main fire melee", "melee hit melee", "melee hit spMelee"];
+    const close = ["melee hit melee", "melee hit spMelee"];
     expect(blades("melee")).toEqual(close);
     expect(blades("duelist")).toEqual(close);
     expect(blades("allround")).toEqual(["melee hit melee.b", "melee hit spMelee"]);
@@ -206,12 +212,12 @@ describe("つなぎの書き方", () => {
     expect(
       linked([
         ["main", 9, ["sub"]],
-        ["main", "never", ["spShot"]],
+        ["melee", "never", ["spShot"]],
         ["n", "never", ["spMelee"]],
       ]).sort(),
     ).toEqual(
       [
-        ...common.filter((k) => k !== "main fire sub" && k !== "main fire spShot"),
+        ...common.filter((k) => k !== "melee last spShot"),
         "main 9 sub",
         "melee.n never spMelee",
       ].sort(),

@@ -47,6 +47,14 @@ function retrack(w: World, s: Shot): void {
   emit(w, "seek", bySlot(w, s.owner)!, 0, `${s.source}|${s.spec.look}`, s.id, s);
 }
 
+function hunt(w: World, s: Shot, t: Fighter): void {
+  if (t.state === ST.dash || !alive(t)) s.lostFor = 0;
+  else if (++s.lostFor > s.spec.hunts!) {
+    s.lostFor = 0;
+    retrack(w, s);
+  }
+}
+
 export function stepShots(w: World): Hit[] {
   const hits: Hit[] = [];
   const lures = w.shots.filter((s) => s.spec.lure);
@@ -95,6 +103,7 @@ export function stepShots(w: World): Hit[] {
       continue;
     }
     const t = bySlot(w, s.target);
+    if (s.lostFor && t) hunt(w, s, t);
     if (accelerate(s) && t && alive(t)) retrack(w, s);
     const mark = s.tracking && t ? aimPoint(w, lures, s, t) : undefined;
     if (d.kind === "mine") {

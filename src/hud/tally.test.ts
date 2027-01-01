@@ -1,35 +1,37 @@
-import { expect, it } from "vite-plus/test";
-import { NEUTRAL } from "#/sim/index.ts";
-import { rig, struck } from "#/trials/index.ts";
+import { expect, test } from "vite-plus/test";
+import { NEUTRAL, createWorld, stepWorld } from "#/sim/index.ts";
 import { Tally } from "./tally.ts";
 
-const REST = 400;
+const seconds = (n: number): number => Math.round(n * 60);
 
-it("与えたダメージの数字は、敵ごとに、続けて当てた1回のつなぎの分だけを足す", () => {
-  const { w, step } = rig([0, null, 1, 2]);
-  const [me, a, b] = w.fighters;
+test("与えたダメージは、最後に当ててから約3秒残り、次に当てた相手の数字へすぐ替わる", () => {
+  const w = createWorld({
+    stage: 0,
+    seed: 1,
+    slots: [{ machine: 0, burst: 0 }, null, { machine: 0, burst: 0 }, { machine: 0, burst: 0 }],
+  });
+  const [me, near, far] = w.fighters as [
+    (typeof w.fighters)[0],
+    (typeof w.fighters)[0],
+    (typeof w.fighters)[0],
+  ];
   const tally = new Tally();
-  const hit = (foe: typeof a, dmg: number): void => {
-    w.events = [];
-    struck(w, foe!, me!, "stagger", 0, 1, true, 0, { dmg });
-    tally.tick(w, me!);
-  };
   const wait = (frames: number): void => {
     for (let i = 0; i < frames; i++) {
-      step([NEUTRAL, NEUTRAL, NEUTRAL, NEUTRAL]);
-      tally.tick(w, me!);
+      stepWorld(w, [NEUTRAL, NEUTRAL, NEUTRAL, NEUTRAL]);
+      tally.tick(w, me);
     }
   };
-  hit(b, 200);
-  wait(20);
-  hit(a, 40);
-  expect(tally.shown(a!.slot)).toMatchObject({ hits: 1, dmg: 40 });
-  expect(tally.shown(b!.slot)).toMatchObject({ hits: 1, dmg: 200 });
-  wait(20);
-  hit(a, 30);
-  expect(tally.shown(a!.slot)).toMatchObject({ hits: 2, dmg: 70 });
-  wait(REST);
-  expect(tally.shown(a!.slot)).toBeUndefined();
-  hit(a, 30);
-  expect(tally.shown(a!.slot)).toMatchObject({ hits: 1, dmg: 30 });
+  const strike = (slot: number, v: number): void => {
+    w.events = [{ t: "hit", a: slot, b: me.slot, v } as (typeof w.events)[number]];
+    tally.tick(w, me);
+  };
+  wait(1);
+  strike(near.slot, 70);
+  wait(seconds(2.8));
+  expect(tally.shown(near.slot)?.dmg).toBe(70);
+  strike(far.slot, 90);
+  expect(tally.shown(near.slot)?.dmg).toBe(90);
+  wait(seconds(3));
+  expect(tally.shown(near.slot)).toBeUndefined();
 });

@@ -405,11 +405,14 @@ export class Davits {
     const inv = world.clone().invert();
     const solids = this.solids(inv.clone().multiply(root.matrix));
     const up = Y.clone().transformDirection(inv);
+    const raise = this.body.raised(this.body.rig.bones["chest"]!);
     for (const x of this.list) {
       const rise = flat(up.clone(), x.side);
       const low = (v: Vector3): number =>
         floor + SOLE - flat(v.clone(), x.side).applyMatrix4(world).y;
-      const goal = x.now.clone();
+      const lift = (v: Vector3): Vector3 =>
+        flat(flat(v.clone(), x.side).applyQuaternion(raise), x.side);
+      const goal = lift(x.now.clone().sub(x.root)).add(x.root);
       if (this.mark && x.foe > 0.02) {
         const at = flat(this.mark.clone().applyMatrix4(inv), x.side);
         const way = at.clone().sub(x.root);
@@ -422,7 +425,7 @@ export class Davits {
       }
       this.bend(
         x,
-        goal,
+        { goal, pole: lift(x.pole), palm: lift(x.palm) },
         solids.map((q) => ({
           a: flat(q.a.clone(), x.side),
           b: flat(q.b.clone(), x.side),
@@ -451,19 +454,18 @@ export class Davits {
 
   private bend(
     x: Boom,
-    goal: Vector3,
+    { goal, pole, palm: face }: Record<"goal" | "pole" | "palm", Vector3>,
     solids: readonly Solid[],
     rise: Vector3,
     low: (v: Vector3) => number,
   ): void {
     const { long, fore, root } = x;
     const least = Math.sqrt(long ** 2 + fore ** 2 - 2 * long * fore * Math.cos(CREASE));
-    const [way, elbow, wrist, tip, pole, push] = [
+    const [way, elbow, wrist, tip, push] = [
       new Vector3(),
       new Vector3(),
       new Vector3(),
       new Vector3(),
-      x.pole.clone(),
       new Vector3(),
     ];
     let out = 0;
@@ -529,7 +531,7 @@ export class Davits {
     };
     const upper = hung(elbow.clone().sub(root));
     const lower = hung(wrist.clone().sub(elbow));
-    const palm = x.palm.clone().applyQuaternion(lower.clone().invert());
+    const palm = face.applyQuaternion(lower.clone().invert());
     const off = Math.atan2(palm.z, -palm.x) - x.twist;
     x.twist += clamp(
       Math.atan2(Math.sin(off), Math.cos(off)) * 0.5 * Math.hypot(palm.x, palm.z),

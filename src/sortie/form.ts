@@ -2,7 +2,7 @@ import { DEVICES, type DeviceId } from "#/controls/index.ts";
 import { ROSTER } from "#/mech/index.ts";
 import { ANY } from "#/net/index.ts";
 import type { Slot } from "#/sim/index.ts";
-import { BURSTS, CPU, STAGES, type BurstId } from "#/tuning/index.ts";
+import { BATTLE_STAGES, BURSTS, CPU, STAGES, type BurstId } from "#/tuning/index.ts";
 import type { Kind, MatchConfig } from "./config.ts";
 import { COURSES } from "./course.ts";
 
@@ -85,7 +85,9 @@ export interface Order {
 }
 
 const anywhere = (seed: number): number =>
-  ((Math.imul(seed ^ (seed >>> 15), 0x2c1b3c6d) ^ 0x297a2d39) >>> 8) % STAGES.length;
+  BATTLE_STAGES[
+    ((Math.imul(seed ^ (seed >>> 15), 0x2c1b3c6d) ^ 0x297a2d39) >>> 8) % BATTLE_STAGES.length
+  ]!;
 
 export function sortie(kind: Exclude<Kind, "endless">, f: Cast, o: Order): MatchConfig {
   const lots = f.lots ? { lots: true } : {};

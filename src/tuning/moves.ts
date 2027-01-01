@@ -27,6 +27,8 @@ export type Button = "main" | "sub" | "spShot" | "spMelee" | "melee";
 export type MeleeKey = "n" | "f" | "s" | "b" | "d";
 export type MoveKey = Weapon | `${Weapon}.${string}` | "melee" | `melee.${string}`;
 export const trunk = (key: string): string => key.split(".")[0]!;
+export const namesOf = (key: string): readonly string[] =>
+  key.includes(".") ? [key, trunk(key)] : [key, `${key}.n`];
 export type Escape = "step" | "jump" | "morph";
 
 export type When = "start" | "fire" | "last" | "hit" | "never" | number;
@@ -79,6 +81,7 @@ export type Look =
   | "drone"
   | "laser"
   | "lens"
+  | "float"
   | "dart"
   | "needle"
   | "spear"
@@ -153,6 +156,8 @@ export interface ShotSpec {
   hop?: number;
   soar?: number;
   renew?: true;
+  hunts?: number;
+  leads?: number;
   slow?: number;
   freeze?: number;
   lure?: true;
@@ -172,7 +177,6 @@ export interface Spawn {
   over?: number;
   at: number;
   from: [number, number, number];
-  away?: [number, number, number];
   yaw?: number;
   pitch?: number;
   nose?: number;
@@ -226,6 +230,7 @@ export interface MeleeStage {
     Pick<MeleeStage, "dmg" | "down" | "hit" | "launch" | "stop" | "freeze" | "grip" | "fells">
   >;
   leave?: number;
+  backfire?: number;
   path?: Path;
   far?: true;
   spawns?: Spawn[];
@@ -266,8 +271,11 @@ export interface ActionDef {
   face: Facing;
   green: Green;
   arc?: number;
+  aimUp?: number;
+  aimDown?: number;
   slip?: SlideKind;
-  steady?: number;
+  aimTurn?: number;
+  sight?: number;
   glide?: {
     from: number;
     to: number;
@@ -284,7 +292,15 @@ export interface ActionDef {
   barrier?: { from: number; to: number; around?: boolean; dome?: number; split?: ShotSpec };
   armor?: { from: number; to: number };
   counter?: { from: number; to: number };
-  mode?: { set?: number; toggle?: boolean; wind?: number; release?: number; frames?: number };
+  mode?: {
+    set?: number;
+    toggle?: boolean;
+    wind?: number;
+    release?: number;
+    frames?: number;
+    recall?: boolean;
+  };
+  docks?: "call" | "wait";
   aid?: { boost: number; ammo: number };
   loop?: { from: number; to: number; least?: number; max?: number; swap?: boolean };
   dive?: {
@@ -303,6 +319,8 @@ export interface ActionDef {
   noDash?: boolean;
   rehome?: boolean;
   inRow?: number;
+  opens?: number;
+  rest?: number;
   cuts?: Cuts;
   lever?: Partial<Record<Lever, ActionDef>>;
 }
@@ -432,6 +450,7 @@ export interface MachineSpec {
   modes: Mode[];
   charge: { shot: number; melee: number };
   routes: readonly Route[];
+  rates?: readonly (readonly [from: MoveKey, to: MoveKey, rate: number])[];
   branches: readonly Branch[];
   actions: Record<Shaped, ActionDef[]> & {
     chargeShot: ActionDef;
@@ -445,7 +464,6 @@ export interface MachineSpec {
 
 export const leaveOf = (s: MeleeStage): number => s.leave ?? s.active;
 export const windup = (d: MeleeDef, speed = d.speed): number => d.strike + speed * d.coast;
-export const stretchOf = (d: MeleeDef): number => Math.max(windup(d), d.stretch);
 export const charges = (d: MeleeDef): boolean => d.stretch > windup(d);
 export const gainOf = (d: MeleeDef): number => (d.speed - d.early) / d.ramp;
 export const swerve = ({ around: [angle, over], hold }: MeleeDef, far: number): number =>
@@ -465,5 +483,7 @@ export const arrival = (d: MeleeDef, far: number, rate = 1, from = d.early): num
 
 const SWARM: ReadonlySet<Look> = new Set(["missile", "flare", "torpedo"]);
 export const swarms = (s: ShotSpec): boolean => SWARM.has(s.look);
+export const spentAt = ({ start, spawns = [] }: Pick<ActionDef, "start" | "spawns">): number =>
+  Math.max(start, ...spawns.map(({ at, shot }) => at + (shot.kind === "laser" ? shot.life : 0)));
 export const beamOf = ({ spawns }: ActionDef): Spawn | undefined =>
   spawns?.[0]?.shot.kind === "laser" ? spawns[0] : undefined;

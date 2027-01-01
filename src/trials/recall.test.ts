@@ -1,97 +1,86 @@
 import { describe, expect, test } from "vite-plus/test";
-import { ST, goalAt, launch, setState } from "#/sim/index.ts";
-import { CARDS, MACHINES, isMelee, type MoveCard, type ShotSpec } from "#/tuning/index.ts";
-import { rig } from "./drive.ts";
+import type { Fighter, Shot } from "#/sim/index.ts";
+import { CARDS, SYSTEM, type ActionDef } from "#/tuning/index.ts";
+import { enter, rig, struck, type Rig } from "./drive.ts";
 
-const PLACED: ReadonlySet<string> = new Set(["mine", "wall", "pool", "fog", "drone"]);
-const FELLED = [ST.knock, ST.down, ST.dead];
-const within = (s: ShotSpec): ShotSpec[] => [
-  s,
-  ...(s.child ? within(s.child) : []),
-  ...(s.leave ? within(s.leave) : []),
-];
-const shotsOf = ({ def }: MoveCard): ShotSpec[] =>
-  (isMelee(def) ? def.stages.flatMap((q) => q.spawns ?? []) : (def.spawns ?? [])).flatMap(
-    ({ shot }) => within(shot),
-  );
-const stays = ({ kind, speed, run }: ShotSpec): boolean =>
-  (PLACED.has(kind) || !speed) && !(kind === "wall" && run);
+const senders = [...CARDS.values()].filter((c) => (c.def as ActionDef).mode?.recall);
 
-function kept(
-  c: MoveCard,
-  s: ShotSpec,
-  slot: number,
-  st: number,
-  after = 3,
-): { left: number; recalls: number } {
-  const r = rig([c.machine, 0, 0, null], { dist: 500 });
-  const { id } = launch(r.w, r.w.fighters[0]!, s, [40, 30, 0], 0, 0, 0, c.id, 1, {
-    ...goalAt(2, undefined, false),
-    track: true,
-  });
-  r.play([undefined], after);
-  expect(r.w.shots.some((q) => q.id === id)).toBe(true);
-  setState(r.w.fighters[slot]!, st as never, 90);
-  r.play([undefined], 1);
+interface Sent {
+  r: Rig;
+  me: Fighter;
+  foe: Fighter;
+  hunters: () => Shot[];
+}
+function send(id: string): Sent {
+  const card = CARDS.get(id)!;
+  const r = rig([card.machine, null, 0, null], { dist: 90 });
+  const [me, foe] = [r.w.fighters[0]!, r.w.fighters[1]!];
+  Object.assign(foe, { hp: 9999, hpMax: 9999 });
+  r.play(["5*2"]);
+  r.play([enter(me, card), "5*40"]);
+  me.ammo[card.slot] = 0;
   return {
-    left: r.w.shots.filter((q) => q.id === id).length,
-    recalls: r.log.filter((e) => e.t === "recall" && e.a === 0 && e.b === id).length,
+    r,
+    me,
+    foe,
+    hunters: () => r.w.shots.filter((s) => s.source === id && s.spec.kind === "drone" && !s.dead),
   };
 }
 
-describe.each(MACHINES.map((m, i) => [m.name, i] as const))("%s が倒れたとき", (_, machine) => {
-  const all = [...CARDS.values()]
-    .filter((c) => c.machine === machine)
-    .flatMap((c) => shotsOf(c).map((s) => ({ c, s })));
-  const lasting = all.filter(({ s }) => s.life > 6 && s.kind !== "laser");
-  const tied = lasting.filter(({ s }) => s.until);
-  const keeper = (s: ShotSpec): number => (s.cling === "ally" ? 1 : 0);
-  const names = (list: typeof all): string[] => list.map(({ c, s }) => `${c.id} ${s.look}`);
+describe.each(senders.map((c) => [c.id, c] as const))("%s で送り出した物は", (id, card) => {
+  const def = card.def as ActionDef;
+  const others = [...CARDS.values()].filter(
+    (c) =>
+      c.machine === card.machine && (c.def as ActionDef).docks === "call" && c.weapon !== "super",
+  );
+  const held = [...CARDS.values()].filter(
+    (c) => c.machine === card.machine && (c.def as ActionDef).docks === "wait",
+  );
 
-  test("場に残る武装は、どれも持ち主と一緒に消えるように決めてある", () => {
-    expect(names(all.filter(({ s }) => stays(s) && !s.until))).toEqual([]);
+  test("動く敵のそばに付いて回る", () => {
+    const { r, foe, hunters } = send(id);
+    const { seek } = def.spawns![0]!.shot;
+    const reach = seek! + SYSTEM.shot.drone.height * 2;
+    r.play(["5*60"], 0, () => expect(hunters().length).toBe(def.spawns!.length));
+    r.play(["5*120", "", "4C 5 4C 4*20 5*90"]);
+    for (const s of hunters())
+      expect(Math.hypot(s.x - foe.x, s.y - foe.y, s.z - foe.z)).toBeLessThan(reach);
   });
-  test("場に残る武装は、吹き飛んだ時、倒れた時、撃破された時に消える", () => {
-    expect(
-      names(tied.filter(({ c, s }) => FELLED.some((st) => kept(c, s, keeper(s), st).left > 0))),
-    ).toEqual([]);
-    expect(names(tied.filter(({ c, s }) => kept(c, s, keeper(s), ST.down).recalls !== 1))).toEqual(
-      [],
-    );
+
+  test("時間が来ると戻り、戻ってから弾を込め直す", () => {
+    const { r, me, hunters } = send(id);
+    const spent = me.reload[card.slot]!;
+    r.play([`5*${me.modeLeft - 2}`]);
+    expect(me.mode).toBe(def.mode!.set);
+    expect(me.reload[card.slot]).toBe(spent);
+    r.play(["5*8"]);
+    expect(me.mode).toBe(0);
+    expect(hunters()).toEqual([]);
+    expect(me.reload[card.slot]).not.toBe(spent);
   });
-  test("痺れた時に戻るのは、浮かせて操る武装だけ。よろけでは何も戻らない", () => {
-    expect(
-      names(
-        tied.filter(
-          ({ c, s }) => kept(c, s, keeper(s), ST.stun).left !== (s.until === "stun" ? 0 : 1),
-        ),
-      ),
-    ).toEqual([]);
-    expect(names(tied.filter(({ c, s }) => kept(c, s, keeper(s), ST.stagger).left !== 1))).toEqual(
-      [],
-    );
+
+  test.each(held.map((c) => [c.def.label, c] as const))("戻るまで %s は撃てない", (_, c) => {
+    const { r, me, hunters } = send(id);
+    r.play([`${enter(me, c)} 5*20`]);
+    expect(me.action).toBeNull();
+    expect(hunters()).toHaveLength(def.spawns!.length);
+    r.play([`5*${me.modeLeft + 2}`]);
+    r.play([enter(me, c)]);
+    expect(me.action?.id).toBe(c.id);
   });
-  test("撃った弾は、撃った機体が倒れても飛び続ける", () => {
-    expect(
-      names(lasting.filter(({ c, s }) => !s.until && kept(c, s, 0, ST.down).left !== 1)),
-    ).toEqual([]);
+
+  test("ダウンすると戻る", () => {
+    const { r, me, foe, hunters } = send(id);
+    struck(r.w, me, foe, "knock", 0, 1, false);
+    r.play(["5*2"]);
+    expect(me.mode).toBe(0);
+    expect(hunters()).toEqual([]);
   });
-  test("止まってから飛び出す武装は、飛び出す前なら消え、飛び出したあとは飛び続ける", () => {
-    const poised = tied.filter(({ s }) => s.phases);
-    expect(
-      names(
-        poised.filter(({ c, s }) => kept(c, s, 0, ST.down, s.phases!.at(-1)!.from + 2).left !== 1),
-      ),
-    ).toEqual([]);
-  });
-  test("味方に着けた武装は、着けた味方が倒れると消え、自分が倒れても残る", () => {
-    const lent = tied.filter(({ s }) => s.cling === "ally");
-    expect(
-      names(
-        lent.filter(
-          ({ c, s }) => kept(c, s, 0, ST.down).left !== 1 || kept(c, s, 1, ST.down).left !== 0,
-        ),
-      ),
-    ).toEqual([]);
+
+  test.each(others.map((c) => [c.def.label, c] as const))("%s を出すと戻る", (_, c) => {
+    const { r, me, hunters } = send(id);
+    r.play([enter(me, c), "5*3"]);
+    expect(me.mode).toBe(0);
+    expect(hunters()).toEqual([]);
   });
 });

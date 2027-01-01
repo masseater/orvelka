@@ -224,7 +224,7 @@ export function perform(p: Plan, s: Scene, late: boolean): Run {
     const { key, to: now } = parts[part]!;
     const leg = p.legs[part];
     if (i === 0 && !FROM[p.root]) mine = word(p.root, BTN.melee);
-    else if (isMelee(now) && me.meleeKey === key && me.meleePhase === 1 && !me.plannedPress) {
+    else if (isMelee(now) && me.meleeKey === key && me.meleePhase === 1 && !me.planned.cmd) {
       const closed = me.meleeStage > 0 && me.meleeStage === now.stages.length - 1;
       const whole = me.hitsLanded >= (now.stages[me.meleeStage]!.hits ?? 1);
       const ripe =

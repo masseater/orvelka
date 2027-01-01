@@ -34,6 +34,7 @@ export interface Stage {
   half: number;
   solids: Solid[];
   spawns: [number, number, number][];
+  training?: boolean;
 }
 
 export const FIELD = { half: 440, apart: 26, back: 170 };
@@ -222,4 +223,7 @@ export const STAGES: readonly Stage[] = [
       cyl("coral", 124, 84, 2.8, 34),
     ]),
   ]),
+  { ...field("grid", "TEST ARENA", "テストアリーナ", []), training: true },
 ];
+
+export const BATTLE_STAGES = STAGES.map((s, i) => (s.training ? -1 : i)).filter((i) => i >= 0);

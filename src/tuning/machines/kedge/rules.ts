@@ -60,8 +60,12 @@ export default rules({
       arc: 115,
     }),
     b: lance({
-      start: 18,
-      total: 44,
+      start: 24,
+      total: 50,
+      aimTurn: 1.5,
+      aimUp: 45,
+      aimDown: 40,
+      leads: 0.4,
       dmg: 80,
       ammo: { max: 5, reload: 54, mode: "hand" },
       speed: 10.5,
@@ -189,6 +193,8 @@ export default rules({
     noDash: true,
   }),
   routes: [
+    ["main", 26, ["main"], "a"],
+    ["main.n", "last", ["spMelee"]],
     ["sub", "fire", ["main"], "a"],
     ["sub", "fire", ["spShot", "spMelee"]],
     ["spShot", "fire", ["sub"]],

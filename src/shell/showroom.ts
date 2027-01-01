@@ -40,6 +40,7 @@ const SPOTS: Record<string, Spot> = {
   saltpan: { x: 198, z: 188, yaw: -1.7 },
   drydock: { x: -20, z: -90, yaw: 1.77 },
   whalefall: { x: 20, z: 100, yaw: -0.92 },
+  grid: { x: 0, z: 120, yaw: Math.PI },
 };
 const SIDE = 0.62;
 const FACING = SIDE + 0.5;

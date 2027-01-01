@@ -1,4 +1,4 @@
-import { Vector3 } from "three/webgpu";
+import { Euler, Vector3 } from "three/webgpu";
 import { TAU, clamp } from "#/math.ts";
 import { meleeOf, spec, type Fighter } from "#/sim/index.ts";
 import {
@@ -8,6 +8,7 @@ import {
   actionsOf,
   charges,
   leaveOf,
+  trained,
   type ActionDef,
   type MeleeStage,
   type Path,
@@ -19,7 +20,7 @@ import type { Footing } from "./feet.ts";
 import { TRICKS, haste, soar, tumble } from "./flight.ts";
 import { ease, mix, play, type Key } from "./keyframes.ts";
 import type { Heft } from "./lead.ts";
-import type { Side } from "./leg.ts";
+import { SIDE, type Side } from "./leg.ts";
 import { OTHER, type Arc, type Strike, type Tool } from "./melee-kit.ts";
 import { MIGHT, STRIKES, sided } from "./melee-poses.ts";
 import {
@@ -33,7 +34,7 @@ import {
   type Pose,
   type Style,
 } from "./pose.ts";
-import { add, blend, carve, coast, drift, over, put, type Plan } from "./posing.ts";
+import { add, blend, carve, coast, drift, over, put, type Pressed } from "./posing.ts";
 import { GATHER } from "./state-poses.ts";
 import { reelAt, type Reel } from "./winch.ts";
 
@@ -50,6 +51,7 @@ export interface Meet {
   tool: Tool;
   at: Vector3;
   k: number;
+  way?: Vector3;
   R?: Grip;
   L?: Grip;
 }
@@ -82,6 +84,8 @@ export interface Deed {
   arms: number;
   aim: Act["aim"];
   aimK: number;
+  trunk: number;
+  lead: number;
   point: boolean;
   loose: boolean;
   trail: Tool | null;
@@ -102,9 +106,11 @@ export interface Deed {
   sling?: readonly Side[];
   lash?: Lash;
   moor?: Moor;
-  palm?: Plan["palm"];
+  palm?: Pressed;
   climb?: number;
   thrust?: boolean;
+  rooted?: boolean;
+  span?: number;
 }
 export interface Setting {
   f: Fighter;
@@ -175,6 +181,7 @@ const LEAD: Partial<Record<Channel, number>> = {
 };
 const HEEL: Partial<Record<Channel, number>> = { Rh: 0.6, Rb: -0.6, Lh: 0.6, Lb: -0.6 };
 const FEET: readonly Channel[] = ["Lx", "Lz", "Rx", "Rz"];
+const SOLES: readonly Channel[] = [...FEET, "Lp", "Lk", "Rp", "Rk"];
 const TOUCH: Record<Tool, readonly [number, number]> = {
   blade: [0, 0.5],
   pole: [0, 0],
@@ -293,6 +300,14 @@ const nearness = (m: Vector3, S: Strike): number => {
 
 const kicks = ({ tool }: Strike): boolean => tool === "legR" || tool === "legL";
 
+const thrown = ({ tool, hit }: Strike): Vector3 => {
+  const m = tool === "legL" ? "L" : "R";
+  const to = (c: Channel): number => hit[c] ?? 0;
+  return new Vector3(0, -1, 0)
+    .applyEuler(new Euler(-to(`${m}h`), to(`${m}t`) * SIDE[m], to(`${m}s`) * SIDE[m], "ZXY"))
+    .applyEuler(new Euler(to("pitch"), to("yaw"), to("roll"), "YXZ"));
+};
+
 const unease = (q: number): number => 0.5 - Math.sin(Math.asin(clamp(1 - 2 * q, -1, 1)) / 3);
 
 function gyre(t: number, T: Beat, side: number): number {
@@ -321,6 +336,7 @@ interface Beat {
   hits?: number;
   stay?: number;
   leave?: number;
+  backfire?: number;
   path?: Path;
   grip?: MeleeStage["grip"];
 }
@@ -370,6 +386,7 @@ const FLUNG = 6;
 const PAIR = ["L", "R"] as const;
 const WHIRLED = 10;
 const JABBED = 4;
+const BLAST = 3;
 const ROLL = 3.5;
 
 function fly(p: Pose, o: Setting, low: number, up: number): void {
@@ -391,12 +408,13 @@ function borne(
   s0: number,
   s1: number,
 ): readonly [low: number, up: number] {
-  const into =
-    1 - mix(ease((t - s0) / (T.start - s0)), ease((t - s0 * 0.3) / (s0 * 0.5)), reared(S));
+  const drawn = T.backfire ? 1 : reared(S);
+  const into = 1 - mix(ease((t - s0) / (T.start - s0)), ease((t - s0 * 0.3) / (s0 * 0.5)), drawn);
   const off = kicks(S) ? 0 : ease((t - s1 - 1) / 3.5);
   const rest = S.poise ? POISED : 1;
+  const kept = T.path && !T.backfire ? KEEP[T.path.way] : 0;
   return [
-    Math.max(0.85 * into, off * rest, (T.path ? KEEP[T.path.way] : 0) * mix(rest, 1, 1 - off)),
+    Math.max(0.85 * into, off * rest, kept * mix(rest, 1, 1 - off)),
     off * (S.after ? 0.25 : 0.8),
   ];
 }
@@ -427,9 +445,9 @@ interface Bout {
 }
 
 function bout(S: Strike, T: MeleeStage, t: number, before: Strike | null): Bout {
-  const { next } = S;
+  const { next, pointblank: laid = 0 } = S;
   const { every = 0 } = T;
-  if (!next) return { S, T, t, before };
+  if (!next) return { S, T: { ...T, start: T.start - laid }, t, before };
   const turn = T.start + every / 2;
   if (t < turn) return { S, T: { ...T, active: JABBED }, t, before };
   return {
@@ -476,8 +494,9 @@ function strike(
   const g = o.f.grounded === 1;
   const long = T.active > 8;
   const pierce = !S.arc && !S.arcL && !S.sweep;
-  const round = !!S.turns && !S.sling && (long || (S.tool === "fistR" && T.start >= 9));
-  const s0 = Math.max(1.6, T.start - (S.swing ?? (pierce ? 6 : 5)));
+  const laid = S.pointblank ?? 0;
+  const round = !!S.turns && !S.sling && !laid && (long || (S.tool === "fistR" && T.start >= 9));
+  const s0 = Math.max(1.6, T.start - (S.swing ?? T.backfire ?? (pierce ? 6 : 5)));
   const every = T.every ?? 4;
   const strides = S.drill === "stride" ? (T.hits ?? 1) : 1;
   const s1 = S.slow
@@ -487,7 +506,7 @@ function strike(
       : T.start + every * (strides - 1) + (pierce ? 1.2 : 4.4);
   const tw = Math.max(1, s0 * 0.62);
   const kick = kicks(S);
-  const press = S.press ?? 0;
+  const press = (S.press ?? 0) + laid;
   const prey =
     press && o.live && o.mark ? o.live.clone().setY(Math.min(o.live.y, o.mark.y)) : o.mark;
   const close = o.mark ? nearness(o.mark, S) : 0;
@@ -507,6 +526,7 @@ function strike(
       ? [[Math.min(4.5, s0 * 0.4), S.rise] as const, [s0 * 0.62, over(S.rise, 1.04)] as const]
       : [[tw, wind] as const]),
     [s0, over(wind, 1.08)],
+    ...(S.taut ? [[T.start - S.taut, hit] as const] : []),
     ...steps.slice(0, -1).flatMap((o, i): Key[] => [
       [T.start + every * i + 1.2, o],
       [T.start + every * (i + 0.6), { ...o, py: (o.py ?? 0) + SPRUNG }],
@@ -639,6 +659,7 @@ function strike(
       tool: S.tool,
       at: prey.clone().add(new Vector3(x, y, 0)),
       k: close * ease((t - s0) / (T.start - s0)) * (1 - ease((t - T.start - 1.4 - press) / 4.6)),
+      ...(T.backfire ? { way: thrown(S) } : {}),
       ...(S.arc ? { R: swingAt(S.arc, T.start) } : {}),
       ...(S.arcL ? { L: mirror(swingAt(S.arcL, T.start)) } : {}),
     };
@@ -680,6 +701,7 @@ function strike(
   if (S.sling && t > T.start - FLUNG && t < T.start + 1.5)
     out.sling = S.sling === "both" ? PAIR : [S.tool === "fistL" ? "L" : "R"];
   if (S.lash) out.lash = lash(p, t, T, S.tool === "fistR" ? 1 : -1);
+  if (laid) out.kick = BLAST;
   p.sailBack += 0.35;
   p.sailUp += 0.15;
   p.sail = 0.35 + 0.5 * p.sail;
@@ -758,6 +780,8 @@ function travel(
   if (A.flip || A.roll) p.py += 1.6 * Math.sin(u * Math.PI);
 }
 
+const LEAN = 1.65;
+const SET = 6;
 const paced = (every: number): number => clamp((every - 3) / 9, 0.12, 1);
 
 function arm(p: Pose, hands: Hands, A: Act, t: number, a: ActionDef, o: Setting, out: Deed): void {
@@ -772,13 +796,25 @@ function arm(p: Pose, hands: Hands, A: Act, t: number, a: ActionDef, o: Setting,
   const tail = !long
     ? last + 8
     : last + (free ? long.shot.life : Math.min(40, a.total - last - 14));
-  const end = Math.max(start + 4, a.total - 1);
-  const release = clamp(tail, start + 5, Math.max(start + 5.5, end - (long && free ? 4 : 9)));
+  const fired = muzzleTime(a);
+  const end = Math.max(start + 4, fired + 5, a.total - 1);
+  const release = clamp(
+    tail,
+    Math.max(start + 5, fired + 1),
+    Math.max(start + 5.5, fired + 1.5, end - (long && free ? 4 : 9)),
+  );
   const on = (again ? 1 : ease(t / (start * 0.75))) * (1 - ease((t - release) / (end - release)));
+  const first = shots[0]?.at;
   const brace = BRACES[free ? "none" : A.legs === "none" ? "stand" : A.legs];
+  const span = Math.min(SET, start * 0.6);
+  const settled = first === undefined ? on : again ? 1 : ease(t / span);
   const load = A.jab ? 1 - ease((t - start * 0.42) / (start * 0.44)) : 0;
   const spent = A.jab ? ease((t - last - 1.5) / 5) : 0;
-  if (!free) put(p, short(g ? brace.ground : brace.air, o.scale, o.sole), on);
+  if (!free) put(p, short(g ? brace.ground : brace.air, o.scale, o.sole), settled);
+  if (!free && first !== undefined) {
+    const ground = short(brace.ground, o.scale, 1);
+    for (const c of SOLES) p[c] = ground[c]!;
+  }
   if (!free)
     put(p, { yaw: 0, waistY: 0, chestY: 0, waistX: 0, chestX: 0, chestZ: 0, headX: 0 }, on);
   else if (A.aim) put(p, { waistY: 0, chestY: 0 }, on);
@@ -787,7 +823,7 @@ function arm(p: Pose, hands: Hands, A: Act, t: number, a: ActionDef, o: Setting,
   const ready = turned ? flipped(A.ready) : A.ready;
   const shot = A.fire && (turned ? flipped(A.fire) : A.fire);
   const fire = shot ? { ...ready, ...shot } : ready;
-  const kick = (A.jab ? last : start) + (A.late ?? 0);
+  const kick = (A.jab ? last : A.aim === "body" ? fired + 3 : start) + (A.late ?? 0);
   const from = again ? ready : {};
   const keys: readonly Key[] = A.score
     ? A.score
@@ -836,6 +872,7 @@ function arm(p: Pose, hands: Hands, A: Act, t: number, a: ActionDef, o: Setting,
   }
   if (a.glide && !free) travel(p, A, t, a.glide, o, g);
   if (!free) slide(p, t, a, o, g, 1 - ease((t - release) / (end - release)));
+  if (A.aim || shots.some(trained)) out.trunk = on;
   if (A.aim) {
     const swing = aim === "L" ? -1 : 1;
     const lead =
@@ -844,11 +881,7 @@ function arm(p: Pose, hands: Hands, A: Act, t: number, a: ActionDef, o: Setting,
         : A.jab
           ? mix(mix(A.lead ?? -0.7, 0.6, load), 0.3, spent) * swing
           : (A.lead ?? (A.two ? 0.5 : -0.1)) * swing;
-    const lean = f.turnedAround || a.move === "stop" ? 1.75 : 1.5;
-    const body = clamp(o.aimY - lead, -lean, lean);
-    p.waistY += body * 0.42 * on;
-    p.chestY += body * 0.5 * on;
-    if (!free) p.yaw += body * 0.1 * on;
+    const body = clamp(o.aimY - lead, -LEAN, LEAN);
     const rest = clamp(o.aimY - body, -0.9, 0.9);
     const climb =
       (A.climb ?? 0) * ease((t - last) / 4) * (1 - ease((t - last - 5) / (end - last - 5)));
@@ -889,10 +922,10 @@ function arm(p: Pose, hands: Hands, A: Act, t: number, a: ActionDef, o: Setting,
       );
       put(p, { le: -0.05 - bend }, straight);
     }
-    p.aimP += clamp(o.aimP, -0.7, 0.7) * on;
     if (A.two) p.hold = on;
     out.aim = aim;
     out.aimK = held;
+    out.lead = lead;
     out.climb = climb;
     if (A.fan)
       out.fan = A.fan[0] * on * (1 - clamp((t + 1.5 - A.fan[1]) / (A.fan[2] - A.fan[1]), 0, 1));
@@ -909,8 +942,6 @@ function arm(p: Pose, hands: Hands, A: Act, t: number, a: ActionDef, o: Setting,
       {
         chestX: 0.012 * Math.sin(t * 2.7),
         chestY: 0.01 * Math.sin(t * 3.3),
-        py: 0.05 * Math.sin(t * 2.1),
-        pz: -0.25 + 0.06 * Math.sin(t * 2.9),
       },
       k,
     );
@@ -922,13 +953,19 @@ function arm(p: Pose, hands: Hands, A: Act, t: number, a: ActionDef, o: Setting,
   if (A.jab || a.glide) out.flap = 15;
   out.stiff = A.jab || a.glide ? 32 : 26;
   out.arms = clamp(310 / start, t < start || A.fire ? 27 : 24, 38);
-  if (!free)
+  if (!free) {
+    const set = first !== undefined && t >= span;
     out.foot =
       g && !(A.flip || A.roll || A.cant)
-        ? o.speed > 0.5 || (a.glide && t < a.glide.to)
-          ? "ride"
-          : "plant"
+        ? set
+          ? "set"
+          : o.speed > 0.5 || (a.glide && t < a.glide.to)
+            ? "ride"
+            : "plant"
         : "free";
+    out.rooted = first !== undefined && t >= first;
+    if (first !== undefined && !set) out.span = span;
+  }
   if (A.point) {
     const y = clamp(o.aimY, -1.9, 1.9);
     const d = new Vector3(
@@ -988,6 +1025,8 @@ export function perform(p: Pose, hands: Hands, o: Setting): Deed | null {
     arms: 22,
     aim: undefined,
     aimK: 0,
+    trunk: 0,
+    lead: 0,
     point: false,
     loose: false,
     trail: null,
@@ -1000,7 +1039,8 @@ export function perform(p: Pose, hands: Hands, o: Setting): Deed | null {
     const { stages, early, speed, brace = 0 } = meleeOf(f)!;
     const pace = clamp((f.rushPace - early) / (speed - early), 0, 1);
     const list = strikesOf(id, f.meleeKey, stages.length);
-    const strokeOf = (i: number): Strike => sided(list[Math.min(i, list.length - 1)]!, f.meleeSide);
+    const strokeOf = (i: number): Strike =>
+      sided(list[Math.min(i, list.length - 1)]!, stages[i]?.backfire ? 1 : f.meleeSide);
     const S = strokeOf(f.meleeStage);
     const T = stages[Math.min(f.meleeStage, stages.length - 1)]!;
     out.key = `${f.meleeKey}${f.meleeStage}.${f.meleePhase}`;

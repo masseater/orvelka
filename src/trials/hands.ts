@@ -24,7 +24,7 @@ import {
   type MeleeKey,
   type MoveCard,
 } from "#/tuning/index.ts";
-import { parse, ready, rig, type Rig } from "./drive.ts";
+import { cloneRig, parse, ready, rig, type Rig } from "./drive.ts";
 
 type Way = -1 | 0 | 1;
 type Part = "初段" | "中段" | "締め" | "単発" | "主射" | "射撃" | "覚醒技";
@@ -105,6 +105,14 @@ export class Hand {
     if (burst !== undefined) Object.assign(this.me, { burstType: burst, burstLeft: BLAZE });
     Object.assign(this.foe, { x: 0, target: 0, hp: 9999, hpMax: 9999, downValue: prior });
     for (const f of [this.me, this.foe]) if (this.float(f)) setState(f, ST.fall);
+  }
+  clone(): Hand {
+    const copy = Object.create(Hand.prototype) as Hand;
+    Object.assign(copy, this, {
+      r: cloneRig(this.r),
+      parts: [...this.parts],
+    });
+    return copy;
   }
   get me(): Fighter {
     return this.r.w.fighters[0]!;
@@ -689,10 +697,6 @@ export function act(machine: number, late: number, p: Play, o: Field = {}): Tale
   );
   p.go(h);
   return h.tale();
-}
-export function either(machine: number, late: number, p: Play, o: Field): Tale {
-  const t = act(machine, late, p, o);
-  return p.fine(t) ? t : act(machine, late, p, { ...o, aside: true });
 }
 export function slackOf(
   machine: number,

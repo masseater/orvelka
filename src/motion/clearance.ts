@@ -59,7 +59,7 @@ export const RULES: readonly Rule[] = [
     {
       move: `shoulder${n}`,
       by: "turn",
-      with: [`shoulder${n}`, `elbow${n}`, `float${n}`],
+      with: [`shoulder${n}`, `elbow${n}`, `float${n}`, ...(n === "R" ? ["slide"] : [])],
       from: [
         ...CORE,
         "hipL",
@@ -137,6 +137,28 @@ export const RULES: readonly Rule[] = [
     limit: 1.6,
   },
   { move: "wristL", by: "turn", with: ["gunL"], from: ["elbowL"], limit: 1.5 },
+  {
+    move: "elbowR",
+    by: "turn",
+    with: ["slide"],
+    from: [
+      ...CORE,
+      "hipL",
+      "hipR",
+      "kneeL",
+      "kneeR",
+      "ankleL",
+      "ankleR",
+      "skirtFL",
+      "skirtFR",
+      "skirtSL",
+      "skirtSR",
+      "elbowL",
+      "pauldronR",
+      "lens",
+    ],
+    limit: 1.6,
+  },
   ...both((n) => [
     {
       move: `pauldron${n}`,
@@ -149,7 +171,7 @@ export const RULES: readonly Rule[] = [
         `shoulder${n}`,
         `elbow${n}`,
         `crane${n}`,
-        ...(n === "R" ? ["blade", "gun"] : ["hipL", "kneeL", "skirtSL"]),
+        ...(n === "R" ? ["blade", "gun", "slide"] : ["hipL", "kneeL", "skirtSL"]),
       ],
       limit: 0.5,
     },
@@ -168,7 +190,7 @@ export const RULES: readonly Rule[] = [
         "chest",
         "shell",
         `pack${n}`,
-        ...(n === "R" ? ["blade", "gun", "bugle"] : ["hipL", "kneeL", "skirtSL", "piper"]),
+        ...(n === "R" ? ["blade", "gun", "slide", "bugle"] : ["hipL", "kneeL", "skirtSL", "piper"]),
       ],
       limit: 2,
     },
@@ -285,11 +307,11 @@ export const RULES: readonly Rule[] = [
     },
   ]),
   {
-    move: "lens",
-    by: "slide",
+    move: "yoke",
+    by: "turn",
     with: ["lens"],
     from: ["chest", "head", "pauldronL", "pauldronR", "shoulderL", "shoulderR"],
-    limit: 1.5,
+    limit: 0.5,
   },
   {
     move: "fan",
@@ -443,6 +465,7 @@ const sizeOf = (x: Fix): number => x.turn.angleTo(NONE) + x.move.length();
 const HELD: Record<string, readonly string[]> = {
   wristR: ["blade", "gun", "long", "short", "flagR"],
   wristL: ["pole", "flagL", "gunL"],
+  elbowR: ["slide"],
   floatR: ["floatR"],
   floatL: ["floatL"],
 };
