@@ -1,4 +1,4 @@
-import { enter, type House } from "./house.ts";
+import { begin, settle, type House } from "./house.ts";
 
 interface Gpu {
   domElement: HTMLCanvasElement;
@@ -35,38 +35,7 @@ const at = (l: readonly number[], k: number): number =>
   l.toSorted((a, b) => a - b)[Math.min(l.length - 1, Math.floor(l.length * k))]!;
 
 const houses: House[] = [];
-for (const [, root] of SIDES) {
-  const house = await enter(root, out, true);
-  await house.page.addInitScript(() => {
-    localStorage.setItem(
-      "orvelka.save.v1",
-      JSON.stringify({ settings: { quality: "mid", scale: 1 } }),
-    );
-  });
-  houses.push(house);
-}
-
-async function begin({ page, home }: House, stage: string): Promise<void> {
-  for (let tries = 0; ; tries++) {
-    await page.goto(`${home}?manual&auto=tag&seed=11&stage=${stage}&cpu=1`);
-    const up = await page
-      .waitForFunction(() => window.orvelka?.shell, undefined, { timeout: 60_000 })
-      .catch((e: unknown) => {
-        if (tries > 2) throw e;
-        return null;
-      });
-    if (up) break;
-  }
-  for (let i = 0; i < 1200; i++) {
-    const ready = await page.evaluate(async () => {
-      const { orvelka } = window;
-      orvelka.drive(1);
-      await new Promise((r) => setTimeout(r, 40));
-      return !!orvelka.match && !document.querySelector(".load");
-    });
-    if (ready) return;
-  }
-}
+for (const [, root] of SIDES) houses.push(await settle(root, out));
 
 const train = ({ page }: House): Promise<Omit<Told, "beat">> =>
   page.evaluate(

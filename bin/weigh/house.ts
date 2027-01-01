@@ -72,3 +72,36 @@ export async function enter(root: string, out: string, fixed = !CHANNEL): Promis
     },
   };
 }
+
+export async function settle(root: string, out: string): Promise<House> {
+  const house = await enter(root, out, true);
+  await house.page.addInitScript(() => {
+    localStorage.setItem(
+      "orvelka.save.v1",
+      JSON.stringify({ settings: { quality: "mid", scale: 1 } }),
+    );
+  });
+  return house;
+}
+
+export async function begin({ page, home }: House, stage: string): Promise<void> {
+  for (let tries = 0; ; tries++) {
+    await page.goto(`${home}?manual&auto=tag&seed=11&stage=${stage}&cpu=1`);
+    const up = await page
+      .waitForFunction(() => window.orvelka?.shell, undefined, { timeout: 60_000 })
+      .catch((e: unknown) => {
+        if (tries > 2) throw e;
+        return null;
+      });
+    if (up) break;
+  }
+  for (let i = 0; i < 1200; i++) {
+    const ready = await page.evaluate(async () => {
+      const { orvelka } = window;
+      orvelka.drive(1);
+      await new Promise((r) => setTimeout(r, 40));
+      return !!orvelka.match && !document.querySelector(".load");
+    });
+    if (ready) return;
+  }
+}
