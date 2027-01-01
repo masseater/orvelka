@@ -47,7 +47,7 @@ jobs:
         env:
           COMMIT: ${{ inputs.commit }}
       - run: for d in "$RUNNER_TOOL_CACHE"/node/26.*/*; do printf '%s\n' "$d" "$d/bin"; done >> "$GITHUB_PATH"
-      - run: npx --yes "pnpm@$(node -p 'require("./package.json").devEngines.packageManager.version')" install --frozen-lockfile
+      - run: npx --yes "$(node -p 'require("./package.json").packageManager')" install --frozen-lockfile
       - run: |
           npm install --prefix "$RUNNER_TEMP/driver" playwright@1.63.0
           echo "NODE_PATH=$RUNNER_TEMP/driver/node_modules" >> "$GITHUB_ENV"

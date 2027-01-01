@@ -42,7 +42,7 @@ jobs:
         run: for d in "$RUNNER_TOOL_CACHE"/node/26.*/*; do printf '%s\n' "$d" "$d/bin"; done >> "$GITHUB_PATH"
       - &install
         run: |
-          npm install --ignore-scripts --prefix "$RUNNER_TEMP/pnpm" "pnpm@$(node -p 'require("./package.json").devEngines.packageManager.version')"
+          npm install --ignore-scripts --prefix "$RUNNER_TEMP/pnpm" "$(node -p 'require("./package.json").packageManager')"
           node "$RUNNER_TEMP/pnpm/node_modules/pnpm/bin/pnpm.mjs" install --frozen-lockfile
       - &driver
         run: |
