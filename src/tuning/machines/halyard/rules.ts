@@ -208,7 +208,6 @@ export default rules({
     life: 58,
     corr: 0.04,
     from: [0, 14, 9],
-    armor: { from: 1, to: 38 },
     noDash: true,
   }),
   routes: [

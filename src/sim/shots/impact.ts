@@ -41,19 +41,31 @@ function willReach(s: Shot, v: Fighter): boolean {
   );
 }
 
-export const inbound = (w: World, owner: number, source: string, v: Fighter, but?: Shot): boolean =>
+export const inbound = (
+  w: World,
+  owner: number,
+  source: string,
+  v: Fighter,
+  counts: (s: Shot) => boolean = () => true,
+): boolean =>
   w.shots.some(
-    (s) => s !== but && !s.dead && s.owner === owner && s.source === source && willReach(s, v),
+    (s) => !s.dead && s.owner === owner && s.source === source && counts(s) && willReach(s, v),
   );
+
+const closes = ({ freeze, child }: ShotSpec): boolean => !!(freeze || child?.last?.freeze);
 
 function fellsNow(w: World, s: Shot, v: Fighter): Fells | undefined {
   const { fells, hit, kind } = s.spec;
   if (fells !== "must" || (launches(hit) && kind !== "laser")) return fells;
   const o = bySlot(w, s.owner)!;
+  const outweighs = (next: ShotSpec): boolean => !closes(s.spec) || closes(next);
   const queued =
     o.action?.id === s.source &&
-    o.action.spawns?.some((sp) => sp.at > o.moveFrame && !STATIONARY.includes(sp.shot.kind));
-  return queued || keepsTicking(s) || inbound(w, s.owner, s.source, v, s) ? "never" : "must";
+    o.action.spawns?.some(
+      ({ at, shot }) => at > o.moveFrame && !STATIONARY.includes(shot.kind) && outweighs(shot),
+    );
+  const left = inbound(w, s.owner, s.source, v, (q) => q !== s && outweighs(q.spec));
+  return queued || keepsTicking(s) || left ? "never" : "must";
 }
 
 export const spared = (s: Shot, v: Fighter): boolean =>

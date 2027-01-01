@@ -157,7 +157,6 @@ export default rules({
     step: { from: [2, 0, 0] },
     slip: "plant",
     docks: "call",
-    armor: { from: 1, to: 28 },
     noDash: true,
     fire: [
       { shot: "bolt", dmg: 24, at: 92, corr: 0.02, twin: true, speed: 9, from: [23, 11, 4] },

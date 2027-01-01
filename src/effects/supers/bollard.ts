@@ -29,12 +29,15 @@ const PAIR = 2;
 const ROUND = { size: 1.05, streak: 11 };
 const GIANT = { size: 3.7, small: 1.1, grown: 7, apart: 5, short: 9, streak: 34 };
 const FLASH = { life: 5, giant: 9 };
+const STEADY = { orb: 17, seen: 0.13, stays: 9, lamp: 1100, lit: 18, shake: 0.45, wake: 0.4 };
 const HEAT = { shot: 0.13, cool: 0.006 };
 const YELLOW: V = lin(0xe0a02c);
 const BLACK: V = [0.03, 0.03, 0.034];
 const STEEL: V = [0.26, 0.27, 0.29];
 const BRASS: V = [0.72, 0.42, 0.13];
 const FIRE: V = [6.4, 3.4, 1.2];
+const EMBER: V = [2.9, 1.5, 0.5];
+const GLARE: V = [2.2, 0.86, 0.2];
 const POWDER: V = [0.34, 0.3, 0.27];
 const GROOVE: V = [0.05, 0.04, 0.034];
 
@@ -154,6 +157,7 @@ export class Bollard extends Showpiece {
   private beat = 0;
   private heat = 0;
   private slid = -999;
+  private ablaze = -999;
   private doomed = -999;
   private readonly was = new Vector3();
 
@@ -218,23 +222,26 @@ export class Bollard extends Showpiece {
     const at = xyz(r.from);
     const { dir } = r.flight;
     const ahead: V = [at[0] + dir.x * 6 * k, at[1], at[2] + dir.z * 6 * k];
-    kit.glows.add(GLOW.star, {
-      at: ahead,
-      size: 30 * k,
-      color: [6, 4.6, 2.8],
-      life: 4,
-      hold: 0.5,
-      front: -BEHIND,
-    });
-    kit.glows.add(GLOW.orb, {
-      at: ahead,
-      size: 30 * k,
-      color: [2.2, 0.86, 0.2],
-      alpha: 0.6,
-      life: 8,
-      hold: 0.3,
-      front: -BEHIND * 2,
-    });
+    const giant = k === 1;
+    if (giant) {
+      kit.glows.add(GLOW.star, {
+        at: ahead,
+        size: 30,
+        color: [6, 4.6, 2.8],
+        life: 4,
+        hold: 0.5,
+        front: -BEHIND,
+      });
+      kit.glows.add(GLOW.orb, {
+        at: ahead,
+        size: 30,
+        color: GLARE,
+        alpha: 0.6,
+        life: 8,
+        hold: 0.3,
+        front: -BEHIND * 2,
+      });
+    } else this.ablaze = this.beat;
     kit.glows.add(GLOW.disc, {
       at: ahead,
       normal: xyz(dir),
@@ -263,7 +270,7 @@ export class Bollard extends Showpiece {
         life: kit.r(48, 34),
         tint: gain(ASH, 0.8),
         alpha: 0.75,
-        fire: 1.2,
+        fire: giant ? 1.2 : 0.95,
         drag: 0.9,
         lift: 0.003,
         rush: 1.5,
@@ -284,8 +291,8 @@ export class Bollard extends Showpiece {
     });
     actor.motion.kick("pz", -16 * k);
     actor.motion.kick("chestX", -3 * k);
-    kit.lamps.flash(ahead, [1, 0.72, 0.42], 5200 * k, 10);
-    kit.quake(...at, 2.6 * k, f.slot);
+    kit.lamps.flash(ahead, [1, 0.72, 0.42], giant ? 5200 : STEADY.lamp, giant ? 10 : STEADY.lit);
+    kit.quake(...at, giant ? 2.6 : STEADY.shake, f.slot);
     if (w.stage && k === 1)
       kit.sparks(at, 26, 4.2, { way: xyz(dir), spread: 0.4, size: 0.24, life: 26, floor: f.y });
   }
@@ -455,6 +462,7 @@ export class Bollard extends Showpiece {
     if (now > STAKES.at(-1)!.at && now < DEPLOY.stow && this.firm && moved > 0.25) this.plough(s);
     this.was.set(f.x, f.y, f.z);
     if (now >= 0) this.charge(s, now);
+    if (this.beat - this.ablaze < STEADY.stays) this.burn(s);
     for (const [r, left] of this.giants) this.smoke(r, left);
     if (this.heat > 0.3 && this.beat % 3 === 0) this.fume(s);
     if (this.beat - this.slid > 90) this.grooves = STAKES.map(() => []);
@@ -515,7 +523,7 @@ export class Bollard extends Showpiece {
     kit.skirt(at, 13, { stage, tall: 3, alpha: 0.75, life: 32 });
     kit.debris([at[0], at[1] + 1, at[2]], 8, 1.3, at[1], { clod: 1, size: 0.6 });
     const head: V = [at[0], at[1] + PILE.long - PILE.deep, at[2]];
-    kit.glows.add(GLOW.star, { at: head, size: 13, color: [5, 4, 2.6], life: 4, hold: 0.5 });
+    kit.glows.add(GLOW.star, { at: head, size: 7, color: [3, 2.3, 1.4], life: 4, hold: 0.5 });
     kit.sparks(head, 12, 1.8, { size: 0.16, life: 20, floor: at[1] });
     s.actor.motion.kick("py", -12);
     kit.quake(...at, 1.7, f.slot);
@@ -547,6 +555,18 @@ export class Bollard extends Showpiece {
         tilt: 2,
       });
     });
+  }
+
+  private burn(s: Scene): void {
+    for (const gun of ["cannonL", "cannonR"] as const)
+      this.kit.glows.add(GLOW.orb, {
+        at: xyz(s.actor.point(gun, [0, 0, 3])),
+        size: STEADY.orb,
+        color: GLARE,
+        alpha: STEADY.seen,
+        life: 3,
+        front: -BEHIND * 2,
+      });
   }
 
   private charge(s: Scene, now: number): void {
@@ -668,7 +688,7 @@ export class Bollard extends Showpiece {
           xyz(at),
           xyz(at.clone().addScaledVector(way, long * k * (0.5 + 0.9 * t))),
           wide * k * (1 - 0.7 * t),
-          FIRE,
+          giant ? FIRE : EMBER,
           SHAFT.fire,
           1 - t * t,
           born * 0.37 + long,
@@ -706,12 +726,13 @@ export class Bollard extends Showpiece {
     const butt = at.clone().addScaledVector(dir, -size * SHELL_LONG * 0.55);
     this.props.put("shell", butt, poised(dir, UP), size);
     const long = Math.min(giant ? GIANT.streak : ROUND.streak, t * 7);
+    const bright = giant ? 1 : STEADY.wake;
     const back = (u: number): Vector3 => butt.clone().addScaledVector(dir, -u * long);
     kit.beams.put(
       xyz(butt.clone().addScaledVector(dir, size)),
       xyz(back(1)),
       size * 1.25,
-      kit.sides.tone(s.f.team, 1.5, 0.15),
+      kit.sides.tone(s.f.team, 1.5 * bright, 0.15),
       SHAFT.flame,
       1,
       id * 0.137,
@@ -730,7 +751,7 @@ export class Bollard extends Showpiece {
     kit.trails.add(
       [0, 0.6, 1.5].map(back),
       (u) => size * 1.3 * (1 - u) + 0.08,
-      kit.sides.tone(s.f.team, 1.8, 0.3),
+      kit.sides.tone(s.f.team, 1.8 * bright, 0.3),
       (u) => 0.8 * (1 - u) ** 1.3,
     );
   }
@@ -744,6 +765,6 @@ export class Bollard extends Showpiece {
     this.dust.clear();
     this.run = -1;
     this.heat = 0;
-    this.slid = this.doomed = -999;
+    this.slid = this.doomed = this.ablaze = -999;
   }
 }

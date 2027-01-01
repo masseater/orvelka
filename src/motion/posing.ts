@@ -34,13 +34,15 @@ export type Fate =
   | "dart"
   | "slump"
   | "spike";
-export interface Entry {
-  state: number;
-  fall: number;
-  speed: number;
+export interface Hang {
   tumble: number;
   spin: number;
   screw: number;
+}
+export interface Entry extends Hang {
+  state: number;
+  fall: number;
+  speed: number;
   grounded: boolean;
   at: number;
   air: number;
@@ -73,8 +75,10 @@ export interface Ctx {
   from: Entry;
   bound: number;
   air: number;
+  aloft: number;
   awake: number;
   snag: number;
+  hung: Hang;
 }
 export interface Palm {
   k: number;

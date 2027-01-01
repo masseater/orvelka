@@ -189,7 +189,6 @@ export default rules({
       delay: [10, 15, 20, 30, 35, 40],
     },
     use: { for: "setup", at: [40, 300], weight: 1 },
-    armor: { from: 1, to: 23 },
     noDash: true,
   }),
   routes: [

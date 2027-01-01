@@ -52,7 +52,11 @@ const LINGERS: ReadonlySet<ShotSpec["kind"]> = new Set(["wall", "mine", "drone",
 const LONG = 2 * SYSTEM.hz;
 
 const whole = (s: ShotSpec): ShotSpec[] => [s, ...(s.leave ? whole(s.leave) : [])];
-const kin = (s: ShotSpec): ShotSpec[] => [...whole(s), ...(s.child ? kin(s.child) : [])];
+const kin = (s: ShotSpec): ShotSpec[] => [
+  ...whole(s),
+  ...(s.child ? kin(s.child) : []),
+  ...(s.last ? kin(s.last) : []),
+];
 
 export const fateOf = ({ down, hit }: Pick<ShotSpec, "down" | "hit">, times = 1): ReactionKind =>
   down * times < SYSTEM.damage.downLimit ? hit : "forced";

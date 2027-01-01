@@ -217,7 +217,6 @@ export default rules({
     },
     last: { hit: "dust", dmg: 120, freeze: 12 },
     use: { for: "punish", at: [16, 180], weight: 1.5 },
-    armor: { from: 1, to: 40 },
     noDash: true,
   }),
   morph: {
