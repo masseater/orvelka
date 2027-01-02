@@ -11,15 +11,16 @@ index 43c7ed2b571aa12802bef4ad5b428d2b0fe83b61..1a932cc8ebb1efe02ccacbf28dd1db4b
  export declare const getRelaySockets: () => Record<string, WebSocket>;
  export declare const defaultRelayUrls: string[];
 diff --git a/dist/index.mjs b/dist/index.mjs
-index 2511e7d943c1429afc2e20486f3e849fc6fb0c42..c6d48ed4002ea595ed1aa013dd0462ca3083710e 100644
+index 484da08a6da531f2b78b008551b40e1269d862f5..9bbbbbacb1aba1a18613d5ef6ac5632a53fcc27e 100644
 --- a/dist/index.mjs
 +++ b/dist/index.mjs
-@@ -1,4 +1,4 @@
+@@ -1,5 +1,5 @@
+ import { clearUserIdentity, createRelayManager, createRelayScopedStore, createTopicStrategy, createUserIdentity, exportUserIdentity, fromJson, genId, getRelays, importUserIdentity, libName, makeSocket, mkErr, roles, scale, setRelayConnectivity, toJson, unrefTimer } from "@trystero-p2p/core";
 -import { createEvent, createSigner, eventMsgType, subscribeSince, topicToKind } from "./protocol.mjs";
 +import { createEvent, createSigner, eventMsgType, keepClockOf, subscribeSince, topicToKind } from "./protocol.mjs";
- import { clearUserIdentity, createRelayManager, createRelayScopedStore, createTopicStrategy, createUserIdentity, exportUserIdentity, fromJson, genId, getRelays, importUserIdentity, libName, makeSocket, mkErr, roles, scale, setRelayConnectivity, toJson, unrefTimer } from "@trystero-p2p/core";
  
  // src/index.ts
+ const unreachable = (x) => {
 @@ -241,7 +241,7 @@ const retrySubscription = (client, rateLimited) => {
  	unrefTimer(batcher.retryTimer);
  };
@@ -30,7 +31,7 @@ index 2511e7d943c1429afc2e20486f3e849fc6fb0c42..c6d48ed4002ea595ed1aa013dd0462ca
  			const created = makeSocket(url, (data) => {
  				const parsed = fromJson(data);
 diff --git a/dist/protocol.mjs b/dist/protocol.mjs
-index 0ea41e40a2c85675775248cf2b89ef28b22d2d01..4a8933b881af364147688f3676d84b04b02c5765 100644
+index 31abc77fe6606d0d1b6606d51ae9c09103bde885..1044e260006dbc0c37e4fbd9541a669c15c8506c 100644
 --- a/dist/protocol.mjs
 +++ b/dist/protocol.mjs
 @@ -7,7 +7,13 @@ const eventMsgType = "EVENT";
