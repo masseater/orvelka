@@ -18,7 +18,7 @@ catalog:
   ws: 8.23.4
 catalogs:
   stack:
-    effect: 4.2.1
+    effect: 4.2.3
     fallow: 3.59.1
     fallow-type-aware: 3.59.1
     typescript: 7.1.2
